@@ -128,13 +128,14 @@ impl Game {
     }
 
     /// `who`'s attack `spec` on object `i`: the roll against its armor class, the damage past its threshold (it makes no saving throw:
-    /// all of it), and what sets alight sets it alight.
+    /// all of it; nothing by what harms only kinds of creatures, holy water), and what sets alight sets it alight.
     fn attack_object(&mut self, who: Who, i: usize, spec: &AttackSpec) {
         let Some(o) = self.object_of(i) else { return };
         let mode = if spec.disadvantage || (spec.ranged && self.object_dist(who, i) > spec.range) { Mode::Disadvantage } else { Mode::Normal };
         let roll = attack(spec.bonus, o.armor_class(), mode, spec.crit_on, false);
         let mut parts: Parts = Vec::new();
-        if roll.hit {
+        let harmed = spec.harms.is_empty();
+        if roll.hit && harmed {
             let dice = |d: &str| if roll.crit { crit_dice(d) } else { d.to_string() };
             if !spec.dice.trim().is_empty() {
                 parts.push((roll_damage(&dice(&spec.dice), spec.reroll_low), spec.damage_type));
@@ -152,7 +153,11 @@ impl Game {
             let at = self.entity_tiles(i).first().copied().unwrap_or(self.who_tile(who));
             self.leaves_hand(who, (at, 1), spec, "");
         }
-        self.lands_on_object(who, i, &with, &roll, &parts, spec.ignites());
+        self.lands_on_object(who, i, &with, &roll, &parts, spec.ignites() && harmed);
+        if roll.hit && !harmed {
+            let name = self.object_name(i);
+            self.say_no_effect(&name);
+        }
     }
 
     /// An attack's `roll` on object `i` is said and its damage done; one that sets alight (`fire`) sets it alight.

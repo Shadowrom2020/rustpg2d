@@ -6006,11 +6006,25 @@
     (
         id: "holy-water-flask",
         name: "Holy water (flask)",
-        description: "As an action, you can splash the contents of this flask onto a creature within 5 feet of you or throw it up to 20 feet, shattering it on impact. In either case, make a ranged attack against a target creature, treating the holy water as an improvised weapon. If the target is a fiend or undead, it takes 2d6 radiant damage. A cleric or paladin may create holy water by performing a special ritual. The ritual takes 1 hour to perform, uses 25 gp worth of powdered silver, and requires the caster to expend a 1st-level spell slot.",
+        description: "Shattering on impact, this flask splashes holy water over what it hits. As an action, you can throw it up to 20 feet. Make a ranged attack against a creature or object, treating the holy water as an improvised weapon. On a hit, a Fiend or an Undead makes a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus), taking 2d8 Radiant damage on a failed save or half as much damage on a successful one. Any other creature and any object takes no damage.",
         icon: "icons/items/holy-water-flask.png",
-        consumable: false,
+        consumable: true,
         on_use: [],
-        weapon: None,
+        weapon: Some((
+            dice: "2d8",
+            ranged: None,
+            damage_type: Some(Radiant),
+            category: Some(Simple),
+            properties: [
+                Thrown,
+            ],
+            thrown_ft: Some((20, 20)),
+            burst_save: Some(Dex),
+            harms: [
+                "fiend",
+                "undead",
+            ],
+        )),
         armor: None,
         max_stack: 10,
         value: 25,

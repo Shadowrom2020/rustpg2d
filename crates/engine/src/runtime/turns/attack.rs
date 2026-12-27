@@ -67,6 +67,8 @@ pub(in crate::runtime) struct AttackSpec {
     pub from: Option<Who>,
     /// A flask that bursts (`Weapon::burst_save`): the saving throw a creature it hits makes for half its damage and none of its effect.
     pub burst_save: Option<Ability>,
+    /// The creature types a hit of it harms (`Weapon::harms`; none = everyone).
+    pub harms: Vec<String>,
 }
 
 impl AttackSpec {
@@ -135,7 +137,11 @@ impl Game {
                 } else {
                     crate::srd::HitKind::Plain
                 };
-                let flask = hand.and_then(|i| self.loaded.entities[i].fighter.weapon.as_ref()).filter(|w| w.burst_save.is_some());
+                let in_hand = hand.and_then(|i| self.loaded.entities[i].fighter.weapon.as_ref());
+                let flask = in_hand.filter(|w| w.burst_save.is_some());
+                // (Whether attack `name` is made with the weapon in its hand.)
+                let with_it = |name: &str| classed || name.is_empty() || held.is_some_and(|d| throwing::item_for_attack(d, name));
+                let harms_of = |name: &str| in_hand.filter(|w| !w.harms.is_empty() && with_it(name)).map_or(Vec::new(), |w| w.harms.clone());
                 // (Both hands free: a versatile weapon's two-handed damage, for a character whose
                 // equipment shows it: a weapon in hand, nothing in the left.)
                 let two_hands = gear.is_some_and(|eq| eq.item(crate::defs::EquipSlot::Weapon).is_some() && eq.item(crate::defs::EquipSlot::Offhand).is_none());
@@ -144,20 +150,20 @@ impl Game {
                     .filter(|a| !gone.contains(&a.name))
                     .flat_map(|a| {
                         // (A flask that bursts, in its hand: thrown, never struck with.)
-                        if let Some(w) = flask.filter(|_| classed || a.name.is_empty() || held.is_some_and(|d| throwing::item_for_attack(d, &a.name))) {
+                        if let Some(w) = flask.filter(|_| with_it(&a.name)) {
                             let (n, l) = w.thrown_ft.unwrap_or((20, 20));
-                            return vec![AttackSpec { name: a.name.clone(), bonus: a.bonus, dice: w.damage_dice(), damage_type: w.damage_type, ranged: true, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, crit_on, effect: w.effect.clone(), projectile: weapon_icon.clone(), ability: Some(Ability::Str), thrown: true, hit, anim: w.hit_anim.clone(), burst_save: w.burst_save, ..Default::default() }];
+                            return vec![AttackSpec { name: a.name.clone(), bonus: a.bonus, dice: w.damage_dice(), damage_type: w.damage_type, ranged: true, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, crit_on, effect: w.effect.clone(), projectile: weapon_icon.clone(), ability: Some(Ability::Str), thrown: true, hit, anim: w.hit_anim.clone(), burst_save: w.burst_save, harms: w.harms.clone(), ..Default::default() }];
                         }
                         let mut v = Vec::new();
                         if a.reach_ft > 0 {
                             let dice = if two_hands && !a.versatile.is_empty() { a.versatile.clone() } else { a.dice.clone() };
-                            v.push(AttackSpec { name: a.name.clone(), bonus: a.bonus, dice, damage_type: a.damage_type, ranged: false, reach: (a.reach_ft / 5).max(1) as i32, range: 0, long: 0, crit_on, effect: effect.clone(), projectile: None, ability: classed.then_some(Ability::Str), finesse, extra: a.extra.clone(), riders: a.on_hit.clone(), hit, anim: a.anim.clone(), ..Default::default() });
+                            v.push(AttackSpec { name: a.name.clone(), bonus: a.bonus, dice, damage_type: a.damage_type, ranged: false, reach: (a.reach_ft / 5).max(1) as i32, range: 0, long: 0, crit_on, effect: effect.clone(), projectile: None, ability: classed.then_some(Ability::Str), finesse, extra: a.extra.clone(), riders: a.on_hit.clone(), hit, anim: a.anim.clone(), harms: harms_of(&a.name), ..Default::default() });
                         }
                         if a.range_ft > 0 {
                             // (Melee or ranged: a thrown weapon.)
                             let thrown = a.reach_ft > 0;
                             let projectile = if thrown { weapon_icon.clone().or_else(|| projectile.clone()) } else { projectile.clone() };
-                            v.push(AttackSpec { name: a.name.clone(), bonus: a.bonus, dice: a.dice.clone(), damage_type: a.damage_type, ranged: true, reach: 0, range: (a.range_ft / 5).max(1) as i32, long: (a.long_ft.max(a.range_ft) / 5).max(1) as i32, crit_on, effect: None, projectile, ability: classed.then_some(if thrown { Ability::Str } else { Ability::Dex }), finesse, thrown, extra: a.extra.clone(), riders: a.on_hit.clone(), hit, anim: a.anim.clone(), ..Default::default() });
+                            v.push(AttackSpec { name: a.name.clone(), bonus: a.bonus, dice: a.dice.clone(), damage_type: a.damage_type, ranged: true, reach: 0, range: (a.range_ft / 5).max(1) as i32, long: (a.long_ft.max(a.range_ft) / 5).max(1) as i32, crit_on, effect: None, projectile, ability: classed.then_some(if thrown { Ability::Str } else { Ability::Dex }), finesse, thrown, extra: a.extra.clone(), riders: a.on_hit.clone(), hit, anim: a.anim.clone(), harms: harms_of(&a.name), ..Default::default() });
                         }
                         v
                     })
@@ -165,8 +171,7 @@ impl Game {
                 // Its weapons thrown and nothing else left: an unarmed strike (1 + STR).
                 if specs.is_empty() && !gone.is_empty() {
                     let m = b.abilities.modifier(Ability::Str);
-                    let bonus = crate::srd::abilities::proficiency_bonus(b.proficiency_level()) + m;
-                    specs.push(AttackSpec { name: crate::lang::tr_ui("Unarmed strike").into_owned(), bonus, dice: (1 + m).max(1).to_string(), damage_type: Some(DamageType::Bludgeoning), ranged: false, reach: 1, crit_on, ability: Some(Ability::Str), ..Default::default() });
+                    specs.push(AttackSpec { crit_on, ..Self::bare_hands(m, crate::srd::abilities::proficiency_bonus(b.proficiency_level())) });
                 } else if classed {
                     // (A party member's Weapon Mastery: the weapon in its hand's.)
                     self.member_mastery(who, &mut specs);
@@ -179,6 +184,36 @@ impl Game {
                 }
                 specs
             }
+        }
+    }
+
+    /// An unarmed strike (1 + STR) of one with Strength modifier `m` and proficiency bonus `prof`.
+    fn bare_hands(m: i32, prof: i32) -> AttackSpec {
+        AttackSpec { name: crate::lang::tr_ui("Unarmed strike").into_owned(), bonus: prof + m, dice: (1 + m).max(1).to_string(), damage_type: Some(DamageType::Bludgeoning), reach: 1, crit_on: 20, ability: Some(Ability::Str), ..Default::default() }
+    }
+
+    /// The attacks the AI's `who` has against `foes`: its own, or its bare hands when none of them harms any of those (holy water
+    /// in hand and nobody undead there: `Weapon::harms`).
+    pub(super) fn ai_specs(&self, who: Who, foes: &[Who]) -> Vec<AttackSpec> {
+        let specs = self.attack_specs(who);
+        if specs.iter().all(|s| s.harms.is_empty()) || foes.is_empty() || foes.iter().any(|f| specs.iter().any(|s| self.harmed_by(*f, s))) {
+            return specs;
+        }
+        vec![Self::bare_hands(self.who_mod(who, Ability::Str), self.who_prof(who))]
+    }
+
+    /// Whether a hit of `spec` harms `target`: one of the creature types its weapon names, if it names any (`Weapon::harms`).
+    pub(in crate::runtime) fn harmed_by(&self, target: Who, spec: &AttackSpec) -> bool {
+        spec.harms.is_empty() || crate::skills::type_matches(&self.who_kind(target), &spec.harms)
+    }
+
+    /// Says that a hit did nothing to `name` (`Weapon::harms`).
+    pub(in crate::runtime) fn say_no_effect(&mut self, name: &str) {
+        let line = format!("{name}: {}", crate::lang::tr_ui("no effect"));
+        if self.fight.is_some() {
+            self.fight_log(line);
+        } else {
+            self.ui.toast(line);
         }
     }
 
@@ -242,7 +277,7 @@ impl Game {
         };
         let crit_on = t.as_ref().map_or(20, |t| t.crit_from).min(20);
         let mastery = if classed { self.mastery_for(who, &d.id) } else { None };
-        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), mastery, ability_mod: md, burst_save: w.burst_save, ..Default::default() };
+        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), mastery, ability_mod: md, burst_save: w.burst_save, harms: w.harms.clone(), ..Default::default() };
         let mut v = vec![strike.clone()];
         if thrown {
             let (n, l) = w.thrown_ft.unwrap_or((20, 60));
@@ -362,6 +397,7 @@ impl Game {
             mastery,
             ability_mod: m,
             burst_save: w.burst_save,
+            harms: w.harms.clone(),
             ..Default::default()
         }
     }
@@ -800,6 +836,15 @@ impl Game {
             self.mastery_miss(who, target, spec);
             self.resolving.missed = true;
             return false;
+        }
+        // (Holy water on one who is neither a Fiend nor an Undead: nothing at all, and no save.)
+        if !self.harmed_by(target, spec) {
+            self.resolving.said = Some(super::Said::Onto(logged));
+            self.resolving.taken = self.combat_damage_parts(target, &[(0, spec.damage_type)], roll.crit, Some(who), spec.hit);
+            self.resolving.faces = Vec::new();
+            let name = self.who_name(target);
+            self.say_no_effect(&name);
+            return true;
         }
         // Divine Smite: the hero is asked (by rule a critical hit).
         let (smite, smite_spell) = match self.smite_check(who, target, spec, &roll, &logged, react) {

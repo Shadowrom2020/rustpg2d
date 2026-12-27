@@ -270,3 +270,8 @@ burning_things::a_crate_burns_down_in_a_fight
 burning_things::a_crate_burns_down_outside_a_fight_and_is_saved_burning
 burning_things::spells_light_what_can_burn_and_water_puts_it_out
 burning_things::a_spell_being_readied_can_be_countered
+# Holy water: the undead and fiends, anyone and anything else, the spell that uses it
+holy_water::it_harms_the_undead_and_fiends_and_a_save_halves_it
+holy_water::it_does_nothing_to_anyone_else_or_to_things
+holy_water::a_spell_still_uses_a_flask_up
+holy_water::the_computer_throws_it_only_at_whom_it_harms

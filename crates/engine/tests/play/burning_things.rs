@@ -25,7 +25,7 @@ fn start(name: &str) -> bool {
 }
 
 /// Crates of the project for these tests: `wood_t` (40 hit points), `stone_t` (stone), `thick_t` (wood, a threshold of 5).
-fn things(p: &mut Project) {
+pub(crate) fn things(p: &mut Project) {
     let like = p.db.prop("crate").expect("the example's crate").clone();
     for (id, material, hp, threshold) in [("wood_t", Material::Wood, 40, 0), ("stone_t", Material::Stone, 40, 0), ("thick_t", Material::Wood, 40, 5)] {
         let mut d = like.clone();
@@ -39,7 +39,7 @@ fn things(p: &mut Project) {
 }
 
 /// The test room of `spell_pieces` with `props` (definition, name, tile) in it.
-fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], props: &[(&str, &str, i32, i32)], tweak: impl FnOnce(&mut Project)) -> Game {
+pub(crate) fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], props: &[(&str, &str, i32, i32)], tweak: impl FnOnce(&mut Project)) -> Game {
     let mut game = room_with(tmp, class, level, spells, 900, |p| {
         held(p);
         things(p);
@@ -59,26 +59,26 @@ fn flask(g: &mut Game) {
     in_hand(g, "alchemists-fire-flask");
 }
 
-fn in_hand(g: &mut Game, item: &str) {
+pub(crate) fn in_hand(g: &mut Game, item: &str) {
     g.console_command(&format!(r#"give_item("{item}", 1); equip("player", "{item}")"#));
     frames(g, 3);
     assert_eq!(held_item(g), item);
 }
 
-fn held_item(g: &Game) -> String {
+pub(crate) fn held_item(g: &Game) -> String {
     g.world.hero.equipment.weapon.as_ref().map_or(String::new(), |s| s.item.clone())
 }
 
-fn gob(g: &Game) -> i32 {
+pub(crate) fn gob(g: &Game) -> i32 {
     g.named_entity_hp("Gob").unwrap()
 }
 
 /// Hit points of the prop `name` (whole: `whole`), as `objects=` has them.
-fn left(g: &Game, name: &str, whole: i32) -> i32 {
+pub(crate) fn left(g: &Game, name: &str, whole: i32) -> i32 {
     list(g, "objects").iter().find_map(|o| o.strip_prefix(&format!("{name}:"))?.split('/').next()?.parse().ok()).unwrap_or(whole)
 }
 
-fn on_fire(g: &Game, name: &str) -> bool {
+pub(crate) fn on_fire(g: &Game, name: &str) -> bool {
     list(g, "burning").iter().any(|b| b.starts_with(&format!("{name}@")))
 }
 
@@ -621,7 +621,9 @@ fn the_fire_spells_of_the_projects_say_so() {
         let items: Vec<rustpg_engine::defs::ItemDef> = ron::from_str(&std::fs::read_to_string(root.join(dir).join("defs/items.ron")).unwrap()).unwrap();
         let bursts: Vec<_> = items.iter().filter(|i| i.weapon.as_ref().is_some_and(|w| w.burst_save.is_some())).collect();
         let told: Vec<_> = bursts.iter().map(|i| (i.id.as_str(), i.weapon.as_ref().unwrap())).map(|(id, w)| (id, w.burst_save, w.dice.as_str(), w.damage_type)).collect();
-        let want = [("acid-vial", Some(Ability::Dex), "2d6", Some(DamageType::Acid)), ("alchemists-fire-flask", Some(Ability::Dex), "1d4", Some(DamageType::Fire))];
+        let want = [("acid-vial", Some(Ability::Dex), "2d6", Some(DamageType::Acid)), ("alchemists-fire-flask", Some(Ability::Dex), "1d4", Some(DamageType::Fire)), ("holy-water-flask", Some(Ability::Dex), "2d8", Some(DamageType::Radiant))];
         assert_eq!(told, want, "{dir}");
+        let harms: Vec<_> = items.iter().filter_map(|i| i.weapon.as_ref().filter(|w| !w.harms.is_empty()).map(|w| (i.id.as_str(), w.harms.join(" ")))).collect();
+        assert_eq!(harms, [("holy-water-flask", "fiend undead".to_string())], "{dir}");
     }
 }

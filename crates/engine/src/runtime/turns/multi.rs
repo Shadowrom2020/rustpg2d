@@ -115,7 +115,7 @@ impl Game {
         let hold = needs_hold && !has(Condition::Grappled);
         let grips = |s: &AttackSpec| hold && !s.ranged && s.riders.iter().any(|r| r.condition == Some(Condition::Grappled) && r.max_size.is_none_or(|z| self.who_size(foe) <= z));
         let grave = |s: &AttackSpec| s.riders.iter().filter_map(|r| r.condition).any(|c| control_weight(c) >= 3 && !has(c) && !self.immune_to_condition(foe, c));
-        let can: Vec<(&AttackSpec, bool)> = specs.iter().filter(|s| self.attack_fits(me, s) && self.can_attack(me, foe, s).is_ok()).map(|s| (s, self.attack_named(me, s))).collect();
+        let can: Vec<(&AttackSpec, bool)> = specs.iter().filter(|s| self.attack_fits(me, s) && self.harmed_by(foe, s) && self.can_attack(me, foe, s).is_ok()).map(|s| (s, self.attack_named(me, s))).collect();
         let named = can.iter().any(|x| x.1);
         let can: Vec<(&AttackSpec, bool)> = can.into_iter().filter(|(s, n)| *n || !named || grave(s)).collect();
         // (Among the Multiattack's own parts a condition counts for nothing: each has its turn.)

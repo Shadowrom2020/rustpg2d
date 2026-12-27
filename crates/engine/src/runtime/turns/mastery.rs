@@ -81,7 +81,7 @@ impl Game {
     /// A miss of `who`'s on `target` (Graze: the attack's ability modifier as damage of the
     /// weapon's type).
     pub(super) fn mastery_miss(&mut self, who: Who, target: Who, spec: &AttackSpec) {
-        if spec.mastery != Some(Mastery::Graze) || spec.ability_mod <= 0 {
+        if spec.mastery != Some(Mastery::Graze) || spec.ability_mod <= 0 || !self.harmed_by(target, spec) {
             return;
         }
         let n = spec.ability_mod;

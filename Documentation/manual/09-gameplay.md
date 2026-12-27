@@ -895,6 +895,10 @@ fight X throws it at the object ahead, and keeps it where there is none.
 
 **Acid** (a vial) works the same way since 0.46: only thrown, an attack roll, then the same Dexterity save: failed, 2d6 acid damage; passed, half. It lights nothing.
 
+**Holy water** (a flask) is thrown the same way since 0.46, and harms only Fiends and Undead: one that is hit makes the same Dexterity save: failed, 2d8 radiant
+damage; passed, half. Any other creature and any object takes nothing and makes no save (the fight's log says *no effect*), and the flask is gone all the same. The computer's
+fighters throw it only at a Fiend or an Undead, and fight the living with bare hands while they hold it. It is also the component *Protection from Evil and Good* uses up.
+
 **Things burn** too (since 0.46): a prop with [object statistics](#objects) of **cloth** or **wood**. Glass, stone, iron, mithral and adamantine don't, nor does wood so thick
 that 1d4 can't harm it (a damage threshold of 5 or more: a sturdy door), nor what stands in water.
 
@@ -1468,7 +1472,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   the dead party members, and the one chosen stands beside them. In a fight it is back in the order
   ([Death in the party](#death-in-the-party)).
 - **Costly components**: a spell whose material component is worth 10 gp or more needs it as items
-  in the caster's bag, and casting uses them up (the definition's *costly* items; cheaper
+  in the caster's bag or hand (since 0.46 also in hand: a flask of holy water), and casting uses them up (the definition's *costly* items; cheaper
   components are the component pouch's or the focus's): *Revivify* 3 diamonds, *Raise Dead* 5,
   *Resurrection* 10, *Greater Restoration* and *Stoneskin* 4 diamond dust, *Continual Flame* ruby
   dust, *Warding Bond* 2 platinum rings, *Find Familiar* charcoal, incense and herbs, *True Seeing*

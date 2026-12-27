@@ -226,8 +226,8 @@ impl Game {
         if self.ai_cast_step(me.who, me.side) {
             return;
         }
-        let specs = self.attack_specs(me.who);
         let foes = self.ai_foes(me.who, me.side);
+        let specs = self.ai_specs(me.who, &foes);
         // Every foe hidden: Search for them.
         let hidden = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|f| f.side != me.side && f.hidden && !f.out));
         if foes.is_empty() && hidden && !turn.action {
@@ -346,7 +346,9 @@ impl Game {
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.
         if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged || turn.attacks_on() || !prey.is_empty()) && (!specs.is_empty() || act_r > 0 || !prey.is_empty()) {
             let reach = self.reachable(me.who);
-            let foes = if prey.is_empty() { foes } else { prey.clone() };
+            // (Toward those its attacks harm: with holy water in hand to the undead among them.)
+            let harmed = |f: &Who| specs.is_empty() || specs.iter().any(|s| self.harmed_by(*f, s));
+            let foes: Vec<Who> = if prey.is_empty() { foes.into_iter().filter(harmed).collect() } else { prey.clone() };
             // (A caster keeps its distance like a shooter, within its spells' range.)
             // (Not one whose Multiattack is made of melee attacks, a dragon with a spell in one's place.)
             let brawls = !turn.multi.is_empty() && specs.iter().any(|s| !s.ranged) && !specs.iter().any(|s| s.ranged && self.attack_named(me.who, s));
@@ -446,7 +448,7 @@ impl Game {
         }
         let specs = self.offhand_specs(who);
         let up = |g: &Game, f: Who| !g.fight.as_ref().and_then(|c| c.fighter(f)).is_some_and(|x| x.down);
-        let hits = |g: &Game, f: Who, ranged: bool| specs.iter().any(|s| s.ranged == ranged && g.can_attack(who, f, s).is_ok());
+        let hits = |g: &Game, f: Who, ranged: bool| specs.iter().any(|s| s.ranged == ranged && g.harmed_by(f, s) && g.can_attack(who, f, s).is_ok());
         let strike = foes.iter().copied().filter(|f| up(self, *f) && hits(self, *f, false)).min_by_key(|f| self.who_hp(*f).0);
         let throw = || foes.iter().copied().filter(|f| up(self, *f) && hits(self, *f, true)).min_by_key(|f| self.who_dist(who, *f));
         let Some(target) = strike.or_else(throw) else { return false };

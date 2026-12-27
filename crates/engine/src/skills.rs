@@ -446,7 +446,8 @@ pub enum SpellPart {
     /// `count` creatures of character definition `creature` appear next to the caster, on its
     /// side, for the spell's duration (an instantaneous spell's stay until they drop to 0 hit
     /// points or the map is left): Find Familiar, Conjure Animals. Summoned by the party, they are
-    /// companions the AI plays. Cast again by the same caster, the earlier ones vanish. With `scale`
+    /// companions the AI plays. Cast again by the same caster, the earlier ones vanish; not with `hours`: these obey the caster
+    /// for so many hours, several castings add up, and one whose hours are over falls apart (Animate Dead: 24). With `scale`
     /// their numbers grow with the slot the spell is cast at (the SRD 5.2.1's spirits: Find Steed,
     /// Giant Insect, Summon Dragon): the creature's stat block holds them at the spell's own level.
     Summon {
@@ -455,6 +456,8 @@ pub enum SpellPart {
         count: u32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scale: Option<SummonScale>,
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        hours: u32,
     },
     /// The caster moves to the aimed free tile within range (Misty Step, Dimension Door); cast
     /// outside a fight, as far as the range goes ahead of it.
@@ -676,6 +679,9 @@ pub enum SpellPart {
         /// Also when it sees somebody of its own side take damage (Calm Emotions' indifference).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         allies_hurt: bool,
+        /// Right after the target itself makes an attack roll, casts a spell or deals damage (Invisibility).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        acts: bool,
     },
     /// Creatures of these types succeed automatically on the spell's saving throws (Flesh to Stone: `construct`).
     Spares { types: Vec<String> },
@@ -749,6 +755,14 @@ pub enum SpellPart {
     /// The parts after it do nothing when the spell is cast: they are what a destroyed section of its wall leaves in its place
     /// (`Lasting`'s `section_hp`: Wall of Ice's frigid air), once a turn on whoever moves through.
     Breached,
+    /// The caster keeps hold of up to `count` of the creatures an earlier casting of this spell made (a *Summon* with *Hours*),
+    /// `per_slot` more for each slot level above the spell's own, those whose time runs out first: their hours begin again
+    /// (Animate Dead: 4, 2 more a level). In a mode of its own, instead of making new ones.
+    Reassert {
+        count: u32,
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        per_slot: u32,
+    },
     /// Mends one thing of the target's (Mending): what rust ate off a piece of its metal gear, worn first, then carried; with
     /// nothing of the kind, the damaged prop nearest to it within reach is whole again.
     Mend,
@@ -1187,7 +1201,7 @@ impl SpellDef {
     pub fn aims_at_tile(&self) -> bool {
         self.parts.iter().any(|p| {
             (matches!(p, SpellPart::Script { .. }) && matches!(self.range, SpellRange::Feet(_)))
-                || matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. } | SpellPart::Lasting { .. })
+                || matches!(p, SpellPart::Summon { .. } | SpellPart::Reassert { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. } | SpellPart::Lasting { .. })
                 || (matches!(p, SpellPart::Light { .. }) && !matches!(self.range, SpellRange::Caster | SpellRange::Touch))
         })
     }
@@ -1238,6 +1252,11 @@ impl SpellDef {
         self.parts.iter().filter_map(|p| if let SpellPart::Mode { from_slot, .. } = p { Some(*from_slot) } else { None }).nth(k).unwrap_or(0)
     }
 
+    /// How many hours what it summons obeys its caster (`Summon`'s `hours`; 0 = as long as the spell lasts).
+    pub fn obeyed_hours(&self) -> u32 {
+        self.parts.iter().map(|p| if let SpellPart::Summon { hours, .. } = p { *hours } else { 0 }).max().unwrap_or(0)
+    }
+
     /// Whether it acts only on one it holds already (`Only`'s `held`: Arcane Hand's crushing).
     pub fn for_held(&self) -> bool {
         self.parts.iter().any(|p| matches!(p, SpellPart::Only { held: true, .. }))
@@ -1277,6 +1296,22 @@ impl SpellDef {
     /// only begins it (Produce Flame's flame: cast now, used in a fight).
     pub fn starts_fight(&self) -> bool {
         self.offensive() && !self.heals() && self.again().is_none_or(|a| a.1)
+    }
+
+    /// What the window that asks for its mode is called (English): a Command's word, the ability a curse picks, a damage type.
+    pub fn mode_question(&self) -> &'static str {
+        use crate::srd::conditions::Buff;
+        let modes: Vec<SpellDef> = (0..self.modes().len()).map(|k| self.in_mode(k)).collect();
+        let all = |f: &dyn Fn(&SpellPart) -> bool| !modes.is_empty() && modes.iter().all(|m| m.parts.iter().any(f));
+        if all(&|p| matches!(p, SpellPart::Buff { buff: Buff::Commanded { .. }, .. })) {
+            "What do you command?"
+        } else if all(&|p| matches!(p, SpellPart::Buff { buff: Buff::Disadvantage { ability: Some(_), .. } | Buff::AbilityScore { .. }, .. })) {
+            "Which ability?"
+        } else if self.parts.iter().filter_map(|p| if let SpellPart::Mode { damage_type, .. } = p { Some(damage_type.is_some()) } else { None }).all(|x| x) {
+            "Which kind of damage?"
+        } else {
+            "Which way?"
+        }
     }
 
     /// The names of its modes (`SpellPart::Mode`), in order; empty: it has none.

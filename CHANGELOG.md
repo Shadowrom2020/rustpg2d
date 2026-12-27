@@ -7,8 +7,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ### Added
 - **The example's elder can't die:** a hit that would drop Elder Rowan to 0 hit points leaves him alive; he is carried home,
-  healed and no longer hostile, his quests stay open, and he takes up his day again the next morning (content: a `damage`
-  hook; the manual's *Someone who can't die*).
+  healed and no longer hostile, his quests stay open, and he takes up his day again the next morning (*Cannot die* and *Send home* below;
+  the manual's *Someone who can't die*).
 - **A third hand in a villager's pocket** also costs 5 standing with their faction (example and starter library).
 - **Everyone can fight or flee:** every person of the starter library and the example has a stat block and hit points. A character's new
   field **When it turns hostile** says what it does then: *Fights*, *Flees* (off the map, back after eight hours of the world) or
@@ -126,11 +126,35 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - For creators: the spell part **Mend**, *Skill* and *DC* on **Repeat**, creature types on **Shape**; the buffs *Apart*, *Blinks*, *Harmless*, *Skill advantage*,
     *Check floor*, *Carries*, *Disguised*, *Truthful*, *Natural weapon*; the action **Use a thing from afar**; the script functions `near`, `use_thing`,
     `reveal_map`, `spell_dc`. A script's spell with a range in feet is aimed at a tile in a fight. Autoplay `turn class … mode N`.
+- **Someone who can't die:** the new field **Cannot die** of a character: whatever would kill or fell it (a blow, *Power Word Kill*, six levels of
+  exhaustion, a deadly chasm, a script's *Defeat enemies*) leaves it on 1 hit point and runs its new event **Would have died**. The question
+  before attacking a friend says that it can't be killed, and nobody is asked whether to kill it or knock it out.
+- **Send home:** the new action and `send_home(target, map, spot, #{ hour, heal, calm })` take a character out of a fight to a spot, a bed or a
+  tile of any map, healed and calm, where it stays until an hour of the clock and then goes on with its day: the same character all the while. The
+  elder of the example is built on both.
+- **The bed says before that no long rest is possible:** within a day of the last one, a bed and *Make camp* name the hours until the next long rest
+  and offer *Sleep anyway*, *Short rest* or *Not now*; before, eight hours passed for nothing. `hours_until_long_rest()` for scripts.
+- **Doors sit in their walls:** a house's front door stood as a flat picture some way off an uneven wall. It is set into the wall now, with the
+  wall's thickness round it and a threshold before it, and the library's *Arched front door* is as thin and sits in the same place.
+- **The computer's casters help their side:** *Bless* as a fight begins, *Sanctuary* on an ally who is going down, *Invisibility* on one nearly beaten,
+  *Hex* on the nearest foe. They break through a *Wall of Ice* that shuts them off.
 
 ### Fixed
-- An item or a class action that casts a spell with modes asks for the mode in a fight too (a staff's *Enlarge/Reduce* took the first).
+- A class action or a trait that casts a spell with modes asks for the mode in a fight too.
 - A monster whose only far-reaching spell takes a minute to cast (*Geas*) comes near instead of standing off for the whole fight.
 - Sending a class, species, feat or item to the library takes along the script functions its actions, potions and mishaps call.
+- **The thirteenth batch of SRD 5.2.1 mends:**
+  - *Animate Dead* and *Create Undead* cast again leave the earlier undead there: each obeys for 24 hours. *Keep control* renews that for up to four
+    (three) of them instead of making new ones.
+  - *Remove Curse* ends *Bestow Curse*, *Hex* and the curses of creatures' touches with all they brought. A lamia's *Corrupting Touch* charms and
+    poisons for an hour; a rakshasa's and an incubus's touches spoil rests.
+  - *Hex* asks for the ability whose checks it spoils.
+  - A readied spell goes off in the way chosen when it was readied; wands, staffs and scrolls ask for it.
+  - *Wall of Ice* is broken by spells too: an attack like *Fire Bolt* against its armor class, an area on every section it touches.
+  - The window of a spell with several ways names the spell and asks what is chosen (*Command: What do you command?*), and *Command*'s words say what each does.
+  - *Invisibility* and *Sanctuary* end when their bearer attacks, casts a spell or deals damage.
+  - *Chromatic Orb* is seen flying, and so is each of its leaps.
+  - For creators: *Hours* on a spell's *Summon* part, the part *Reassert*, *Acts* on *Ends*, **With it** and **No short rest** on a *Curse* boon.
 - An area of 5 feet around a creature or a point reaches the tiles at its corners too: it left the four diagonal neighbours out.
 - A creature killed on its own turn (by an opportunity attack, a burst) no longer holds the fight up: its turn is over.
 - **A change made right after the project file was written always reaches it:** a file of the project written again with as

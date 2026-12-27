@@ -119,6 +119,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Behavior** `behavior` | Basics | one of Static, Wander {…}, Chase {…} | Default: "Static". |
 | **Takes part in fights** `combatant` | Basics | true or false | It takes part in fights: it has hit points (its stat block's), can be hurt and attacks. Off: a bystander nothing harms (animals, children). The player's character: off = the game has no fights (no hit points, no attacks). Default: false. |
 | **When it turns hostile** `nerve` | Basics | one of Fights, Flees, FleesWhenHurt | What it does when it turns hostile to the party: it fights, it runs off the map, or it fights until it is hurt and then runs. (It needs hit points for that: *Takes part in fights*.) |
+| **Cannot die** `cannot_die` | Basics | true or false | Nothing kills it and nobody knocks it out (someone the story needs): whatever would drop it to 0 hit points or kill it outright (a hit, *Power Word Kill*, a deadly chasm, six levels of exhaustion, *Defeat all enemies*) leaves it on 1 hit point, and its *Would have died* events run: they say what happens then (*Send home*, a line, a flag). Since 0.46. |
 | **Hostile** `hostile` | Basics | true or false | Hostile to the player (with factions: also by its faction's attitude): it attacks the hero on sight. Default: false. |
 | **Description** `description` | Basics | a text | What the bestiary says about it (shown once the player has defeated one). |
 | **Hitbox** `hitbox` | Look | 2 numbers in px | Default: [24.0,16.0]. |

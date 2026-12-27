@@ -2593,6 +2593,9 @@
                 condition: Invisible,
                 on_fail: false,
             ),
+            Ends(
+                acts: true,
+            ),
         ],
         story_only: false,
         visual: (
@@ -7583,6 +7586,10 @@
         ],
         story_only: false,
         visual: (
+            projectile: Some((
+                texture: "fxp_chromatic-orb",
+                frame: 0,
+            )),
             impact: "fx_chromatic-orb",
             impact_scale: 1.0,
             sound: "fireball",
@@ -7784,6 +7791,68 @@
                     (3, 4800),
                     (5, 14400),
                 ],
+            ),
+            Buff(
+                buff: Curse(
+                    name: "Hex",
+                    does: (
+                        with_it: true,
+                    ),
+                ),
+            ),
+            Mode(
+                name: "Strength",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    checks: true,
+                    ability: Some(Str),
+                ),
+            ),
+            Mode(
+                name: "Dexterity",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    checks: true,
+                    ability: Some(Dex),
+                ),
+            ),
+            Mode(
+                name: "Constitution",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    checks: true,
+                    ability: Some(Con),
+                ),
+            ),
+            Mode(
+                name: "Intelligence",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    checks: true,
+                    ability: Some(Int),
+                ),
+            ),
+            Mode(
+                name: "Wisdom",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    checks: true,
+                    ability: Some(Wis),
+                ),
+            ),
+            Mode(
+                name: "Charisma",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    checks: true,
+                    ability: Some(Cha),
+                ),
             ),
         ],
         story_only: false,
@@ -8201,6 +8270,14 @@
                 ],
                 free_from: 5,
             ),
+            Buff(
+                buff: Curse(
+                    name: "Bestow Curse",
+                    does: (
+                        with_it: true,
+                    ),
+                ),
+            ),
             Mode(
                 name: "Extra damage",
             ),
@@ -8355,6 +8432,7 @@
                 scale: Some((
                     count: 2,
                 )),
+                hours: 24,
             ),
             Mode(
                 name: "Zombie",
@@ -8365,6 +8443,14 @@
                 scale: Some((
                     count: 2,
                 )),
+                hours: 24,
+            ),
+            Mode(
+                name: "Keep control",
+            ),
+            Reassert(
+                count: 4,
+                per_slot: 2,
             ),
         ],
         story_only: false,
@@ -8707,6 +8793,7 @@
                 scale: Some((
                     count: 1,
                 )),
+                hours: 24,
             ),
             Mode(
                 name: "Ghasts",
@@ -8718,6 +8805,7 @@
                 scale: Some((
                     count: 1,
                 )),
+                hours: 24,
             ),
             Mode(
                 name: "Wights",
@@ -8729,6 +8817,7 @@
                 scale: Some((
                     count: 1,
                 )),
+                hours: 24,
             ),
             Mode(
                 name: "Mummies",
@@ -8737,6 +8826,14 @@
             Summon(
                 creature: "mummy",
                 count: 2,
+                hours: 24,
+            ),
+            Mode(
+                name: "Keep control",
+            ),
+            Reassert(
+                count: 3,
+                per_slot: 1,
             ),
         ],
         story_only: false,

@@ -25,7 +25,7 @@ impl Game {
                 if f.readied {
                     more.push_str("^attack");
                 }
-                if let Some((s, _)) = &f.readied_spell {
+                if let Some((s, ..)) = &f.readied_spell {
                     more.push_str(&format!("^{s}"));
                 }
                 if let Some(g) = f.grappling {

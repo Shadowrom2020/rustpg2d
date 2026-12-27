@@ -686,6 +686,7 @@ impl Game {
             }
             c.helped.retain(|w| *w != target);
         }
+        self.acted_openly(who);
         let (aname, tname) = (self.who_name(who), self.who_name(target));
         let weapon = if spec.name.is_empty() { String::new() } else { format!(" ({})", spec.name) };
         let result = if roll.crit {
@@ -919,7 +920,10 @@ impl Game {
             return false;
         }
         let Some(i) = self.who_index(target) else { return false };
-        // (A beast's shape at 0 HP: the creature is back, not down.)
+        // (A beast's shape at 0 HP: the creature is back, not down. One who can't die: neither.)
+        if self.cannot_die(i) {
+            return false;
+        }
         if self.loaded.entities[i].shape.is_some() || self.loaded.entities[i].summon.is_some() {
             return false;
         }
@@ -1066,6 +1070,10 @@ impl Game {
         if taken > 0 {
             self.wake_poisoned(target);
             self.hurt_ends(target);
+            // (Dealing damage gives it away as an attack does: Invisibility, Sanctuary.)
+            if let Some(by) = by.filter(|b| *b != target) {
+                self.acted_openly(by);
+            }
         }
         if n <= 0 {
             if party && taken > 0 {
@@ -1134,6 +1142,10 @@ impl Game {
                 }
                 // (A character in a beast's shape: itself again, the rest carried over.)
                 let (before, n) = self.npc_shape_takes(i, before, n);
+                // (One who can't die: on 1 hit point.)
+                if self.hp_of(&self.loaded.entities[i]) == 0 {
+                    self.spared(i);
+                }
                 let e = &self.loaded.entities[i];
                 if self.hp_of(e) == 0 {
                     let max = e.max_hp;

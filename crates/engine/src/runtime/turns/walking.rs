@@ -475,14 +475,15 @@ impl Game {
     /// `mover` ended a step on `at`: a foe's readied spell whose range now reaches it goes off at
     /// it (the reaction; its slot was paid when it was readied).
     fn readied_spells(&mut self, mover: Who, side: Side, at: TilePos) {
-        let ready: Vec<(Who, String, u32)> = self.fight.as_ref().map_or(Vec::new(), |c| {
-            c.order.iter().filter(|f| f.side != side && self.may_react(f) && !f.out && !f.down).filter_map(|f| f.readied_spell.clone().map(|(s, l)| (f.who, s, l))).collect()
+        let ready: Vec<(Who, String, u32, usize)> = self.fight.as_ref().map_or(Vec::new(), |c| {
+            c.order.iter().filter(|f| f.side != side && self.may_react(f) && !f.out && !f.down).filter_map(|f| f.readied_spell.clone().map(|(s, l, k)| (f.who, s, l, k))).collect()
         });
-        for (caster, id, slot) in ready {
+        for (caster, id, slot, mode) in ready {
             if !self.stands(mover) {
                 break;
             }
-            let Some(d) = self.project.db.spell(&id).map(|d| d.clone().at_slot(slot)) else { continue };
+            // (In the way chosen when it was readied, `SpellPart::Mode`.)
+            let Some(d) = self.project.db.spell(&id).map(|d| d.in_mode(mode).at_slot(slot)) else { continue };
             let mn = self.space_n(mover);
             let dist = rules::space_dist(self.space_anchor(caster), self.space_n(caster), rules::space_anchor(at, mn), mn);
             if dist > d.range.tiles().max(1) || self.cover(caster, mover) == Cover::Total {

@@ -45,7 +45,12 @@ pub(super) struct Field {
     storey: Option<(f32, f32)>,
     batter: f32,
     round: bool,
+    /// The doors set into its walls: straight round them.
+    pub(super) doors: Vec<super::doorway::Doorway>,
 }
+
+/// How much of the bending is left at a door (the rest comes with the way from it).
+const AT_DOOR: f32 = 0.2;
 
 impl Field {
     /// The field of a building of `shape` that looks as `look`.
@@ -63,7 +68,12 @@ impl Field {
         let u = look.uneven * k;
         // (A small house bulges and sags less than a hall.)
         let size = (w.min(d) / 4.0).clamp(0.5, 1.0);
-        Field { seed: look.seed, half: vec2(w, d) / 2.0, h, ridge: h + shape.pitch.max(0.0) * across, along_x, lean, bulge: 0.115 * u * size, waves: 0.042 * u, sag: 0.27 * u * size, bend: look.style.bend.clamp(0.0, 1.5), storey: look.storey, batter: look.style.batter.clamp(0.0, 0.5), round: shape.round }
+        Field { seed: look.seed, half: vec2(w, d) / 2.0, h, ridge: h + shape.pitch.max(0.0) * across, along_x, lean, bulge: 0.115 * u * size, waves: 0.042 * u, sag: 0.27 * u * size, bend: look.style.bend.clamp(0.0, 1.5), storey: look.storey, batter: look.style.batter.clamp(0.0, 0.5), round: shape.round, doors: Vec::new() }
+    }
+
+    /// The field with `doors` in the walls.
+    pub(super) fn round_doors(self, doors: Vec<super::doorway::Doorway>) -> Field {
+        Field { doors, ..self }
     }
 
     /// Where point `p` of the straight building is on the crooked one.
@@ -74,6 +84,7 @@ impl Field {
             q.x *= 1.0 + t / self.half.x;
             q.z *= 1.0 + t / self.half.y;
         }
+        let straight = q;
         if self.batter > 0.0 {
             // (Thick at the foot, drawn in towards the eaves: the foot stays on the footprint.)
             let t = 1.0 - self.batter * smooth(0.0, 1.0, p.y / self.h);
@@ -101,6 +112,10 @@ impl Field {
         q.x += self.lean.x * p.y + (n(1, 0.55) * self.bulge + n(2, 1.7) * self.waves) * foot;
         q.z += self.lean.y * p.y + (n(3, 0.55) * self.bulge + n(4, 1.7) * self.waves) * foot;
         q.y += (n(5, 0.5) * self.bulge * 0.7 + n(6, 1.9) * self.waves * 0.9) * smooth(0.3, 1.4, p.y);
+        let near = self.doors.iter().map(|d| d.near(p)).fold(0.0, f32::max);
+        if near > 0.0 {
+            q = straight + (q - straight) * (1.0 - (1.0 - AT_DOOR) * near);
+        }
         q
     }
 

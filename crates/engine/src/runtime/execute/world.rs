@@ -140,6 +140,10 @@ impl Game {
                 }
                 Step::Continue
             }
+            Action::SendHome { target, map, spot, until, heal, calm } => {
+                self.send_home(target, ctx.owner, (map, spot), *until, *heal, *calm);
+                Step::Continue
+            }
             Action::PlayerLight { radius, seconds, color, flicker } => {
                 self.player_light_for(*radius, *seconds, *color, *flicker);
                 Step::Continue

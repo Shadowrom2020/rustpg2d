@@ -110,7 +110,7 @@ pub(super) struct Fighter {
     pub readied: bool,
     /// A readied spell (its id and slot, paid): cast at the first foe that comes within its
     /// range, while its concentration holds.
-    pub readied_spell: Option<(String, u32)>,
+    pub readied_spell: Option<(String, u32, usize)>,
     /// Who it is grappling.
     pub grappling: Option<Who>,
     /// What its class features keep going (rage, inspiration, temporary hit points…).
@@ -328,7 +328,7 @@ impl Game {
             held = me.readied_spell.take();
         }
         // A readied spell that didn't go off is lost (with its slot), and its concentration.
-        if let Some((id, _)) = held {
+        if let Some((id, ..)) = held {
             if self.concentration_of(f.who).as_deref() == Some(&format!("ready:{id}")) {
                 self.end_concentration(f.who);
             }

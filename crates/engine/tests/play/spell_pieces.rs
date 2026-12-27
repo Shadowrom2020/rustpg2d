@@ -106,13 +106,13 @@ pub(crate) fn npc_effects(game: &Game) -> String {
 }
 
 /// The rows of the open fight menu (`turn menu`: `kind[0:label | >1:label…]`).
-fn menu_rows(game: &mut Game) -> Vec<String> {
+pub(crate) fn menu_rows(game: &mut Game) -> Vec<String> {
     let menu = game.turn_command("menu");
     menu.trim_start_matches(|c: char| c != '[').trim_matches(|c| c == '[' || c == ']').split(" | ").map(|r| r.trim_start_matches('>').to_string()).collect()
 }
 
 /// The number of the menu's row holding `what`.
-fn row_of(game: &mut Game, what: &str) -> usize {
+pub(crate) fn row_of(game: &mut Game, what: &str) -> usize {
     let rows = menu_rows(game);
     rows.iter().find(|r| r.contains(what)).and_then(|r| r.split(':').next()).and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("no row {what}: {rows:?}"))
 }

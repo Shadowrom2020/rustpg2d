@@ -10,7 +10,7 @@ use crate::srd::{MultiUse, StatAction, StatBlock};
 
 impl Turn {
     /// Whether the Attack action (a Multiattack) is under way and goes on, or is still to be taken.
-    pub(super) fn attacks_on(&self) -> bool {
+    pub(in crate::runtime) fn attacks_on(&self) -> bool {
         self.attacks_left > 0 && (!self.action || self.begun)
     }
 

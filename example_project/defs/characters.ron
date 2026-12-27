@@ -33,6 +33,7 @@
         behavior: Static,
         combatant: true,
         nerve: Flees,
+        cannot_die: true,
         hostile: false,
         triggers: [
             (

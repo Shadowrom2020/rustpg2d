@@ -665,8 +665,8 @@ taken by using the door, not by walking onto the zone. Each floor of a house is 
 **Buildings** (`building.rs`) are props with a `BuildingShape`, built in a `BuildingStyleDef` (`defs/building_styles.rs`; none =
 its defaults: natural walls, nothing built on). The mesh is made in steps: a straight house from the measurements; what the
 style builds on, as flat boxes and quads (`building/parts.rs`); everything cut finer and each corner moved and coloured by one
-field over space (`building/field.rs`), so what touches stays together; doors and windows last, flat, clear of the wall behind
-them. What a style leaves open is chosen by `Look` from `building::seed`, the prop's id and the place it stands at: **each
+field over space (`building/field.rs`), so what touches stays together; windows last, flat, clear of the wall behind
+them, and doors set into it: the wall is cut open round a door and its thickness shown as a reveal (`building/doorway.rs`). What a style leaves open is chosen by `Look` from `building::seed`, the prop's id and the place it stands at: **each
 place has a model of its own** (`building::place_id`, `@building:prop@x,y`), the prop's plain one stands in where there is none
 (pictures in lists, a building still being made). Collision, doors and the light of windows on the ground follow the
 measurements, not the bent mesh; the glow of the panes is drawn where the mesh has them, and what hangs on a wall as far out as

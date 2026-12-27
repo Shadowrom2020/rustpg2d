@@ -16,7 +16,7 @@ Triggers belong to an **owner**, and each owner receives only some events:
 |---|---|
 | a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Fell into a chasm*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Pocket picked*, *Pocket: caught*, *Turns hostile*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Pocket picked*, *Pocket: caught*, *Turns hostile*, *Would have died*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -127,6 +127,7 @@ and the placeholders in their texts, as one step.
 | **Trap sprung** / **Trap disarmed** | The [trap](09-gameplay.md#traps) of the zone or prop sprang on the hero (walked in, used, a disarming failed by 5 or more) / was disarmed (by the hero, or by *Disarm trap*). An alarm bell, guards coming, a hidden door opening once the plate is safe. *Since 0.32* |
 | **Pocket picked** / **Pocket: caught** | Someone of the party tried the character's [pocket](09-gameplay.md#picking-pockets): it noticed nothing (also when nothing was in it), or it caught the hand (it has said so over its head by then). The one who tried is the one who set it off. *Since 0.45* |
 | **Turns hostile** | The character became hostile to the party: its faction's standing fell to -20, the player attacked it, or an event turned it ([Characters › Who fights and who flees](06-characters.md#who-fights-and-who-flees)). *Since 0.46* |
+| **Would have died** | Something would have killed or felled the character, whose definition says *Cannot die*: it stays on 1 hit point, and the event decides what comes of it ([Characters › Someone who can't die](06-characters.md#someone-who-cant-die)). Blows that land together run it once. *Since 0.46* |
 | **Time reached** | The clock reached that hour (12.0 = noon, 5.5 = 5:30) while the player is on the map, every day; also when time jumps past it by sleeping or *Set time*. The map's triggers, and since 0.35 those of the characters on it (a lycanthrope at dusk). |
 | **Fight starts** / **Fight ends** | A [turn-based fight](09-gameplay.md#health-and-combat) started on the map / is over (won or fled; not when lost: the *defeated* menu comes). The map's triggers, and a character's own when it takes part (a boss's words when its fight starts; one that joins later fires *Fight starts* as it joins). |
 | **Fell into a chasm** | Someone fell into a [chasm](09-gameplay.md#chasms-and-ravines) (pushed, shoved, swept in by a spell, or no longer flying over one): the map's triggers for anyone who falls, a character's own when it is the one falling. It runs as the fall begins, before the damage, and also for a fall into a deadly chasm (the character is lost right after, and still counts as defeated for quests). `in_chasm("player")` / `in_chasm(SELF)` tell who lies at the bottom afterwards. *Since 0.43* |
@@ -222,6 +223,11 @@ across map changes and in save games.
 - **Turn hostile** (since 0.46): a character turns hostile to the party for a day of the world and fights or runs as
   its definition says; with *hostile* off it calms down ([Characters › Who fights and who
   flees](06-characters.md#who-fights-and-who-flees)).
+- **Send home** (since 0.46): a character goes to a **spot** of a **map** (empty = this one): a spawn point, a piece of furniture by its
+  name (a bed it lies in) or a tile `x,y`. It leaves the fight it is in, its daily routine rests, and it stays there **until** an hour of the
+  clock (the next time the clock shows it, at least an hour off; empty = until it is sent elsewhere), then takes up its day where its
+  schedule has it. **Heal** makes it whole, **Calm** ends its anger at the party. It is the same character all the while: its name, its
+  quests, its friendship and its events. Not for party members. `status` prints it in `waiting=`.
 - **If / Else**: conditions and two action lists, for branches inside one trigger.
 - **Emit event**: raises a custom event for other triggers. **Run script**: calls a script function.
 

@@ -190,6 +190,10 @@ impl Game {
         if self.ai_rescue_step(me.who, me.side) {
             return;
         }
+        // A spell that helps its side or marks a foe: Bless, Sanctuary, Invisibility, Hex.
+        if self.ai_boon_step(me.who, me.side) {
+            return;
+        }
         // A party member's class actions (Rage, Second Wind, Action Surge, bonus strikes).
         if self.ai_class_step(me.who, me.side) {
             return;
@@ -313,6 +317,10 @@ impl Game {
         }
         // Two light weapons: after the Attack action, the bonus attack with the left hand's.
         if !retreating && self.ai_offhand_step(me.who, &foes) {
+            return;
+        }
+        // A foe's wall of ice between it and every foe: through it.
+        if !retreating && prey.is_empty() && self.ai_wall_step(me.who, &foes) {
             return;
         }
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.

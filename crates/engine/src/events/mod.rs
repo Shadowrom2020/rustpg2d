@@ -63,6 +63,8 @@ pub enum GameEvent {
     PocketNoticed,
     /// A character turned hostile to the party: attacked, its faction's standing fallen, or by an event (its triggers).
     TurnsHostile,
+    /// A character who can't die was spared (`undying.rs`).
+    WouldHaveDied,
 }
 
 /// Which events a trigger reacts to.
@@ -128,6 +130,10 @@ pub enum TriggerOn {
     PocketNoticed,
     /// It turns hostile to the party: attacked, its faction's standing with them fallen too low, or by an event (*Turn hostile*). Since 0.46.
     TurnsHostile,
+    /// The owning character, one who *Cannot die*, was dropped to 0 hit points or would have been killed outright: it is
+    /// still there, on 1 hit point. What happens now is yours: *Send home*, a line, a flag. Once for blows that land
+    /// together. Since 0.46.
+    WouldHaveDied,
 }
 
 /// Where a trigger lives. The game only sends some events to each kind of owner (see
@@ -157,7 +163,7 @@ impl TriggerOwner {
             (O::Map | O::Zone | O::Character | O::Prop | O::Pickup, T::Custom { .. }) => true,
             (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd | T::Fell) => true,
             (O::Zone, T::Enter | T::Leave | T::Interact | T::Search | T::TrapSprung | T::TrapDisarmed) => true,
-            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell | T::PocketPicked | T::PocketNoticed | T::TurnsHostile) => true,
+            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell | T::PocketPicked | T::PocketNoticed | T::TurnsHostile | T::WouldHaveDied) => true,
             (O::Prop, T::Interact | T::UseItem { .. } | T::Unlock | T::Lock | T::Sleep | T::Search | T::Defeat | T::TrapSprung | T::TrapDisarmed) => true,
             (O::Pickup, T::Interact | T::UseItem { .. }) => true,
             (O::ItemUse, T::UseItem { .. }) => true,
@@ -225,7 +231,8 @@ impl TriggerOn {
             | (TriggerOn::Fell, GameEvent::Fell)
             | (TriggerOn::PocketPicked, GameEvent::PocketPicked)
             | (TriggerOn::PocketNoticed, GameEvent::PocketNoticed)
-            | (TriggerOn::TurnsHostile, GameEvent::TurnsHostile) => true,
+            | (TriggerOn::TurnsHostile, GameEvent::TurnsHostile)
+            | (TriggerOn::WouldHaveDied, GameEvent::WouldHaveDied) => true,
             (TriggerOn::UseItem { item: want }, GameEvent::UseItem { item }) => {
                 want.is_empty() || want == item
             }
@@ -274,6 +281,7 @@ impl TriggerOn {
             TriggerOn::PocketPicked => "Pocket picked",
             TriggerOn::PocketNoticed => "Pocket: caught",
             TriggerOn::TurnsHostile => "Turns hostile",
+            TriggerOn::WouldHaveDied => "Would have died",
         }
     }
 
@@ -303,6 +311,7 @@ impl TriggerOn {
             TriggerOn::PocketPicked,
             TriggerOn::PocketNoticed,
             TriggerOn::TurnsHostile,
+            TriggerOn::WouldHaveDied,
         ]
     }
 }
@@ -1281,6 +1290,29 @@ pub enum Action {
         #[serde(default = "yes")]
         hostile: bool,
     },
+    /// Sends character `target` home (0.46), to a spot on this map or another: out of the fight if it is in one, still the same
+    /// character (its name, its quests, what it carries, its friendship). It stays there, its daily routine off, until the
+    /// clock next shows `until` (not set: until it is sent elsewhere or joins the party); then it goes on with its day.
+    /// Not for party members.
+    SendHome {
+        target: TargetName,
+        /// The map it goes to ("" = this one).
+        #[serde(default)]
+        map: String,
+        /// Where there: a spawn point's name, the name of a piece of furniture (a bed it lies in, a chair it sits on) or a tile
+        /// `x,y` ("" = the first spawn point).
+        #[serde(default)]
+        spot: String,
+        /// The hour it takes up its day again (7.0 = seven in the morning, the next time the clock shows it). Not set: it stays.
+        #[serde(default)]
+        until: Option<f32>,
+        /// All its hit points back and its conditions gone (off: it stays as hurt as it is).
+        #[serde(default = "yes")]
+        heal: bool,
+        /// It is hostile no longer if it had turned on the party (its faction's standing decides again).
+        #[serde(default = "yes")]
+        calm: bool,
+    },
     /// Uses the thing or character `target` from wherever the party is, as E beside it does (0.46): a door opens or closes, a
     /// lever is pulled, a chest's window opens, a lock asks for its key (Mage Hand).
     UseThing { target: TargetName },
@@ -1559,6 +1591,7 @@ impl Action {
             Action::PassTime { .. } => "Let time pass",
             Action::PickPocket { .. } => "Pick a pocket (DEX check)",
             Action::TurnHostile { .. } => "Turn hostile / calm down",
+            Action::SendHome { .. } => "Send home",
             Action::UseThing { .. } => "Use a thing from afar",
         }
     }
@@ -1573,7 +1606,7 @@ impl Action {
             | Action::RushTo { .. } | Action::Patrol { .. } | Action::Fall { .. } | Action::ClimbOut { .. } | Action::Sleep { .. } | Action::PassTime { .. } | Action::PickPocket { .. } | Action::ShortRest
             | Action::LongRest { .. } | Action::StartCombat | Action::CastSpell { .. } | Action::Aim { .. } | Action::Fly { .. }
             | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Poison { .. } | Action::OpenShop { .. } | Action::OpenCrafting { .. }
-            | Action::TurnHostile { .. } | Action::UseThing { .. } | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
+            | Action::TurnHostile { .. } | Action::SendHome { .. } | Action::UseThing { .. } | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
             Action::Dialog { .. } | Action::Choice { .. } | Action::GiveItem { .. } | Action::TakeItem { .. } | Action::SetFlag { .. }
             | Action::SetVar { .. } | Action::SetActive { .. } | Action::Face { .. } | Action::Wait { .. } | Action::Emit { .. }
             | Action::RunScript { .. } | Action::If { .. } | Action::PlaySound { .. } | Action::PlayMusic { .. } | Action::Heal { .. }
@@ -1735,6 +1768,7 @@ impl Action {
             Action::PassTime { hours: 1.0 },
             Action::PickPocket { target: String::new() },
             Action::TurnHostile { target: String::new(), hostile: true },
+            Action::SendHome { target: "self".into(), map: s(), spot: s(), until: Some(7.0), heal: true, calm: true },
             Action::UseThing { target: String::new() },
         ]
     }

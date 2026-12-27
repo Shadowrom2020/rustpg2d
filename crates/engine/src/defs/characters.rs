@@ -95,6 +95,11 @@ pub struct CharacterDef {
     /// then runs. (It needs hit points for that: *Takes part in fights*.)
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub nerve: Nerve,
+    /// Nothing kills it and nobody knocks it out (someone the story needs): whatever would drop it to 0 hit points or kill it
+    /// outright (a hit, *Power Word Kill*, a deadly chasm, six levels of exhaustion, *Defeat all enemies*) leaves it on 1 hit
+    /// point, and its *Would have died* events run: they say what happens then (*Send home*, a line, a flag). Since 0.46.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cannot_die: bool,
     /// Hostile to the player (with factions: also by its faction's attitude): it attacks the hero
     /// on sight.
     #[serde(default)]
@@ -185,6 +190,7 @@ impl Default for CharacterDef {
             behavior: default_behavior(),
             combatant: false,
             nerve: Nerve::Fights,
+            cannot_die: false,
             hostile: false,
             description: String::new(),
             triggers: vec![],

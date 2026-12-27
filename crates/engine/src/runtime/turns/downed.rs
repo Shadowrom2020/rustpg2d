@@ -63,6 +63,10 @@ impl Game {
         if self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.out) {
             return;
         }
+        // (One who can't: on 1 hit point, and its events say what happens.)
+        if self.who_index(who).is_some_and(|i| self.spared(i)) {
+            return;
+        }
         let name = self.who_name(who);
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {

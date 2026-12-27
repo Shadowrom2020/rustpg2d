@@ -136,7 +136,7 @@ fn friend_add(name, points) {
 
 // A character definition's 'Interact' trigger: the first chat of the day counts a little.
 fn friend_chat() {
-    let name = friend_name();
+    let name = self_name();
     if !(name in friend_tastes()) { return; }
     let key = "chat_day_" + name;
     if get_var(key) == day() + 1 { return; }
@@ -154,14 +154,14 @@ fn friend_reward(name) {
 
 // The character's name as a speaker: "tomas" -> "Tomas" (a definition's name would be "Villager").
 fn friend_speaker() {
-    let n = friend_name();
+    let n = self_name();
     if n.len() == 0 { return ""; }
     n.sub_string(0, 1).to_upper() + n.sub_string(1)
 }
 
 // Condition of the gift trigger: does this character take gifts?
 fn friend_takes_gifts() {
-    friend_name() in friend_tastes()
+    self_name() in friend_tastes()
 }
 
 // ---- Friendship and gifts ----------------------------------------------------------------
@@ -202,7 +202,7 @@ fn quest_thanks() {
 
 // A character definition's 'Use item' trigger (any item, if friend_takes_gifts()): one gift a day.
 fn give_gift() {
-    let name = friend_name();
+    let name = self_name();
     let item = used_item();
     let t = friend_tastes()[name];
     let key = "gift_day_" + name;
@@ -310,7 +310,7 @@ fn cast_food_and_water(caster, x, y, slot) {
 // gift they love is worth, not under 0. Who looks on doesn't count; somebody outside friend_tastes() only says the
 // game's own line.
 fn pocket_caught() {
-    let name = friend_name();
+    let name = self_name();
     if !(name in friend_tastes()) { return; }
     // (Not by friend_add(): that would count a first friendship at five hearts, without its reward.)
     let left = get_var("friend_" + name) - 15;
@@ -330,10 +330,4 @@ fn pocket_caught() {
         return;
     }
     say(friend_speaker(), "Your hand in my pocket, {speaker}? And I thought better of you!");
-}
-
-// Whose friendship it is: somebody placed a second time for when they are elsewhere (NAME_abed) is the same person.
-fn friend_name() {
-    let n = self_name();
-    if n.ends_with("_abed") { n.sub_string(0, n.len() - 5) } else { n }
 }

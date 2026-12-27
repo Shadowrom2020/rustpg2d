@@ -727,8 +727,8 @@ impl Game {
     pub(super) fn who_rests(&self, long: bool) -> Vec<Who> {
         let here = |uid: u32| self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some());
         let members = self.world.party.members.iter().map(member_uid).filter(|uid| long || here(*uid));
-        // (A mummy lord's curse: a long rest gives its bearer nothing.)
-        let cursed = |w: &Who| long && crate::srd::conditions::curses(self.who_conditions(*w)).any(|d| d.no_rest);
+        // (A mummy lord's curse: a long rest gives its bearer nothing; an incubus's: a short one doesn't.)
+        let cursed = |w: &Who| crate::srd::conditions::curses(self.who_conditions(*w)).any(|d| if long { d.no_rest } else { d.no_short_rest });
         std::iter::once(Who::HERO).chain(members.map(Who::of)).filter(|w| !cursed(w)).collect()
     }
 }

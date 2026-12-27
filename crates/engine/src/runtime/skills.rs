@@ -174,15 +174,28 @@ impl Game {
         let modes: Vec<String> = d.modes().iter().map(|m| m.to_string()).collect();
         if !modes.is_empty() {
             let level = slot.unwrap_or(d.level);
-            let rows = modes
-                .iter()
-                .enumerate()
-                .map(|(k, m)| super::actionbar::BarRow { label: crate::lang::tr(m), detail: self.mode_summary(self.actor(), &d, k, level), why: None, pick: super::actionbar::BarPick::SpellMode(id.to_string(), k, slot) })
-                .collect();
-            self.open_bar_list(crate::menus::BarEntry::Custom { label: crate::lang::tr(&d.name), function: String::new(), detail: String::new() }, rows);
+            self.open_mode_list(self.actor(), &d, level, |k| super::actionbar::BarPick::SpellMode(id.to_string(), k, slot));
             return true;
         }
         self.cast_spell_in_mode(id, slot)
+    }
+
+    /// The action bar's list of the ways of spell `d` (`SpellPart::Mode`) in `who`'s hands at `level`; `pick`: what choosing one does.
+    pub(super) fn open_mode_list(&mut self, who: Who, d: &crate::skills::SpellDef, level: u32, pick: impl Fn(usize) -> super::actionbar::BarPick) {
+        let modes: Vec<String> = d.modes().iter().map(|m| m.to_string()).collect();
+        let rows = modes
+            .iter()
+            .enumerate()
+            .map(|(k, m)| {
+                let why = if level < d.mode_from(k) {
+                    Some("A higher spell slot is needed")
+                } else {
+                    self.holds_none(who, &d.in_mode(k)).then_some("It holds nobody")
+                };
+                super::actionbar::BarRow { label: crate::lang::tr(m), detail: self.mode_summary(who, d, k, level), why, pick: pick(k) }
+            })
+            .collect();
+        self.open_bar_list(crate::menus::BarEntry::Custom { label: format!("{}: {}", crate::lang::tr(&d.name), crate::lang::tr_ui(d.mode_question())), function: String::new(), detail: String::new() }, rows);
     }
 
     /// Casts spell `id` outside a fight in the mode chosen (`Game.resolving.mode`): [`Self::cast_spell`] past the

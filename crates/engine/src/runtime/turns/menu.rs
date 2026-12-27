@@ -60,6 +60,8 @@ pub(in crate::runtime) enum MenuPick {
     Tactical,
     /// A spell at a slot level in its mode `k` (`SpellPart::Mode`).
     Mode(String, u32, usize),
+    /// Ready a spell at a slot level in its mode `k`.
+    ReadyMode(String, u32, usize),
     /// A travel spell's place `k` (`SpellPart::Travel`).
     Place(usize),
 }
@@ -177,12 +179,19 @@ impl Game {
             .map(|(k, m)| {
                 let why = if level < d.mode_from(k) {
                     Some("A higher spell slot is needed")
+                } else if self.holds_none(who, &d.in_mode(k)) {
+                    Some("It holds nobody")
                 } else {
                     d.in_mode(k).for_held().then_some(()).filter(|_| !holds(d)).map(|_| "It holds nobody")
                 };
                 MenuRow { label: crate::lang::tr(m), detail: self.mode_summary(who, d, k, level), why, pick: MenuPick::Mode(id.to_string(), slot, k) }
             })
             .collect()
+    }
+
+    /// Whether spell `d` only keeps hold of what an earlier casting made (`SpellPart::Reassert`), and none of that is here.
+    pub(in crate::runtime) fn holds_none(&self, who: Who, d: &crate::skills::SpellDef) -> bool {
+        d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Reassert { .. })) && self.summoned_by(&self.spell_source(who, d)) == 0
     }
 
     /// The Cast window's rows of spells from items (`only`: of that item): "Magic Missile
@@ -296,8 +305,8 @@ impl Game {
     }
 
     /// Ready › a spell: its slot is spent now and it is held with concentration until a foe
-    /// comes within its range (or the next turn: then it is lost).
-    pub(super) fn ready_spell(&mut self, id: &str, slot: u32) -> Result<(), &'static str> {
+    /// comes within its range (or the next turn: then it is lost). `mode`: the way chosen for it (`SpellPart::Mode`).
+    pub(super) fn ready_spell(&mut self, id: &str, slot: u32, mode: usize) -> Result<(), &'static str> {
         let who = self.fight.as_ref().ok_or("No fight")?.current().who;
         if !self.cast_options(who).iter().any(|(s, l)| s == id && *l == slot) {
             return Err("You can't cast that spell");
@@ -310,12 +319,12 @@ impl Game {
         if let Some(c) = &mut self.fight {
             c.turn.action = true;
             if let Some(f) = c.fighter_mut(who) {
-                f.readied_spell = Some((id.to_string(), slot));
+                f.readied_spell = Some((id.to_string(), slot, mode));
                 f.hidden = false;
             }
         }
         let name = self.who_name(who);
-        let spell = self.project.db.spell(id).map_or(id.to_string(), |d| crate::lang::tr(&d.name));
+        let spell = self.project.db.spell(id).map_or(id.to_string(), |d| format!("{}{}", crate::lang::tr(&d.name), d.modes().get(mode).map_or(String::new(), |m| format!(" [{}]", crate::lang::tr(m)))));
         self.fight_log(format!("{name}: {} {spell}", crate::lang::tr_ui("readies")));
         Ok(())
     }
@@ -360,13 +369,10 @@ impl Game {
         match row.pick {
             // (A spell with modes: which one first, then it is aimed.)
             MenuPick::Cast(id, slot) => {
-                let rows = self.mode_rows(&id, slot);
-                self.resolving.mode = 0;
-                if !rows.is_empty() {
-                    self.open_fight_menu(MenuKind::Mode, rows);
-                    return Ok(());
+                if let Some(c) = &mut self.fight {
+                    (c.item_cast, c.scroll) = (None, None);
                 }
-                self.aim_spell(&id, slot)
+                self.ask_mode(&id, slot);
             }
             MenuPick::Mode(id, slot, k) => {
                 self.resolving.mode = k;
@@ -383,13 +389,25 @@ impl Game {
                 let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
                 let cast = self.item_casts(who).into_iter().map(|c| c.0).find(|c| c.item == item && c.spell.spell == spell && c.slot == slot).ok_or("No charges left")?;
                 if let Some(c) = &mut self.fight {
-                    c.item_cast = Some(cast);
+                    (c.item_cast, c.scroll) = (Some(cast), None);
                 }
-                self.aim_spell(&spell, slot);
+                self.ask_mode(&spell, slot);
             }
             MenuPick::Finish { knock_out } => self.finish_blow(knock_out),
             MenuPick::ReadyAttack => self.ready_attack(),
-            MenuPick::ReadySpell(id, slot) => self.ready_spell(&id, slot)?,
+            // (The way it goes off in is chosen now.)
+            MenuPick::ReadySpell(id, slot) => {
+                let mut rows = self.mode_rows(&id, slot);
+                rows.iter_mut().for_each(|r| {
+                    if let MenuPick::Mode(id, slot, k) = r.pick.clone() {
+                        r.pick = MenuPick::ReadyMode(id, slot, k);
+                    }
+                });
+                if !self.open_fight_menu(MenuKind::Mode, rows) {
+                    self.ready_spell(&id, slot, 0)?;
+                }
+            }
+            MenuPick::ReadyMode(id, slot, k) => self.ready_spell(&id, slot, k)?,
             MenuPick::React(r) => self.resume_reaction(r),
             MenuPick::Shape(form) => self.pick_shape(&form),
             MenuPick::Place(k) => self.pick_spell_place(k),
@@ -407,6 +425,16 @@ impl Game {
             }
         }
         Ok(())
+    }
+
+    /// Spell `id` at `slot` was chosen (from a slot, an item, a scroll): which of its ways first when it has some (`SpellPart::Mode`),
+    /// then it is aimed.
+    pub(in crate::runtime) fn ask_mode(&mut self, id: &str, slot: u32) {
+        let rows = self.mode_rows(id, slot);
+        self.resolving.mode = 0;
+        if !self.open_fight_menu(MenuKind::Mode, rows) {
+            self.aim_spell(id, slot);
+        }
     }
 
     /// The window's input (it takes all of the turn's input while open). True while open.
@@ -509,10 +537,25 @@ impl Game {
         rects.get(k.checked_sub(first)?).map(|r| r.center())
     }
 
+    /// The open choice window's title and what each of its rows says after its name (for tests).
+    pub fn fight_menu_text(&self) -> Option<(String, Vec<String>)> {
+        let _in = self.put_in_place();
+        let menu = self.fight.as_ref()?.menu.as_ref()?;
+        Some((self.fight_menu_title(menu.kind), menu.rows.iter().map(|r| r.detail.clone()).collect()))
+    }
+
     /// The window's title: the Reaction window's names the party member asked (0.44).
     fn fight_menu_title(&self, kind: MenuKind) -> String {
         match kind {
             MenuKind::Reaction => self.reaction_title(),
+            MenuKind::Mode => {
+                let spell = self.fight.as_ref().and_then(|c| c.menu.as_ref()).and_then(|m| m.rows.first()).and_then(|r| match &r.pick {
+                    MenuPick::Mode(id, ..) | MenuPick::ReadyMode(id, ..) => self.project.db.spell(id),
+                    _ => None,
+                });
+                // (Which spell it is, and what is asked.)
+                spell.map_or_else(|| crate::lang::tr_ui(kind.title()).into_owned(), |d| format!("{}: {}", crate::lang::tr(&d.name), crate::lang::tr_ui(d.mode_question())))
+            }
             _ => crate::lang::tr_ui(kind.title()).into_owned(),
         }
     }

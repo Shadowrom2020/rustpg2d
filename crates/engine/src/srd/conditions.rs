@@ -423,6 +423,9 @@ pub struct ActiveCondition {
     /// It ends when its bearer sees somebody of its own side take damage (Calm Emotions' indifference).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ally_hurt_ends: bool,
+    /// It ends when whoever has it makes an attack roll, casts a spell or deals damage (Invisibility).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub act_ends: bool,
     /// Whether it ends with the one its `source` names.
     #[serde(default, skip_serializing_if = "LastsWhile::is_default")]
     pub lasts_while: LastsWhile,
@@ -776,6 +779,17 @@ impl CommandWord {
             CommandWord::Halt => "Halt",
         }
     }
+
+    /// What one told it does on its next turn, in a line.
+    pub fn does(self) -> &'static str {
+        match self {
+            CommandWord::Approach => "On its next turn it walks up to the caster and stops",
+            CommandWord::Drop => "On its next turn it lets go of what it holds",
+            CommandWord::Flee => "On its next turn it runs from the caster as far as it can",
+            CommandWord::Grovel => "On its next turn it falls prone",
+            CommandWord::Halt => "On its next turn it stands still and does nothing",
+        }
+    }
 }
 
 /// What a curse does to whoever bears it, besides what events and scripts make of it (a mummy's Rotting Fist).
@@ -795,6 +809,14 @@ pub struct CurseDoes {
     /// It gains nothing at all from a long rest (a mummy lord's).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub no_rest: bool,
+    /// It gains nothing from a short rest: no hit dice, nothing that comes back on one (an incubus's Restless Touch).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_short_rest: bool,
+    /// The curse is what the same spell or action does to the cursed besides this (Hex, Bestow Curse, a lamia's Corrupting
+    /// Touch): its conditions, banes and extra damage end with the curse, and the curse with the spell. Off: a curse of its
+    /// own, kept by its name whoever laid it (a mummy's).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub with_it: bool,
     /// These dice come off its hit point maximum every 24 hours (`3d6`; "" = nothing); at 0 it dies.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub max_hp_dice: String,
@@ -812,6 +834,7 @@ impl CurseDoes {
         self.no_healing |= o.no_healing;
         self.keeps_max_hp |= o.keeps_max_hp;
         self.no_rest |= o.no_rest;
+        self.no_short_rest |= o.no_short_rest;
         if self.max_hp_dice.is_empty() {
             self.max_hp_dice = o.max_hp_dice.clone();
         }
@@ -1044,11 +1067,11 @@ pub fn spend_check_dice(list: &mut Vec<ActiveCondition>) {
 /// Starts a buff for `seconds` (0 = until removed) from `source`; the same source's buff of the
 /// same kind is renewed.
 pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, source: &str) {
-    // (A curse is kept by its name: several stand side by side, the same one is renewed.)
+    // (A curse is kept by its name: several stand side by side, the same one is renewed; one that is a spell's stays with it.)
     let named;
     let mut buff = buff;
     let source = match &buff {
-        Buff::Curse { name, .. } => {
+        Buff::Curse { name, does } if !does.with_it => {
             named = format!("curse:{name}");
             named.as_str()
         }
@@ -1062,7 +1085,7 @@ pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, sou
     if let (Buff::Curse { does, .. }, Some(Buff::Curse { does: old, .. })) = (&mut buff, before.and_then(|a| a.buff)) {
         does.with(&old);
     }
-    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, hurt_by_giver: false, ally_hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false, shares: false, since });
+    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, hurt_by_giver: false, ally_hurt_ends: false, act_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false, shares: false, since });
 }
 
 /// Whose spell an effect's source names (`bless@130`: `130`, a `Game::who_tag`); None = no spell's.
@@ -1209,7 +1232,7 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
             escape: 0,
             repeat: None,
             hurt_ends: false,
-            hurt_by_giver: false, ally_hurt_ends: false,
+            hurt_by_giver: false, ally_hurt_ends: false, act_ends: false,
             lasts_while: LastsWhile::Always,
             shaken: false,
             on_source_turn: false,
@@ -1717,7 +1740,7 @@ mod tests {
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         assert_eq!(s.summary(), "Exhaustion +2 + 1d4 acid per round (CON DC 10)");
-        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, hurt_by_giver: false, ally_hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, shares: false, since: None, on_source_turn: false };
+        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, hurt_by_giver: false, ally_hurt_ends: false, act_ends: false, lasts_while: LastsWhile::Always, shaken: false, shares: false, since: None, on_source_turn: false };
         let back: ActiveCondition = ron::from_str(&ron::to_string(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }

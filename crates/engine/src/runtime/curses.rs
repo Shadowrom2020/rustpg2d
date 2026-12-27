@@ -2,8 +2,9 @@
 //! hero or a character that lasts its time or until magic ends it (a *Cure* part with *Curse*:
 //! Remove Curse, Greater Restoration). A cursed magic item curses whoever attunes to it, and that
 //! attunement can't be ended while the curse holds (*Cursed Items*); ending the curse also ends the
-//! attunement. What a curse does beyond that is content (events, scripts: `curse()`,
-//! `remove_curse()`, `has_curse()`).
+//! attunement. A spell that is a curse (Hex, Bestow Curse) or a creature's (a lamia's touch) marks what
+//! it gives with one (`CurseDoes::with_it`): it all ends together. What a curse does beyond that is
+//! content (events, scripts: `curse()`, `remove_curse()`, `has_curse()`).
 
 use super::who::Who;
 use super::Game;
@@ -26,10 +27,16 @@ impl Game {
 
     /// Ends every curse on `who` (and its attunement to cursed items): how many ended.
     pub(super) fn lift_curses(&mut self, who: Who) -> usize {
+        let tag = self.who_tag(who);
         let Some(l) = self.who_conditions_mut(who) else { return 0 };
-        let before = l.len();
-        l.retain(|a| !matches!(a.buff, Some(Buff::Curse { .. })));
-        let n = before - l.len();
+        // (What a spell or an action gave with its curse: Hex, a lamia's Corrupting Touch.)
+        let with_it: Vec<String> = l.iter().filter(|a| matches!(&a.buff, Some(Buff::Curse { does, .. }) if does.with_it)).map(|a| a.source.clone()).collect();
+        let before = l.iter().filter(|a| matches!(a.buff, Some(Buff::Curse { .. }))).count();
+        l.retain(|a| !matches!(a.buff, Some(Buff::Curse { .. })) && !with_it.contains(&a.source));
+        for source in &with_it {
+            self.curse_ends(source, &tag);
+        }
+        let n = before;
         for item in self.attuned_of(who).iter().filter(|a| self.item_is_cursed(a)).cloned().collect::<Vec<_>>() {
             self.end_attunement(who, &item);
         }
@@ -37,6 +44,16 @@ impl Game {
             self.ui.toast(self.said_of(who, "The curse is lifted.", "The curse on {} is lifted."));
         }
         n
+    }
+
+    /// The curse of `source` (`hex@player`) on the one of tag `tag` is over: its caster's extra damage against that one too, and
+    /// the caster's concentration when nobody else bears it.
+    fn curse_ends(&mut self, source: &str, tag: &str) {
+        let Some(by) = conditions::caster_tag(source).and_then(|t| self.who_of_tag(t)) else { return };
+        if let Some(l) = self.who_conditions_mut(by) {
+            l.retain(|a| a.source != source || !matches!(&a.buff, Some(Buff::HitDamage { mark, .. }) if mark == tag));
+        }
+        self.unborne(source);
     }
 
     /// The curses on `who`, by name.

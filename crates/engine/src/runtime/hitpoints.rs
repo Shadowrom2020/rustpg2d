@@ -132,7 +132,8 @@ impl Game {
     pub(super) fn can_spend_hit_die(&self, who: Who) -> bool {
         let (hp, max) = self.who_hp(who);
         let beast = self.loaded.entities.who(who).is_some_and(beast_hp);
-        hp > 0 && hp < max && !beast && !self.cant_regain_hp(who) && self.hit_dice_count(who).0 > 0
+        let cursed = crate::srd::conditions::curses(self.who_conditions(who)).any(|d| d.no_short_rest);
+        hp > 0 && hp < max && !beast && !cursed && !self.cant_regain_hp(who) && self.hit_dice_count(who).0 > 0
     }
 
     /// `who` spends a hit die (its largest left): the die + its CON modifier (at least 0) hit points, into the roll log

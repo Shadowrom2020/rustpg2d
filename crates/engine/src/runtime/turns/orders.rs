@@ -141,6 +141,9 @@ impl Game {
     /// that stands beside a badly hurt friend or the caster itself, on the ground with one that is held or has a friend beside it, else it lets go of its
     /// weapon, else it halts.
     pub(super) fn ai_mode(&self, me: Who, d: &crate::skills::SpellDef, target: Who) -> usize {
+        if let Some(k) = self.ai_hexed_ability(d, target) {
+            return k;
+        }
         let word_of = |k: usize| d.in_mode(k).parts.iter().find_map(|p| if let crate::skills::SpellPart::Buff { buff: Buff::Commanded { word, .. }, .. } = p { Some(*word) } else { None });
         if word_of(0).is_none() {
             return 0;

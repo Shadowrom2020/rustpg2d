@@ -439,6 +439,8 @@ impl Game {
     pub(super) fn build_entities(&mut self, map: &Map) -> Vec<RtEntity> {
         let mut watch = crate::perf::Watch::start();
         let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
+        // (Those sent home whose hour has come are at their day's work again.)
+        self.homes_due();
         let mut out = self.build_map_entities(map);
         part(&mut watch, "entities_placed");
         out.extend(self.build_companions());

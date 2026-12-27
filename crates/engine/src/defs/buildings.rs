@@ -201,12 +201,16 @@ pub struct Opening {
     /// picture on the wall's face, bent along the curve).
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub depth: f32,
+    /// A door whose picture has a round top (as wide as the door): the wall of a building with a style is open in that shape,
+    /// the door set into it. Since 0.46.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub arched: bool,
 }
 
 /// The serde defaults: a door 24 x 32 px in the south wall's west end.
 impl Default for Opening {
     fn default() -> Self {
-        Opening { side: WallSide::South, at: 0.0, picture: TextureRef::default(), size: opening_size(), sill: 0.0, angle: 0.0, depth: 0.0 }
+        Opening { side: WallSide::South, at: 0.0, picture: TextureRef::default(), size: opening_size(), sill: 0.0, angle: 0.0, depth: 0.0, arched: false }
     }
 }
 

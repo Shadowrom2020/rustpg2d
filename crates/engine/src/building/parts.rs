@@ -120,7 +120,7 @@ impl Dress<'_, '_> {
 
     /// The window in dormers, turrets and bays, from `a` (its bottom left) `w` along and `h` up, lit at night.
     fn window(&mut self, a: Vec3, w: Vec3, h: Vec3, n: Vec3, picture: &TextureRef) {
-        self.b.rigid.push(Rigid { p: [a, a + w, a + w + h, a + h], n, cell: self.cell + WINDOW, lit: Some(picture.clone()).filter(|p| !p.is_empty()) });
+        self.b.rigid.push(Rigid { p: [a, a + w, a + w + h, a + h], n, cell: self.cell + WINDOW, set_in: false, lit: Some(picture.clone()).filter(|p| !p.is_empty()) });
     }
 
     /// A length of wood from `a` to `b`, `side` and `up` its half widths, its grain along it.
@@ -501,7 +501,8 @@ impl Dress<'_, '_> {
             }
             if q.door {
                 // (A door's step.)
-                self.beam(wl.p(q.u0 - 0.1, 0.03, 0.12), wl.p(q.u1 + 0.1, 0.03, 0.12), Vec3::Y * 0.05, wl.n * 0.14, self.cell + STONE, 0.95);
+                self.beam(wl.p(q.u0 - 0.1, 0.03, 0.13), wl.p(q.u1 + 0.1, 0.03, 0.13), Vec3::Y * 0.05, wl.n * 0.13, self.cell + STONE, 0.95);
+                self.beam(wl.p(q.u0 + 0.02, 0.03, -0.06), wl.p(q.u1 - 0.02, 0.03, -0.06), Vec3::Y * 0.045, wl.n * 0.08, self.cell + STONE, 0.8);
             }
             if !bare(q.i) {
                 continue;
@@ -636,7 +637,7 @@ impl Dress<'_, '_> {
         let picture = &s.shape.openings[q.i].picture;
         let lit = (!picture.is_empty()).then(|| picture.clone());
         let y = (y0 + 0.12, y1 - 0.09);
-        self.b.rigid.push(Rigid { p: [wl.p(q.u0, y.0, out), wl.p(q.u1, y.0, out), wl.p(q.u1, y.1, out), wl.p(q.u0, y.1, out)], n: wl.n, cell: self.b.openings + q.i, lit });
+        self.b.rigid.push(Rigid { p: [wl.p(q.u0, y.0, out), wl.p(q.u1, y.0, out), wl.p(q.u1, y.1, out), wl.p(q.u0, y.1, out)], n: wl.n, set_in: false, cell: self.b.openings + q.i, lit });
     }
 
     /// The ridge's cap, crooked piece by piece.

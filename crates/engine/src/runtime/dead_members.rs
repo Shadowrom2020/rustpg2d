@@ -86,6 +86,9 @@ impl Game {
     /// corpse holding its bag, its gear and the body (without corpses in the project the body is gone at once and its
     /// things lie on the ground); false (a deadly fall): body and things are lost with it.
     pub(super) fn member_dies(&mut self, i: usize, body: bool) {
+        if self.spared(i) {
+            return;
+        }
         let uid = self.loaded.entities[i].uid;
         // (In its Wild Shape: itself again, to lie as itself.)
         if self.member_shape(Who::of(uid)).is_some() {

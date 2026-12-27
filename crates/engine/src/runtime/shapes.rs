@@ -690,6 +690,28 @@ impl Game {
         self.end_summons_of(source);
     }
 
+    /// The caster keeps hold of up to `n` of the creatures the spell of `source` made (`SpellPart::Reassert`: Animate Dead cast
+    /// again), those whose time runs out first: `hours` from now again. How many.
+    pub(super) fn reassert(&mut self, source: &str, n: usize, hours: u32) -> usize {
+        let mut mine: Vec<usize> = (0..self.loaded.entities.len()).filter(|i| self.loaded.entities[*i].summon.as_ref().is_some_and(|s| s.source == source)).collect();
+        mine.sort_by(|a, b| {
+            let left = |i: &usize| self.loaded.entities[*i].summon.as_ref().map_or(0.0, |s| s.left);
+            left(a).total_cmp(&left(b))
+        });
+        mine.truncate(n);
+        for i in &mine {
+            if let Some(s) = &mut self.loaded.entities[*i].summon {
+                s.left = hours as f32 * 3600.0;
+            }
+        }
+        mine.len()
+    }
+
+    /// How many creatures the spell of `source` made are here.
+    pub(super) fn summoned_by(&self, source: &str) -> usize {
+        self.loaded.entities.iter().filter(|e| e.summon.as_ref().is_some_and(|s| s.source == source)).count()
+    }
+
     /// The creatures a spell's source (`find-familiar@player`) summoned vanish.
     pub(super) fn end_summons_of(&mut self, source: &str) {
         while let Some(i) = self.loaded.entities.iter().position(|e| e.summon.as_ref().is_some_and(|s| s.source == source)) {

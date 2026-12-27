@@ -4259,6 +4259,7 @@
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -4435,6 +4436,7 @@
                         frame: 0,
                     ),
                     size: (36.0, 54.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -4723,6 +4725,7 @@
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -5012,6 +5015,7 @@
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -8705,6 +8709,7 @@
                         frame: 0,
                     ),
                     size: (26.0, 42.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -8907,6 +8912,7 @@
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -9027,6 +9033,7 @@
                         frame: 0,
                     ),
                     size: (26.0, 40.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -9108,6 +9115,7 @@
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -10110,6 +10118,7 @@
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
+                    arched: true,
                 ),
                 (
                     side: South,

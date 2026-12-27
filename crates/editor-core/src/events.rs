@@ -19,7 +19,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Entities and the world",
-        "SetActive SetState SetLocked Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick PickPocket TurnHostile SetTime PassTime SetWeather SetWind SetSpawners DefeatEnemies PlayerLight LightAt",
+        "SetActive SetState SetLocked Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick PickPocket TurnHostile SendHome SetTime PassTime SetWeather SetWind SetSpawners DefeatEnemies PlayerLight LightAt",
     ),
     (
         "Cut-scenes and effects",
@@ -334,6 +334,7 @@ pub fn trigger_summary(on: &Value, names: Names) -> String {
         "PocketPicked" => "its pocket is picked".into(),
         "PocketNoticed" => "it catches a hand in its pocket".into(),
         "TurnsHostile" => "it turns hostile to the party".into(),
+        "WouldHaveDied" => "it would have died, but can't".into(),
         other => {
             static LABELS: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> = std::sync::OnceLock::new();
             LABELS.get_or_init(|| labels(TriggerOn::templates(), |t| t.label())).get(other).map_or_else(|| crate::schema::variant_label(other), |l| l.to_string())
@@ -544,6 +545,7 @@ fn action_line(a: &Value, names: Names) -> String {
         "PassTime" => format!("{} hours go by", f.num("hours")),
         "PickPocket" => format!("a try at the pocket of {}", f.who("target")),
         "TurnHostile" => format!("{} {}", f.who("target"), if f.yes("hostile") { "turns hostile" } else { "calms down" }),
+        "SendHome" => format!("{} is sent home{}{}", f.who("target"), if f.text("map").is_empty() { String::new() } else { format!(" to {}", f.def(RefKind::Map, "map")) }, if f.text("spot").is_empty() { String::new() } else { format!(" ({})", f.text("spot")) }),
         "Sleep" => format!("Sleep {} hours", f.num("hours")),
         "Roll" => format!("Roll {} into {}", f.text("dice"), if f.text("var").is_empty() { "?" } else { f.text("var") }),
         "Check" => format!("{} {}, DC {}: {} if it succeeds, {} if not", f.text("what"), if f.yes("save") { "saving throw" } else { "check" }, f.num("dc"), f.len("then"), f.len("otherwise")),
@@ -685,7 +687,7 @@ mod tests {
         let elder = json!({"uid": 1, "kind": "Character", "def": "elder", "x": 0.0, "y": 0.0});
         assert_eq!(
             offered(TriggerPlace::of_value("EntityInstance", &elder, None)),
-            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted", "Joined the party", "Left the party", "Fell into a chasm", "Pocket picked", "Pocket: caught", "Turns hostile"]
+            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted", "Joined the party", "Left the party", "Fell into a chasm", "Pocket picked", "Pocket: caught", "Turns hostile", "Would have died"]
         );
         assert_eq!(offered(TriggerPlace::of_value("CharacterDef", &json!({}), None)), offered(TriggerPlace::of_value("EntityInstance", &elder, None)));
         // A plain prop: no lock, no bed, no trap, nothing that breaks.

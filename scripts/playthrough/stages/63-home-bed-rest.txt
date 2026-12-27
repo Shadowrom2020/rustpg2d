@@ -13,5 +13,7 @@ quit
 @expect 3 rest=closed:long:0.0
 @expect 3 "edda:35/35:hd=4/4:spells=guidance,light,sacred-flame,spare-the-dying:slots=1:4/4,2:3/3
 @expect 3 hp:32/32
+@expect 5 no long rest is possible for another
+@expect 5 Sleep anyway
 @expect 6 You rested less than a day ago.
 @expect 6 hp:22/32

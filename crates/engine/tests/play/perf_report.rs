@@ -28,7 +28,9 @@ fn game() {
     press(g, KeyCode::F5);
     g.turn_command("ai player on");
     g.turn_command("fast on");
-    g.turn_command("start");
+    // (The foe is out of sight until then: seconds without a fight come first.)
+    testroom::run(g, r#"place("player", 14, 9)"#, 2);
+    assert!(until(g, 200, |g| field(g, "combat") != "off"), "{}", g.status());
     // (`combat=ROUND:WHO:…`)
     let round = |g: &Game| field(g, "combat").split(':').next().and_then(|r| r.parse::<u32>().ok()).unwrap_or(0);
     assert!(until(g, 4000, |g| round(g) >= 3), "three rounds: {}", field(g, "combat"));

@@ -704,7 +704,8 @@ form's *Rules*:
 - The stat block keeps its armor class, hit points, speed, attacks and saving throws. The class adds its **features**: class actions with
   their uses, *Extra Attack*, *Sneak Attack*, *Evasion*, resistances and what else works by itself, with the class's level.
 - A class that casts brings its slots and the `cantrips` and `spells` of its *Picks*, when the stat block has no *Casts spells* of its own.
-- Its race's traits and the feats of its picks count for party members only, and so does what magic items ask of a class.
+- The feats among its picks (a fighting style) count too. Its race's traits count for party members only, and so does what magic items
+  give.
 - The computer plays the class: what it does with it is in [Gameplay](09-gameplay.md#classes-and-levels). *Shapes*, a warlock's boon, a
   pickpocket's hand and class actions run by a script are left to party members.
 - An **encounter's difficulty** counts it: a class adds the XP of a monster whose challenge is a quarter of the level (50 XP at level

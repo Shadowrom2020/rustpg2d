@@ -28,6 +28,7 @@ impl Game {
 
     /// The hero or a party member drops to 0 HP: unconscious, death saves from its next turn.
     pub(super) fn falls(&mut self, who: Who) {
+        self.frees_the_curse(who);
         if let Some(l) = self.who_conditions_mut(who) {
             conditions::apply(l, &ConditionSpec::new(Condition::Unconscious, 0.0));
         }
@@ -67,6 +68,7 @@ impl Game {
         if self.who_index(who).is_some_and(|i| self.spared(i)) {
             return;
         }
+        self.frees_the_curse(who);
         let name = self.who_name(who);
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {
@@ -115,6 +117,7 @@ impl Game {
     /// as defeated (experience, loot, *Defeat* triggers) but lies where it fell until the hero
     /// leaves the map (saved as defeated), and `knocked_out` remembers it.
     pub(super) fn knocked_out(&mut self, who: Who) {
+        self.frees_the_curse(who);
         let name = self.who_name(who);
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {

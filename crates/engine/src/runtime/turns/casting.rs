@@ -209,7 +209,8 @@ impl Game {
         let who = c.current().who;
         // (The mode chosen for it, `SpellPart::Mode`: its parts as cast in it; once cast, the next spell starts at
         // the first.)
-        let mode = self.resolving.mode;
+        // Hex over to a new creature keeps the one it was cast in.
+        let mode = Some(slot).filter(|s| *s == 0 && !scroll).and_then(|_| self.again_mode(who, id)).unwrap_or(self.resolving.mode);
         let mut d = self.project.db.spell(id).map(|d| d.in_mode(mode)).ok_or("No such spell")?;
         // (Used again without a slot, `SpellPart::Again`: its row's slot 0; the dice of the slot it was cast with.)
         let again = if d.level > 0 && slot == 0 && !scroll { self.again_slot(who, id) } else { None };
@@ -400,7 +401,9 @@ impl Game {
         if again.is_some() && !d.for_held() && d.parts.iter().any(|p| matches!(p, SpellPart::Again { one_at_a_time: true, .. })) {
             self.lets_go(&source);
         }
-        if again.is_some() {
+        if again.is_some() && d.moves_when_down() {
+            self.curse_goes_over(who, &d, slot, &targets, point);
+        } else if again.is_some() {
             // (Used again: no casting to counter; only the parts that act on targets.)
             self.spell_on(who, &d, slot, &targets, Some(point), true);
         } else if !self.counter_spell(who, &d, slot, &targets, point) {
@@ -590,8 +593,17 @@ impl Game {
         if to_divide.is_some() {
             targets.sort_by_key(|w| std::cmp::Reverse(lacks(self, *w)));
         }
+        // (Whom a Sanctuary kept from this spell or not: one save a spell, however many darts.)
+        let mut warded: Vec<(Who, bool)> = Vec::new();
         for &t in &targets {
             if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) {
+                continue;
+            }
+            if !warded.iter().any(|x| x.0 == t) {
+                let kept = !weapon && self.sanctuary_from_spell(caster, t, d);
+                warded.push((t, kept));
+            }
+            if warded.contains(&(t, true)) {
                 continue;
             }
             self.time_stop_broken(caster, t);
@@ -1128,9 +1140,10 @@ impl Game {
                     self.hp_pool(caster, &targets, pool, *condition, LastsUntil::SourceEnd.secs(d.duration_rounds), &source);
                 }
                 // (The caster may use it again on later turns: its mark, gone with the spell.)
-                SpellPart::Again { .. } => {
+                SpellPart::Again { when_down, .. } => {
+                    let (mode, waits) = if *when_down { (self.resolving.mode, true) } else { (0, false) };
                     if let Some(l) = self.who_conditions_mut(caster) {
-                        conditions::apply_buff(l, conditions::Buff::Again { spell: d.id.clone(), slot }, secs, &source);
+                        conditions::apply_buff(l, conditions::Buff::Again { spell: d.id.clone(), slot, mode, waits }, secs, &source);
                     }
                 }
                 SpellPart::Reassert { count, per_slot } => {
@@ -1268,10 +1281,60 @@ impl Game {
     /// The slot level spell `id` is used again with by `who` (`SpellPart::Again`: its mark while
     /// the spell lasts), None = it can't be.
     pub(in crate::runtime) fn again_slot(&self, who: Who, id: &str) -> Option<u32> {
-        conditions::buffs(self.who_conditions(who)).find_map(|b| match b {
-            conditions::Buff::Again { spell, slot } if spell == id => Some(*slot),
+        let fell = |source: &str| self.fight.as_ref().is_some_and(|c| c.turn.fell.iter().any(|s| s == source));
+        self.who_conditions(who).iter().find_map(|a| match &a.buff {
+            Some(conditions::Buff::Again { spell, slot, waits: false, .. }) if spell == id && !fell(&a.source) => Some(*slot),
             _ => None,
         })
+    }
+
+    /// The way spell `id` of `who`'s was cast in, when it goes over to a new creature in the same one (Hex); None = it is chosen anew.
+    pub(in crate::runtime) fn again_mode(&self, who: Who, id: &str) -> Option<usize> {
+        self.project.db.spell(id).filter(|d| d.moves_when_down())?;
+        self.again_slot(who, id)?;
+        conditions::buffs(self.who_conditions(who)).find_map(|b| if let conditions::Buff::Again { spell, mode, .. } = b { (spell == id).then_some(*mode) } else { None })
+    }
+
+    /// `fallen` dropped to 0 hit points: the spells marking it that then go over to another creature (`SpellPart::Again`'s
+    /// `when_down`: Hex) may, on a later turn.
+    pub(super) fn frees_the_curse(&mut self, fallen: Who) {
+        let tag = self.who_tag(fallen);
+        let Some(c) = &self.fight else { return };
+        for w in c.order.iter().map(|f| f.who).collect::<Vec<_>>() {
+            let marks: Vec<String> = self.who_conditions(w).iter().filter(|a| matches!(&a.buff, Some(conditions::Buff::HitDamage { mark, .. }) if *mark == tag)).map(|a| a.source.clone()).collect();
+            if marks.is_empty() {
+                continue;
+            }
+            let mut free = Vec::new();
+            for a in self.who_conditions_mut(w).into_iter().flatten().filter(|a| marks.contains(&a.source)) {
+                if let Some(conditions::Buff::Again { waits, .. }) = &mut a.buff {
+                    if std::mem::take(waits) {
+                        free.push(a.source.clone());
+                    }
+                }
+            }
+            if let Some(c) = &mut self.fight {
+                c.turn.fell.extend(free);
+            }
+        }
+    }
+
+    /// `caster`'s spell `d` leaves the one that fell and lies on `targets`, for the time it had left (Hex).
+    fn curse_goes_over(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: TilePos) {
+        let source = self.spell_source(caster, d);
+        let left = self.who_conditions(caster).iter().find(|a| a.source == source && matches!(a.buff, Some(conditions::Buff::Again { .. }))).and_then(|a| a.remaining);
+        self.lets_go(&source);
+        self.spell_on(caster, d, slot, targets, Some(point), true);
+        for w in targets.iter().copied().chain([caster]) {
+            for a in self.who_conditions_mut(w).into_iter().flatten().filter(|a| a.source == source) {
+                if let (Some(r), Some(left)) = (&mut a.remaining, left) {
+                    *r = r.min(left);
+                }
+                if let Some(conditions::Buff::Again { waits, .. }) = &mut a.buff {
+                    *waits = true;
+                }
+            }
+        }
     }
 
     /// Whether `who` doesn't sleep (SRD 5.2.1, *Sleep*: an elf's Fey Ancestry, immunity to
@@ -2312,20 +2375,34 @@ impl Game {
         }
     }
 
+    /// Whether `target`'s Sanctuary keeps `who` from it: a WIS save, or what it was about to do to it is lost.
+    fn sanctuary_holds(&mut self, who: Who, target: Who) -> bool {
+        let sanctuary = conditions::buffs(self.who_conditions(target)).find_map(|b| if let conditions::Buff::Sanctuary { dc } = b { Some(*dc) } else { None });
+        let Some(dc) = sanctuary else { return false };
+        if self.who_check(who, "wis", dc.max(1), true).is_some_and(|r| r.success == Some(true)) {
+            return false;
+        }
+        let line = format!("{}: {} ({}: {})", self.who_name(who), crate::lang::tr_ui("can't bring itself to attack"), self.who_name(target), crate::lang::tr_ui("Sanctuary"));
+        if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+        true
+    }
+
+    /// SRD 5.2.1, *Sanctuary*: "any creature who targets the warded creature with an attack roll or a damaging spell"; "doesn't
+    /// protect the warded creature from areas of effect". Whether it keeps `caster`'s spell `d` from `target`.
+    fn sanctuary_from_spell(&mut self, caster: Who, target: Who, d: &SpellDef) -> bool {
+        let damaging = d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Damage { .. } | SpellPart::Later { .. } | SpellPart::Repeat { damage: true, .. }));
+        damaging && d.area.is_none() && caster != target && self.resolving.action.is_none() && self.sanctuary_holds(caster, target)
+    }
+
     /// Defences against `who`'s attack on `target` before the roll: Sanctuary (a WIS save or the
     /// attack is lost), Mirror Image (an image takes it). True when the
     /// attack is over.
     pub(super) fn defences_before(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
-
-        let (aname, tname) = (self.who_name(who), self.who_name(target));
-        let sanctuary = conditions::buffs(self.who_conditions(target)).find_map(|b| if let conditions::Buff::Sanctuary { dc } = b { Some(*dc) } else { None });
-        if let Some(dc) = sanctuary.filter(|_| !spec.spell) {
-            let ok = self.who_check(who, "wis", dc.max(1), true).is_some_and(|r| r.success == Some(true));
-            if !ok {
-                self.fight_log(format!("{aname}: {} ({tname}: {})", crate::lang::tr_ui("can't bring itself to attack"), crate::lang::tr_ui("Sanctuary")));
-                return true;
-            }
+        // (A spell's was asked before it, `sanctuary_from_spell`; the one its orb leaps to is a target of its own.)
+        if (!spec.spell || spec.from.is_some()) && self.sanctuary_holds(who, target) {
+            return true;
         }
+        let (aname, tname) = (self.who_name(who), self.who_name(target));
         let images = conditions::buffs(self.who_conditions(target)).find_map(|b| if let conditions::Buff::Images { count } = b { Some(*count) } else { None }).unwrap_or(0);
         if images > 0 && !self.sees_truly(who, target) {
             let need = match images {

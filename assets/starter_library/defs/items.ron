@@ -15619,6 +15619,9 @@
                     condition: Invisible,
                     on_fail: false,
                 ),
+                Ends(
+                    acts: true,
+                ),
             ],
             use_seconds: 3600.0,
         )),

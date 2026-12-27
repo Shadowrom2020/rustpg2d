@@ -6,6 +6,7 @@
 use eframe::egui;
 use editor_core::export::{ExportOpts, IconFrom, Preflight};
 use editor_core::package;
+use editor_core::filestamp::FileStamp;
 use editor_core::Workspace;
 use rustpg_content::release::Platform;
 
@@ -44,6 +45,8 @@ fn is_cancelled(e: &str) -> bool {
 /// The game's icon: what it was made from, where it comes from, its size, its picture.
 struct Icon {
     key: String,
+    /// The project's icon.png as it was read (there or not).
+    file: FileStamp,
     from: IconFrom,
     size: (u32, u32),
     texture: egui::TextureHandle,
@@ -190,23 +193,24 @@ impl PublishPage {
         )
     }
 
-    /// What the icon is made from now: the project's icon.png (its size and time), the player,
-    /// the portrait, the player's definition (its look makes the model's picture).
+    /// What the icon is made from now besides the project's icon.png: the player, the portrait, the player's definition (its look
+    /// makes the model's picture).
     fn icon_key(ws: &Workspace) -> String {
-        let file = std::fs::metadata(ws.project.path(rustpg_engine::icon::ICON_FILE)).ok().map(|m| (m.len(), m.modified().ok()));
         let c = &ws.project.config;
-        format!("{file:?}|{}|{:?}|{:?}", c.player, c.player_portrait, ws.project.db.character(&c.player))
+        format!("{}|{:?}|{:?}", c.player, c.player_portrait, ws.project.db.character(&c.player))
     }
 
     /// The game's icon as the export makes it, where it comes from and the sizes it is written in,
     /// with *Browse…* (a PNG, copied into the project as icon.png) and *Use the hero's portrait*.
     fn icon_row(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) {
         let key = Self::icon_key(ws);
-        if self.icon.as_ref().is_none_or(|i| i.key != key) {
+        let path = ws.project.path(rustpg_engine::icon::ICON_FILE);
+        if !self.icon.as_mut().is_some_and(|i| i.key == key && i.file.still_kept(&path)) {
+            let file = FileStamp::of(&path);
             let (from, img) = ws.game_icon();
             let picture = egui::ColorImage::from_rgba_unmultiplied([img.w as usize, img.h as usize], &img.px);
             let texture = ui.ctx().load_texture("the game's icon", picture, egui::TextureOptions::NEAREST);
-            self.icon = Some(Icon { key, from, size: (img.w, img.h), texture });
+            self.icon = Some(Icon { key, file, from, size: (img.w, img.h), texture });
         }
         let Some(icon) = &self.icon else { return };
         let mut picked = None;
@@ -485,6 +489,28 @@ mod ui_tests {
     struct State {
         ws: Workspace,
         page: PublishPage,
+    }
+
+    #[test]
+    fn an_icon_written_again_at_once_is_read_again() {
+        editor_core::filestamp::coarse_clock_here(true);
+        let dir = std::env::temp_dir().join(format!("rustpg-publish-icon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let file = dir.join(rustpg_engine::icon::ICON_FILE);
+        let (one, other) = crate::thumbs::tests::two_pictures();
+        std::fs::write(&file, one).unwrap();
+        let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_ui_state(|ui, s: &mut State| s.page.show(ui, &mut s.ws), State { ws, page: PublishPage::default() });
+        h.run();
+        let id = |h: &Harness<State>| h.state().page.icon.as_ref().map(|i| i.texture.id()).unwrap();
+        let first = id(&h);
+        h.run();
+        assert_eq!(id(&h), first, "made once");
+        crate::thumbs::tests::rewrite_at_once(&file, &other);
+        h.run();
+        assert_ne!(id(&h), first, "the new one");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

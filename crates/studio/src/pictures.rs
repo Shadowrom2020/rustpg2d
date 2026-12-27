@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
+use editor_core::filestamp::FileStamp;
 use editor_core::Workspace;
 
 /// How wide a picture is kept (pixels).
@@ -63,24 +64,23 @@ pub fn take(ws: &mut Workspace) -> Result<PathBuf, String> {
 /// The pictures shown on the home screen, read once each (again when the file changed).
 #[derive(Default)]
 pub struct Shown {
-    pictures: HashMap<PathBuf, Option<(egui::TextureHandle, std::time::SystemTime)>>,
+    pictures: HashMap<PathBuf, (FileStamp, Option<egui::TextureHandle>)>,
 }
 
 impl Shown {
     /// The picture of the project at `place`, when it has one.
     pub fn of(&mut self, ctx: &egui::Context, place: &Path) -> Option<egui::TextureHandle> {
         let file = file_for(place)?;
-        let changed = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
-        let known = self.pictures.get(&file).map(|p| p.as_ref().map(|(_, t)| *t));
-        if known.is_none() || known.flatten() != changed {
-            let loaded = changed.and_then(|t| {
-                let img = rustpg_engine::imageio::Rgba::decode(&std::fs::read(&file).ok()?).ok()?;
+        if !self.pictures.get_mut(&file).is_some_and(|(stamp, _)| stamp.still_kept(&file)) {
+            let stamp = FileStamp::of(&file);
+            let img = std::fs::read(&file).ok().and_then(|bytes| rustpg_engine::imageio::Rgba::decode(&bytes).ok());
+            let loaded = img.map(|img| {
                 let color = egui::ColorImage::from_rgba_unmultiplied([img.w as usize, img.h as usize], &img.px);
-                Some((ctx.load_texture(format!("project picture {}", file.display()), color, egui::TextureOptions::LINEAR), t))
+                ctx.load_texture(format!("project picture {}", file.display()), color, egui::TextureOptions::LINEAR)
             });
-            self.pictures.insert(file.clone(), loaded);
+            self.pictures.insert(file.clone(), (stamp, loaded));
         }
-        self.pictures.get(&file).and_then(|p| p.as_ref().map(|(h, _)| h.clone()))
+        self.pictures.get(&file).and_then(|(_, picture)| picture.clone())
     }
 }
 
@@ -103,6 +103,27 @@ mod tests {
         assert!(take(&mut ws).is_err());
         assert!(!file_for(&dir).unwrap().exists());
         editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_home_screen_picture_written_again_at_once_is_read_again() {
+        let base = std::env::temp_dir().join(format!("rustpg-pictures-again-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        editor_core::filestamp::coarse_clock_here(true);
+        let place = Path::new("/games/again.rpgproject");
+        let file = file_for(place).unwrap();
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let (ctx, mut shown) = (egui::Context::default(), Shown::default());
+        assert!(shown.of(&ctx, place).is_none(), "none yet");
+        let (one, other) = crate::thumbs::tests::two_pictures();
+        std::fs::write(&file, one).unwrap();
+        let first = shown.of(&ctx, place).unwrap().id();
+        assert_eq!(shown.of(&ctx, place).unwrap().id(), first, "read once");
+        crate::thumbs::tests::rewrite_at_once(&file, &other);
+        assert_ne!(shown.of(&ctx, place).unwrap().id(), first, "the new one");
+        std::fs::remove_file(&file).unwrap();
+        assert!(shown.of(&ctx, place).is_none(), "gone");
         let _ = std::fs::remove_dir_all(base);
     }
 }

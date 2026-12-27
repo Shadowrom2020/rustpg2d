@@ -61,6 +61,15 @@ fn below_the_bed(root: &Path, map: &str, feet: Vec2) -> Game {
 /// The hero goes to bed `uid` (feet at `feet`) with a right-click on it and says *Sleep*: lying
 /// in it, the night's fade beginning. Returns the status line while the bed asked.
 fn go_to_bed(game: &mut Game, uid: u32, feet: Vec2) -> String {
+    let asked = ask_the_bed(game, feet);
+    press(game, KeyCode::E);
+    frames(game, 3);
+    let _ = lying(game, uid);
+    asked
+}
+
+/// A right-click on the bed: the hero walks there and is asked, the question typed out. Returns the status line then.
+fn ask_the_bed(game: &mut Game, feet: Vec2) -> String {
     let at = game.tile_to_screen(feet.x / 32.0 - 0.5, (feet.y - 12.0) / 32.0 - 0.5);
     let b = MouseButton::Right;
     inject_mouse(Some(MouseInject { pos: at, pressed: vec![b], down: vec![b], ..Default::default() }));
@@ -68,13 +77,8 @@ fn go_to_bed(game: &mut Game, uid: u32, feet: Vec2) -> String {
     inject_mouse(Some(MouseInject { pos: at, released: vec![b], ..Default::default() }));
     frames(game, 1);
     inject_mouse(None);
-    // Walks there and is asked; the question typed out, E says *Sleep* (the first answer).
     frames(game, 240);
-    let asked = game.status();
-    press(game, KeyCode::E);
-    frames(game, 3);
-    let _ = lying(game, uid);
-    asked
+    game.status()
 }
 
 /// The hero, visible or not, goes to bed `uid` (feet at `feet`) and says *Sleep*; returns the
@@ -246,6 +250,42 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     let (now, max) = hp(&game);
     assert_eq!(now, max, "sleeping until the hour is a long rest too");
     assert!(game.status().contains("You slept 17 hours."), "the hero is told how long they slept: {}", field(&game, "toasts"));
+}
+
+/// A bed asked about and declined is forgotten: the next sleep that isn't that bed's (a story's `sleep(3)`) neither lies down in
+/// it nor lasts till the minute its question named.
+#[test]
+fn a_bed_declined_is_not_the_next_sleeps() {
+    if !crate::common::start("furniture::a_bed_declined_is_not_the_next_sleeps", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("bed-declined");
+    let root = tmp.join("proj");
+    example_copy(&root);
+    std::fs::write(root.join("scripts/bed_test.rhai"), "fn bed_test_sleep() { sleep(3); }\n").unwrap();
+    let project = Project::load(&root).expect("the example loads");
+    let (map, feet) = project
+        .list_maps()
+        .into_iter()
+        .filter_map(|m| project.load_map(&m).ok())
+        .find_map(|m| m.entities.iter().find(|e| e.kind == EntityKind::Prop && e.def == "bed").map(|e| (m.name.clone(), vec2(e.x, e.y))))
+        .expect("the example has a placed bed");
+    let mut game = below_the_bed(&root, &map, feet);
+    game.world.clock.hour = 14.0;
+    let asked = ask_the_bed(&mut game, feet);
+    assert!(asked.contains("Sleep for 8 hours"), "the bed asks: {asked}");
+    press(&mut game, KeyCode::Down);
+    press(&mut game, KeyCode::E);
+    frames(&mut game, 30);
+    assert_eq!(field(&game, "pose"), "-", "not now: {}", game.status());
+    let from = game.world.total_hours();
+    game.run_script("bed_test_sleep");
+    frames(&mut game, 30);
+    assert_eq!(field(&game, "pose"), "-", "in no bed: {}", game.status());
+    assert!(until(&mut game, 600, |g| g.world.total_hours() - from > 2.5), "{}", game.status());
+    frames(&mut game, 30);
+    let slept = game.world.total_hours() - from;
+    assert!((2.9..3.3).contains(&slept), "three hours, not the bed's eight: {slept:.2}");
 }
 
 /// Furniture is placed on the tile in front whichever way its owner faces, also right after a script's `place()`, which puts

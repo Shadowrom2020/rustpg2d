@@ -97,7 +97,8 @@ round ([Time of day](#time-of-day)).
   to reach; a foe whose passive Perception reaches it finds the hider at the start of its turn;
   unseen until it attacks or casts a spell with words),
   *Ready* (a window: the **attack**, made when a foe comes within reach, or a **spell** that targets
-  a creature, cast at the first foe that comes within its range; the spell's slot is spent at once and
+  a creature, cast at the first foe that comes within its range; the spell's slot is spent at once,
+  since 0.46 as the turn's one slot and with a costly component the spell uses up, and
   it is held with concentration: a hit that breaks it, or the next turn, loses it), *Search* (a
   Wisdom (Perception) check: each hidden foe whose Hide total it reaches is found),
   *Utilize* (an item from the inventory; the old *Use an Object*). *Grapple* and *Shove* are the
@@ -1294,19 +1295,21 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     beside each word (since 0.46).
   - **Leaps** (since 0.45): when two of the dice of *Chromatic Orb* show the same number it leaps to the nearest other foe within 30 ft of the one it hit,
     with a new attack roll and new damage: as many leaps as the slot's level, nobody twice. The orb is seen flying, and each leap from the one it
-    hit to the next (since 0.46).
+    hit to the next, whose damage shows as the orb lands (since 0.46).
   - **Later damage** (since 0.45): *Acid Arrow* and *Vitriolic Sphere* burn once more at the end of the target's next turn; an *Acid Arrow* that misses still
     splashes for half of its first damage.
   - ***Arcane Hand*** (since 0.45) does one of five things, chosen when it is cast and each time it is used again (a bonus action): *Clenched Fist* strikes,
     *Forceful Hand* pushes, *Grasping Hand* grapples (escape with the *Escape* action), *Grasping Hand: crush* hurts the one it holds, *Interposing
     Hand* gives the caster half cover against the foe aimed at. It does one at a time: doing something else lets go of whom it held.
   - ***Hex*** asks for an ability (since 0.46): the target has disadvantage on checks made with it, besides the caster's 1d6 more necrotic damage.
-    The computer's casters choose Dexterity against one that is hidden or nimbler than strong, else Strength.
+    The computer's casters choose Dexterity against one that is hidden or nimbler than strong, else Strength. Once its target has dropped to 0
+    hit points, the Cast window has it a second time from the next turn on (*again*): a bonus action curses a new creature, without a slot, with the same
+    ability and for the time the spell has left. The computer's casters do so too.
   - ***Animate Dead*** and ***Create Undead*** (since 0.46): the undead of several castings add up, each obeys for 24 hours, then falls apart. The
     way *Keep control* makes none and gives those there 24 hours more: four with *Animate Dead* (two more a slot level above 3), three with *Create
     Undead* (one more a level above 6), those whose time runs out first. They stay behind when the party leaves the map, as every summoned creature does.
   - ***Invisibility*** ends when its bearer makes an attack roll, deals damage or casts a spell, and so does *Sanctuary* on its bearer
-    (since 0.46); *Greater Invisibility* doesn't.
+    (since 0.46); *Greater Invisibility* doesn't. A *Potion of Invisibility* ends the same way.
   - ***Bestow Curse*** (since 0.45) asks which curse: disadvantage on the checks and saves of one ability, on attacks against the caster, a Wisdom save at the
     start of each turn or only the Dodge action, or 1d8 more necrotic damage from the caster.
   - ***Calm Emotions*** (since 0.45) asks too: immune to Charmed and Frightened, or **indifferent**: such a foe takes no part in the fight until it, or
@@ -1389,7 +1392,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 - **Defences** (boons): *Blur* (attackers that rely on sight have disadvantage), *Mirror Image*
   (three images: an attack hits one on a d20 of 6, 8 or 11+ by how many are left, and a hit on it
   against AC 10 + DEX ends it), *Sanctuary* (an attacker makes a WIS save against the caster's DC
-  or loses the attack; attacking ends it), *Protection from Evil and Good* (aberrations,
+  or loses the attack; since 0.46 so does whoever casts a damaging spell at its bearer, one save for the spell, but not for an area that reaches it;
+  attacking ends it), *Protection from Evil and Good* (aberrations,
   celestials, elementals, fey, fiends and undead attack with disadvantage), *Protection from Energy*
   (resistance to fire), *Death Ward* (the first drop to 0 HP leaves 1), *Warding Bond* (+1 AC and
   saves, resistance to all damage; the caster takes the same damage, outside fights too since 0.45; the bond ends when its caster is at 0 hit points, when the
@@ -2209,7 +2213,7 @@ Special abilities*):
   *Remove Curse* ends each with all it brought.
 - **What the computer's casters do for their side** (since 0.46): *Bless* in the first two rounds while nobody is badly hurt, on those it helps most;
   *Sanctuary*, a bonus action, on an ally who lies dying or is below a third of its hit points with a foe beside it; *Invisibility* on one in that
-  state (itself first) when the caster has no healing; *Hex* on the nearest foe. Companions played by the computer do the same.
+  state (itself first) when the caster has no healing; *Hex* on the nearest foe, and on the next once that one is down. Companions played by the computer do the same.
 - **Charges** (since 0.45): some hits do more after a straight run of 20 feet at the target in the same turn (10 for the Minotaur of
   Baphomet, 30 for an allosaurus): the target falls prone, most deal more damage, an allosaurus bites as well. Straight means that
   each step brings it nearer and none is more than a tile off the line. The AI charges when it has the room; standing next to such a

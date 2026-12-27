@@ -675,6 +675,7 @@ const LABELS: &[(&str, &str)] = &[
     ("SpellPart.Kill.falls", "To 0 hit points instead of dead"),
     ("SpellPart.Attack.miss_half", "Half damage on a miss"),
     ("SpellPart.Again.one_at_a_time", "One thing at a time"),
+    ("SpellPart.Again.when_down", "Once its target is down"),
     ("SpellPart.Push.per_mod", "Feet more per point of the modifier"),
     ("SpellPart.Mode.from_slot", "From slot level"),
     ("SpellPart.Only.up_to_size", "Up to size"),

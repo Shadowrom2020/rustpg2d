@@ -92,6 +92,62 @@ pub struct PlayView {
     inspected: Option<(Pointed, egui::Pos2, u64)>,
 }
 
+/// The Console's heading and what it takes. (Wrapped: beside other panels the hint is wider than its column.)
+fn console_head(ui: &mut egui::Ui) {
+    ui.horizontal_wrapped(|ui| {
+        ui.strong("Console");
+        ui.weak("help lists what it takes; anything else runs as Rhai with the project's functions");
+    });
+}
+
+/// The line to type for the game's console, as wide as *Run* beside it leaves it; what was typed once it is to run.
+fn console_line(ui: &mut egui::Ui, typed: &mut String) -> Option<String> {
+    ui.horizontal(|ui| {
+        let run = egui::WidgetText::from("Run").into_galley(ui, None, f32::INFINITY, egui::TextStyle::Button).size().x + 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
+        let r = ui.add(egui::TextEdit::singleline(typed).hint_text("a line for the console, e.g. give potion 2").desired_width((ui.available_width() - run).max(40.0)).font(egui::TextStyle::Monospace));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A line for the console"));
+        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let go = (ui.button("Run").clicked() || enter) && !typed.trim().is_empty();
+        go.then(|| {
+            r.request_focus();
+            std::mem::take(typed)
+        })
+    })
+    .inner
+}
+
+/// The scripts' errors, each a link to its place in the script.
+fn errors_panel(ui: &mut egui::Ui, errors: &[String], asks: &mut Vec<PlayAsk>) {
+    ui.strong(format!("Script errors ({})", errors.len()));
+    if errors.is_empty() {
+        ui.weak("None. What goes wrong while the game runs its scripts is listed here, each a link to its line.");
+    }
+    egui::ScrollArea::vertical().id_salt("script errors").auto_shrink([false, false]).show(ui, |ui| {
+        for e in errors {
+            let first = e.lines().next().unwrap_or("");
+            let r = ui.add(egui::Label::new(egui::RichText::new(first).color(ui.visuals().error_fg_color)).truncate().sense(egui::Sense::click())).on_hover_text(format!("{e}\n\nClick: the script at its line"));
+            if r.clicked() {
+                asks.push(PlayAsk::ScriptError(e.clone()));
+            }
+        }
+    });
+}
+
+/// The panels `which` under the game beside one another, each in a column of its own.
+fn side_by_side(ui: &mut egui::Ui, which: &[usize], panel: &mut dyn FnMut(&mut egui::Ui, usize)) {
+    if let [one] = which {
+        return panel(ui, *one);
+    }
+    // (A column's own layout is justified: a line that wraps would have its words spread
+    // over the whole width.)
+    let left = egui::Layout::top_down(egui::Align::LEFT);
+    ui.columns(which.len(), |cols| {
+        for (ui, which) in cols.iter_mut().zip(which) {
+            ui.with_layout(left, |ui| panel(ui, *which));
+        }
+    });
+}
+
 fn call_id() -> egui::Id {
     egui::Id::unique("a line for the game's console")
 }
@@ -250,10 +306,7 @@ impl PlayView {
     /// errors, each a link to its place in the script, and the game's messages: those that are on, side by side.
     fn console_panels(&mut self, ui: &mut egui::Ui, errors: &[String], messages: &[rustpg_engine::say::Line], asks: &mut Vec<PlayAsk>) {
         let console = |ui: &mut egui::Ui, this: &mut PlayView| {
-            ui.horizontal(|ui| {
-                ui.strong("Console");
-                ui.weak("help lists what it takes; anything else runs as Rhai with the project's functions");
-            });
+            console_head(ui);
             let lines = this.game.console_lines();
             egui::ScrollArea::vertical().id_salt("console lines").stick_to_bottom(true).auto_shrink([false, false]).max_height((ui.available_height() - 30.0).max(40.0)).show(ui, |ui| {
                 for l in lines {
@@ -262,54 +315,21 @@ impl PlayView {
                     ui.label(text);
                 }
             });
-            ui.horizontal(|ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut this.console_input).hint_text("a line for the console, e.g. give potion 2").desired_width((ui.available_width() - 50.0).max(80.0)).font(egui::TextStyle::Monospace));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A line for the console"));
-                let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if (ui.button("Run").clicked() || enter) && !this.console_input.trim().is_empty() {
-                    let line = std::mem::take(&mut this.console_input);
-                    this.run_line(&line);
-                    r.request_focus();
-                }
-            });
-        };
-        let errors_ui = |ui: &mut egui::Ui, asks: &mut Vec<PlayAsk>| {
-            ui.strong(format!("Script errors ({})", errors.len()));
-            if errors.is_empty() {
-                ui.weak("None. What goes wrong while the game runs its scripts is listed here, each a link to its line.");
+            if let Some(line) = console_line(ui, &mut this.console_input) {
+                this.run_line(&line);
             }
-            egui::ScrollArea::vertical().id_salt("script errors").auto_shrink([false, false]).show(ui, |ui| {
-                for e in errors {
-                    let first = e.lines().next().unwrap_or("");
-                    let r = ui.add(egui::Label::new(egui::RichText::new(first).color(ui.visuals().error_fg_color)).truncate().sense(egui::Sense::click())).on_hover_text(format!("{e}\n\nClick: the script at its line"));
-                    if r.clicked() {
-                        asks.push(PlayAsk::ScriptError(e.clone()));
-                    }
-                }
-            });
         };
         let shown: Vec<usize> = [self.bar.show_console, self.bar.show_errors, self.bar.show_messages].iter().enumerate().filter(|(_, on)| **on).map(|(k, _)| k).collect();
         let mut panel = |ui: &mut egui::Ui, which: usize| match which {
             0 => console(ui, self),
-            1 => errors_ui(ui, asks),
+            1 => errors_panel(ui, errors, asks),
             _ => {
                 if self.messages.show(ui, messages, asks) {
                     self.game.clear_said();
                 }
             }
         };
-        if let [one] = shown[..] {
-            panel(ui, one);
-        } else {
-            // (A column's own layout is justified: a line that wraps would have its words spread
-            // over the whole width.)
-            let left = egui::Layout::top_down(egui::Align::LEFT);
-            ui.columns(shown.len(), |cols| {
-                for (ui, which) in cols.iter_mut().zip(shown) {
-                    ui.with_layout(left, |ui| panel(ui, which));
-                }
-            });
-        }
+        side_by_side(ui, &shown, &mut panel);
     }
 
     /// The little menu an *Inspect* click opens at the pointer: the thing's place on its map, or
@@ -965,6 +985,42 @@ mod ui_tests {
         h.get_by_label("Forget it").click();
         h.run();
         assert_eq!(said(&h.state().asks).last().map(String::as_str), Some("forget the setup"));
+    }
+
+    /// With Console, Script errors and Messages all open nothing of one stands on another, however narrow their columns: the
+    /// console's hint wraps in its own, its line and *Run* end with it.
+    #[test]
+    fn the_panels_under_the_game_keep_to_their_columns() {
+        for width in [1500.0, 1200.0, 900.0] {
+            let mut h = Harness::builder().with_size(egui::vec2(width, 170.0)).build_ui_state(
+                |ui, s: &mut (crate::playmessages::Messages, Vec<PlayAsk>)| {
+                    side_by_side(ui, &[0, 1, 2], &mut |ui, which| match which {
+                        0 => {
+                            console_head(ui);
+                            console_line(ui, &mut String::new());
+                        }
+                        1 => errors_panel(ui, &[], &mut s.1),
+                        _ => {
+                            s.0.show(ui, &[], &mut s.1);
+                        }
+                    })
+                },
+                (Default::default(), Vec::new()),
+            );
+            h.run();
+            let rects = |text: &str| h.query_all_by_label_contains(text).map(|n| n.rect()).collect::<Vec<_>>();
+            let all: Vec<(&str, egui::Rect)> = ["Console", "help lists what it takes", "A line for the console", "Run", "Script errors (0)", "None. What goes wrong", "Messages (0)", "Kind", "Clear", "From the own window", "None. What the game finds"]
+                .into_iter()
+                .map(|t| (t, rects(t).into_iter().reduce(|a, b| a.union(b)).unwrap_or_else(|| panic!("{t} at {width}"))))
+                .collect();
+            // Each thing in its third of the width.
+            for (k, columns) in [&all[..4], &all[4..6], &all[6..]].into_iter().enumerate() {
+                let third = width / 3.0;
+                for (text, r) in columns {
+                    assert!(r.min.x >= third * k as f32 - 1.0 && r.max.x <= third * (k + 1) as f32 + 1.0, "{text} at {width}: {r:?}, column {k}");
+                }
+            }
+        }
     }
 
     /// The Play tab's `status` and its console tell the game's sizes, not the editor window's:

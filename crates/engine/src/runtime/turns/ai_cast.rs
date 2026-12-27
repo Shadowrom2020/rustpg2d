@@ -194,7 +194,7 @@ impl Game {
     /// - **Bless** (a die on attack rolls) in the first two rounds, nobody of its side badly hurt, when two of them or more would have it;
     /// - **Sanctuary** (a bonus action) on an ally that lies dying or is below a third of its hit points, with a foe next to it;
     /// - **Invisibility** on itself or an ally it touches, below a third of its hit points with a foe next to it, when it has no healing;
-    /// - **Hex** and the like (a bonus action: more damage against the marked one) on the nearest foe.
+    /// - **Hex** and the like (a bonus action: more damage against the marked one) on the nearest foe, and on another once that one is down.
     ///
     /// None that needs concentration while it concentrates.
     pub(super) fn ai_boon_step(&mut self, me: Who, side: Side) -> bool {
@@ -212,7 +212,7 @@ impl Game {
             hp > 0 && hp * 3 < max
         };
         let pressed = |g: &Self, w: Who| foes.iter().any(|f| g.who_dist(*f, w) <= 1 && crate::srd::conditions::can_act(g.who_conditions(*f)));
-        let mut options: Vec<(String, u32)> = self.cast_options(me).into_iter().filter(|(id, slot)| *slot > 0 || self.project.db.spell(id).is_some_and(|d| d.level == 0)).collect();
+        let mut options: Vec<(String, u32)> = self.cast_options(me).into_iter().filter(|(id, slot)| *slot > 0 || self.project.db.spell(id).is_some_and(|d| d.level == 0 || d.moves_when_down())).collect();
         options.retain(|(id, _)| turn.can_use(MultiUse::Spell(id)));
         options.sort_by_key(|o| o.1);
         let heals = options.iter().any(|(id, _)| self.project.db.spell(id).is_some_and(|d| d.heals()));
@@ -224,7 +224,9 @@ impl Game {
                 crate::skills::SpellCast::Bonus => !turn.bonus,
                 _ => false,
             };
-            if !open || d.area.is_some() || (d.concentration && concentrating) {
+            // (Hex goes over to another once its creature is down: it is concentrated on already.)
+            let over = slot == 0 && whole.moves_when_down();
+            if !open || d.area.is_some() || (d.concentration && concentrating && !over) {
                 continue;
             }
             let gives = |f: &dyn Fn(&Buff) -> bool| d.parts.iter().any(|p| matches!(p, SpellPart::Buff { buff, .. } | SpellPart::Mark { buff } if f(buff)));

@@ -978,6 +978,7 @@ impl Game {
             self.world.speaking.name.clear();
             self.world.speaking.sex = None;
             self.scene_routes_over();
+            self.bed_left();
         }
         // (What runs alongside a scene goes on with it, its dialogs too; once the scene is over its waits stand under a
         // window. A parallel event is the world's: its waits stand under both.)

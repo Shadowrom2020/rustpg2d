@@ -829,7 +829,7 @@ More parts, each for one sentence of a spell's text (since 0.45):
 | **Leaps** | On two equal damage dice it leaps to another foe within so many feet (*Chromatic Orb*). |
 | **Breached** | The parts after it act where a broken section of the spell's wall stood (*Wall of Ice*); a **Lasting** wall has *Hit points a ten-foot section*, their armor class, and what they are immune and vulnerable to. |
 
-More fields: an **Attack**'s *Half damage on a miss*; **Again**'s *One thing at a time* (*Arcane Hand*); a **Push**'s *Feet more per point of the modifier*; a
+More fields: an **Attack**'s *Half damage on a miss*; **Again**'s *One thing at a time* (*Arcane Hand*) and *Once its target is down* (*Hex*: only then, on a later turn, on a new creature); a **Push**'s *Feet more per point of the modifier*; a
 **Mode**'s *From slot level*; **Only**'s *Up to size* and *Only one it holds*; **Ends**' *Its own side is hurt*. More buffs: *Commanded* (a word of *Command*),
 *Indifferent*, *Interposed* (half cover against one foe), *Attacks on* (disadvantage against the caster), *Falters* (a save each turn or only the Dodge
 action) and *Check loss* (dice off ability checks).

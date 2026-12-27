@@ -962,7 +962,7 @@ the player:
   when you play its turns (its AI off; the AI's casting is 0.32). Its window lists its spells.
 - **At 0 HP** in a fight a companion falls unconscious and rolls death saving throws like the hero;
   when the fight is won it gets up with 1 HP. Outside fights too (since 0.42): damage that drops it to
-  0 HP there opens the party's turns without foes, where it rolls its saves and can be helped
+  0 HP there starts no fight: it rolls its saves where it lies and can be helped
   ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). Stable, it lies where it fell until healed or
   its hours are over; leaving the map with a downed companion asks whether to leave it behind (it then limps home).
   **Dead** (three failures, massive damage; since 0.44 the only rule, the setting *Companions at 0 HP* is gone) it is

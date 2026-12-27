@@ -376,6 +376,7 @@ entering the map. `runtime/changes_tests.rs` pins the rows a test can see.
 | `map_change.cache` | C | C | – | the maps kept hold the game's state |
 | `roadside` | C | C | – | an encounter's battle map is a map change |
 | `fight`, `turns` | C | C | C, wound down | leaving a map ends the fight with all its end does |
+| `turns.dying` | C | C | C, settled | who lies at 0 HP outside a fight is stable on the next map |
 | `combat` | C | C | – | who sneaks sneaks on through a door |
 | `resolving` | C | C | – | the mode chosen for the next spell |
 | `skills` | C | C | – | a spell's light is carried along |
@@ -497,8 +498,9 @@ turn. The hero's side is played through `turns/ui.rs`, everyone else by `turns/a
 
 **All damage in a fight goes through `combat_damage_parts`**, whatever it comes from (a script, a spell, a burn); outside a
 fight `strike_entity` and `hurt_player_by` deal it. There lie resistances, temporary hit points, features that answer, concentration. Members at 0 hit points
-fall and roll death saves; others die. A hero or a member who falls outside a fight opens a fight with only the party in it
-(`falls_outside_fight`), so that dying follows the same rules everywhere.
+fall and roll death saves; others die. A hero or a member who falls outside a fight (`falls_outside_fight`,
+`runtime/turns/dying.rs`) starts none: `Turns::dying` keeps their death saves, `update_dying` rolls them a round apart by the
+same `death_save`, and a fight that starts meanwhile takes them over.
 
 **What is around a creature** (`runtime/turns/auras.rs`): `StatBlock::auras` says when (`AuraWhen`) and does what a `StatAction` says, made by the same
 code as an action's area (`action_area_acts`). Nothing of it is kept but whom an aura has touched this turn (`Combat::aura_hit`): which auras are

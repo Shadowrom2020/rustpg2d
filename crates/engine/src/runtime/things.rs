@@ -295,15 +295,28 @@ impl Game {
         let (a_bag, b_bag) = self.two_bags(a, b)?;
         let (had_a, had_b) = (a_bag.summary(), b_bag.summary());
         let out = change(a_bag, b_bag);
-        for (who, had) in [(a, had_a), (b, had_b)] {
-            let Some(i) = self.who_index(who) else { continue };
-            for item in self.bag_ids(who) {
-                if self.bag_count(who, &item) > had.get(&item).copied().unwrap_or(0) {
-                    self.companion_reads(i, &item);
-                }
+        self.reads_new(a, &had_a);
+        self.reads_new(b, &had_b);
+        Some(out)
+    }
+
+    /// Changes the bag of `who`, one of the party; a member reads what it got as in [`Game::between_bags`].
+    pub(super) fn with_bag<T>(&mut self, who: Who, change: impl FnOnce(&mut Inventory) -> T) -> Option<T> {
+        let bag = &mut self.sheet_mut(who)?.inventory;
+        let had = bag.summary();
+        let out = change(bag);
+        self.reads_new(who, &had);
+        Some(out)
+    }
+
+    /// Member `who`, whose bag held `had`, reads the scrolls and spell books that are new in it.
+    fn reads_new(&mut self, who: Who, had: &std::collections::BTreeMap<String, u32>) {
+        let Some(i) = self.who_index(who) else { return };
+        for item in self.bag_ids(who) {
+            if self.bag_count(who, &item) > had.get(&item).copied().unwrap_or(0) {
+                self.companion_reads(i, &item);
             }
         }
-        Some(out)
     }
 
     /// Puts what lies in slot `k` of `from`'s bag on `who` straight away (dragged from one's bag onto the other's gear). What

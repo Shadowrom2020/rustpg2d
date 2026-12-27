@@ -813,6 +813,7 @@
         "XP {} / {}": "PX {} / {}",
         "Sheet ({key:skills})": "Fiche ({key:skills})",
         "You can't rest with enemies nearby.": "Impossible de se reposer avec des ennemis à proximité.",
+        "Someone of the party is dying.": "Un membre du groupe est mourant.",
         "An hour passes.": "Une heure passe.",
         "Short rest": "Repos court",
         "Hit points {} / {}": "Points de vie {} / {}",

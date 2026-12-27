@@ -219,16 +219,18 @@ round ([Time of day](#time-of-day)).
   **Outside a fight** the same rules hold (since 0.42; before, 0 HP from a trap was game over at
   once): a trap, a fall, a poison or a contagion, damage every round (a burn, a condition's; since
   0.45, until then that was the end at once), a script's damage that drops the hero (or a
-  companion) to 0 HP opens **the party's turns without foes**: the hero and the companions near take
-  turns as in a fight (the turn strip and the fight's log show them, no *Fight!*, no *Combat start*
-  or *Combat end* triggers), and the one down rolls its death saving throw at the start of each of
-  its turns, a moment apart, so that each roll is seen. A companion standing may help (first aid,
-  a healing spell, a potion), any healing (a script's `heal`) brings the hero up, and the turns end
-  as soon as nobody is dying: up again, **stable** (they come to after 1d4 hours, which pass), or
-  **dead**: for the hero the third failure is **game over**, as in a fight. Damage while down is a
+  companion) to 0 HP starts **no fight**: whoever fell lies there unconscious and rolls a death saving
+  throw every round (six seconds; faster when nobody of the party can help), said in a toast and in the
+  roll log. The others stay free to act: with the hero down the nearest companion is walked (the whole
+  party again once the hero is up). Any healing (a potion, a spell, a script's `heal`) brings the fallen up,
+  and whoever of the party stands next to them gives **first aid** each round by itself (a healer's kit, else a DC 10
+  Medicine check). Who is **stable** comes to after 1d4 hours, which pass at once for the hero as soon as
+  nobody is dying any more; for the hero the third failure is **game over**, as in a fight. Damage while down is a
   failed save; massive damage kills at once. (Dead at once, without saves: exhaustion's sixth level, a
-  contagion that took the whole hit point maximum, a deadly chasm.) Foes that notice the party meanwhile join, and it is a
-  fight. Enemies leave the unconscious
+  contagion that took the whole hit point maximum, a deadly chasm.) Meanwhile the party can't rest and the game can't be
+  saved. Foes that notice the party start a fight, the fallen lying in it with the saves rolled so far. What a trap
+  guards stays shut when the trap fells the one who opened it.
+  Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
   stable (or dead), the fight is lost: the *defeated* menu, also when a venom that leaves its victim stable dropped a lone hero
   (a phase spider's, a vampire familiar's). A party member that dies is dead by the
@@ -273,7 +275,7 @@ round ([Time of day](#time-of-day)).
 - **Giving a potion** (since 0.42): the hero, or a companion the player plays, gives a healing potion
   to an ally at **0 HP** next to it by clicking that ally (*Not an ally at 0 HP*, *No healing potion*,
   *Too far away* say why not). It is the giver's **Bonus Action** (SRD 5.2.1, *Potion of Healing*:
-  drunk or given to another creature within 5 feet), in fights and in the party's turns outside them;
+  drunk or given to another creature within 5 feet); outside a fight *Use* on the potion does it;
   the hero's potion comes from the bag, a companion's from what it carries itself (give it potions in
   its window). The ally gets up healed. *Use* on a potion asks whom to heal, the hero and (since 0.45) a member alike.
 - **Fliers** (a fly speed in the stat block) cross pits, water and low obstacles in fights; walls
@@ -607,8 +609,8 @@ the hero included, stay where they are (a member told to stay keeps its post). C
 **R** (*Walk as a party*), brings back the whole party: the members follow again. Both keys can be changed on the
 Options key page. The walked one moves by the keys and by clicks as the hero does, at its own speed and load, opening
 doors on the way, and the camera, the light and what is seen follow it. It is the one who acts: E and right clicks
-talk with characters, open doors, chests and corpses (their things go straight into its own bag, as much as fits; what
-doesn't stays), pick up what lies about, step into zones, spring traps (it is their victim and makes their saves) and
+talk with characters, open doors, chests and corpses (their window shows its own bag beside them, what is taken goes
+into it), pick up what lies about, step into zones, spring traps (it is their victim and makes their saves) and
 falls into drops. It does in the world what the hero does: it climbs ladders, ropes and walls (a wall's hold is its own
 Athletics), jumps pits and chasms by its own Strength (a running jump; the jump offered when a click's only way is
 across), sits on chairs and benches, stands at counters and lies down in beds (a bed's sleep is the party's night, as

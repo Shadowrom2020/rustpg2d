@@ -7,7 +7,8 @@ console teleport("mine", "entrance"); waitmap mine; wait 3; turn ai player on; t
 status; shot {shots}/mine.png
 click 9 5; wait 6; answer; wait 1; waitpeace 60; wait 2; status; shot {shots}/rats.png
 console teleport("mine", "shaft_bottom"); wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
-click 20 5; wait 6; status; shot {shots}/troll.png
+# (Clicked again: Grumbold walks about and may stand in the way of the first click, and the climb up is a check, DC 12.)
+click 20 5; wait 4; click 20 5; wait 4; click 20 5; wait 4; status; shot {shots}/troll.png
 answer; wait 2; answer; wait 2; answer; waitpeace 90; wait 3; status; shot {shots}/troll-after.png
 console teleport("mine_depths", "from_mine"); waitmap mine_depths; wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
 click 8 18; wait 6; status; shot {shots}/bats.png

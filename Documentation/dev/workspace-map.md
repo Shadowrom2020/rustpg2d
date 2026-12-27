@@ -525,7 +525,8 @@ crates/engine/src/      library: everything shared by game and editor
                         turn-based fights: turns/mod.rs = Game.fight = Combat (not saved), whose turn (begin_turn, next_turn, update_turns);
                         turns/begin.rs = start / join, initiative; turns/ending.rs = the end; turns/walking.rs = the walk with
                         opportunity attacks, reachable; turns/attack.rs = weapon_spec, attacks, combat_damage; turns/downed.rs = falls,
-                        death saves, combat_heal; turns/command.rs = the autoplay's words and status; turns/orders.rs = who does as it is told or can't as it would (Command's words, Bestow Curse's faltering, Calm Emotions'
+                        death saves, combat_heal; turns/dying.rs = the same outside a fight (falls_outside_fight, update_dying: no fight, a save a
+                        round, first aid by who stands beside, who is walked while the hero is down); turns/command.rs = the autoplay's words and status; turns/orders.rs = who does as it is told or can't as it would (Command's words, Bestow Curse's faltering, Calm Emotions'
                         indifference, what rust ate, the antennae's reaction); area_ways.rs beside areas.rs = a wall that
                         breaks and leaves something (Wall of Ice), a creature's own area that moves and carries (a djinni's whirlwind); turns/auras.rs = what happens around a
                         creature by itself (StatBlock.auras: death bursts, auras, stenches: when, on whom, once a turn, what the AI keeps

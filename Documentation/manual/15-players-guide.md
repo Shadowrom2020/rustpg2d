@@ -93,7 +93,7 @@ the arrow keys) steps through the formations, Esc, G or the x closes the window;
 **Walking alone:** with members in your party, a click on a member's row under your portrait (or Z, which steps
 through the members and then you) lets you walk that one alone, to scout ahead or open a door while the others wait
 where they stand. Its row is lit; the keys and clicks move it, the camera follows it, and E and right-clicks are its:
-it talks, opens doors, chests and corpses (their things go into its own bag), picks things up, springs the traps it
+it talks, opens doors, chests and corpses (what you take goes into its own bag, shown beside them), picks things up, springs the traps it
 walks into and falls where it steps over an edge. It does everything you do out there, with its own things: it
 climbs ladders and walls, jumps pits and chasms, sits down and lies down in a bed (a movement key gets it up), chops,
 mines, plants and fishes with its own tools and seeds into its own bag, opens locks with its own key or thieves' tools
@@ -374,8 +374,9 @@ stable. A hit that leaves as much damage as your hit point maximum after you dro
 once (massive damage). If nobody of your side is left
 standing, the fight is lost. When the fight is won, those still down get up. **Outside a fight**
 the same holds: a trap, a fall, a poison or a burn that drops you to 0 hit points doesn't end the game at once; you
-roll your death saves turn by turn (the turn strip shows them), a companion's or a potion's healing
-gets you up, three successes and you come to after a few hours, three failures and the game is over.
+roll your death saves where you lie, one a round, while you lead a companion to help: next to you it gives first aid by
+itself, its potion or healing spell gets you up. Three successes and you come to after a few hours, three failures and the
+game is over.
 
 **A companion who dies** (three failed death saves, or massive damage) is dead: it leaves the party and its body
 lies where it fell. Open it as any corpse (E or a right-click) to take its things; click the body's own slot to

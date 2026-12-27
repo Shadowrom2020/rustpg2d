@@ -1,13 +1,12 @@
 //! The SRD 5.2.1's rules outside fights (0.42, the engine checked for SRD conformity), on a scratch copy of the
-//! example with a test room: a trap that drops the hero to 0 hit points opens the party's turns without foes, where
-//! the hero rolls death saving throws (in the fight's log and the roll log) and healing brings them back up; damage
+//! example with a test room: a trap that drops the hero to 0 hit points starts no fight, nobody hostile is there: the
+//! hero rolls death saving throws where they lie (into the roll log) and healing brings them back up; damage
 //! while down is a failed save and the third ends the game as a fight's death does; a foe knocked out lies unconscious
 //! on 1 HP and wakes after an hour of the world's clock; Heroic Inspiration kept by hand (*Keep it*) is armed from the
 //! action bar outside a fight and spent on a failed check there; the hero's opener on a foe that hadn't noticed them
 //! starts a fight with it surprised (disadvantage on initiative) and does the attack's damage, not twice it.
-//! A companion gives the fallen hero a healing potion it carries (its Bonus Action, played by the player or by the AI
-//! under autoplay's test word `turn ai NAME on`, the way tests let a member's turns pass;
-//! its window shows its alignment); a Large ogre squeezed into a corridor fights without the SRD 5.1's penalties.
+//! While the hero is down a companion is walked: beside them it gives first aid each round, or the healing potion it
+//! carries; foes who come make it a fight, the hero down in it with the saves rolled so far. A Large ogre squeezed into a corridor fights without the SRD 5.1's penalties.
 
 use rustpg_engine::classes::HeroClass;
 use rustpg_engine::entity::{EntityInstance, EntityKind};
@@ -100,16 +99,14 @@ fn room_in(tmp: &Scratch, trap: bool, rat: Option<(i32, i32)>, rat_hp: i32, hp: 
     game
 }
 
-/// The hero walks right into the trap and falls: the party's turns without foes, the hero alone and down.
+/// The hero walks right into the trap and falls: no fight, the hero alone and down.
 fn walk_into_the_trap(game: &mut Game) {
     inject(&[KeyCode::Right], &[]);
-    let fell = until(game, 400, |g| combat(g) != "off");
+    let fell = until(game, 400, |g| field(g, "death_saves").contains("player:"));
     inject(&[], &[]);
     assert!(fell, "the trap drops the hero: {}", game.status());
     assert_eq!(field(game, "hp"), "Some(0)", "0 hit points: {}", game.status());
-    let c = combat(game);
-    assert!(c.contains("player") && !c.contains("Rat"), "the party's turns, no foes: {c}");
-    assert!(field(game, "death_saves").contains("player:"), "the hero rolls death saves: {}", game.status());
+    assert_eq!(combat(game), "off", "nobody hostile is there: no fight: {}", game.status());
     assert_eq!(field(game, "menu"), "-", "no game over: {}", game.status());
 }
 
@@ -121,17 +118,24 @@ fn a_trap_drops_the_hero_who_rolls_death_saves_and_healing_brings_them_back() {
     let tmp = Scratch::new("outside_fights_heal");
     let mut game = room(&tmp, true, None, 3);
     walk_into_the_trap(&mut game);
-    // The death saves come a moment apart, each into the roll log and the fight's log.
-    let rolled = until(&mut game, 200, |g| g.world.dice.rolls.iter().filter(|r| r.id == "death-save").count() >= 2 || combat(g) == "off");
+    // The death saves come a moment apart, each into the roll log.
+    let rolled = until(&mut game, 200, |g| g.world.dice.rolls.iter().filter(|r| r.id == "death-save").count() >= 2 || field(g, "death_saves") == "[]");
     assert!(rolled, "death saves rolled: {}", game.status());
-    let log = game.turn_command("log 20");
-    eprintln!("[outside_fights] {log} / {}", field(&game, "death_saves"));
-    assert!(log.contains("death save"), "the saves in the fight's log: {log}");
-    // Healing brings the hero back up (a potion's or a companion's healing; here the script's `heal`).
-    if combat(&game) != "off" {
+    eprintln!("[outside_fights] {}", field(&game, "death_saves"));
+    // No saving meanwhile; the hero can't walk.
+    if field(&game, "death_saves") != "[]" {
+        assert!(game.save_game("dying").is_err(), "no saving while someone is dying");
+        let at = field(&game, "tile");
+        inject(&[KeyCode::Left], &[]);
+        frames(&mut game, 5);
+        inject(&[], &[]);
+        assert_eq!(field(&game, "tile"), at, "unconscious: {}", game.status());
+        // Healing brings the hero back up (a potion's or a companion's healing; here the script's `heal`).
         game.console_command("heal(5)");
-        assert!(until(&mut game, 100, |g| combat(g) == "off"), "healed: the turns end: {}", game.status());
+        assert!(until(&mut game, 100, |g| field(g, "death_saves") == "[]"), "healed: no more saves: {}", game.status());
     }
+    assert_eq!(combat(&game), "off", "no fight at any time: {}", game.status());
+    assert!(!game.world.hero.effects.iter().any(|e| e.condition == Some(rustpg_engine::srd::Condition::Unconscious)), "awake: {}", game.status());
     let hp: i32 = field(&game, "hp").trim_start_matches("Some(").trim_end_matches(')').parse().unwrap();
     assert!(hp >= 1, "up again: {}", game.status());
     assert_eq!(field(&game, "menu"), "-", "no game over: {}", game.status());
@@ -150,7 +154,7 @@ fn the_third_failed_death_save_outside_a_fight_ends_the_game() {
     game.console_command("hurt 1");
     assert!(field(&game, "death_saves").ends_with("/2") || field(&game, "death_saves").contains("/2"), "two failures: {}", game.status());
     game.console_command("hurt 1");
-    assert_eq!(combat(&game), "off", "dead: the turns are over: {}", game.status());
+    assert_eq!(combat(&game), "off", "no fight: {}", game.status());
     assert!(until(&mut game, 400, |g| field(g, "menu") == "defeated"), "the defeat menu: {}", game.status());
 }
 
@@ -262,67 +266,97 @@ fn the_heros_opener_starts_a_fight_and_its_hit_is_not_doubled() {
     assert!(lost > 0 && said.contains(&lost), "the rat lost one hit's damage ({lost}), as logged: {log}");
 }
 
-/// Who plays the turn now, from `combat=` (`ROUND:WHO:…`).
-fn whose_turn(game: &Game) -> String {
-    combat(game).split(':').nth(1).unwrap_or_default().to_string()
-}
-
-/// The guard Brom joins the hero (3,6) beside them, carrying a potion of healing; the hero drops to 0 hit points.
-fn brom_beside_the_fallen_hero(tmp: &Scratch, ai: bool) -> Game {
-    let mut game = room_in(tmp, false, None, 4, 3, Some((4, 6)), &|_| {});
+/// The guard Brom joins the hero (3,6) beside them, carrying a potion of healing (`potion`), a giant rat at `rat`; the hero drops to 0 hit points.
+fn brom_beside_the_fallen_hero(tmp: &Scratch, potion: bool, rat: Option<(i32, i32)>) -> Game {
+    let mut game = room_in(tmp, false, rat, 4, 3, Some((4, 6)), &|_| {});
     game.console_command("follow(\"Brom\")");
     frames(&mut game, 5);
-    game.console_command("give_item_to(\"Brom\", \"potion\", 1)");
-    frames(&mut game, 5);
-    assert!(field(&game, "companions").contains("\"Brom:"), "Brom follows: {}", game.status());
-    if ai {
-        assert_eq!(game.turn_command("ai Brom on"), "ok");
+    if potion {
+        game.console_command("give_item_to(\"Brom\", \"potion\", 1)");
+        frames(&mut game, 5);
     }
+    assert!(field(&game, "companions").contains("\"Brom:"), "Brom follows: {}", game.status());
     game.world.hero.temp_hp = 0;
     game.console_command("hurt 3");
-    frames(&mut game, 2);
+    frames(&mut game, 3);
     assert_eq!(field(&game, "hp"), "Some(0)", "0 hit points: {}", game.status());
-    let c = combat(&game);
-    assert!(c.contains("player") && c.contains("Brom"), "the party's turns, Brom with the hero: {c}");
+    assert_eq!(combat(&game), "off", "no fight: {}", game.status());
+    assert_eq!(field(&game, "walking"), "Brom", "Brom is walked while the hero lies there: {}", game.status());
     game
 }
 
 #[test]
-fn a_companion_played_by_the_player_gives_the_fallen_hero_a_potion() {
-    if !crate::common::start("outside_fights::a_companion_played_by_the_player_gives_the_fallen_hero_a_potion", 640, 360, 1.0 / 20.0) {
+fn a_companion_gives_the_fallen_hero_its_potion_without_a_fight() {
+    if !crate::common::start("outside_fights::a_companion_gives_the_fallen_hero_its_potion_without_a_fight", 640, 360, 1.0 / 20.0) {
         return;
     }
     let tmp = Scratch::new("outside_fights_potion");
-    let mut game = brom_beside_the_fallen_hero(&tmp, false);
-    assert!(until(&mut game, 2000, |g| whose_turn(g) == "Brom" && !combat(g).contains("walking")), "Brom's turn: {}", game.status());
-    // Not to a foe, not to one standing; then to the hero at 0 HP next to it: its Bonus Action (SRD 5.2.1).
-    assert_eq!(game.turn_command("give Brom"), "Not an ally at 0 HP");
-    let said = game.turn_command("give player");
-    assert_eq!(said, "ok", "{}", game.status());
-    let log = game.turn_command("log 6");
-    assert!(log.contains("gives Potion of Healing to"), "the fight's log says it: {log}");
-    assert!(combat(&game).contains(":A-"), "the Bonus Action is spent, the action kept: {}", combat(&game));
-    assert_eq!(game.turn_command("give player"), "Bonus action used");
-    game.turn_command("end");
-    assert!(until(&mut game, 400, |g| combat(g) == "off"), "the hero is up: the turns end: {}", game.status());
+    let mut game = brom_beside_the_fallen_hero(&tmp, true, None);
+    // Brom walks on his own meanwhile, and back beside the hero.
+    let at = |g: &Game| field(g, "companions").split('@').nth(1).unwrap_or_default().to_string();
+    let was = at(&game);
+    inject(&[KeyCode::Right], &[]);
+    frames(&mut game, 6);
+    inject(&[], &[]);
+    frames(&mut game, 1);
+    assert_ne!(at(&game), was, "Brom walks: {}", game.status());
+    // His own window's potion, given to the hero (the most hurt one is chosen first).
+    game.console_command("open_companion(\"Brom\")");
+    assert!(until(&mut game, 100, |g| field(g, "compwin") != "-"), "his window: {}", game.status());
+    assert_eq!(field(&game, "compwin"), "Brom:N[potionx1]", "{}", game.status());
+    inject(&[], &[KeyCode::Enter]);
+    frames(&mut game, 1);
+    inject(&[], &[]);
+    frames(&mut game, 5);
+    inject(&[], &[KeyCode::Enter]);
+    frames(&mut game, 1);
+    inject(&[], &[]);
+    assert!(until(&mut game, 100, |g| field(g, "death_saves") == "[]"), "the hero is up: {}", game.status());
     let hp: i32 = field(&game, "hp").trim_start_matches("Some(").trim_end_matches(')').parse().unwrap();
-    assert!(hp >= 1, "healed by the potion: {}", game.status());
+    assert!(hp >= 2, "healed by the potion: {}", game.status());
+    assert_eq!(field(&game, "walking"), "party", "the whole party walks again: {}", game.status());
 }
 
+/// Whoever stands beside the fallen gives first aid each round (SRD 5.2.1, *Stabilizing*); stable, the hero comes to after
+/// 1d4 hours. Until then the saves go on: up, stable or dead, never a fight.
 #[test]
-fn a_companion_left_to_itself_gives_the_fallen_hero_its_potion() {
-    if !crate::common::start("outside_fights::a_companion_left_to_itself_gives_the_fallen_hero_its_potion", 640, 360, 1.0 / 20.0) {
+fn a_companion_beside_the_fallen_hero_gives_first_aid() {
+    if !crate::common::start("outside_fights::a_companion_beside_the_fallen_hero_gives_first_aid", 640, 360, 1.0 / 20.0) {
         return;
     }
-    let tmp = Scratch::new("outside_fights_potion_ai");
-    let mut game = brom_beside_the_fallen_hero(&tmp, true);
-    assert!(until(&mut game, 2000, |g| combat(g) == "off"), "Brom gives the hero its potion, the turns end: {}", game.status());
-    let hp: i32 = field(&game, "hp").trim_start_matches("Some(").trim_end_matches(')').parse().unwrap();
-    assert!(hp >= 1, "healed by Brom's potion: {}", game.status());
-    // Its window says its alignment beside its name (the guard's stat block: Neutral), and its bag is empty now.
-    game.console_command("open_companion(\"Brom\")");
-    assert!(until(&mut game, 100, |g| field(g, "compwin") != "-"), "its window: {}", game.status());
-    assert_eq!(field(&game, "compwin"), "Brom:N[]", "{}", game.status());
+    let tmp = Scratch::new("outside_fights_first_aid");
+    let mut game = brom_beside_the_fallen_hero(&tmp, false, None);
+    let hour = game.world.total_hours();
+    // A round of six seconds before anything is rolled, time to help by hand.
+    frames(&mut game, 100);
+    assert_eq!(field(&game, "death_saves"), "[\"player:0/0\"]", "the first round isn't over: {}", game.status());
+    let done = until(&mut game, 1500, |g| field(g, "death_saves") == "[]" || field(g, "menu") == "defeated");
+    let rolls: Vec<String> = game.world.dice.rolls.iter().map(|r| r.label.clone()).collect();
+    assert!(done && combat(&game) == "off", "over without a fight: {}", game.status());
+    assert!(rolls.iter().any(|l| l.contains("Brom") || l.to_lowercase().contains("medicine")), "Brom's Medicine check: {rolls:?}");
+    assert_eq!(field(&game, "hp"), "Some(1)", "came to on 1 HP: {}", game.status());
+    assert!(game.world.total_hours() - hour >= 0.9 || rolls.iter().any(|l| l.contains("death save")), "stable: hours have passed: {}", game.status());
+}
+
+/// A foe who comes while the hero is dying makes it a fight, the hero down in it.
+#[test]
+fn a_foe_who_comes_makes_a_fight_of_it() {
+    if !crate::common::start("outside_fights::a_foe_who_comes_makes_a_fight_of_it", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("outside_fights_joined");
+    // (Too far off to be drawn in, until it is put beside them.)
+    let mut game = brom_beside_the_fallen_hero(&tmp, false, Some((15, 0)));
+    game.console_command("hurt 1");
+    assert_eq!(field(&game, "death_saves"), "[\"player:0/1\"]", "a hit while down is a failed save: {}", game.status());
+    game.console_command(r#"place("Rat", 7, 6)"#);
+    frames(&mut game, 2);
+    if combat(&game) == "off" {
+        game.console_command("start_combat()");
+    }
+    assert!(until(&mut game, 200, |g| combat(g) != "off"), "a fight: {}", game.status());
+    assert!(field(&game, "death_saves").contains("player:0/1") || field(&game, "death_saves").contains("player:1/1") || field(&game, "death_saves").contains("player:0/2"), "the hero is down in it: {}", game.status());
+    assert!(combat(&game).contains("Brom"), "Brom fights: {}", game.status());
 }
 
 /// A Large ogre in a corridor one tile wide (SRD 5.2.1: a narrow opening sized for a creature one size smaller is
@@ -407,13 +441,13 @@ fn ongoing_damage_drops_the_hero_who_rolls_death_saves() {
     game.console_command(r#"apply_condition("player", "", 60, #{ damage: "2", type: "fire" })"#);
     assert!(until(&mut game, 20, |g| g.world.hero.temp_hp == 0), "the first round's damage: {}", game.status());
     assert_eq!(field(&game, "hp"), "Some(3)", "taken by the temporary hit points: {}", game.status());
-    assert!(until(&mut game, 400, |g| combat(g) != "off"), "0 HP: the party's turns: {}", game.status());
+    assert!(until(&mut game, 400, |g| field(g, "death_saves").contains("player:")), "0 HP: death saves: {}", game.status());
+    assert_eq!(combat(&game), "off", "no fight: {}", game.status());
     assert_eq!(field(&game, "hp"), "Some(0)", "0 hit points: {}", game.status());
-    assert!(field(&game, "death_saves").contains("player:"), "the hero rolls death saves: {}", game.status());
     assert_eq!(field(&game, "menu"), "-", "no game over: {}", game.status());
     game.console_command(r#"remove_condition("player", "all")"#);
     game.console_command("heal(5)");
-    assert!(until(&mut game, 100, |g| combat(g) == "off"), "healed: the turns end: {}", game.status());
+    assert!(until(&mut game, 100, |g| field(g, "death_saves") == "[]"), "healed: no more saves: {}", game.status());
     assert_eq!(field(&game, "menu"), "-", "no game over: {}", game.status());
 }
 
@@ -436,5 +470,6 @@ fn ongoing_damage_drops_a_member_who_rolls_death_saves() {
     assert!(until(&mut game, 20, |g| brom_hp(g) <= 1), "hurt: {}", game.status());
     game.console_command(r#"apply_condition("Brom", "", 60, #{ damage: "2", type: "fire" })"#);
     assert!(until(&mut game, 200, |g| field(g, "death_saves").contains("Brom:")), "Brom is down and rolls death saves: {}", game.status());
+    assert_eq!(combat(&game), "off", "no fight: {}", game.status());
     assert!(game.world.party.dead.is_empty() && game.world.party.members.iter().any(|c| c.name == "Brom"), "not dead: {}", game.status());
 }

@@ -48,13 +48,10 @@ impl Game {
                 self.ui.toast(crate::lang::tr_ui("Recovered {} {}").replacen("{}", &back.to_string(), 1).replacen("{}", &name, 1));
             }
         }
-        // (The party's turns without foes were no fight: no *Combat end*.)
-        if c.order.iter().any(|f| f.side == Side::Enemy) {
-            self.fire(crate::events::GameEvent::CombatEnd, super::Source::Map);
-            for f in c.order.iter().filter(|f| !f.out) {
-                if let Some(uid) = f.who.npc() {
-                    self.fire(crate::events::GameEvent::CombatEnd, super::Source::Entity(uid));
-                }
+        self.fire(crate::events::GameEvent::CombatEnd, super::Source::Map);
+        for f in c.order.iter().filter(|f| !f.out) {
+            if let Some(uid) = f.who.npc() {
+                self.fire(crate::events::GameEvent::CombatEnd, super::Source::Entity(uid));
             }
         }
         self.saving.autosave_pending = true;
@@ -78,18 +75,7 @@ impl Game {
         // fight ends lie stable: the hero comes to after its hours, which pass; a companion gets up after its own.)
         let down: Vec<Who> = c.order.iter().filter(|f| f.side == Side::Party && f.down && !f.out).map(|f| f.who).collect();
         for who in down {
-            let hours = crate::srd::dice::die(4);
-            match (who, self.who_index(who)) {
-                (_, Some(i)) if self.loaded.entities[i].companion.is_some() => self.companion_stable(i, hours as f64),
-                _ => {
-                    if who == Who::HERO {
-                        self.advance_time(hours as f32);
-                        let said = if hours == 1 { crate::lang::tr_ui("You come to after an hour.").into_owned() } else { crate::lang::tr_ui("You come to after {} hours.").replacen("{}", &hours.to_string(), 1) };
-                        self.ui.toast(said);
-                    }
-                    self.revive(who, 1);
-                }
-            }
+            self.stable_comes_to(who);
         }
         // (What holds until someone's next turn, Shield's armour, has no turn left to end on; a spell still concentrated on
         // keeps its time.)
@@ -164,16 +150,6 @@ impl Game {
     /// Whether the fight is decided: no enemy can fight on, or the whole party is down.
     pub(in crate::runtime) fn check_over(&mut self) {
         let Some(c) = &self.fight else { return };
-        // (The party's turns without foes: over once nobody of it is dying any more.)
-        if c.order.iter().all(|f| f.side == Side::Party) {
-            let dying = c.order.iter().any(|f| !f.out && f.down && !f.saves.stable);
-            if !dying {
-                if let Some(c) = &mut self.fight {
-                    c.over = true;
-                }
-            }
-            return;
-        }
         // (A troll at 0 hit points that will regenerate is still in the fight.)
         let enemies = c.order.iter().any(|f| f.side == Side::Enemy && !f.out && (!f.down || self.regenerating_down(f.who)));
         // (The party lost when nobody stands and those down are stable: their death saves are over.)

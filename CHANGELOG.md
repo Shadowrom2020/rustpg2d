@@ -145,6 +145,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   *Hex* on the nearest foe. They break through a *Wall of Ice* that shuts them off.
 
 ### Fixed
+- **A trap that fells someone starts no fight without enemies:** 0 hit points outside a fight (a trap, a fall, a poison, a burn) opened the
+  party's turns, the whole fight's screen with nobody to fight. Whoever fell now rolls death saves where they lie, one a round, and the
+  others stay free: with the hero down the nearest companion is walked, whoever stands beside the fallen gives first aid, any healing gets
+  them up. Foes that come make it a fight. A chest whose trap felled the one who opened it stays shut.
+- **A party member who opens a chest or a body gets its window** like the hero, with their own bag beside it; everything in it went into
+  their bag at once.
+- **The old mine: a way back over the shaft.** Past the shaft two veins and the pit's painted dark closed the way round, and the ledge was
+  too short for a run-up. There is a tile more floor, and a way along the wall for who can't jump.
+- **A click plans a jump over a pit** where the ground before it has room for the 10-foot run-up (it wanted a tile more), and a standing jump
+  half as far where it hasn't. A run-up on foot counts up to the pit's edge.
 - A class action or a trait that casts a spell with modes asks for the mode in a fight too.
 - A monster whose only far-reaching spell takes a minute to cast (*Geas*) comes near instead of standing off for the whole fight.
 - Sending a class, species, feat or item to the library takes along the script functions its actions, potions and mishaps call.

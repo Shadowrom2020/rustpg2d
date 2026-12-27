@@ -80,6 +80,8 @@ impl Game {
         let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && self.hp_of(e) > 0 && e.body.pos.distance(self.player().pos) < 8.0 * ts);
         if danger || self.player_in_combat() {
             Some("You can't rest with enemies nearby.")
+        } else if self.anyone_dying() {
+            Some("Someone of the party is dying.")
         } else {
             None
         }

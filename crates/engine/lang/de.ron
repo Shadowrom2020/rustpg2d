@@ -815,6 +815,7 @@
         "XP {} / {}": "EP {} / {}",
         "Sheet ({key:skills})": "Charakterbogen ({key:skills})",
         "You can't rest with enemies nearby.": "Mit Feinden in der Nähe kannst du nicht rasten.",
+        "Someone of the party is dying.": "Jemand aus der Gruppe liegt im Sterben.",
         "An hour passes.": "Eine Stunde vergeht.",
         "Short rest": "Kurze Rast",
         "Hit points {} / {}": "Trefferpunkte {} / {}",

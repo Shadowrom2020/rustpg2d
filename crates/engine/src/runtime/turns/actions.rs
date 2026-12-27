@@ -953,7 +953,7 @@ impl Game {
 
     /// First aid for a fighter at 0 HP: a healer's kit the helper carries (the hero's inventory, a party member's own
     /// bag) makes it stable (a use spent), else a Medicine check (DC 10) does on a success.
-    fn first_aid(&mut self, who: Who, target: Who) {
+    pub(super) fn first_aid(&mut self, who: Who, target: Who) {
         let name = self.who_name(who);
         if self.in_party(who) {
             let kit = self.bag_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.srd == "healers-kit" && d.max_charges() > 0) && self.charges_left(who, id).unwrap_or(0) > 0);
@@ -969,7 +969,7 @@ impl Game {
         if ok {
             self.stabilize(target, &format!("{name}: {}", crate::lang::tr_ui("Medicine")));
         } else {
-            self.fight_log(format!("{name}: {} {}", crate::lang::tr_ui("Medicine"), crate::lang::tr_ui("failed")));
+            self.say_of_fallen(format!("{name}: {} {}", crate::lang::tr_ui("Medicine"), crate::lang::tr_ui("failed")));
         }
     }
 
@@ -1043,10 +1043,10 @@ impl Game {
     /// A fighter at 0 HP becomes stable: no more death saves (Spare the Dying, first aid).
     pub(super) fn stabilize(&mut self, target: Who, how: &str) {
         let tname = self.who_name(target);
-        let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(target)).filter(|f| f.down && !f.out) else { return };
-        f.saves.stable = true;
+        let Some(saves) = self.saves_of(target) else { return };
+        saves.stable = true;
         let line = if how.is_empty() { format!("{tname} {}", crate::lang::tr_ui("is stable")) } else { format!("{how}: {tname} {}", crate::lang::tr_ui("is stable")) };
-        self.fight_log(line);
+        self.say_of_fallen(line);
     }
 
     /// Ammunition for a ranged attack of the hero, or of a party member whose weapon in hand shoots it (from its own

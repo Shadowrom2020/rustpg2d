@@ -742,7 +742,7 @@ impl Game {
         self.damage_number(head, hit, kind);
         let who = Who::of(uid);
         // (Death Ward, Relentless Endurance: 1 HP instead of 0, as the hero.)
-        if killed && self.loaded.entities[i].companion.is_some() && (self.death_ward(who) || self.relentless(who)) {
+        if killed && before > 0 && self.loaded.entities[i].companion.is_some() && (self.death_ward(who) || self.relentless(who)) {
             self.set_hp_at(i, 1);
         }
         // (A character in a beast's shape: itself again, the rest carried over, as in a fight.)
@@ -975,7 +975,8 @@ impl Game {
     /// [`Self::hurt_player`] with a damage type: the hero's resistances halve it (an immunity:
     /// nothing). Outside a fight the fight's rules hold too (SRD 5.2.1, *Dropping to 0 Hit Points*): no armour taken off
     /// the damage (armour is the AC an attack roll has to reach), temporary hit points first; at 0 HP the hero falls
-    /// unconscious and rolls death saving throws ([`Game::falls_outside_fight`]), massive damage kills at once.
+    /// unconscious and rolls death saving throws ([`Game::falls_outside_fight`]; a hit there already is a failed one), massive
+    /// damage kills at once.
     pub(super) fn hurt_player_by(&mut self, dmg: i32, damage_type: Option<crate::srd::DamageType>) {
         if !self.combat.enabled() || self.game_over.is_some() {
             return;
@@ -1016,7 +1017,7 @@ impl Game {
             self.hero_falls_as_self();
         }
         // (Death Ward, Relentless Endurance: 1 HP instead of 0, as in a fight.)
-        if hp == 0 && (self.death_ward(Who::HERO) || self.relentless(Who::HERO)) {
+        if before > 0 && hp == 0 && (self.death_ward(Who::HERO) || self.relentless(Who::HERO)) {
             hp = 1;
         }
         self.world.hero.hp = Some(hp);

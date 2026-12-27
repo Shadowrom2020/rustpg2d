@@ -280,7 +280,7 @@ impl Game {
         }
     }
 
-    /// What a member walked alone picks up or takes out of a chest or off a corpse goes into its own bag: `stack`, what
+    /// What a member walked alone picks up goes into its own bag: `stack`, what
     /// fits; returns how many didn't. Said in a toast.
     pub(super) fn member_takes(&mut self, i: usize, stack: ItemStack) -> u32 {
         let (item, count) = (stack.item.clone(), stack.count);
@@ -294,45 +294,8 @@ impl Game {
         left
     }
 
-    /// A member walked alone opened a chest or a corpse (`uid`): everything in it that fits goes into the member's own
-    /// bag (a dead member's body stays: it is carried, not packed). Returns how many items it took.
-    pub(super) fn member_loots(&mut self, i: usize, uid: u32) -> u32 {
-        if self.container_inv(uid).is_none() {
-            return 0;
-        }
-        let map = self.loaded.map.name.clone();
-        let who = self.loaded.entities[i].who();
-        let mut taken: Vec<(String, u32)> = Vec::new();
-        let mut full = false;
-        for k in 0..self.container_inv(uid).map_or(0, |c| c.slots.len()) {
-            let Some(s) = self.container_inv(uid).and_then(|c| c.slots[k].clone()).filter(|s| crate::state::body_of(&s.item).is_none()) else { continue };
-            let (item, count) = (s.item.clone(), s.count);
-            let left = self.bag_add(who, s);
-            full |= left > 0;
-            if left == count {
-                continue;
-            }
-            if let Some(chest) = self.world.maps.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) {
-                chest.take_from_slot(k, Some(count - left));
-            }
-            match taken.iter_mut().find(|t| t.0 == item) {
-                Some(t) => t.1 += count - left,
-                None => taken.push((item, count - left)),
-            }
-        }
-        let n = taken.iter().map(|t| t.1).sum();
-        if n > 0 {
-            self.audio.play(&self.project.config.sfx.pickup);
-            self.say_taken(i, &taken);
-        }
-        if full {
-            self.say_bag_full(self.loaded.entities[i].who());
-        }
-        n
-    }
-
     /// "Kit takes Rope, Arrow x20."
-    fn say_taken(&mut self, i: usize, taken: &[(String, u32)]) {
+    pub(super) fn say_taken(&mut self, i: usize, taken: &[(String, u32)]) {
         let list: Vec<String> = taken
             .iter()
             .map(|(item, n)| {

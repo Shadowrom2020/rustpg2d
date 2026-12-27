@@ -16,6 +16,7 @@ mod begin;
 pub(in crate::runtime) mod casting;
 mod command;
 mod downed;
+mod dying;
 mod ending;
 mod features;
 mod mastery;
@@ -63,6 +64,10 @@ pub(in crate::runtime) struct Turns {
     pub(in crate::runtime) hero_ai: bool,
     /// The world's time in a fight: rounds of six seconds (`srd::combat::RoundClock`).
     pub(in crate::runtime) clock: crate::srd::combat::RoundClock,
+    /// Who of the party lies at 0 HP outside a fight ([`Game::falls_outside_fight`]).
+    pub(in crate::runtime) dying: Vec<dying::Dying>,
+    /// A member is walked alone because the hero is dying: the whole party walks again when they are up.
+    pub(in crate::runtime) handed_on: bool,
 }
 
 /// How far (tiles) from where it starts a fight draws everyone in.
@@ -71,8 +76,6 @@ pub(super) const JOIN_TILES: f32 = 12.0;
 pub(super) const FLED_TILES: f32 = 15.0;
 /// How far (steps) a foe's way to the party is looked for when deciding whether it can get at it.
 const REACH_STEPS: i32 = 40;
-/// Seconds between the death saves of the party's turns without foes ([`Game::falls_outside_fight`]): each is seen.
-const SAVE_PAUSE: f32 = 1.2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Side {
@@ -176,9 +179,6 @@ pub(super) struct Turn {
     /// The spells whose creature dropped to 0 hit points on this turn (their effects' source): they go over to a new one on a later
     /// turn (`SpellPart::Again`'s `when_down`: Hex).
     pub fell: Vec<String>,
-    /// The turn of one down in the party's turns without foes: its death save comes after a moment
-    /// ([`Combat::ai_t`]), so that it is seen ([`Game::falls_outside_fight`]).
-    pub save_due: bool,
     /// The tiles walked one after the other since its last attack roll, the one it set out from first: a charge
     /// ([`Game::run_ft`]).
     pub run: Vec<TilePos>,
@@ -417,14 +417,6 @@ impl Game {
             return;
         }
         if me.down {
-            // (The party's turns without foes: the save a moment later, seen; `update_turns`.)
-            if self.no_foes() {
-                if let Some(c) = &mut self.fight {
-                    c.turn.save_due = true;
-                    c.ai_t = if c.fast { 0.0 } else { SAVE_PAUSE };
-                }
-                return;
-            }
             self.death_save(me.who);
             self.next_turn();
             return;
@@ -618,9 +610,9 @@ impl Game {
         self.begin_turn();
     }
 
-    /// Whether the current turn is the player's to play (the hero, a party member; not while a death save is due).
+    /// Whether the current turn is the player's to play (the hero, a party member).
     pub(in crate::runtime) fn players_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due)
+        self.fight.as_ref().is_some_and(|c| !c.current().ai && c.walking.is_empty() && !c.over)
     }
 
     /// The party member (not the hero) whose turn the player plays now, standing: its uid. The camera follows it, the
@@ -693,24 +685,6 @@ impl Game {
             }
             return;
         }
-        // (A death save of the party's turns without foes, after its moment.)
-        if self.fight.as_ref().is_some_and(|c| c.turn.save_due) {
-            let Some(c) = self.fight.as_mut() else { return };
-            c.ai_t -= dt;
-            if c.ai_t > 0.0 {
-                return;
-            }
-            c.turn.save_due = false;
-            let who = c.current().who;
-            // (Healed in the moment before: up again, no save.)
-            if c.fighter(who).is_some_and(|f| f.down) {
-                self.death_save(who);
-            }
-            if self.fight.as_ref().is_some_and(|c| !c.over) {
-                self.next_turn();
-            }
-            return;
-        }
         // (Dead on its own turn, by an opportunity attack or a burst: the turn is over. One the player leads who only fell: the
         // player ends it.)
         if self.fight.as_ref().is_some_and(|c| c.pending_blow.is_none() && (c.current().out || (c.current().down && c.current().ai))) {
@@ -766,6 +740,6 @@ impl Game {
     /// (`combat=` says whose).
     pub fn party_turn(&self) -> bool {
         let _in = self.put_in_place();
-        self.fight.as_ref().is_some_and(|c| c.current().side == Side::Party && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.events.runner.busy()) && self.shown_left() <= 0.0
+        self.fight.as_ref().is_some_and(|c| c.current().side == Side::Party && !c.current().ai && c.walking.is_empty() && !c.over && c.pending_blow.is_none() && c.pending_react.is_none() && !self.events.runner.busy()) && self.shown_left() <= 0.0
     }
 }

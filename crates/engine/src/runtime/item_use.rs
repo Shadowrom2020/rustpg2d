@@ -153,6 +153,9 @@ impl Game {
         if self.fight.as_ref().is_some_and(|c| c.current().who != who || c.current().ai) {
             return Err("Not your turn");
         }
+        if self.lies_dying(who) {
+            return Err("can't act");
+        }
         // Script hook: a use can be stopped.
         if self.hooked("item_use") {
             let m = self.hook("item_use", crate::hooks::map([("item", item.into()), ("cancel", false.into()), ("user", self.who_key(who).into())]));

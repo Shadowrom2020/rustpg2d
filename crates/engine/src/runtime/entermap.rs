@@ -148,6 +148,7 @@ impl Game {
         // (Leaving the map ends a fight: those who fought stay behind, the party gets up and is
         // let go as when a fight ends; its events belong to the map left.)
         self.wind_down();
+        self.dying_settled();
         // (For the map_enter hook: "" after loading or a new game, which clear it.)
         let from = self.loaded.map.name.clone();
         // The corpses of the map left go, their loot left on its ground (`corpses.rs`).

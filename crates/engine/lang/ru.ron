@@ -814,6 +814,7 @@
         "XP {} / {}": "Опыт {} / {}",
         "Sheet ({key:skills})": "Лист ({key:skills})",
         "You can't rest with enemies nearby.": "Нельзя отдыхать, когда рядом враги.",
+        "Someone of the party is dying.": "Кто-то из отряда при смерти.",
         "An hour passes.": "Проходит час.",
         "Short rest": "Короткий отдых",
         "Hit points {} / {}": "Хиты {} / {}",

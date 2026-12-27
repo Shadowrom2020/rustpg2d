@@ -814,6 +814,7 @@
         "XP {} / {}": "XP {} / {}",
         "Sheet ({key:skills})": "シート ({key:skills})",
         "You can't rest with enemies nearby.": "敵が近くにいると休息できない。",
+        "Someone of the party is dying.": "仲間が倒れていて休息できない。",
         "An hour passes.": "1時間が過ぎた。",
         "Short rest": "小休憩",
         "Hit points {} / {}": "ヒット・ポイント {} / {}",

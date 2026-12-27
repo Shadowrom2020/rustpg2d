@@ -246,8 +246,8 @@ pub fn all_assets(db: &Database) -> Vec<AssetRef> {
 /// File (in `scripts/`) that receives script functions merged from bundles.
 pub const LIBRARY_SCRIPT: &str = "library.rhai";
 
-/// Script functions an asset calls itself: a skill's or spell's *Script* effect and the
-/// functions its triggers run (*Run script* actions, *Script* conditions, *Aim* / *Fly*).
+/// Script functions an asset calls itself: a skill's or spell's *Script* effect, those of what a class, a species, a feat or a
+/// magic item lets its owner do, and the functions its triggers run (*Run script* actions, *Script* conditions, *Aim* / *Fly*).
 pub fn script_roots(db: &Database, a: &AssetRef) -> Vec<String> {
     use rustpg_engine::events::{Action, Cond, Trigger};
     fn actions(acts: &[Action], out: &mut Vec<String>) {
@@ -273,15 +273,33 @@ pub fn script_roots(db: &Database, a: &AssetRef) -> Vec<String> {
             actions(&t.actions, out);
         }
     };
+    // (What a class, a species, a feat or a magic item lets its owner do.)
+    let effects = |l: &[rustpg_engine::classes::FeatureEffect], out: &mut Vec<String>| {
+        use rustpg_engine::classes::{ActEffect, FeatureEffect};
+        out.extend(l.iter().filter_map(|e| if let FeatureEffect::Act { effect: ActEffect::Script { function }, .. } = e { Some(function.clone()) } else { None }));
+    };
+    let parts = |l: &[rustpg_engine::skills::SpellPart], out: &mut Vec<String>| {
+        out.extend(l.iter().filter_map(|p| if let rustpg_engine::skills::SpellPart::Script { function } = p { Some(function.clone()) } else { None }));
+    };
     let mut out = Vec::new();
     let id = a.1.as_str();
     match a.0 {
+        RefKind::Class => db.class(id).iter().flat_map(|d| &d.features).for_each(|f| effects(&f.effects, &mut out)),
+        RefKind::Race => db.race(id).iter().flat_map(|d| &d.traits).for_each(|t| effects(&t.effects, &mut out)),
+        RefKind::Feat => db.feat(id).iter().for_each(|d| effects(&d.effects, &mut out)),
         RefKind::Spell => {
             if let Some(d) = db.spell(id) {
                 out.extend(d.scripts().into_iter().map(str::to_string));
             }
         }
-        RefKind::Item => triggers(db.item(id).map_or(&[][..], |d| &d.on_use), &mut out),
+        RefKind::Item => {
+            triggers(db.item(id).map_or(&[][..], |d| &d.on_use), &mut out);
+            if let Some(m) = db.item(id).and_then(|d| d.magic.as_ref()) {
+                effects(&m.effects, &mut out);
+                parts(&m.use_parts, &mut out);
+                m.mishaps.iter().for_each(|x| parts(&x.parts, &mut out));
+            }
+        }
         RefKind::Prop => triggers(db.prop(id).map_or(&[][..], |d| &d.triggers), &mut out),
         RefKind::Character => triggers(db.character(id).map_or(&[][..], |d| &d.triggers), &mut out),
         RefKind::CommonEvent => actions(db.common_event(id).map_or(&[][..], |d| &d.actions), &mut out),
@@ -1512,6 +1530,18 @@ mod tests {
         assert!(fns[2].text.starts_with("// unrelated"));
         let spell = (RefKind::Spell, "fireball".to_string());
         assert_eq!(script_roots(&db, &spell), ["cast_fireball"]);
+        // So do those of a class's own action and of a potion's effect.
+        {
+            use rustpg_engine::classes::{ActCost, ActEffect, ClassDef, ClassFeature, FeatureEffect};
+            use rustpg_engine::defs::ItemDef;
+            use rustpg_engine::srd::magic_items::MagicItem;
+            let act = FeatureEffect::Act { id: "ask".into(), name: "Ask".into(), cost: ActCost::Action, resource: String::new(), effect: ActEffect::Script { function: "helper".into() }, anim: String::new(), spend: 0, instead: String::new() };
+            let mut other = Database::default();
+            other.classes.push(ClassDef { id: "sage".into(), features: vec![ClassFeature { id: "ask".into(), effects: vec![act], ..Default::default() }], ..Default::default() });
+            other.items.push(ItemDef { id: "potion".into(), magic: Some(MagicItem { use_parts: vec![SpellPart::Script { function: "cast_fireball".into() }], ..Default::default() }), ..Default::default() });
+            assert_eq!(script_roots(&other, &(RefKind::Class, "sage".to_string())), ["helper"]);
+            assert_eq!(script_roots(&other, &(RefKind::Item, "potion".to_string())), ["cast_fireball"]);
+        }
         // The call graph follows calls and function names passed as strings, nothing else.
         let needed = rustpg_engine::script_refs::needed_functions(&fns, &script_roots(&db, &spell));
         assert_eq!(needed.into_iter().collect::<Vec<_>>(), ["cast_fireball", "fireball_at", "helper"]);

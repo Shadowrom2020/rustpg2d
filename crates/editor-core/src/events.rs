@@ -19,7 +19,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Entities and the world",
-        "SetActive SetState SetLocked Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick PickPocket TurnHostile SendHome SetTime PassTime SetWeather SetWind SetSpawners DefeatEnemies PlayerLight LightAt",
+        "SetActive SetState SetLocked Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick PickPocket UseThing TurnHostile SendHome SetTime PassTime SetWeather SetWind SetSpawners DefeatEnemies PlayerLight LightAt",
     ),
     (
         "Cut-scenes and effects",
@@ -484,6 +484,7 @@ fn action_line(a: &Value, names: Names) -> String {
         "SetActive" => format!("{} {}", f.who("target"), if f.yes("active") { "appears" } else { "disappears" }),
         "SetState" => format!("{} changes to the state {}", f.who("target"), if f.text("state").is_empty() { "?" } else { f.text("state") }),
         "SetLocked" => format!("{} is {}", f.who("target"), if f.yes("locked") { "locked" } else { "unlocked" }),
+        "UseThing" => format!("Use {} from afar", f.who("target")),
         "Move" => format!("{} moves by {}, {}", f.who("target"), f.num("dx"), f.num("dy")),
         "Face" => format!("{} faces {}", f.who("target"), f.text("facing").to_lowercase()),
         "WalkTo" => format!("{} walks to {}, {}", f.who("target"), f.num("x"), f.num("y")),

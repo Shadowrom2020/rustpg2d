@@ -536,8 +536,8 @@ fn the_rig_templates_die_onto_the_ground() {
 #[test]
 fn every_species_trait_acts_or_is_known_as_text() {
     const TEXT_ONLY: &[&str] = &[
-        "abyssal-3", "drow-3", "fires-burn", "forest-gnome", "frosts-chill", "high-elf", "hills-tumble", "large-form", "naturally-stealthy",
-        "otherworldly-presence", "powerful-build", "rock-gnome", "stones-endurance", "storms-thunder",
+        "abyssal-3", "drow-3", "fires-burn", "frosts-chill", "hills-tumble", "large-form", "naturally-stealthy",
+        "powerful-build", "stones-endurance", "storms-thunder",
     ];
     let b = starter();
     let playable: BTreeSet<&str> = b.db.races.iter().filter(|r| r.playable).map(|r| r.id.as_str()).collect();
@@ -650,7 +650,7 @@ fn every_class_feature_acts_or_is_known_as_text() {
         // cleric
         "divine-order-thaumaturge", "sear-undead", "blessed-strikes-potent-spellcasting", "divine-intervention", "improved-blessed-strikes", "greater-divine-intervention", "disciple-of-life", "blessed-healer", "supreme-healing",
         // druid
-        "druidic", "primal-order-magician", "wild-companion", "wild-resurgence", "elemental-fury-potent-spellcasting", "improved-elemental-fury", "beast-spells", "archdruid", "natures-sanctuary",
+        "primal-order-magician", "wild-companion", "wild-resurgence", "elemental-fury-potent-spellcasting", "improved-elemental-fury", "beast-spells", "archdruid", "natures-sanctuary",
         // fighter
         "tactical-mind", "tactical-shift", "studied-attacks", "heroic-warrior",
         // monk
@@ -665,10 +665,10 @@ fn every_class_feature_acts_or_is_known_as_text() {
         "innate-sorcery", "sorcerous-restoration", "sorcery-incarnate", "arcane-apotheosis", "dragon-wings", "dragon-companion", "metamagic-careful-spell", "metamagic-distant-spell", "metamagic-empowered-spell",
         "metamagic-extended-spell", "metamagic-heightened-spell", "metamagic-seeking-spell", "metamagic-subtle-spell", "metamagic-transmuted-spell", "metamagic-twinned-spell",
         // warlock
-        "magical-cunning", "contact-patron", "mystic-arcanum-6", "mystic-arcanum-7", "mystic-arcanum-8", "mystic-arcanum-9", "eldritch-master", "dark-ones-own-luck", "fiendish-resilience", "hurl-through-hell",
+        "magical-cunning", "mystic-arcanum-6", "mystic-arcanum-7", "mystic-arcanum-8", "mystic-arcanum-9", "eldritch-master", "dark-ones-own-luck", "fiendish-resilience", "hurl-through-hell",
         "invocation-eldritch-mind", "invocation-eldritch-spear", "invocation-gaze-of-two-minds", "invocation-gift-of-the-depths", "invocation-lessons-of-the-first-ones",
-        "invocation-mask-of-many-faces", "invocation-master-of-myriad-forms", "invocation-misty-visions", "invocation-one-with-shadows", "invocation-pact-of-the-tome", "invocation-repelling-blast",
-        "invocation-eldritch-smite", "invocation-investment-of-the-chain-master", "invocation-devouring-blade", "invocation-visions-of-distant-realms", "invocation-whispers-of-the-grave",
+        "invocation-one-with-shadows", "invocation-pact-of-the-tome", "invocation-repelling-blast",
+        "invocation-eldritch-smite", "invocation-investment-of-the-chain-master", "invocation-devouring-blade",
         // wizard
         "memorize-spell", "spell-mastery", "signature-spells", "evocation-savant", "overchannel",
     ];
@@ -1020,6 +1020,60 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("reverse-gravity", "Reverse Gravity", 7, "transmutation", "Action", true, false, &["druid", "sorcerer", "wizard"], &[]),
     ("time-stop", "Time Stop", 9, "transmutation", "Action", false, false, &["sorcerer", "wizard"], &[]),
     ("tsunami", "Tsunami", 8, "conjuration", "Minutes(1)", true, false, &["druid"], &["6d10"]),
+    ("druidcraft", "Druidcraft", 0, "transmutation", "Action", false, false, &["druid"], &[]),
+    ("elementalism", "Elementalism", 0, "transmutation", "Action", false, false, &["druid", "sorcerer", "wizard"], &[]),
+    ("mage-hand", "Mage Hand", 0, "conjuration", "Action", false, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("mending", "Mending", 0, "transmutation", "Minutes(1)", false, false, &["bard", "cleric", "druid", "sorcerer", "wizard"], &[]),
+    ("minor-illusion", "Minor Illusion", 0, "illusion", "Action", false, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("prestidigitation", "Prestidigitation", 0, "transmutation", "Action", false, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("thaumaturgy", "Thaumaturgy", 0, "transmutation", "Action", false, false, &["cleric"], &[]),
+    ("create-or-destroy-water", "Create or Destroy Water", 1, "transmutation", "Action", false, false, &["cleric", "druid"], &[]),
+    ("disguise-self", "Disguise Self", 1, "illusion", "Action", false, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("floating-disk", "Floating Disk", 1, "conjuration", "Action", false, true, &["wizard"], &[]),
+    ("silent-image", "Silent Image", 1, "illusion", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("speak-with-animals", "Speak with Animals", 1, "divination", "Action", false, true, &["bard", "druid", "ranger", "warlock"], &[]),
+    ("unseen-servant", "Unseen Servant", 1, "conjuration", "Action", false, true, &["bard", "warlock", "wizard"], &[]),
+    ("alter-self", "Alter Self", 2, "transmutation", "Action", true, false, &["sorcerer", "wizard"], &["1d6"]),
+    ("arcane-lock", "Arcane Lock", 2, "abjuration", "Action", false, false, &["wizard"], &[]),
+    ("augury", "Augury", 2, "divination", "Minutes(1)", false, true, &["cleric", "druid", "wizard"], &[]),
+    ("detect-thoughts", "Detect Thoughts", 2, "divination", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("enthrall", "Enthrall", 2, "enchantment", "Action", true, false, &["bard", "warlock"], &[]),
+    ("locate-animals-or-plants", "Locate Animals or Plants", 2, "divination", "Action", false, true, &["bard", "druid", "ranger"], &[]),
+    ("locate-object", "Locate Object", 2, "divination", "Action", true, false, &["bard", "cleric", "druid", "paladin", "ranger", "wizard"], &[]),
+    ("phantasmal-force", "Phantasmal Force", 2, "illusion", "Action", true, false, &["bard", "sorcerer", "wizard"], &["2d8"]),
+    ("rope-trick", "Rope Trick", 2, "transmutation", "Action", false, false, &["wizard"], &[]),
+    ("zone-of-truth", "Zone of Truth", 2, "enchantment", "Action", false, false, &["bard", "cleric", "paladin"], &[]),
+    ("blink", "Blink", 3, "transmutation", "Action", false, false, &["sorcerer", "wizard"], &["1d6"]),
+    ("clairvoyance", "Clairvoyance", 3, "divination", "Minutes(10)", true, false, &["bard", "cleric", "sorcerer", "wizard"], &[]),
+    ("gaseous-form", "Gaseous Form", 3, "transmutation", "Action", true, false, &["sorcerer", "warlock", "wizard"], &[]),
+    ("major-image", "Major Image", 3, "illusion", "Action", true, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("plant-growth", "Plant Growth", 3, "transmutation", "Action", false, false, &["bard", "druid", "ranger"], &[]),
+    ("sending", "Sending", 3, "divination", "Action", false, false, &["bard", "cleric", "wizard"], &[]),
+    ("speak-with-dead", "Speak with Dead", 3, "necromancy", "Action", false, false, &["bard", "cleric", "wizard"], &[]),
+    ("speak-with-plants", "Speak with Plants", 3, "transmutation", "Action", false, false, &["bard", "druid", "ranger"], &[]),
+    ("tiny-hut", "Tiny Hut", 3, "evocation", "Minutes(1)", false, true, &["bard", "wizard"], &[]),
+    ("arcane-eye", "Arcane Eye", 4, "divination", "Action", true, false, &["wizard"], &[]),
+    ("divination", "Divination", 4, "divination", "Action", false, true, &["cleric", "druid", "wizard"], &[]),
+    ("fabricate", "Fabricate", 4, "transmutation", "Minutes(10)", false, false, &["wizard"], &[]),
+    ("locate-creature", "Locate Creature", 4, "divination", "Action", true, false, &["bard", "cleric", "druid", "paladin", "ranger", "wizard"], &[]),
+    ("resilient-sphere", "Resilient Sphere", 4, "abjuration", "Action", true, false, &["wizard"], &[]),
+    ("commune", "Commune", 5, "divination", "Minutes(1)", false, true, &["cleric"], &[]),
+    ("commune-with-nature", "Commune with Nature", 5, "divination", "Minutes(1)", false, true, &["druid", "ranger"], &[]),
+    ("contact-other-plane", "Contact Other Plane", 5, "divination", "Minutes(1)", false, true, &["warlock", "wizard"], &["6d6"]),
+    ("geas", "Geas", 5, "enchantment", "Minutes(1)", false, false, &["bard", "cleric", "druid", "paladin", "wizard"], &["5d10"]),
+    ("mislead", "Mislead", 5, "illusion", "Action", true, false, &["bard", "warlock", "wizard"], &[]),
+    ("modify-memory", "Modify Memory", 5, "enchantment", "Action", true, false, &["bard", "wizard"], &[]),
+    ("scrying", "Scrying", 5, "divination", "Minutes(10)", true, false, &["bard", "cleric", "druid", "warlock", "wizard"], &[]),
+    ("seeming", "Seeming", 5, "illusion", "Action", false, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("wind-walk", "Wind Walk", 6, "transmutation", "Minutes(1)", false, false, &["druid"], &[]),
+    ("etherealness", "Etherealness", 7, "conjuration", "Action", false, false, &["bard", "cleric", "sorcerer", "warlock", "wizard"], &[]),
+    ("magnificent-mansion", "Magnificent Mansion", 7, "conjuration", "Minutes(1)", false, false, &["bard", "wizard"], &[]),
+    ("control-weather", "Control Weather", 8, "transmutation", "Minutes(10)", true, false, &["cleric", "druid", "wizard"], &["1d4"]),
+    ("glibness", "Glibness", 8, "enchantment", "Action", false, false, &["bard", "warlock"], &[]),
+    ("maze", "Maze", 8, "conjuration", "Action", true, false, &["wizard"], &[]),
+    ("shapechange", "Shapechange", 9, "transmutation", "Action", true, false, &["druid", "wizard"], &[]),
+    ("true-polymorph", "True Polymorph", 9, "transmutation", "Action", true, false, &["bard", "warlock", "wizard"], &[]),
+    ("wish", "Wish", 9, "conjuration", "Action", false, false, &["sorcerer", "wizard"], &["1d10", "2d4"]),
 ];
 
 /// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,
@@ -1770,7 +1824,11 @@ fn a_spells_save_and_slots_are_as_its_text_says() {
     assert_eq!(has(&|p| matches!(p, Escape)), says(&["Strength (Athletics) check", "escape DC equal to your spell save DC"], &["freezing-sphere", "tsunami", "earthquake"]));
     // ("ends it turn there" is the SRD's own slip in Black Tentacles.)
     assert_eq!(has(&|p| matches!(p, Lasting { effect } if effect.turn_end)), says(&["ends its turn there", "ends it turn there", "ends its turn in the", "ends its turn within 5 feet of the sphere"], &[]));
-    assert_eq!(has(&|p| matches!(p, Lasting { effect } if effect.opaque)), says(&["vertical opaque wall", "The wall is opaque", "blocks line of sight"], &[]));
+    assert_eq!(
+        has(&|p| matches!(p, Lasting { effect } if effect.opaque)),
+        // (An illusion's picture: nobody sees through it.)
+        [says(&["vertical opaque wall", "The wall is opaque", "blocks line of sight"], &[]), vec!["minor-illusion", "silent-image", "major-image"]].concat()
+    );
     assert_eq!(has(&|p| matches!(p, AreaGrows { .. })), says(&["radius increases by"], &[]));
     assert_eq!(has(&|p| matches!(p, RaiseMaxHp { .. })), says(&["Hit Point maximum and current Hit Points increase", "Hit Point maximum also increases"], &[]));
     let (mut wrong, mut grown) = (Vec::new(), 0);
@@ -1821,8 +1879,9 @@ fn a_higher_slot_does_what_the_spells_text_says() {
     let flat = |x: &str| x.split('+').next_back().and_then(|n| n.trim().parse::<u32>().ok());
     let feet = |d: &rustpg_engine::skills::SpellDef, k: u32| d.clone().at_slot(k).area.map_or(0, |a| a.feet);
     let rounds = |n: u32, unit: &str| n * if unit.starts_with("minute") { 10 } else if unit.starts_with("hour") { 600 } else { 14400 };
-    // What of a text isn't played: Wall of Ice's sheet of frigid air, Arcane Hand's grip.
-    let not_played = [("wall-of-ice", "1d6"), ("arcane-hand", "2d6")];
+    // What of a text isn't played: Wall of Ice's sheet of frigid air, Arcane Hand's grip; the rain of Create or Destroy Water grows in its
+    // script.
+    let not_played = [("wall-of-ice", "1d6"), ("arcane-hand", "2d6"), ("create-or-destroy-water", "5")];
     let (mut wrong, mut texts, mut longer, mut boons) = (Vec::new(), 0, Vec::new(), Vec::new());
     for d in &b.db.spells {
         if d.parts.iter().any(|p| matches!(p, Lasts { .. })) {
@@ -1893,6 +1952,12 @@ fn a_higher_slot_does_what_the_spells_text_says() {
                 let bonus = |k: u32| -> Vec<String> { d.clone().at_slot(k).parts.iter().filter_map(|p| if let Buff { buff: rustpg_engine::srd::conditions::Buff::AttackDie { dice, .. } | rustpg_engine::srd::conditions::Buff::HitDamage { dice, .. }, .. } = p { Some(dice.clone()) } else { None }).collect() };
                 must("its bonus", (2..=9).all(|k| bonus(k) == vec![["1", "2", "3"][usize::from(k >= 3) + usize::from(k >= 6)]; 2]));
             }
+            "major-image" => must("until dispelled, without concentration", (3..=9).all(|k| (d.clone().at_slot(k).duration_rounds > 5_000_000, d.clone().at_slot(k).concentration) == (k > 3, k == 3))),
+            // (365 days; from a slot of level 9 until a Remove Curse.)
+            "geas" => must("its durations", (5..=9).all(|k| d.clone().at_slot(k).duration_rounds == [14400 * 30, 14400 * 30, 14400 * 365, 14400 * 365, 525_600_000][k as usize - 5])),
+            // (The caster and two more a slot level.)
+            "etherealness" => must("two more", d.parts.iter().any(|p| matches!(p, Targets { count: 1, per_slot: 2 }))),
+            "create-or-destroy-water" => must("its script knows the slot", d.parts.iter().filter(|p| matches!(p, Script { .. })).count() == 2),
             "animate-dead" => must("two creatures more", scale.as_ref().is_some_and(|s| s.count == 2)),
             "create-undead" => must("a ghoul more", scale.as_ref().is_some_and(|s| s.count == 1)),
             "dispel-magic" => must("the slot's level", d.parts.contains(&Dispel)),
@@ -1904,10 +1969,10 @@ fn a_higher_slot_does_what_the_spells_text_says() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(texts, 98);
+    assert_eq!(texts, 103);
     longer.sort();
     boons.sort();
-    assert_eq!(longer, ["bestow-curse", "dominate-beast", "dominate-monster", "dominate-person", "hex", "hunters-mark", "magic-circle", "mass-suggestion"]);
+    assert_eq!(longer, ["bestow-curse", "dominate-beast", "dominate-monster", "dominate-person", "geas", "hex", "hunters-mark", "magic-circle", "major-image", "mass-suggestion"]);
     assert_eq!(boons, ["conjure-minor-elementals", "magic-weapon"]);
 }
 
@@ -1921,11 +1986,14 @@ fn a_spell_leaves_out_whom_its_text_does() {
     let whom = ["creature", "creatures", "Humanoid", "Beast", "target", "object", "of your choice", "within 60 feet of you", "metal armor,"];
     let sees = |t: &str| whom.iter().any(|w| ["you can see", "that you can see"].iter().any(|s| t.match_indices(&format!("{w} {s}")).any(|m| !t[m.0..].starts_with(&format!("{w} {s} or hear")))));
     // (Knock's object is a door or a chest.)
-    let said: Vec<&str> = b.db.spells.iter().filter(|d| sees(&d.description) && d.id != "knock").map(|d| d.id.as_str()).collect();
+    // (Nor do these take a creature with their parts: where a disk or its caster appears, whose thoughts a script reads, a wish.)
+    let elsewhere = ["knock", "floating-disk", "blink", "detect-thoughts", "wish"];
+    let said: Vec<&str> = b.db.spells.iter().filter(|d| sees(&d.description) && !elsewhere.contains(&d.id.as_str())).map(|d| d.id.as_str()).collect();
     assert_eq!(has(SpellPart::InSight), said);
-    assert_eq!(said.len(), 52);
+    assert_eq!(said.len(), 59);
     let others: Vec<&str> = b.db.spells.iter().filter(|d| d.description.contains("creature (other than you)") || d.description.contains("another creature that is willing")).map(|d| d.id.as_str()).collect();
-    assert_eq!(has(SpellPart::NotCaster), others);
+    // (Enthrall: those around the caster, who is no listener of its own.)
+    assert_eq!(has(SpellPart::NotCaster), [others.as_slice(), &["enthrall"]].concat());
     assert_eq!(others.len(), 2);
     let mut found = Vec::new();
     for d in &b.db.spells {
@@ -1950,8 +2018,9 @@ fn a_spell_leaves_out_whom_its_text_does() {
 }
 
 /// Spells whose text names an area that isn't what they strike or keep: what is played otherwise,
-/// auras that are cast on those they would hold, and a feast's table.
-const SPELL_AREAS_ELSEWHERE: &[&str] = &["pass-without-trace", "aura-of-life", "heroes-feast", "holy-aura"];
+/// auras that are cast on those they would hold, a feast's table, what a script does around its place, the size of a phantasm and the
+/// hut that keeps the party's rest.
+const SPELL_AREAS_ELSEWHERE: &[&str] = &["pass-without-trace", "aura-of-life", "heroes-feast", "holy-aura", "elementalism", "create-or-destroy-water", "phantasmal-force", "speak-with-plants", "tiny-hut"];
 
 /// The same of the library's spells: what the text's first area is, the spell's area or the one it keeps (`Lasting`) is.
 #[test]
@@ -2001,8 +2070,9 @@ fn a_spell_takes_as_many_creatures_as_its_text_says() {
     use rustpg_engine::skills::SpellPart;
     let b = starter();
     let numbers = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-    // (Teleports take the party along; Create Undead raises corpses, Animate Dead commands what it raised.)
-    let elsewhere = ["teleport", "word-of-recall", "animate-dead", "create-undead"];
+    // (Teleports and the wind take the party along; Create Undead raises corpses, Animate Dead commands what it raised; Etherealness
+    // takes more only from a higher slot, a Wish as many as each of its ways says.)
+    let elsewhere = ["teleport", "word-of-recall", "wind-walk", "animate-dead", "create-undead", "etherealness", "wish"];
     let (mut wrong, mut found) = (Vec::new(), Vec::new());
     for d in b.db.spells.iter().filter(|d| !elsewhere.contains(&d.id.as_str())) {
         let words: Vec<String> = d.description.split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).collect();
@@ -2022,7 +2092,7 @@ fn a_spell_takes_as_many_creatures_as_its_text_says() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(found.len(), 18, "{found:?}");
+    assert_eq!(found.len(), 19, "{found:?}");
     let part = |id: &str| b.db.spell(id).unwrap().parts.clone();
     assert!(part("mass-heal").iter().any(|p| matches!(p, SpellPart::Heal { divided: true, .. })));
 }
@@ -2487,7 +2557,7 @@ fn spells_that_take_more_creatures_say_so() {
         found,
         [
             "animal-friendship", "bane", "banishment", "bless", "blindness-deafness", "charm-monster", "charm-person", "command", "enhance-ability", "fly",
-            "freedom-of-movement", "heroism", "hideous-laughter", "hold-monster", "hold-person", "invisibility", "jump", "longstrider", "spider-climb",
+            "freedom-of-movement", "gaseous-form", "heroism", "hideous-laughter", "hold-monster", "hold-person", "invisibility", "jump", "longstrider", "spider-climb",
         ]
     );
 }

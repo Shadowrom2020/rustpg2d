@@ -50,6 +50,8 @@ pub(super) struct Skills {
 struct Aim {
     /// Script function called with the target (tile coordinates).
     script: String,
+    /// Whose event asked for it.
+    ctx: crate::events::runner::ActionCtx,
 }
 
 /// Top of the list and details below the header line.
@@ -246,8 +248,8 @@ impl Game {
 
     /// Starts magic targeting for a script (the Aim action / `aim()`): the chosen target goes
     /// to `function(x, y)`.
-    pub(super) fn start_aim(&mut self, function: &str) {
-        self.skills.aiming = Some(Aim { script: function.to_string() });
+    pub(super) fn start_aim(&mut self, function: &str, ctx: &crate::events::runner::ActionCtx) {
+        self.skills.aiming = Some(Aim { script: function.to_string(), ctx: ctx.clone() });
         show_mouse(false);
         self.ui.toast(crate::lang::tr_ui("Click a target  (right-click cancels, X: straight ahead)").into_owned());
     }
@@ -264,7 +266,7 @@ impl Game {
 
     /// Fires what is being aimed towards `aim` (world point; `None` = straight ahead).
     fn fire_aim(&mut self, aim: Option<Vec2>) {
-        let Some(Aim { script }) = self.skills.aiming.take() else { return };
+        let Some(Aim { script, ctx }) = self.skills.aiming.take() else { return };
         show_mouse(true);
         let origin = self.cast_origin();
         let ts = self.ts();
@@ -274,8 +276,10 @@ impl Game {
             self.player_mut().facing = f;
         }
         let args = vec![rhai::Dynamic::from((target.x / ts) as f64), rhai::Dynamic::from((target.y / ts) as f64)];
-        let actions = self.scripts.call_args(&mut self.world, &script, args, None);
-        self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+        self.sync_script_player();
+        self.enter_subject(&ctx);
+        let actions = self.scripts.call_args(&mut self.world, &script, args, ctx.owner);
+        self.events.runner.push(&actions, &ctx);
     }
 
     /// Center of the enemy under the mouse while aiming.
@@ -1007,7 +1011,7 @@ impl Game {
             ]
         };
         // What the hero carries (pounds / capacity), and today's food and water when they count.
-        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.person.abilities.score(Ability::Str)) as i64 as f32))));
+        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(self.hero_capacity() as i64 as f32))));
         // (A party member's own, 0.44.)
         let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.hero.survival, |k| &w.party.members[k].sheet.survival);
         let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(survival.food, 1), crate::lang::number(survival.water, 1))));

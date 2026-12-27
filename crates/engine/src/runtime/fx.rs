@@ -153,7 +153,7 @@ impl Game {
     /// before a script runs (not every frame: it clones every character's name).
     pub(super) fn sync_script_player(&mut self) {
         let ts = self.ts();
-        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_count(super::who::Who::HERO).0, attuner: self.attuner(super::who::Who::HERO), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.person.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.who_features(super::who::Who::HERO), resources: self.hero_uses(), slots: {
+        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_count(super::who::Who::HERO).0, attuner: self.attuner(super::who::Who::HERO), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), spell_dc: self.spell_dc(super::who::Who::HERO), capacity: self.hero_capacity(), members: self.members_carry(), party: self.party_blocks(), features: self.who_features(super::who::Who::HERO), resources: self.hero_uses(), slots: {
             let (max, left) = (self.slot_max(super::who::Who::HERO), self.slots_left(super::who::Who::HERO));
             std::array::from_fn(|k| (max[k], left[k]))
         }, prepared: self.prepared_of(super::who::Who::HERO), preparable: self.preparable(super::who::Who::HERO), prepare_max: self.prepare_max(super::who::Who::HERO) + { let always = self.always_prepared(super::who::Who::HERO); self.prepared_of(super::who::Who::HERO).iter().filter(|s| always.contains(s)).count() } };
@@ -175,6 +175,7 @@ impl Game {
         self.scripts.set_objects(objects);
         let traps = self.trap_list();
         self.scripts.set_traps(traps);
+        self.sync_things();
         let merchants = self.merchant_stock();
         self.scripts.set_merchants(merchants);
         let bottom = self.loaded.entities.iter().filter(|e| e.active && e.lying.in_chasm.is_some()).map(|e| (e.uid, e.name.clone())).collect();
@@ -185,6 +186,42 @@ impl Game {
             .filter(|c| !c.2.is_empty())
             .collect();
         self.scripts.set_casters(casters);
+    }
+
+    /// What stands on the map, for the script function `near()`.
+    fn sync_things(&mut self) {
+        use crate::entity::EntityKind;
+        let ts = self.ts();
+        let thing = |e: &super::RtEntity| crate::script::Thing {
+            uid: e.uid,
+            kind: match e.kind {
+                _ if e.lying.corpse.is_some() => "corpse",
+                EntityKind::Character => "character",
+                EntityKind::Prop => "prop",
+                EntityKind::Item => "item",
+            },
+            def: e.def.clone(),
+            at: [e.body.pos.x / ts, e.body.pos.y / ts],
+            hostile: e.hostile,
+            party: self.in_party(e.who()),
+            alive: e.max_hp <= 0 || self.hp_of(e) > 0,
+            state: e.state,
+        };
+        // (A corpse is an inactive entity: it lies there all the same.)
+        let things = self.loaded.entities.iter().filter(|e| e.active || e.lying.corpse.is_some()).map(thing).collect();
+        let db = &self.project.db;
+        self.scripts.set_things(things, |t| match t.kind {
+            "character" | "corpse" => db.character(&t.def).map(|d| crate::script::ThingKind {
+                title: d.name.clone(),
+                creature_type: d.stats.as_ref().map_or(String::new(), |b| b.creature_type.to_ascii_lowercase()),
+                mind: d.stats.as_ref().map_or(10, |b| b.abilities.score(crate::srd::Ability::Int)),
+                ..Default::default()
+            }),
+            // (The state it is placed in counts as one: a street lamp's "lit".)
+            "prop" => db.prop(&t.def).map(|d| crate::script::ThingKind { title: d.name.clone(), states: std::iter::once(d.default_state.clone()).chain(d.states.iter().map(|s| s.name.clone())).collect(), ..Default::default() }),
+            _ => db.item(&t.def).map(|d| crate::script::ThingKind { title: d.name.clone(), magic: d.magic.is_some(), ..Default::default() }),
+        }
+        .unwrap_or_default());
     }
 
     /// What a script call may ask about its trigger: the used item (`used_item()`), the

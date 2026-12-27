@@ -11045,6 +11045,18 @@
         magic: Some((
             rarity: Legendary,
             attunement: true,
+            spells: [
+                (
+                    spell: "scrying",
+                    charges: 0,
+                    dc: 17,
+                ),
+                (
+                    spell: "detect-thoughts",
+                    charges: 0,
+                    dc: 17,
+                ),
+            ],
         )),
     ),
     (
@@ -11070,6 +11082,13 @@
         magic: Some((
             rarity: Legendary,
             attunement: true,
+            spells: [
+                (
+                    spell: "scrying",
+                    charges: 0,
+                    dc: 17,
+                ),
+            ],
         )),
     ),
     (
@@ -11095,6 +11114,13 @@
         magic: Some((
             rarity: Legendary,
             attunement: true,
+            spells: [
+                (
+                    spell: "scrying",
+                    charges: 0,
+                    dc: 17,
+                ),
+            ],
         )),
     ),
     (
@@ -13173,6 +13199,12 @@
         magic: Some((
             rarity: Uncommon,
             attunement: true,
+            spells: [
+                (
+                    spell: "disguise-self",
+                    charges: 0,
+                ),
+            ],
         )),
     ),
     (
@@ -13305,6 +13337,13 @@
         magic: Some((
             rarity: Uncommon,
             attunement: true,
+            spells: [
+                (
+                    spell: "detect-thoughts",
+                    charges: 0,
+                    dc: 13,
+                ),
+            ],
         )),
     ),
     (
@@ -14182,6 +14221,13 @@
                     amount: 1,
                 ),
             ],
+            charges: 1,
+            spells: [
+                (
+                    spell: "wish",
+                    charges: 1,
+                ),
+            ],
         )),
     ),
     (
@@ -14544,6 +14590,13 @@
             attunement: true,
             charges: 3,
             recharge: "1d3",
+            spells: [
+                (
+                    spell: "detect-thoughts",
+                    charges: 1,
+                    dc: 13,
+                ),
+            ],
         )),
     ),
     (
@@ -14803,6 +14856,12 @@
         cost_cp: 400000,
         magic: Some((
             rarity: Rare,
+            use_parts: [
+                Buff(
+                    buff: Apart,
+                ),
+            ],
+            use_seconds: 3600.0,
         )),
     ),
     (
@@ -15161,6 +15220,12 @@
         cost_cp: 400000,
         magic: Some((
             rarity: Rare,
+            use_parts: [
+                Script(
+                    function: "cast_clairvoyance",
+                ),
+            ],
+            use_seconds: 600.0,
         )),
     ),
     (
@@ -15257,6 +15322,48 @@
         cost_cp: 400000,
         magic: Some((
             rarity: Rare,
+            use_parts: [
+                Buff(
+                    buff: Harmless,
+                ),
+                Buff(
+                    buff: Fly(
+                        feet: 10,
+                    ),
+                ),
+                Buff(
+                    buff: SpeedTimes(
+                        times: 0.34,
+                    ),
+                ),
+                Buff(
+                    buff: Resistance(
+                        types: [
+                            "bludgeoning",
+                            "piercing",
+                            "slashing",
+                        ],
+                    ),
+                ),
+                Buff(
+                    buff: ConditionImmunity(
+                        conditions: [
+                            Prone,
+                        ],
+                    ),
+                ),
+                Buff(
+                    buff: Advantage(
+                        saves: true,
+                        only: [
+                            Str,
+                            Dex,
+                            Con,
+                        ],
+                    ),
+                ),
+            ],
+            use_seconds: 3600.0,
         )),
     ),
     (
@@ -15645,6 +15752,16 @@
         cost_cp: 400000,
         magic: Some((
             rarity: Rare,
+            use_parts: [
+                Buff(
+                    buff: Detect(
+                        what: [
+                            "thoughts",
+                        ],
+                    ),
+                ),
+            ],
+            use_seconds: 60.0,
         )),
     ),
     (
@@ -16125,6 +16242,16 @@
             spells: [
                 (
                     spell: "fear",
+                    charges: 1,
+                    dc: 13,
+                ),
+                (
+                    spell: "animal-friendship",
+                    charges: 1,
+                    dc: 13,
+                ),
+                (
+                    spell: "speak-with-animals",
                     charges: 1,
                     dc: 13,
                 ),
@@ -17168,6 +17295,13 @@
         cost_cp: 20000000,
         magic: Some((
             rarity: Legendary,
+            charges: 3,
+            spells: [
+                (
+                    spell: "wish",
+                    charges: 1,
+                ),
+            ],
         )),
     ),
     (
@@ -18345,6 +18479,14 @@
                     spell: "light",
                     charges: 0,
                 ),
+                (
+                    spell: "arcane-lock",
+                    charges: 0,
+                ),
+                (
+                    spell: "mage-hand",
+                    charges: 0,
+                ),
             ],
         )),
     ),
@@ -18440,6 +18582,36 @@
             ],
             charges: 10,
             recharge: "1d6+4",
+            spells: [
+                (
+                    spell: "animal-friendship",
+                    charges: 1,
+                ),
+                (
+                    spell: "barkskin",
+                    charges: 2,
+                ),
+                (
+                    spell: "locate-animals-or-plants",
+                    charges: 2,
+                ),
+                (
+                    spell: "speak-with-animals",
+                    charges: 1,
+                ),
+                (
+                    spell: "speak-with-plants",
+                    charges: 3,
+                ),
+                (
+                    spell: "wall-of-thorns",
+                    charges: 6,
+                ),
+                (
+                    spell: "pass-without-trace",
+                    charges: 0,
+                ),
+            ],
         )),
     ),
     (
@@ -19673,6 +19845,34 @@
             attunement: true,
             charges: 7,
             recharge: "1d4+3",
+            spells: [
+                (
+                    spell: "cure-wounds",
+                    charges: 3,
+                    slot: 5,
+                    dc: 18,
+                ),
+                (
+                    spell: "daylight",
+                    charges: 1,
+                    dc: 18,
+                ),
+                (
+                    spell: "death-ward",
+                    charges: 2,
+                    dc: 18,
+                ),
+                (
+                    spell: "scrying",
+                    charges: 3,
+                    dc: 18,
+                ),
+                (
+                    spell: "detect-magic",
+                    charges: 0,
+                    dc: 18,
+                ),
+            ],
         )),
     ),
     (
@@ -21229,7 +21429,7 @@
                 ),
                 (
                     weight: 20,
-                    text: "You cast Phantasmal Force: an illusion only the target sees (told only, not played out by the game).",
+                    spell: "phantasmal-force",
                 ),
                 (
                     weight: 20,

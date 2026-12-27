@@ -2508,8 +2508,14 @@
                 id: "druidic",
                 name: "Druidic",
                 level: 1,
-                text: "You know Druidic, the secret language of Druids, and you always have Speak with Animals prepared. (The spell isn\'t in the library yet.)",
-                text_only: true,
+                text: "You know Druidic, the secret language of Druids, and you always have Speak with Animals prepared.",
+                effects: [
+                    AlwaysPrepared(
+                        spells: [
+                            "speak-with-animals",
+                        ],
+                    ),
+                ],
             ),
             (
                 id: "primal-order",
@@ -4798,10 +4804,12 @@
                             "protection-from-evil-and-good",
                             "shield-of-faith",
                             "aid",
+                            "zone-of-truth",
                             "beacon-of-hope",
                             "dispel-magic",
                             "freedom-of-movement",
                             "guardian-of-faith",
+                            "commune",
                             "flame-strike",
                         ],
                     ),
@@ -6832,8 +6840,10 @@
                             "chromatic-orb",
                             "command",
                             "dragons-breath",
+                            "alter-self",
                             "fear",
                             "fly",
+                            "arcane-eye",
                             "charm-monster",
                             "summon-dragon",
                         ],
@@ -7594,8 +7604,29 @@
                 id: "contact-patron",
                 name: "Contact Patron",
                 level: 9,
-                text: "You always have Contact Other Plane prepared, and once per Long Rest you cast it without a slot and succeed on its save. (The spell isn\'t in the library yet.)",
-                text_only: true,
+                text: "You always have Contact Other Plane prepared, and once per Long Rest you cast it without a slot and succeed on its save.",
+                effects: [
+                    Resource(
+                        id: "contact-patron",
+                        count: 1,
+                        per_level: 0,
+                        recharge: LongRest,
+                    ),
+                    Act(
+                        id: "contact-patron",
+                        name: "Contact Patron",
+                        cost: Action,
+                        resource: "contact-patron",
+                        effect: Script(
+                            function: "contact_patron",
+                        ),
+                    ),
+                    AlwaysPrepared(
+                        spells: [
+                            "contact-other-plane",
+                        ],
+                    ),
+                ],
             ),
             (
                 id: "mystic-arcanum-6",
@@ -7670,6 +7701,7 @@
                             "stinking-cloud",
                             "fire-shield",
                             "wall-of-fire",
+                            "geas",
                             "insect-plague",
                         ],
                     ),
@@ -7809,22 +7841,52 @@
                 id: "invocation-mask-of-many-faces",
                 name: "Mask of Many Faces",
                 level: 2,
-                text: "You can cast Disguise Self without expending a spell slot. (The spell isn\'t in the library yet.)",
-                text_only: true,
+                text: "You can cast Disguise Self without expending a spell slot.",
+                effects: [
+                    Act(
+                        id: "mask-of-many-faces",
+                        name: "Mask of Many Faces",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "disguise-self",
+                            level: 1,
+                        ),
+                    ),
+                ],
             ),
             (
                 id: "invocation-master-of-myriad-forms",
                 name: "Master of Myriad Forms",
                 level: 5,
-                text: "You can cast Alter Self without expending a spell slot. (The spell isn\'t in the library yet.)",
-                text_only: true,
+                text: "You can cast Alter Self without expending a spell slot.",
+                effects: [
+                    Act(
+                        id: "master-of-myriad-forms",
+                        name: "Master of Myriad Forms",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "alter-self",
+                            level: 2,
+                        ),
+                    ),
+                ],
             ),
             (
                 id: "invocation-misty-visions",
                 name: "Misty Visions",
                 level: 2,
-                text: "You can cast Silent Image without expending a spell slot. (The spell isn\'t in the library yet.)",
-                text_only: true,
+                text: "You can cast Silent Image without expending a spell slot.",
+                effects: [
+                    Act(
+                        id: "misty-visions",
+                        name: "Misty Visions",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "silent-image",
+                            level: 1,
+                        ),
+                    ),
+                ],
             ),
             (
                 id: "invocation-one-with-shadows",
@@ -7951,15 +8013,35 @@
                 id: "invocation-visions-of-distant-realms",
                 name: "Visions of Distant Realms",
                 level: 9,
-                text: "You can cast Arcane Eye without expending a spell slot. (The spell isn\'t in the library yet.)",
-                text_only: true,
+                text: "You can cast Arcane Eye without expending a spell slot.",
+                effects: [
+                    Act(
+                        id: "visions-of-distant-realms",
+                        name: "Visions of Distant Realms",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "arcane-eye",
+                            level: 4,
+                        ),
+                    ),
+                ],
             ),
             (
                 id: "invocation-whispers-of-the-grave",
                 name: "Whispers of the Grave",
                 level: 7,
-                text: "You can cast Speak with Dead without expending a spell slot. (The spell isn\'t in the library yet.)",
-                text_only: true,
+                text: "You can cast Speak with Dead without expending a spell slot.",
+                effects: [
+                    Act(
+                        id: "whispers-of-the-grave",
+                        name: "Whispers of the Grave",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "speak-with-dead",
+                            level: 3,
+                        ),
+                    ),
+                ],
             ),
             (
                 id: "invocation-witch-sight",

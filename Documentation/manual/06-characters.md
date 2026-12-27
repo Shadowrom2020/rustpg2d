@@ -1266,9 +1266,10 @@ and chooses two more languages. A race has:
   - **elf**: *Fey Ancestry* (advantage against being charmed), *Keen Senses* (Insight, Perception or
     Survival), *Trance* (no magical sleep), the lineage: **drow** darkvision 120 ft and *Dancing
     Lights*, *Darkness* at 5; **high elf** *Detect Magic* at 3, *Misty Step* at 5; **wood elf** 35 ft and
-    *Longstrider* at 3, *Pass without Trace* at 5; each spell once a long rest without a slot, with
+    *Longstrider* at 3, *Pass without Trace* at 5; the high elf's *Prestidigitation* and the wood elf's *Druidcraft* (since 0.46); each spell once a long rest without a slot, with
     the spellcasting ability chosen in the creator;
-  - **gnome**: advantage on INT, WIS and CHA saves;
+  - **gnome**: advantage on INT, WIS and CHA saves; since 0.46 the forest gnome's *Minor Illusion* and *Speak with Animals* (the proficiency bonus' number of uses a long
+    rest), the rock gnome's *Mending* and *Prestidigitation*;
   - **goliath**: the giant ancestry chosen (*Cloud's Jaunt*: a bonus-action teleport of 30 ft, the
     proficiency bonus' number of uses a long rest);
   - **halfling**: *Brave*, *Halfling Nimbleness*, *Luck*;
@@ -1276,12 +1277,11 @@ and chooses two more languages. A race has:
     rest), *Relentless Endurance* (once a long rest 1 HP instead of 0), darkvision 120 ft;
   - **tiefling**: the legacy's resistance and cantrip (*Poison Spray*, *Chill Touch*, *Fire Bolt*) and
     its spells at 3 and 5 (*Hold Person*; *False Life*, *Ray of Enfeeblement*; *Hellish Rebuke*,
-    *Darkness*), once a long rest without a slot.
+    *Darkness*), once a long rest without a slot; *Otherworldly Presence*, its *Thaumaturgy* (since 0.46).
 
   What stays **text only** (ticked so where a whole trait is; the library lacks the spell, or the game can't play it as written): the
-  drow's *Faerie Fire*, the high elf's *Prestidigitation*, the wood elf's *Druidcraft*, the gnome's
-  lineages (*Minor Illusion*, *Speak with Animals*, *Mending*, the clockwork devices), the
-  tiefling's *Thaumaturgy* and the abyssal *Ray of Sickness*, the goliath's other five ancestries,
+  drow's *Faerie Fire*, the rock gnome's clockwork devices, the
+  abyssal *Ray of Sickness*, the goliath's other five ancestries,
   *Large Form* and *Powerful Build*, the halfling's *Naturally Stealthy*, the orc's temporary hit
   points of *Adrenaline Rush*, the elf's four-hour long rest.
 - **Choices** the hero makes in the creator: *+1* (to abilities: a project's own race), *Skill* (a

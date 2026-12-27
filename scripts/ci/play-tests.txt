@@ -226,3 +226,7 @@ bursts_and_auras::a_captain_gives_its_side_heart
 bursts_and_auras::mucus_keeps_wounds_open_out_of_the_water
 bursts_and_auras::darkness_goes_with_a_darkmantle_and_a_tarrasque_shakes_the_ground
 bursts_and_auras::the_computer_keeps_its_own_out_of_the_fire
+# The spells the library lacked (0.46): their scripts run on the example's own data, in a small room.
+missing_spells::cantrips_light_and_snuff_what_burns_and_shut_what_is_open
+missing_spells::the_mind_gives_way_in_a_fight
+missing_spells::every_mode_and_every_answer_runs_without_an_error

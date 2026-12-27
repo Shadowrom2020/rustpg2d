@@ -54,6 +54,10 @@ impl Game {
     /// [`Game::notices_hero`] for `who`: the hero, or the party member the keys walk (alone or leading the party: it
     /// sneaks as the hero does, by the light where it stands, 0.44).
     pub(super) fn notices_one(&self, i: usize, sight: f32, who: super::who::Who) -> bool {
+        // (Out of the world: nothing there to notice.)
+        if self.apart(who) {
+            return false;
+        }
         let e = &self.loaded.entities[i];
         let me = match self.who_index(who) {
             Some(k) => &self.loaded.entities[k].body,

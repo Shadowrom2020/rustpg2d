@@ -123,6 +123,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   A faction with **Kills don't matter** (a tick in the factions' table; the example's wild beasts and monsters) loses none.
 - **The caster chooses Polymorph's beast** for an ally and a foe too, not only for themselves; the AI's casters choose by
   themselves as before.
+- **54 spells the starter library lacked** (289 of the SRD 5.2.1's 339; the example has them all): the utility cantrips from *Mage Hand* to *Thaumaturgy*, *Mending*
+  (takes a rust monster's rust off), illusions and disguises, divinations that answer from what is on the map, *Arcane Lock*, *Blink*, *Etherealness*, *Geas*, *Maze*,
+  *Modify Memory*, *Shapechange*, *True Polymorph*, *Wish* and more, each with an icon and a look of its own. What names one casts it now: monsters, always prepared
+  spells, five warlock invocations and *Contact Patron*, traits of elves, gnomes and tieflings, and magic items such as the *Hat of Disguise* and the *Ring of Three Wishes*.
+  What each does and why 50 are still left out: the manual's *SRD 5.2.1 rules*.
+  - For creators: the spell part **Mend**, *Skill* and *DC* on **Repeat**, creature types on **Shape**; the buffs *Apart*, *Blinks*, *Harmless*, *Skill advantage*,
+    *Check floor*, *Carries*, *Disguised*, *Truthful*, *Natural weapon*; the action **Use a thing from afar**; the script functions `near`, `use_thing`,
+    `reveal_map`, `spell_dc`. A script's spell with a range in feet is aimed at a tile in a fight. Autoplay `turn class … mode N`.
 - **Someone who can't die:** the new field **Cannot die** of a character: whatever would kill or fell it (a blow, *Power Word Kill*, six levels of
   exhaustion, a deadly chasm, a script's *Defeat enemies*) leaves it on 1 hit point and runs its new event **Would have died**. The question
   before attacking a friend says that it can't be killed, and nobody is asked whether to kill it or knock it out.
@@ -137,6 +145,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   *Hex* on the nearest foe. They break through a *Wall of Ice* that shuts them off.
 
 ### Fixed
+- A class action or a trait that casts a spell with modes asks for the mode in a fight too.
+- A monster whose only far-reaching spell takes a minute to cast (*Geas*) comes near instead of standing off for the whole fight.
+- Sending a class, species, feat or item to the library takes along the script functions its actions, potions and mishaps call.
 - **The thirteenth batch of SRD 5.2.1 mends:**
   - *Animate Dead* and *Create Undead* cast again leave the earlier undead there: each obeys for 24 hours. *Keep control* renews that for up to four
     (three) of them instead of making new ones.

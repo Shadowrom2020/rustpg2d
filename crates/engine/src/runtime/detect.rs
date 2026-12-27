@@ -2,7 +2,7 @@
 //! Good): while the hero has a `Buff::Detect`, what it senses within 30 ft glows on the map:
 //! `magic` (items lying there, characters carrying or wearing magic items, containers holding
 //! them), `poison` (poisons lying there or carried, poisonous creatures), creature types
-//! (`undead`, `fiend`…).
+//! (`undead`, `fiend`…), `thoughts` (whoever thinks: Detect Thoughts).
 
 use gfx::prelude::*;
 
@@ -48,7 +48,8 @@ impl Game {
                         let block = self.stat_block(e);
                         let kind = block.map(|b| b.creature_type.to_ascii_lowercase()).unwrap_or_default();
                         let poisonous = k == "poison" && block.is_some_and(|b| b.attacks.iter().any(|a| a.damage_type == Some(crate::srd::DamageType::Poison) || a.extra.iter().any(|x| x.damage_type == Some(crate::srd::DamageType::Poison))));
-                        carried || poisonous || (!kind.is_empty() && kind.contains(k.as_str()))
+                        let thinks = k == "thoughts" && block.is_some_and(|b| b.abilities.score(crate::srd::Ability::Int) > 3 && !kind.contains("undead") && !kind.contains("construct"));
+                        carried || poisonous || thinks || (!kind.is_empty() && kind.contains(k.as_str()))
                     }
                     EntityKind::Prop => {
                         let opened = self.world.maps.containers.get(&map).and_then(|m| m.get(&e.uid));

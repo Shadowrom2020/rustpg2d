@@ -37,6 +37,8 @@ pub(super) struct Moves {
     pub load: crate::srd::survival::Load,
     /// Seconds before "You carry too much to move." shows again.
     pub over_wait: f32,
+    /// The hero looks like somebody else (`Buff::Disguised`), as everybody's hostility was last worked out.
+    pub disguised: bool,
 }
 
 /// The dice of a fall from `feet` (1d6 per 10 ft, at most 20d6; "" = too low to hurt).

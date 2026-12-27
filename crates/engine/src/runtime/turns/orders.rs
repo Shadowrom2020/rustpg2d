@@ -5,6 +5,9 @@ use super::{Game, Who};
 use crate::defs::EquipSlot;
 use crate::srd::conditions::{self, Buff, CommandWord, Condition, ConditionSpec};
 
+/// The source of being out of the world between two turns (`Buff::Blinks`).
+const BLINK: &str = "act:blink";
+
 impl Game {
     /// The word `who` was told (`Buff::Commanded`) and who told it.
     fn told(&self, who: Who) -> Option<(CommandWord, String)> {
@@ -117,6 +120,58 @@ impl Game {
     /// Whether `who` doesn't care about its foes now (Calm Emotions).
     pub(super) fn indifferent(&self, who: Who) -> bool {
         conditions::buffs(self.who_conditions(who)).any(|b| *b == Buff::Indifferent)
+    }
+
+    /// Whether `who` is out of the world for the others (`Buff::Apart`: Etherealness, Maze).
+    pub(in crate::runtime) fn apart(&self, who: Who) -> bool {
+        conditions::apart(self.who_conditions(who))
+    }
+
+    /// Whether `who` can neither attack nor cast in the shape it is in (`Buff::Harmless`: Gaseous Form).
+    pub(in crate::runtime) fn harmless(&self, who: Who) -> bool {
+        conditions::buffs(self.who_conditions(who)).any(|b| *b == Buff::Harmless)
+    }
+
+    /// `who`'s turn is over: whoever blinks (`Buff::Blinks`) is out of the world until its next turn on 4 or more of a d6.
+    pub(super) fn blinks(&mut self, who: Who) {
+        let Some(source) = self.who_conditions(who).iter().find(|a| a.buff == Some(Buff::Blinks)).map(|a| a.source.clone()) else { return };
+        let n = crate::srd::dice::Expr::parse("1d6").map_or(0, |e| e.roll(&crate::srd::dice::NoMods).total);
+        let (name, spell) = (self.who_name(who), self.source_name(&source));
+        let away = n >= 4;
+        self.fight_log(format!("{name}: {} d6 {n}{}", crate::lang::tr(&spell), if away { format!(", {}", crate::lang::tr_ui("out of the world")) } else { String::new() }));
+        let tag = self.who_tag(who);
+        if let Some(l) = self.who_conditions_mut(who).filter(|_| away) {
+            // (A source of its own: it ends at the start of the next turn, the spell goes on.)
+            conditions::apply_counted(l, &ConditionSpec::boon(Buff::Apart, conditions::LastsUntil::TargetStart.secs(1)), BLINK, &tag);
+        }
+    }
+
+    /// Mending on `who` (`SpellPart::Mend`): what rust ate off one thing of its metal gear is back, worn first, then carried; else the
+    /// damaged prop nearest to it, within two tiles, is whole again.
+    pub(super) fn mends(&mut self, who: Who) {
+        let rusty: Vec<String> = self.carried_all(who).into_iter().filter(|id| self.rusty(id)).collect();
+        let mended = self.all_stacks_mut(who).into_iter().find(|s| s.spent > 0 && rusty.contains(&s.item)).map(|s| {
+            s.spent = 0;
+            s.item.clone()
+        });
+        let name = match mended {
+            Some(id) => {
+                self.things_changed(who);
+                self.project.db.item(&id).map_or(id.clone(), |d| d.name.clone())
+            }
+            None => {
+                let (here, ts) = (self.who_pos(who), self.ts());
+                let broken = |i: &usize| self.loaded.entities[*i].active && self.object_hp(*i).is_some_and(|(hp, max)| hp < max);
+                let near = (0..self.loaded.entities.len()).filter(broken).map(|i| (self.loaded.entities[i].body.pos.distance(here), i)).filter(|x| x.0 <= 2.5 * ts).min_by(|a, b| a.0.total_cmp(&b.0));
+                let Some((_, i)) = near else {
+                    self.ui.toast(crate::lang::tr_ui("Nothing to mend here").into_owned());
+                    return;
+                };
+                self.mend_object(i);
+                self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default()
+            }
+        };
+        self.ui.toast(crate::lang::tr_ui("Mended: {}").replacen("{}", &crate::lang::tr(&name), 1));
     }
 
     /// `hurt` took damage: whoever of its side sees that is indifferent no longer.

@@ -166,6 +166,11 @@ impl Game {
         };
         let (uid, name) = (self.loaded.entities[i].uid, self.display_name(i));
         let Some(block) = self.who_block(Who::of(uid)) else { return false };
+        // (In a Zone of Truth no lie passes its lips.)
+        let theirs = if against.trim().is_empty() { what } else { against };
+        if theirs.trim().eq_ignore_ascii_case("deception") && crate::srd::conditions::buffs(self.who_conditions(Who::of(uid))).any(|b| *b == crate::srd::conditions::Buff::Truthful) {
+            return true;
+        }
         self.world.contest(what, &name, &block, against)
     }
 

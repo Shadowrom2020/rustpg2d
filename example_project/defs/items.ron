@@ -7328,7 +7328,7 @@
                 ),
                 (
                     weight: 20,
-                    text: "You cast Phantasmal Force: an illusion only the target sees (told only, not played out by the game).",
+                    spell: "phantasmal-force",
                 ),
                 (
                     weight: 20,

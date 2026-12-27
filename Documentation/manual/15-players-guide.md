@@ -230,7 +230,7 @@ you see nothing at all: carry a torch. Elves and dwarves see in the dark. A comp
 skill helps with your checks of it. One night's sleep a day refreshes you; a second right after
 doesn't.
 
-Crates, chests and doors can be **smashed**: Attack (X) next to one (a sturdy door shrugs off weak blows). When you point at a chest or door that is locked, its outline turns steel blue and *Locked* shows
+Crates, chests and doors can be **smashed**: Attack (X) next to one (a sturdy door shrugs off weak blows); in a fight choose *Attack*, then the crate. What is of wood or cloth can be set on fire, by a flask of alchemist's fire (X throws it) or a spell like *Fire Bolt*; E beside it puts the fire out, in a fight *Help*. When you point at a chest or door that is locked, its outline turns steel blue and *Locked* shows
 above it. Press E on it (or click it) and a small menu offers what can work: *Use the* key, *Pick
 the lock* (a Dexterity check with Thieves' Tools: you need **thieves' tools** in your bag), *Cast
 Knock*, *Force it open* (a Strength check), each with its DC, and *Leave it*. Up / Down and Enter or

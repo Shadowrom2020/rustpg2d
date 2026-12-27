@@ -230,6 +230,7 @@ fn the_actions_on_characters_and_things_move_heal_and_break_them() {
             ("teach_not", vec![Action::TeachSpell { target: "Anna".into(), spell: "fire-bolt".into() }]),
             ("around", vec![Action::DamageAround { damage: 7, radius: 4.0, damage_type: None }]),
             ("heal_area", vec![Action::HealArea { x: 3.5, y: 6.5, radius: 5.0, amount: 9 }]),
+            ("douse", vec![Action::Douse { x: 3.5, y: 6.5, radius: 5.0 }]),
             ("box", vec![Action::DamageProp { target: "box".into(), amount: 500, damage_type: None }]),
             ("disarm", vec![Action::DisarmTrap { target: "pit".into() }]),
             ("climb", vec![Action::ClimbOut { target: "player".into() }]),
@@ -274,6 +275,10 @@ fn the_actions_on_characters_and_things_move_heal_and_break_them() {
     let (anna, wim) = (hp(g, "Anna"), hp(g, "Wim"));
     go(g, "heal_area");
     assert_eq!((g.world.hero.hp, hp(g, "Anna"), hp(g, "Wim")), (Some(109), anna + 2, wim), "within 5 tiles, up to their most");
+    // Water over the hero, on fire.
+    rustpg_engine::srd::conditions::apply_buff(&mut g.world.hero.effects, rustpg_engine::srd::conditions::Buff::Burning, 0.0, "t_fire");
+    go(g, "douse");
+    assert!(!rustpg_engine::srd::conditions::burning(&g.world.hero.effects), "{:?}", g.world.hero.effects);
     go(g, "leave");
     assert_eq!(ask(g, r#"is_companion("Anna")"#), "false");
 

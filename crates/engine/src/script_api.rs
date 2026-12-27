@@ -491,6 +491,7 @@ pub const API: &[ApiFn] = api! {
     "effect"(texture: Texture, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
     "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every hostile character within radius tiles of tile x, y; the player, the party and peaceful characters are never hurt (queued)";
     [since "0.28"] "damage_area"(x: Num, y: Num, radius: Num, damage: Num, damage_type: Text) "Like damage_area(), of a damage type (\"fire\"…; resistances halve it) (queued)";
+    [since "0.46"] "douse"(x: Num, y: Num, radius: Num) "Water falls within radius tiles of tile x, y: the fires on creatures and things there go out (queued)";
     "text"(text: Line) -> Text "Fills in {player}, {speaker}, {sir|madam}, {speaker:sir|madam} and {variable} placeholders";
     "random"(n: Num) => Num "Random integer from 0 to n-1";
     "say"(text: Line) "Shows a dialog (queued)";

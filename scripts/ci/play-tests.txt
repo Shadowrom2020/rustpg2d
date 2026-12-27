@@ -261,3 +261,9 @@ fires_and_quarries::a_fire_elementals_aura_sets_alight
 fires_and_quarries::a_bolts_number_comes_when_it_lands
 fires_and_quarries::a_wall_of_ice_stands_and_its_broken_sections_are_gone
 fires_and_quarries::the_examples_new_foes_are_fair
+# Alchemist's fire's save, things on fire, a readied spell countered
+burning_things::a_flask_hits_and_a_dexterity_save_halves_it
+burning_things::a_crate_burns_down_in_a_fight
+burning_things::a_crate_burns_down_outside_a_fight_and_is_saved_burning
+burning_things::spells_light_what_can_burn_and_water_puts_it_out
+burning_things::a_spell_being_readied_can_be_countered

@@ -551,7 +551,8 @@ impl Game {
                 // The first attack that reaches (melee next to the target, else a shot); a weapon
                 // that can be thrown only when Attack › Throw chose it.
                 let throw = self.fight.as_ref().is_some_and(|c| c.attack_mode == Some(true));
-                let mut specs: Vec<_> = self.attack_specs(me.who).into_iter().filter(|s| if throw { s.thrown } else { !s.thrown }).collect();
+                let mut specs = if throw { self.attack_specs(me.who) } else { self.plain_specs(me.who) };
+                specs.retain(|s| !throw || s.thrown);
                 // (Those its Multiattack still has: any other takes the whole action, before them.)
                 if specs.iter().any(|s| self.attack_fits(me.who, s)) {
                     specs.retain(|s| self.attack_fits(me.who, s));
@@ -873,20 +874,39 @@ impl Game {
         }
     }
 
-    /// Fires that go out by themselves: on whoever is immune to fire (it never caught) and, said, on whoever stands in water. Outside a
-    /// fight the others beat theirs out within a round.
-    pub(in crate::runtime) fn douse_fires(&mut self) {
+    /// Everyone on fire (`Buff::Burning`): on this map, and the party.
+    fn creatures_on_fire(&self) -> Vec<Who> {
         let on = |l: &[conditions::ActiveCondition]| conditions::burning(l);
         let mut who: Vec<Who> = self.loaded.entities.iter().filter(|e| on(&e.person.own_effects)).map(|e| e.who()).collect();
         who.extend(self.world.party.members.iter().filter(|m| on(&m.sheet.effects)).map(|m| Who::of(super::super::companions::member_uid(m))));
         who.extend(on(&self.world.hero.effects).then_some(Who::HERO));
-        for w in who {
+        who
+    }
+
+    fn say_doused(&mut self, w: Who) {
+        let line = format!("{}: {}", self.who_name(w), crate::lang::tr_ui("the water puts out the fire"));
+        if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+    }
+
+    /// Water falls on the creatures that are `wet`: the fires on them go out.
+    pub(in crate::runtime) fn douse_creatures(&mut self, wet: impl Fn(&Game, Who) -> bool) {
+        for w in self.creatures_on_fire() {
+            if wet(self, w) {
+                self.fire_out(w);
+                self.say_doused(w);
+            }
+        }
+    }
+
+    /// Fires that go out by themselves: on whoever is immune to fire (it never caught) and, said, on whoever stands in water. Outside a
+    /// fight the others beat theirs out within a round.
+    pub(in crate::runtime) fn douse_fires(&mut self) {
+        for w in self.creatures_on_fire() {
             let wet = self.in_water(w);
             if wet || self.fight_defenses(w).apply(100, Some(crate::srd::DamageType::Fire)) == 0 {
                 self.fire_out(w);
                 if wet {
-                    let line = format!("{}: {}", self.who_name(w), crate::lang::tr_ui("the water puts out the fire"));
-                    if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+                    self.say_doused(w);
                 }
             } else if self.fight.is_none() {
                 for a in self.who_conditions_mut(w).into_iter().flatten().filter(|a| a.buff == Some(conditions::Buff::Burning) && a.remaining.is_none()) {

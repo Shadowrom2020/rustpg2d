@@ -131,6 +131,7 @@ impl Game {
             CastAt::On(w) => w,
             CastAt::Tile(t) => match self.who_at(t) {
                 Some(w) => w,
+                None if self.object_hidden(who, d, at) => return Err("No line of sight"),
                 None if d.aims_at_tile() || self.may_strike_wall(d, t) => return Ok((Vec::new(), point)),
                 None => return Err("No one there"),
             },
@@ -416,6 +417,7 @@ impl Game {
         }
         if rolls && again.is_some() {
             self.roll_area(&source, point);
+            self.sphere_touches(&source, aimed);
         }
         let targets = if steers { self.steer_area(&source, &d, point) } else { targets };
         // (Arcane Hand does something else: what it held or shielded before, it lets go of.)
@@ -1119,6 +1121,8 @@ impl Game {
         if let (Some(p), false) = (point, weapon) {
             self.spell_on_walls(caster, d, (slot, lvl), &targets, p, &shared);
         }
+        // (What can burn there: a barrel in a Fireball, the crate a Fire Bolt is aimed at.)
+        self.spell_on_objects(caster, d, lvl, &targets, point, &shared);
         // (SRD 5.2.1, Hellish Rebuke: "in response to taking damage from a creature", its spell or breath as well as its blow.)
         if self.fight.is_some() {
             for t in hurt {
@@ -1617,7 +1621,7 @@ impl Game {
 
     /// Where a spell's effect comes from (cover is counted from there): the point of an area
     /// spread around a point (a Fireball's), else the caster.
-    pub(super) fn spell_origin(&self, caster: Who, d: &SpellDef, point: Option<TilePos>) -> TilePos {
+    pub(in crate::runtime) fn spell_origin(&self, caster: Who, d: &SpellDef, point: Option<TilePos>) -> TilePos {
         match (d.area, point) {
             (Some(a), Some(p)) if d.range != SpellRange::Caster && matches!(a.shape, Shape::Sphere | Shape::Cylinder) => p,
             _ => self.who_tile(caster),

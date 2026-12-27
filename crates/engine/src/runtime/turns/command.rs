@@ -187,9 +187,15 @@ impl Game {
             "attack" => {
                 let mode = a.last().copied().filter(|m| a.len() > 2 && matches!(*m, "throw" | "strike")).unwrap_or("");
                 let name = a[1.min(a.len())..a.len() - usize::from(!mode.is_empty())].join(" ");
-                // (`attack X Y`: the wall on that tile.)
+                // (`attack X Y [throw]`: the wall or the thing on that tile.)
                 if let [Some(x), Some(y)] = [arg(1), arg(2)].map(|n| n.parse::<i32>().ok()) {
-                    return done(self.strike_wall((x, y)));
+                    if self.breakable_at((x, y)).is_some() || self.object_at((x, y)).is_none() {
+                        return done(self.strike_wall((x, y)));
+                    }
+                    if let Some(c) = &mut self.fight {
+                        c.attack_mode = (mode == "throw").then_some(true);
+                    }
+                    return done(self.strike_object_at((x, y)));
                 }
                 match self.who_by_key(&name).ok_or_else(|| format!("no fighter {name}")) {
                     Ok(t) => {
@@ -256,6 +262,14 @@ impl Game {
                 }
                 Err(e) => e,
             },
+            // `help X Y`: the fire on the thing there put out.
+            "help" if arg(1).parse::<i32>().is_ok() => {
+                let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };
+                match self.object_at((arg(1).parse().unwrap_or(-1), arg(2).parse().unwrap_or(-1))) {
+                    Some(i) => done(self.put_out_object(me, i)),
+                    None => "No one there".into(),
+                }
+            }
             "help" | "grapple" | "offhand" | "shove" => match target(self, 1) {
                 Ok(t) => {
                     let aim = match arg(0) {

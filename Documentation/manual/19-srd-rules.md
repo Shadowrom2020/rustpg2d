@@ -71,13 +71,17 @@ built into the engine; the editor shows them as hover texts.
   encumbrance went in 0.42, 5.2.1 has none); paying takes the smallest coins first,
   and change comes in gold, silver and copper. A character's armor class is its stat block's (what
   it wears is its look).
+- **Alchemist's fire departs from the SRD on purpose** (a house rule of this game). The SRD 5.2.1 has the target make only a Dexterity saving throw; here the thrower
+  makes a ranged attack roll, and a creature that is hit makes the save (the SRD's DC, 8 + Dexterity modifier + proficiency bonus): failed, 1d4 fire damage and it
+  burns; passed, half the damage and no burning. A miss does nothing. An object that is hit makes no save. *Acid* keeps the attack roll alone.
+- **Burning objects:** cloth and wood burn, by the object's material; what has a damage threshold of 5 or more doesn't, as 1d4 could never harm it. An object has no turn: it
+  burns at the end of the round. A *Web* doesn't burn away, and the computer's monsters never aim fire at objects (a devil's *Hurl Flame*, a magmin's *Touch*).
 - **Monsters:** their attacks act, and since 0.32 so do special actions with recharge, legendary
   actions and traits such as Pack Tactics or Regeneration. Since 0.42 their blocks are the SRD
   5.2.1's: what the stat block's fields hold acts (attacks with their riders, save actions,
   legendary actions, innate spells the library has, initiative); the rest of 5.2.1's traits and
   actions (expertise, a spell the library lacks; since 0.46 they name 54 spells fewer that it lacks)
-  is the block's text. Death bursts, auras and stenches act since 0.46; what they leave out: flammable objects don't start burning by a fire elemental's or a
-  magmin's fire (creatures do since 0.46), a balor killed in the Abyss is dead like another, and 24 hours of immunity are the rest of the fight.
+  is the block's text. Death bursts, auras and stenches act since 0.46; what they leave out: a balor killed in the Abyss is dead like another, and 24 hours of immunity are the rest of the fight.
   Text too: a shrieker's *Shriek*, a fire elemental's *Fire Form* (walking through others), an aboleth's victim that dries out (acid every 10 minutes); what swallows, possesses or carries its victim along (a ghost, a gelatinous cube's victim moving
   with it), what rises from the drained (a wight's zombie, a vampire's spawn), a vampire turning itself into a bat or mist in a fight (the forms are characters of their own), a rust monster's *Destroy Metal* (its *Antennae* act since 0.45; *Mending* takes the rust off since 0.46), a roper's tentacle cut through (it can be escaped from), a mummy's victim turned to dust, and a night hag's *Nightmare Haunting* (the library has no *Dream*). An otyugh's and a death
   dog's poison takes hit points off the maximum at each long rest; the death dog's save every 24 hours is made then too. Large and bigger creatures take their

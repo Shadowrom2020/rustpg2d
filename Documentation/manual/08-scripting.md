@@ -1295,6 +1295,7 @@ Use these to build spells (and traps, cut-scenes, …) in scripts.
 | `effect(texture, x, y, options)` | Like above with options: `frames` or `tag` (a named animation, e.g. `#{ tag: "explode" }`), `fps`, `scale`, `light`, `color`, `shake` (seconds the screen shakes as it starts). *(queued)* |
 | `damage_area(x, y, radius, damage)` / `damage_area(x, y, radius, damage, damage_type)` | Damages every hostile character within `radius` tiles of `x, y`, of a damage type when one is given (`"fire"`, `"cold"`…: resistances halve it, immunities stop it). Never hurts the player, the party or peaceful characters. *(queued; the damage type since 0.28)* |
 | `damage_around(damage, radius)` / `damage_around(damage, radius, damage_type)` | The same around the player. *(queued; the damage type since 0.28)* |
+| `douse(x, y, radius)` | Water falls within `radius` tiles of tile `x, y`: the fires on creatures and things there go out. *(queued; since 0.46)* |
 
 A spell's *Script* part calls its function with the caster (`"player"` or a name), the aimed tile
 (`x`, `y`) and the slot level, after the slot is spent; `aim` is for triggers and items that let the

@@ -45,7 +45,7 @@ impl ActionHost for Game {
             | Action::HideImage | Action::Aim { .. } | Action::Fly { .. } | Action::Effect { .. } | Action::SetUiVisible { .. }
             | Action::Cutscene { .. } | Action::EndCutscene | Action::WalkTo { .. } | Action::Approach { .. } | Action::Dim { .. }
             | Action::Shake { .. } => self.execute_scenes(action, ctx),
-            Action::SetSkill { .. } | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::HealArea { .. } | Action::ApplyEffect { .. }
+            Action::SetSkill { .. } | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Douse { .. } | Action::HealArea { .. } | Action::ApplyEffect { .. }
             | Action::CureEffect { .. } | Action::Sleep { .. } | Action::LongRest { .. } | Action::ShortRest | Action::StartCombat
             | Action::SetClass { .. } | Action::HeroicInspiration | Action::GiveFeat { .. } | Action::LiftCurse { .. }
             | Action::ClimbOut { .. } | Action::DisarmTrap { .. } | Action::Poison { .. } | Action::ExposeDisease { .. } | Action::CureDisease { .. }

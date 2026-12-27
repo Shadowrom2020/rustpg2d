@@ -258,6 +258,7 @@ impl Game {
         out.put("bar", self.bar_status());
         out.put("search", self.search_status());
         out.debug("objects", self.objects_status());
+        out.debug("burning", self.burning_status());
         out.debug("traps", self.traps_status());
         out.put("coating", self.coating_status());
         out.put("membercoating", self.member_coating_status());

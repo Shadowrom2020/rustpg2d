@@ -529,6 +529,8 @@ impl Game {
     pub(in crate::runtime) fn round_passed(&mut self) {
         let hours = self.turns.clock.round_over(&mut self.world);
         self.world.clock.play_clock += crate::srd::conditions::ROUND as f64;
+        // (An object has no turn: what burns takes its damage here, once a round.)
+        self.burn_objects();
         self.water_crops(hours);
     }
 

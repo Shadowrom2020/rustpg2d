@@ -227,6 +227,31 @@ fn a_members_bow_uses_its_own_arrows_and_a_human_member_is_inspired() {
 }
 
 #[test]
+fn a_member_throws_a_flask_of_alchemists_fire() {
+    if !crate::common::start("party_members::a_member_throws_a_flask_of_alchemists_fire", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_members_flask");
+    let mut game = room(&tmp, "guard_f", "kit", "fighter", 1, |p| {
+        let goblin = p.db.characters.iter_mut().find(|c| c.id == "goblin").unwrap().stats.as_mut().unwrap();
+        (goblin.ac, goblin.abilities) = (1, rustpg_engine::srd::Abilities([1; 6]));
+    });
+    fight(&mut game);
+    until_turn_of(&mut game, "kit", 8);
+    // (Drawing it is the turn's free use of an object.)
+    game.console_command(r#"equip("kit", "alchemists-fire-flask")"#);
+    let held = |g: &Game| g.world.party.members[0].sheet.equipment.weapon.as_ref().map(|s| s.item.clone());
+    assert!(until(&mut game, 60, |g| held(g).as_deref() == Some("alchemists-fire-flask")), "{:?} {}", held(&game), game.status());
+    // A plain attack throws it, and it is gone; what it hits saves with Dexterity.
+    assert_eq!(game.turn_command("attack Gob"), "ok", "{}", game.turn_command("log 6"));
+    frames(&mut game, 6);
+    let log = game.turn_command("log 8");
+    assert!(log.contains("throws the"), "{log}");
+    assert!(log.contains("DEX") || log.contains("miss"), "{log}");
+    assert!(game.world.party.members[0].sheet.equipment.weapon.is_none(), "it shattered: {log}");
+}
+
+#[test]
 fn a_dragonborn_member_breathes() {
     if !crate::common::start("party_members::a_dragonborn_member_breathes", 640, 360, 1.0 / 20.0) {
         return;

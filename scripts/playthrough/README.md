@@ -69,3 +69,4 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 64-pointer-words | 38 | what only the pointer does: a vein mined with the button held, an item dragged from bag to bag, a description scrolled, the map's buttons, a foe pointed at and struck by a click, critically |
 | 65-old-mine-chest | 10 | the old mine's trapped chest: opened by Edda alone (its window, her bag), by the hero, whom its trap fells (no fight); back over the shaft by a click, and jumped by the keys |
 | 66-depths-magmin | 17 | the magmin by the pool in the depths (its burst, its fire) |
+| 67-burning-chest | 17 | the old mine's chest set alight with alchemist's fire in a fight: it burns each round and breaks; a flask at a rat (its save) |

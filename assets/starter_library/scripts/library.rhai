@@ -519,6 +519,11 @@ fn cast_sending(caster, x, y, slot) {
     then_call("magic_sent");
 }
 
+// Sleet Storm: exposed flames in its 20 feet go out.
+fn cast_sleet_douses(caster, x, y, slot) {
+    douse(x, y, 4);
+}
+
 fn cast_small_fire_play(caster, x, y, slot) {
     if in_combat() { magic_small_fire_play(x, y); } else { aim("magic_small_fire_play"); }
 }
@@ -856,6 +861,7 @@ fn magic_plant(t) {
 fn magic_rain(x, y) {
     if !magic_reaches(x, y, 6) { return; }
     let quenched = 0;
+    douse(x, y, get_var("magic_rain") / 10.0);
     for t in near(x, y, get_var("magic_rain") / 10.0) {
         let f = magic_flame(t);
         if f != () && t.state != f.dark {
@@ -863,7 +869,7 @@ fn magic_rain(x, y) {
             quenched += 1;
         }
     }
-    if quenched == 0 { say("", "The rain falls on the ground; no fire burns there."); }
+    if quenched == 0 && !in_combat() { say("", "The rain falls on the ground."); }
 }
 
 // Whether a place is within so many tiles; says so when it isn't.

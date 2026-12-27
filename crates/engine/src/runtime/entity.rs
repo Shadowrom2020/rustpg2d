@@ -553,8 +553,8 @@ impl Game {
                 rt.routine.schedule = Some(s);
             }
         }
-        if let Some(s) = st.filter(|s| s.unlocked || s.hp.is_some()) {
-            (rt.prop.unlocked, rt.prop.obj_hp) = (s.unlocked, s.hp);
+        if let Some(s) = st.filter(|s| s.unlocked || s.hp.is_some() || s.burning.is_some()) {
+            (rt.prop.unlocked, rt.prop.obj_hp, rt.prop.burning) = (s.unlocked, s.hp, s.burning);
         }
         if let Some(d) = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten() {
             // The saved state, else the one it was placed in.
@@ -660,6 +660,7 @@ impl Game {
             hp: e.prop.obj_hp,
             carrying: (e.kind == EntityKind::Character).then(|| e.person.carrying.clone()),
             in_chasm: e.lying.in_chasm,
+            burning: e.prop.burning,
         };
         let map = self.loaded.map.name.clone();
         let uid = e.uid;

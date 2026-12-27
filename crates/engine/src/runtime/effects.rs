@@ -190,7 +190,7 @@ impl Game {
     /// melee weapon in its hand (a poisoned blade).
     pub(super) fn touch_effect(&self, i: usize) -> Option<ConditionSpec> {
         let e = &self.loaded.entities[i];
-        e.fighter.weapon.as_ref().filter(|w| w.ranged.is_none()).and_then(|w| w.effect.clone())
+        e.fighter.weapon.as_ref().filter(|w| w.ranged.is_none() && w.burst_save.is_none()).and_then(|w| w.effect.clone())
     }
 
     /// The tint of someone with these conditions (None = normal colors).

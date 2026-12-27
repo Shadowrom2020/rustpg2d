@@ -777,6 +777,13 @@ pub enum SpellPart {
     /// duration, a creature of these types: it is gone for good, defeated without a body (Banishment: a fiend is back on its own
     /// plane). A party member always comes back.
     NoReturn { types: Vec<String> },
+    /// Objects of cloth or wood that aren't worn or carried start burning: those in its area, the one its bolt hits (it may be aimed at
+    /// an object), the one its ball of fire rolls against (Fireball, Fire Bolt, Flaming Sphere).
+    Ignites {
+        /// Every object in the area takes the spell's damage too, burning or not (Meteor Swarm); they make no saving throw.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        damage: bool,
+    },
 }
 
 /// When a creature that comes into a lasting area is acted on by it, once a turn ([`Lasting::enters`]).
@@ -1210,6 +1217,11 @@ impl SpellDef {
     /// Whether its square in a fight may be anywhere on the map: a `Travel` part and a range of Self or Sight.
     pub fn hops_anywhere(&self) -> bool {
         matches!(self.range, SpellRange::Caster | SpellRange::Sight) && self.parts.iter().any(|p| matches!(p, SpellPart::Travel { mark: false, .. }))
+    }
+
+    /// Whether it sets objects alight (`SpellPart::Ignites`), and then whether its damage falls on them too.
+    pub fn ignites(&self) -> Option<bool> {
+        self.parts.iter().find_map(|p| if let SpellPart::Ignites { damage } = p { Some(*damage) } else { None })
     }
 
     /// Whether it may be aimed at an empty tile: a script's spell with a range in feet, a summons, a teleport, Dispel Magic on an area, whatever stays where it is

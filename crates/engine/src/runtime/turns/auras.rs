@@ -32,7 +32,7 @@ impl Game {
     /// Whether `who`'s aura `a` is there now: the creature stands, can act when the text asks for it, is in water when it asks for that.
     fn aura_holds(&self, who: Who, a: &StatAura) -> bool {
         let up = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| !f.out && !f.down && (!a.reaction || self.may_react(f)));
-        up && (!(a.while_able || a.reaction) || conditions::can_act(self.who_conditions(who))) && (!a.does.in_water || self.in_water(who))
+        up && !self.apart(who) && (!(a.while_able || a.reaction) || conditions::can_act(self.who_conditions(who))) && (!a.does.in_water || self.in_water(who))
     }
 
     /// The auras in the fight that are there now and `wanted`, with whose they are.
@@ -58,7 +58,7 @@ impl Game {
     /// Whether `a` of `owner`'s does anything to `w`: another one, whom the text names, not one a mere condition can't touch.
     fn aura_takes(&self, owner: Who, a: &StatAura, w: Who) -> bool {
         let does = &a.does;
-        if w == owner || !self.action_takes(owner, does, w) || (a.reaction && !self.can_see(owner, w)) {
+        if w == owner || self.apart(w) || !self.action_takes(owner, does, w) || (a.reaction && !self.can_see(owner, w)) {
             return false;
         }
         let hurts = !does.dice.is_empty() || !does.spell.is_empty();

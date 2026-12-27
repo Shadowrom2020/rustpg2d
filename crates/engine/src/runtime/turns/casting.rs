@@ -438,7 +438,7 @@ impl Game {
 
     /// Whether the spell `who` casts with gestures comes to nothing (`Buff::SomaticFails`: Slow, "a 25 percent chance the spell
     /// fails"), said in the fight's log.
-    fn gestures_fail(&mut self, who: Who) -> bool {
+    pub(super) fn gestures_fail(&mut self, who: Who) -> bool {
         let percent = conditions::buffs(self.who_conditions(who)).filter_map(|b| if let conditions::Buff::SomaticFails { percent } = b { Some(*percent) } else { None }).max().unwrap_or(0);
         if percent == 0 {
             return false;
@@ -618,7 +618,10 @@ impl Game {
         }
         // (Whom a Sanctuary kept from this spell or not: one save a spell, however many darts.)
         let mut warded: Vec<(Who, bool)> = Vec::new();
+        // (What a bolt does to its target, all of it, is seen when it arrives: until the next target.)
+        let (outer, mut bolt) = (self.shown.hold, None);
         for &t in &targets {
+            self.shown.hold = outer;
             if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) {
                 continue;
             }
@@ -681,9 +684,12 @@ impl Game {
                     ..Default::default()
                 };
                 self.resolving.missed = false;
+                let shots = self.effects.projectiles.len();
                 landed = self.make_attack(caster, t, &spec);
+                bolt = self.shot_lands(shots);
                 // (Acid Arrow: a miss splashes for half as much of the initial damage.)
                 if !landed && miss_half && self.resolving.missed {
+                    self.shown.hold = bolt.or(outer);
                     let n = roll(&spec.dice) / 2;
                     let line = format!("{}: {} ", self.who_name(t), crate::lang::tr_ui("splashed,"));
                     taken.extend(self.damage_said_of(line, t, &[(n, spec.damage_type)], Some(caster), crate::srd::HitKind::Magical));
@@ -692,6 +698,7 @@ impl Game {
                 if let Some(feet) = d.parts.iter().find_map(|p| if let SpellPart::Leaps { feet } = p { Some(*feet) } else { None }).filter(|_| landed) {
                     self.leaps_on(caster, t, d, &spec, feet, slot.max(1));
                 }
+                self.shown.hold = bolt.or(outer);
             }
             taken.append(&mut self.resolving.taken);
             // (A creature may choose to fail a save, SRD 5.2.1: a willing one makes none against a new shape.)
@@ -975,7 +982,7 @@ impl Game {
                         }
                         let tag = self.who_tag(t);
                         let mut buff = buff.clone();
-                        if let conditions::Buff::HitDamage { mark, .. } | conditions::Buff::NextAttack { mark } | conditions::Buff::Interposed { mark } = &mut buff {
+                        if let conditions::Buff::HitDamage { mark, .. } | conditions::Buff::NextAttack { mark } | conditions::Buff::Interposed { mark } | conditions::Buff::Quarry { mark } = &mut buff {
                             *mark = tag;
                         }
                         if let Some(l) = self.who_conditions_mut(caster) {
@@ -1107,6 +1114,7 @@ impl Game {
                 }
             }
         }
+        self.shown.hold = outer;
         // (A wall that can be broken: by the spell too.)
         if let (Some(p), false) = (point, weapon) {
             self.spell_on_walls(caster, d, (slot, lvl), &targets, p, &shared);
@@ -1204,6 +1212,7 @@ impl Game {
                         None => targets.clone(),
                     };
                     let full = dice_of(self, by_level).map_or(0, |x| roll(&x));
+                    self.shown.hold = bolt.or(outer);
                     for w in caught {
                         self.forces_save(caster, w);
                         if self.warded_from(caster, w, slot.max(d.level)).is_some() {
@@ -1216,6 +1225,7 @@ impl Game {
                         let text = format!("{} {}/{dc} {}", ability.shown(), rec.as_ref().map_or(0, |r| r.total), crate::lang::tr_ui(if ok { "saved" } else { "failed" }));
                         self.damage_said(format!("{tname}: {text}, "), w, dealt, *damage_type, Some(caster));
                     }
+                    self.shown.hold = outer;
                 }
                 SpellPart::ExtraTurns { dice } => self.extra_turns(caster, dice),
                 // (In a fight the maintainer's rule, 2026-12-17: a square of this map within the spell's range.)
@@ -1324,7 +1334,7 @@ impl Game {
     }
 
     /// `fallen` dropped to 0 hit points: the spells marking it that then go over to another creature (`SpellPart::Again`'s
-    /// `when_down`: Hex) may, on a later turn.
+    /// `when_down`: Hex) may, on a later turn (Hunter's Mark at once).
     pub(super) fn frees_the_curse(&mut self, fallen: Who) {
         let tag = self.who_tag(fallen);
         let Some(c) = &self.fight else { return };
@@ -1341,6 +1351,9 @@ impl Game {
                     }
                 }
             }
+            // (Hunter's Mark: this turn already.)
+            let at_once = |s: &String| self.project.db.spell(s.split('@').next().unwrap_or("")).is_some_and(|d| d.parts.iter().any(|p| matches!(p, SpellPart::Again { same_turn: true, .. })));
+            free.retain(|s| !at_once(s));
             if let Some(c) = &mut self.fight {
                 c.turn.fell.extend(free);
             }

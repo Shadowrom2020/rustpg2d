@@ -794,6 +794,34 @@ pub enum Buff {
         dice: String,
         damage_type: crate::srd::DamageType,
     },
+    /// Advantage on its Wisdom (Perception) checks to find the creature `mark` names, 5 more on its passive Perception against it
+    /// (Hunter's Mark); set when the spell lands, in a *Mark* part.
+    Quarry {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mark: String,
+    },
+    /// On fire (SRD 5.2.1, *Burning*): 1d4 fire damage at the start of each of its turns until it puts the fire out, an action that
+    /// leaves it prone, or stands in water. One fire at a time, however often it is set alight; what is immune to fire doesn't burn.
+    Burning,
+}
+
+/// The source of the fire on a burning creature (`Buff::Burning`).
+pub const BURNING: &str = "burning";
+
+/// Whether somebody with `list` is on fire (`Buff::Burning`).
+pub fn burning(list: &[ActiveCondition]) -> bool {
+    buffs(list).any(|b| *b == Buff::Burning)
+}
+
+/// Sets somebody with `list` alight (`Buff::Burning`): nothing more for one who burns already.
+fn set_alight(list: &mut Vec<ActiveCondition>) {
+    if burning(list) {
+        return;
+    }
+    apply_buff(list, Buff::Burning, 0.0, BURNING);
+    if let Some(a) = list.last_mut() {
+        a.ongoing = Some(Ongoing { dice: "1d4".into(), damage_type: Some(DamageType::Fire) });
+    }
 }
 
 /// The words of the spell Command (`Buff::Commanded`).
@@ -1033,6 +1061,8 @@ impl Buff {
             Buff::Carries { .. } => f("LBS"),
             Buff::Disguised { .. } => f("DSG"),
             Buff::Truthful => f("HON"),
+            Buff::Quarry { .. } => f("QRY"),
+            Buff::Burning => f("BRN"),
             Buff::Commanded { .. } => f("CMP"),
             Buff::Interposed { .. } => f("AC"),
             Buff::AttacksOn { .. } | Buff::Falters { .. } => f("DIS"),
@@ -1253,8 +1283,12 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
         }
     }
     // A boon or bane runs on its own (the same one from the same source is renewed).
-    if let Some(b) = &spec.buff {
+    if spec.buff == Some(Buff::Burning) {
+        set_alight(list);
+    } else if let Some(b) = &spec.buff {
         apply_buff(list, b.clone(), spec.seconds, if source.is_empty() { BOON } else { source });
+    }
+    if spec.buff.is_some() {
         if spec.condition.is_none_or(|c| c == Condition::Any) && spec.ongoing.is_none() {
             return;
         }

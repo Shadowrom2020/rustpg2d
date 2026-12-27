@@ -107,11 +107,15 @@ pub fn parse_cr(s: &str) -> Option<f32> {
     }
 }
 
-/// The XP a foe counts in an encounter's difficulty: its stat block's, and for one with a class what its features add
-/// ([`class_xp`]: its block doesn't have them). What defeating it gives is its block's alone.
+/// The XP a foe counts in an encounter's difficulty, and gives when it is defeated: its stat block's, and for one with a class what
+/// its features add ([`class_part`]).
 pub fn foe_xp(d: &crate::defs::CharacterDef) -> u32 {
-    let class = d.class.as_ref().filter(|c| !c.class.is_empty()).map_or(0, |_| class_xp(d.level.max(1)));
-    d.stats.as_ref().map_or(0, |b| b.xp) + class
+    d.stats.as_ref().map_or(0, |b| b.xp) + class_part(d)
+}
+
+/// What `d`'s class adds to its stat block's XP ([`class_xp`] at its level: its block doesn't have the features); 0 without one.
+pub fn class_part(d: &crate::defs::CharacterDef) -> u32 {
+    d.class.as_ref().filter(|c| !c.class.is_empty()).map_or(0, |_| class_xp(d.level.max(1)))
 }
 
 /// What a class's features at `level` make a foe harder by: the XP of a challenge rating a quarter of the level (level 1:

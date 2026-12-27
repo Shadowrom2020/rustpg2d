@@ -81,9 +81,22 @@ fn castings_of_animate_dead_add_up_and_one_keeps_hold() {
     assert!(way(g, 2));
     let kept = summons(g);
     assert!(kept.len() == 2 && kept.iter().all(|s| s.1 > 86_000), "{kept:?}");
-    // Nobody renews it: after a day they are gone.
+    // Nobody renews it: "The creature is under your control for 24 hours, after which it stops obeying any command you've given it". They
+    // are still there, nobody's any more, and turn on the hero.
+    let whole = g.world.hero.hp.unwrap();
     run(g, "pass_time(24.5)", 10);
     assert!(summons(g).is_empty(), "{:?}", summons(g));
+    assert!(until(g, 200, |g| field(g, "combat") != "off"), "{}", g.status());
+    let order = field(g, "combat");
+    assert!(order.contains("player"), "{order}");
+    for _ in 0..8 {
+        if g.world.hero.hp.unwrap() < whole {
+            break;
+        }
+        g.turn_command("end");
+        frames(g, 200);
+    }
+    assert!(g.world.hero.hp.unwrap() < whole, "they fight: {} {}", field(g, "combat"), log(g));
 }
 
 /// A foe's Bestow Curse / Hex on the goblin by the hero, who then ends it with Remove Curse.

@@ -4946,7 +4946,7 @@
     (
         id: "alchemists-fire-flask",
         name: "Alchemist\'s fire (flask)",
-        description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, the target takes 1d4 fire damage at the start of each of its turns. A creature can end this damage by using its action to make a DC 10 Dexterity check to extinguish the flames.",
+        description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, the target takes 1d4 Fire damage and starts burning: 1d4 Fire damage at the start of each of its turns, until it takes an action to roll on the ground, which leaves it Prone, or the fire is doused or submerged.",
         icon: "icons/items/alchemists-fire-flask.png",
         consumable: true,
         on_use: [],
@@ -4955,11 +4955,8 @@
             ranged: None,
             effect: Some((
                 condition: None,
-                seconds: 18.0,
-                ongoing: Some((
-                    dice: "1d4",
-                    damage_type: Some(Fire),
-                )),
+                seconds: 0.0,
+                buff: Some(Burning),
             )),
             damage_type: Some(Fire),
             category: Some(Simple),
@@ -11909,9 +11906,9 @@
     (
         id: "dust-of-disappearance",
         name: "Dust of Disappearance",
-        description: "Found in a small packet, this powder resembles very fine sand. There is enough of it for one use. When you use an action to throw the dust into the air, you and each creature and object within 10 feet of you become invisible for 2d4 minutes. The duration is the same for all subjects, and the dust is consumed when its magic takes effect. If a creature affected by the dust attacks or casts a spell, the invisibility ends for that creature.",
+        description: "This powder resembles fine sand. There is enough of it for one use. When you take a Utilize action to throw the dust into the air, you and each creature and object within a 10-foot Emanation originating from you have the Invisible condition for 2d4 minutes. The duration is the same for all subjects, and the dust is consumed when its magic takes effect. Immediately after an affected creature makes an attack roll, deals damage, or casts a spell, the Invisible condition ends for that creature.",
         icon: "icons/items/dust-of-disappearance.png",
-        consumable: false,
+        consumable: true,
         on_use: [],
         weapon: None,
         armor: None,
@@ -11928,6 +11925,17 @@
         cost_cp: 40000,
         magic: Some((
             rarity: Uncommon,
+            use_parts: [
+                Condition(
+                    condition: Invisible,
+                    on_fail: false,
+                ),
+                Ends(
+                    acts: true,
+                ),
+            ],
+            use_minutes: "2d4",
+            use_feet: 10,
         )),
     ),
     (
@@ -16533,7 +16541,7 @@
     (
         id: "ring-of-invisibility",
         name: "Ring of Invisibility",
-        description: "While wearing this ring, you can turn invisible as an action. Anything you are wearing or carrying is invisible with you. You remain invisible until the ring is removed, until you attack or cast a spell, or until you use a bonus action to become visible again.",
+        description: "While wearing this ring, you can take a Magic action to give yourself the Invisible condition. You remain Invisible until the ring is removed or until you take a Bonus Action to become visible again.",
         icon: "icons/items/ring-of-invisibility.png",
         consumable: false,
         on_use: [],
@@ -16559,12 +16567,13 @@
         magic: Some((
             rarity: Legendary,
             attunement: true,
-            spells: [
-                (
-                    spell: "invisibility",
-                    charges: 0,
+            use_parts: [
+                Condition(
+                    condition: Invisible,
+                    on_fail: false,
                 ),
             ],
+            use_worn: true,
         )),
     ),
     (
@@ -21077,13 +21086,16 @@
             attunement: true,
             charges: 3,
             recharge: "1d3",
-            spells: [
-                (
-                    spell: "invisibility",
-                    charges: 1,
-                    slot: 2,
+            use_parts: [
+                Condition(
+                    condition: Invisible,
+                    on_fail: false,
                 ),
             ],
+            use_seconds: 3600.0,
+            use_charges: 1,
+            use_worn: true,
+            use_ends_free: true,
         )),
     ),
     (

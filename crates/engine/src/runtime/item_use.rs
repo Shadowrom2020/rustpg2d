@@ -169,6 +169,10 @@ impl Game {
             }
             return self.cast_from_item_by(who, item);
         }
+        // (A ring or a cloak worn already whose magic is used while it is.)
+        if self.worn_uses(who).iter().any(|u| u.0 == item) {
+            return self.use_worn(who, item);
+        }
         // (What stops gear from being put on, it says itself.)
         if self.project.db.slot_of(item).is_some() {
             self.equip_item(who, item);
@@ -271,9 +275,7 @@ impl Game {
             self.bag_take(by, &d.id, 1);
         }
         self.animate_on(&d.use_anim, target);
-        if let Some(s) = Self::use_spell(d) {
-            self.resolve_spell(by, &s, 1, &[target], None);
-        }
+        self.use_magic(d, by, target);
         let owner = target.npc();
         for a in actions {
             // (Actions say "player" for the hero, "self" for anyone else.)

@@ -122,6 +122,7 @@ impl Game {
     /// Once a frame: ability scores raised by items, dawn, and the training (save advantages,
     /// checks with advantage, proficiencies) when the worn items or attunements changed.
     pub(super) fn update_magic_items(&mut self) {
+        self.end_unworn();
         self.refresh_item_abilities();
         self.check_dawn();
         use std::hash::{Hash, Hasher};
@@ -275,6 +276,113 @@ impl Game {
         s.duration_rounds = (m.use_seconds / crate::srd::conditions::ROUND).round() as u32;
         s.duration = String::new();
         Some(s)
+    }
+
+    /// The items `who` wears whose magic is used while worn (`MagicItem::use_worn`), each with whether it is on now and why it can't be
+    /// used.
+    pub(super) fn worn_uses(&self, who: Who) -> Vec<(String, bool, Option<&'static str>)> {
+        let Some(eq) = self.gear(who) else { return Vec::new() };
+        let worn = WORKING.iter().filter_map(|s| eq.item(*s)).filter_map(|id| self.project.db.item(id));
+        worn.filter_map(|d| {
+            let m = d.magic.as_ref().filter(|m| m.use_worn && !m.use_parts.is_empty())?;
+            let on = self.use_is_on(who, d);
+            let turn = self.fight.as_ref().map(|c| &c.turn);
+            let why = if on {
+                turn.is_some_and(|t| t.bonus && !m.use_ends_free).then_some("Bonus action used")
+            } else if m.attunement && !self.is_attuned(who, &d.id) {
+                Some("Not attuned")
+            } else if m.use_charges > 0 && self.charges_left(who, &d.id).unwrap_or(0) < m.use_charges {
+                Some("No charges left")
+            } else if self.in_antimagic(who) {
+                Some("Antimagic: no magic works here")
+            } else {
+                (turn.is_some_and(|t| t.action) && !self.utilizes_with_bonus(who)).then_some("Action used")
+            };
+            Some((d.id.clone(), on, why))
+        })
+        .collect()
+    }
+
+    /// Whether what using `d` gave `who` lasts still.
+    fn use_is_on(&self, who: Who, d: &ItemDef) -> bool {
+        let source = format!("item:{}@{}", d.id, self.who_tag(who));
+        self.who_conditions(who).iter().any(|a| a.source == source)
+    }
+
+    /// `who` uses what it wears (`MagicItem::use_worn`): on for the Magic action and its charges, or, on already, off for a Bonus Action
+    /// or nothing.
+    pub(super) fn use_worn(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
+        let (_, on, why) = self.worn_uses(who).into_iter().find(|u| u.0 == item).ok_or("Nothing happens")?;
+        if let Some(why) = why {
+            return Err(why);
+        }
+        let d = self.project.db.item(item).cloned().ok_or("No such item")?;
+        let (name, what) = (self.who_name(who), crate::lang::tr(&d.name));
+        let m = d.magic.clone().unwrap_or_default();
+        if on {
+            if let Some(c) = self.fight.as_mut().filter(|_| !m.use_ends_free) {
+                c.turn.bonus = true;
+            }
+            self.end_use(who, item);
+            return Ok(());
+        }
+        self.fight_use(who, false)?;
+        if m.use_charges > 0 {
+            self.spend_charges(who, item, m.use_charges)?;
+        }
+        let line = crate::lang::tr_ui("{} uses {}.").replacen("{}", &name, 1).replacen("{}", &what, 1);
+        if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+        self.use_magic(&d, who, who);
+        Ok(())
+    }
+
+    /// What using worn `item` gave `who` is over.
+    fn end_use(&mut self, who: Who, item: &str) {
+        let source = format!("item:{item}@{}", self.who_tag(who));
+        self.end_spell_of(&source);
+        let what = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
+        let line = format!("{}: {what} {}", self.who_name(who), crate::lang::tr_ui("ends"));
+        if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+    }
+
+    /// What a worn item's use gave ends with it off, or no longer attuned (`MagicItem::use_worn`). Once a frame.
+    fn end_unworn(&mut self) {
+        let members = self.world.party.members.iter().map(|m| Who::of(super::companions::member_uid(m)));
+        for who in std::iter::once(Who::HERO).chain(members).collect::<Vec<_>>() {
+            let mut used: Vec<String> = self.who_conditions(who).iter().filter_map(|a| a.source.strip_prefix("item:")?.split('@').next().map(str::to_string)).collect();
+            used.dedup();
+            used.retain(|id| self.project.db.item(id).and_then(|d| d.magic.as_ref()).is_some_and(|m| m.use_worn));
+            for id in used {
+                if !self.magic_in_effect(who).iter().any(|d| d.id == id) {
+                    self.end_use(who, &id);
+                }
+            }
+        }
+    }
+
+    /// The magic of using item `d`, `by` on `target` or on everyone around `by` (`MagicItem::use_feet`).
+    pub(super) fn use_magic(&mut self, d: &ItemDef, by: Who, target: Who) {
+        let (Some(mut s), Some(m)) = (Self::use_spell(d), d.magic.as_ref()) else { return };
+        if let Ok(e) = crate::srd::Expr::parse(&m.use_minutes) {
+            s.duration_rounds = e.roll(&crate::srd::dice::NoMods).total.max(1) as u32 * 10;
+        }
+        let mut targets = vec![target];
+        if m.use_feet > 0 {
+            let area = SpellDef { range: SpellRange::Caster, area: Some(crate::skills::Area { shape: crate::skills::Shape::Sphere, feet: m.use_feet, width: 0 }), ..s.clone() };
+            let tiles: Vec<_> = self.area_tiles(by, &area, self.who_tile(by)).into_iter().filter(|t| self.clear_way(by, *t)).collect();
+            let up = |e: &&super::RtEntity| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && self.hp_of(e) > 0;
+            let all = std::iter::once(Who::HERO).chain(self.loaded.entities.iter().filter(up).map(|e| e.who()));
+            let near: Vec<Who> = all.filter(|w| *w != by && !self.apart(*w) && self.who_space(*w).iter().any(|t| tiles.contains(t))).collect();
+            targets = std::iter::once(by).chain(near).collect();
+        }
+        self.resolve_spell(by, &s, 1, &targets, None);
+        // (A ring's: until it comes off or is used again, not a round as an instantaneous spell's.)
+        if m.use_worn && s.duration_rounds == 0 {
+            let source = format!("{}@{}", s.id, self.who_tag(by));
+            for w in targets {
+                self.who_conditions_mut(w).into_iter().flatten().filter(|a| a.source == source).for_each(|a| a.remaining = None);
+            }
+        }
     }
 
     /// Whether using the item does something by its magic (its use parts heal: "heal whom?").

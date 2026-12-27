@@ -63,6 +63,7 @@ mod fight_answers;
 mod fight_by_ai;
 mod fight_cursor;
 mod fight_menu;
+mod fires_and_quarries;
 mod first_frame;
 mod follow_ups;
 mod formation_window;

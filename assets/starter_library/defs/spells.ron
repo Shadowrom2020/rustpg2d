@@ -401,6 +401,18 @@
                 condition: Incapacitated,
                 on_fail: true,
             ),
+            Buff(
+                buff: Apart,
+            ),
+            NoReturn(
+                types: [
+                    "aberration",
+                    "celestial",
+                    "elemental",
+                    "fey",
+                    "fiend",
+                ],
+            ),
             Targets(
                 count: 1,
                 per_slot: 1,
@@ -3640,12 +3652,21 @@
                     damage_type: Some(Force),
                 ),
             ),
+            Mark(
+                buff: Quarry(),
+            ),
             InSight,
             Lasts(
                 by_slot: [
                     (3, 4800),
                     (5, 14400),
                 ],
+            ),
+            Again(
+                casting: Bonus,
+                at_once: true,
+                when_down: true,
+                same_turn: true,
             ),
         ],
         story_only: false,
@@ -7105,6 +7126,7 @@
                 effect: (
                     wall: true,
                     feet: 100,
+                    prop: "ice_wall",
                     section_hp: 30,
                     section_ac: 12,
                     section_immune: [

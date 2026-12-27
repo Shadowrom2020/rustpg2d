@@ -5202,7 +5202,7 @@
     (
         id: "alchemists-fire-flask",
         name: "Alchemist\'s fire (flask)",
-        description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, the target takes 1d4 fire damage at the start of each of its turns. A creature can end this damage by using its action to make a DC 10 Dexterity check to extinguish the flames.",
+        description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, the target takes 1d4 Fire damage and starts burning: 1d4 Fire damage at the start of each of its turns, until it takes an action to roll on the ground, which leaves it Prone, or the fire is doused or submerged.",
         icon: "icons/items/alchemists-fire-flask.png",
         consumable: true,
         on_use: [],
@@ -5211,11 +5211,8 @@
             ranged: None,
             effect: Some((
                 condition: None,
-                seconds: 18.0,
-                ongoing: Some((
-                    dice: "1d4",
-                    damage_type: Some(Fire),
-                )),
+                seconds: 0.0,
+                buff: Some(Burning),
             )),
             damage_type: Some(Fire),
             category: Some(Simple),
@@ -6973,13 +6970,16 @@
             attunement: true,
             charges: 3,
             recharge: "1d3",
-            spells: [
-                (
-                    spell: "invisibility",
-                    charges: 1,
-                    slot: 2,
+            use_parts: [
+                Condition(
+                    condition: Invisible,
+                    on_fail: false,
                 ),
             ],
+            use_seconds: 3600.0,
+            use_charges: 1,
+            use_worn: true,
+            use_ends_free: true,
         )),
     ),
     (

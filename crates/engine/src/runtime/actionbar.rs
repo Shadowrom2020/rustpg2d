@@ -239,7 +239,7 @@ impl Game {
                 for r in self.cast_rows(who) {
                     let pick = match &r.pick {
                         super::turns::menu::MenuPick::Cast(id, _) => BarPick::Spell(id.clone()),
-                        super::turns::menu::MenuPick::ItemCast { item, .. } => BarPick::Item(item.clone()),
+                        super::turns::menu::MenuPick::ItemCast { item, .. } | super::turns::menu::MenuPick::WornUse(item) => BarPick::Item(item.clone()),
                         _ => continue,
                     };
                     // (One row per spell: outside fights the lowest slot is spent.)
@@ -369,7 +369,8 @@ impl Game {
         match pick {
             BarPick::Item(id) => {
                 let who = self.actor();
-                if self.bag_count(who, id) == 0 {
+                // (Worn, its magic is used all the same: a staff in hand, a ring.)
+                if self.carried_count(who, id) == 0 {
                     let name = self.item_name(id);
                     self.ui.toast(format!("No {name} left"));
                     return;

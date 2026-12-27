@@ -18840,6 +18840,13 @@
                     dice: "2d6+3",
                     damage_type: Some(Fire),
                     reach_ft: 5,
+                    on_hit: [
+                        (
+                            after: (
+                                buff: Some(Burning),
+                            ),
+                        ),
+                    ],
                 ),
             ],
             multiattack: 2,
@@ -18896,6 +18903,9 @@
                         dice: "1d10",
                         damage_type: Some(Fire),
                         no_save: true,
+                        after: (
+                            buff: Some(Burning),
+                        ),
                     ),
                 ),
             ],
@@ -26894,6 +26904,13 @@
                     dice: "2d4+2",
                     damage_type: Some(Fire),
                     reach_ft: 5,
+                    on_hit: [
+                        (
+                            after: (
+                                buff: Some(Burning),
+                            ),
+                        ),
+                    ],
                 ),
             ],
             size: Small,

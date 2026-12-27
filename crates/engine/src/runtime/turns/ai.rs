@@ -8,6 +8,9 @@ use crate::runtime::Game;
 use crate::srd::combat::Cover;
 use crate::srd::conditions;
 
+/// At so many hit points or fewer a burning creature the AI plays puts the fire out before it does anything else.
+const FIRE_FEARED: i32 = 8;
+
 fn dist(a: TilePos, b: TilePos) -> i32 {
     a.0.abs_diff(b.0).max(a.1.abs_diff(b.1)) as i32
 }
@@ -109,6 +112,11 @@ impl Game {
         let me = c.current().clone();
         let turn = c.turn.clone();
         let here = self.who_tile(me.who);
+        // On fire and with few hit points left: the fire first.
+        if !turn.action && conditions::burning(self.who_conditions(me.who)) && self.who_hp(me.who).0 <= FIRE_FEARED {
+            self.puts_out_fire(me.who);
+            return;
+        }
         // (Calm Emotions: its foes are none of its business.)
         if self.indifferent(me.who) {
             let name = self.who_name(me.who);

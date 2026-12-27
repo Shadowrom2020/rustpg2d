@@ -1484,6 +1484,7 @@ impl Game {
         for b in buff.into_iter().chain(a.buffs.iter().cloned()) {
             conditions::apply_counted(l, &ConditionSpec::boon(b, secs), &source, &turns_of);
         }
+        l.iter_mut().filter(|x| x.source == conditions::BURNING && x.by.is_empty()).for_each(|x| x.by = tag.clone());
         if !source.is_empty() {
             for x in l.iter_mut().filter(|x| x.source == source) {
                 x.repeat = repeat.clone();

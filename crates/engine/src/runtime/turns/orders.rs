@@ -3,6 +3,7 @@
 
 use super::{Game, Who};
 use crate::defs::EquipSlot;
+use crate::grid::TilePos;
 use crate::srd::conditions::{self, Buff, CommandWord, Condition, ConditionSpec};
 
 /// The source of being out of the world between two turns (`Buff::Blinks`).
@@ -125,6 +126,46 @@ impl Game {
     /// Whether `who` is out of the world for the others (`Buff::Apart`: Etherealness, Maze).
     pub(in crate::runtime) fn apart(&self, who: Who) -> bool {
         conditions::apart(self.who_conditions(who))
+    }
+
+    /// Whoever was out of the world and is back (Banishment, Maze, Blink) stands in the space it left, or, when somebody stands there
+    /// by now, in the nearest one that is free.
+    pub(in crate::runtime) fn back_in_the_world(&mut self) {
+        let Some(c) = &self.fight else { return };
+        let now: Vec<Who> = c.order.iter().filter(|f| !f.out).map(|f| f.who).filter(|w| self.apart(*w)).collect();
+        if now.is_empty() && c.away.is_empty() {
+            return;
+        }
+        let was = self.fight.as_mut().map(|c| std::mem::replace(&mut c.away, now.clone())).unwrap_or_default();
+        for who in was.into_iter().filter(|w| !now.contains(w)) {
+            let taken: Vec<TilePos> = self.fighter_tiles(who).into_iter().map(|x| x.2).collect();
+            if !self.who_space(who).iter().any(|t| taken.contains(t)) || self.in_chasm(who) || self.fight.as_ref().and_then(|c| c.fighter(who)).is_none_or(|f| f.out) {
+                continue;
+            }
+            let (at, n, fly) = (self.who_tile(who), self.space_n(who), self.who_flies(who));
+            let fits = |t: TilePos| self.space_for(t, n, fly).is_some_and(|(space, _)| !space.iter().any(|p| taken.contains(p)));
+            let ring = |r: i32| (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| (dx, dy))).filter(move |d| d.0.abs().max(d.1.abs()) == r);
+            let to = (1..=8).find_map(|r| ring(r).map(|d| (at.0 + d.0, at.1 + d.1)).filter(|t| fits(*t)).min_by_key(|t| (t.0 - at.0).pow(2) + (t.1 - at.1).pow(2)));
+            if let Some(t) = to {
+                self.stand_at(who, t);
+            }
+        }
+    }
+
+    /// Puts `who` on tile `t` at once, without a walk.
+    fn stand_at(&mut self, who: Who, t: TilePos) {
+        let pos = crate::grid::feet_spot(t, self.ts());
+        match self.who_index(who) {
+            None => {
+                let p = self.player_mut();
+                (p.pos, p.move_target, p.moving) = (pos, None, false);
+            }
+            Some(i) => {
+                let e = &mut self.loaded.entities[i];
+                (e.body.pos, e.body.move_target) = (pos, None);
+                self.occupy(i);
+            }
+        }
     }
 
     /// Whether `who` can neither attack nor cast in the shape it is in (`Buff::Harmless`: Gaseous Form).

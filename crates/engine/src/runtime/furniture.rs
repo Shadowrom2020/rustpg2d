@@ -169,15 +169,40 @@ impl Game {
                 self.furniture.bed_wake = Some(wake_in(self, hours));
                 (ui(&format!("Sleep until {until}?")), Action::Sleep { hours })
             };
-            let ask = Action::Choice { speaker: String::new(), text: question, options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into(), shown_if: Vec::new() };
-            let then = Action::If { conditions: vec![Condition::new(Cond::Var { name: SLEEP_ANSWER.into(), op: CmpOp::Eq, value: 0 })], then: vec![sleep], otherwise: vec![] };
-            self.events.runner.push(&[ask, then], &ActionCtx { owner: Some(uid), ..Default::default() });
+            self.ask_sleep(question, sleep, Some(uid));
             return;
         }
         match member {
             Some(m) => self.seat_member(m, uid, &spot, turned, feet),
             None => self.take_seat(uid, &spot, turned, feet),
         }
+    }
+
+    /// Asks whether to sleep (a bed's question, *Make camp*'s when no long rest is possible yet). Within a day of the last long rest it
+    /// says so before and how long until the next one, and offers to sleep anyway (the hours pass, nothing more), a short
+    /// rest, or neither.
+    pub(super) fn ask_sleep(&mut self, question: String, sleep: Action, bed: Option<u32>) {
+        let ui = |s: &str| crate::lang::tr_ui(s).into_owned();
+        let not_yet = self.no_long_rest_yet();
+        let (text, options) = match &not_yet {
+            Some(why) if self.combat.enabled() => (format!("{why} {question}"), vec![ui("Sleep anyway"), ui("Short rest"), ui("Not now")]),
+            Some(why) => (format!("{why} {question}"), vec![ui("Sleep anyway"), ui("Not now")]),
+            None => (question, vec![ui("Sleep"), ui("Not now")]),
+        };
+        let answered = |value: i32| vec![Condition::new(Cond::Var { name: SLEEP_ANSWER.into(), op: CmpOp::Eq, value: value.into() })];
+        let short = if options.len() == 3 { vec![Action::If { conditions: answered(1), then: vec![Action::ShortRest], otherwise: vec![] }] } else { Vec::new() };
+        let ask = Action::Choice { speaker: String::new(), text, options, var: SLEEP_ANSWER.into(), shown_if: Vec::new() };
+        let then = Action::If { conditions: answered(0), then: vec![sleep], otherwise: short };
+        self.events.runner.push(&[ask, then], &ActionCtx { owner: bed, ..Default::default() });
+    }
+
+    /// The question before a camp's night when it would be no long rest.
+    pub(super) fn ask_camp(&mut self) {
+        // (Not in a bed asked about before.)
+        (self.furniture.bed, self.furniture.bed_wake) = (None, None);
+        let until = crate::entity::hour_text(self.world.clock.hour + LONG_REST_HOURS);
+        let question = crate::lang::tr_ui(&format!("Sleep for 8 hours, until {until}?")).into_owned();
+        self.ask_sleep(question, Action::LongRest { hours: LONG_REST_HOURS }, None);
     }
 
     /// Puts party member `m` (walked alone) on furniture `uid`, as [`Game::take_seat`] puts the hero.

@@ -133,6 +133,7 @@ mod roadside;
 mod vehicles;
 mod walking;
 mod who;
+mod undying;
 mod waiting;
 mod party_builder;
 pub use roadside::RoadEncounters;

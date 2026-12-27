@@ -369,6 +369,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "short_rest"() "Opens the rest window: the hero and the party members spend hit dice (each its die + CON), an hour passes (queued)";
     [since "0.28"] "long_rest"() "A long rest of 8 hours for the whole party: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1), conditions with a shorter duration over (queued)";
     [since "0.28"] "long_rest"(hours: Num) "Like long_rest(), for some hours (queued)";
+    [since "0.46"] "hours_until_long_rest"() -> Num "Hours until a long rest may begin again that gives its benefits, e.g. 9.5 (one a day, SRD 5.2.1: it begins at least 16 hours after the last one ended); 0.0 when one is possible now";
     [since "0.29"] "start_combat"() "Starts a turn-based fight with the hostile characters within 12 tiles of the player; their allies and the party join (queued)";
     [since "0.29"] "in_combat"() -> Bool "Whether a turn-based fight is going on";
     [since "0.29"] "combat_round"() -> Num "The round of the fight going on (1 = the first; 0 = no fight)";
@@ -581,6 +582,8 @@ pub const API: &[ApiFn] = api! {
     "lockpick"(dc: Num, var: Var) "Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable (queued)";
     [since "0.46"] "turn_hostile"(target: Target) "A character turns hostile to the party for a day: it fights or runs off the map, as its definition's When it turns hostile says, and its Turns hostile triggers run (queued, saved)";
     [since "0.46"] "calm_down"(target: Target) "A character that turned hostile calms down: its faction's standing and its definition decide again (queued, saved)";
+    [since "0.46"] "send_home"(target: Target, map: Map, spot: Text) "Sends a character home, healed and no longer hostile, out of the fight it may be in: to a spot of a map (\"\" = this one): a spawn point's name, a piece of furniture's (a bed it lies in) or a tile \"x,y\". It stays there with its daily routine off; still the same character: its name, quests and events (queued, saved)";
+    [since "0.46"] "send_home"(target: Target, map: Map, spot: Text, options: Opts) "Like send_home(); options #{ hour: 7.0 (the hour it takes up its day again, the next time the clock shows it), heal: false (as hurt as it is), calm: false (still hostile) } (queued, saved)";
     [since "0.45"] "pick_pocket"(target: Target) "The one who acts tries a character's pocket: a DEX (Sleight of Hand) check against its passive Perception; unnoticed they get all its coins, else one of the first thing it carries. Its Pocket picked or Pocket: caught triggers say how it went (queued)";
     "unlock_achievement"(id: Achievement) "Unlocks an achievement for the player (queued; kept across save games)";
     "achievement_unlocked"(id: Achievement) -> Bool "Whether the player has unlocked an achievement";
@@ -820,6 +823,7 @@ mod tests {
             ("set_map_wind", 0, IdKind::Map),
             ("teleport", 1, IdKind::Spawn),
             ("wait_at", 1, IdKind::Map),
+            ("send_home", 1, IdKind::Map),
             ("disable_spawners", 0, IdKind::Map),
             ("enable_spawners", 0, IdKind::Map),
             ("play_sound", 0, IdKind::Sound),

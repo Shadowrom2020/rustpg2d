@@ -115,6 +115,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("has_heroic_inspiration", with!(ctx, |c| c.sheet().is_some_and(|s| s.inspiration)));
     engine.register_fn("take_heroic_inspiration", with!(ctx, |c| c.sheet_mut().is_some_and(|s| std::mem::take(&mut s.inspiration))));
     engine.register_fn("short_rest", with!(ctx, |c| c.actions.push(Action::ShortRest)));
+    engine.register_fn("hours_until_long_rest", with!(ctx, |c| c.world.hours_until_long_rest()));
     engine.register_fn("start_combat", with!(ctx, |c| c.actions.push(Action::StartCombat)));
     engine.register_fn("in_combat", with!(ctx, |c| c.player.combat_round > 0));
     engine.register_fn("combat_round", with!(ctx, |c| c.player.combat_round as i64));

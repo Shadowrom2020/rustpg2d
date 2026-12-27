@@ -1069,7 +1069,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "CharacterDef",
         &[
-            ("Basics", "id name description race sex faction behavior combatant hostile nerve speed"),
+            ("Basics", "id name description race sex faction behavior combatant hostile nerve cannot_die speed"),
             ("Look", "appearance portrait moods light hitbox"),
             ("Rules", "stats class level weight"),
             ("Gear", "equipment inventory gear_locked loot shop"),
@@ -1256,6 +1256,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.TakeItem.item", &[Item]),
         ("Action.TakeItemFrom.item", &[Item]),
         ("Action.TeachSpell.spell", &[Spell]),
+        ("Action.SendHome.map", &[Map]),
         ("Action.Teleport.map", &[Map]),
         ("Action.UnlockAchievement.id", &[Achievement]),
         ("AnimSound.sound", &[Sound]),

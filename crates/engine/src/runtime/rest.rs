@@ -48,7 +48,32 @@ const ROW: f32 = 48.0;
 /// Where the party's rows start below the window's top.
 const ROWS_TOP: f32 = 70.0;
 
+/// Hours from `now` (the world's total hours) until a long rest may begin that gives its benefits (0: at once).
+fn hours_until_long_rest(world: &crate::state::WorldState, now: f64) -> f64 {
+    let left = world.person.last_long_rest.map_or(0.0, |t| t + AWAKE_BETWEEN - now);
+    // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
+    if left <= 1.0 / 60.0 { 0.0 } else { left }
+}
+
+impl crate::state::WorldState {
+    /// Hours until the party may begin a long rest again (0: now): one a day, by the SRD.
+    pub fn hours_until_long_rest(&self) -> f64 {
+        hours_until_long_rest(self, self.total_hours())
+    }
+}
+
 impl Game {
+    /// What a question about sleep says first when a long rest isn't possible yet, with how long until it is.
+    pub(super) fn no_long_rest_yet(&self) -> Option<String> {
+        let left = self.world.hours_until_long_rest();
+        if left <= 0.0 {
+            return None;
+        }
+        let ui = |s: &str| crate::lang::tr_ui(s).into_owned();
+        let n = left.ceil() as u32;
+        Some(if n <= 1 { ui("You rested less than a day ago: no long rest is possible for up to an hour.") } else { ui("You rested less than a day ago: no long rest is possible for another {} hours.").replacen("{}", &n.to_string(), 1) })
+    }
+
     /// Why the hero can't rest now (None = they can): enemies close or a fight going on.
     pub(super) fn cant_rest(&self) -> Option<&'static str> {
         let ts = self.ts();
@@ -290,9 +315,8 @@ impl Game {
     /// ([`Game::pass_hours`]: what lasts runs on by them, also when the rest gives nothing). False when it gave nothing (too soon after the last one).
     pub(super) fn long_rest_effects(&mut self, hours: f32) -> bool {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
-        // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
         let now = self.world.total_hours();
-        if self.world.person.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
+        if hours_until_long_rest(&self.world, now - hours as f64) > 0.0 {
             self.ui.toast(crate::lang::tr_ui("You rested less than a day ago.").into_owned());
             return false;
         }

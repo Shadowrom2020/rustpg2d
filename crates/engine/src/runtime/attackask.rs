@@ -312,6 +312,11 @@ impl Game {
         let mut out = vec![tr_ui("They will not forgive it.").into_owned()];
         let (mut said, mut quests) = (Vec::new(), Vec::new());
         for i in m.friends.iter().filter_map(|u| self.uid_index(*u)) {
+            // (Nobody's death: nothing it would cost.)
+            if self.cannot_die(i) {
+                out.push(tr_ui("{} can't be killed.").replacen("{}", &self.friend_name(i), 1));
+                continue;
+            }
             let e = &self.loaded.entities[i];
             let id = self.faction_id(e);
             if let Some(f) = self.project.config.factions.get(&id).filter(|f| !f.kills_dont_matter && !said.contains(&id)) {
@@ -377,6 +382,12 @@ impl Game {
             })
             .collect();
         format!("{}:{}", names.join(","), if m.sel == 1 { "attack" } else { "leave" })
+    }
+
+    /// What the open question says about the attack (for tests).
+    pub fn attack_ask_text(&self) -> Vec<String> {
+        let _in = self.put_in_place();
+        self.nerves.ask.as_ref().map_or(Vec::new(), |m| self.ask_notes(m))
     }
 
     /// Screen position of an answer of the open question (`yes`, `no`), for automated play.

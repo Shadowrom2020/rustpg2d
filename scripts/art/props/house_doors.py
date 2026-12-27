@@ -3,12 +3,14 @@ shut, `door_house_arched_open_3d.glb` open), the same bytes each run.
 
 A house draws its own doors (its *Doors and windows*), pictures on its wall. One that can be locked, picked, broken or
 opened is a prop placed on that doorway, and must look like the door it covers, or the house shows two. This one is the
-picture `door_arched` of the houses' doors as a body of its own: the arched stone frame cut along its outline and as deep
-as it stands off the wall, the leaf in it; open, the doorway is dark and the leaf stands swung out on its west hinge.
+picture `door_arched` of the houses' doors as a thin body of its own: the arched stone frame cut along its outline, the leaf
+in it; open, the doorway is dark and the leaf stands swung out on its west hinge. A house of a building style sets its doors
+into the wall (`crates/engine/src/building/doorway.rs`, 3 world pixels deep): this one stands there too, a little before the
+house's own.
 
 Units: two to a world pixel, as the other doors (the models' definitions: `height: 46`, `stand: 92`). The model faces
-south, its origin the middle of the prop's hitbox (32 x 8 px) on the ground: the wall's line is at z = 8, the frame
-reaches OUT px before it, over the house's own door (uneven walls push that out as far as they bulge)."""
+south, its origin the middle of the prop's hitbox (32 x 8 px) on the ground: the wall's line is at z = 8, the door IN px
+behind it."""
 import io
 import json
 import os
@@ -20,7 +22,7 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "../../../assets/starter_library/textures/buildings/door_arched.png")
 W, H = 240, 368  # the picture: 8 of its pixels to a world pixel
-OUT = 7.5
+IN, THICK = 2.4, 1.2  # its face behind the wall's line, and how thick it is (world pixels)
 LEAF = (50, 60, 191, 358)  # the leaf in the picture
 
 
@@ -72,7 +74,7 @@ def build(opened):
             idx.extend((k, k + i, k + i + 1))
 
     x3, y3 = (lambda x: (x - W / 2) / 4), (lambda y: (H - y) / 4)
-    z0, z1 = -8.0, 8.0 + 2 * OUT
+    z0, z1 = 8.0 - 2 * (IN + THICK), 8.0 - 2 * IN
     off = W if opened else 0
     tex = lambda x, y: ((x + off) / (2 * W), y / H)
     # The face: a fan round a point inside.

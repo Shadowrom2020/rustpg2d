@@ -430,8 +430,24 @@ impl Game {
         self.resolving.item.as_ref().map(|c| c.spell.dc).filter(|dc| *dc > 0)
     }
 
-    /// `who` casts the first spell of the wand or staff `item` it carries outside a fight, with its charges.
+    /// `who` casts the first spell of the wand or staff `item` it carries outside a fight, with its charges; one with ways of its
+    /// own (`SpellPart::Mode`) asks which first, in the action bar's list.
     pub(super) fn cast_from_item_by(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
+        let (cast, why) = self.item_casts(who).into_iter().find(|(c, _)| c.item == item).ok_or("Nothing happens")?;
+        if let Some(why) = why {
+            return Err(why);
+        }
+        match self.project.db.spell(&cast.spell.spell).filter(|d| !d.modes().is_empty() && !d.starts_fight()).cloned() {
+            Some(d) => {
+                self.open_mode_list(who, &d, cast.slot, |k| super::actionbar::BarPick::ItemMode(item.to_string(), k));
+                Ok(())
+            }
+            None => self.cast_from_item_in_mode(who, item, 0),
+        }
+    }
+
+    /// [`Self::cast_from_item_by`] past the choice of a mode. (One that begins a fight, a wand's bolt, is refused as before.)
+    pub(super) fn cast_from_item_in_mode(&mut self, who: Who, item: &str, mode: usize) -> Result<(), &'static str> {
         let (cast, why) = self.item_casts(who).into_iter().find(|(c, _)| c.item == item).ok_or("Nothing happens")?;
         if let Some(why) = why {
             return Err(why);
@@ -441,8 +457,9 @@ impl Game {
             return Ok(());
         }
         self.resolving.item = Some(cast.clone());
+        self.resolving.mode = mode;
         let r = self.cast_out_of_fight_by(who, &cast.spell.spell, Some(cast.slot), true);
-        self.resolving.item = None;
+        (self.resolving.item, self.resolving.mode) = (None, 0);
         r?;
         if cast.spell.slot_cost {
             self.spend_slot(who, cast.slot);

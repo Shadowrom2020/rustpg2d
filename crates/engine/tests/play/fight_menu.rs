@@ -344,6 +344,8 @@ fn dash_disengage_dodge_ready_and_search_are_chosen_with_the_keys() {
     run(g, r#"place("Gob", 9, 3); place("Far", 14, 6)"#, 5);
     button(g, "ready");
     row(g, "Chromatic Orb");
+    // (Its kind of damage is chosen now, and kept until it goes off.)
+    row(g, "Cold");
     assert_eq!((left(g).as_str(), g.world.hero.slots_spent[0]), ("-B", 1), "{}", field(g, "combat"));
     assert!(field_whole(g).contains("player^chromatic-orb"), "held: {}", field_whole(g));
     let sum = hp(g, "Gob") + hp(g, "Far");

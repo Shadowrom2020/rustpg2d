@@ -37,6 +37,10 @@ pub(super) enum BarPick {
     Shape(String),
     /// A spell cast outside a fight in its mode `k` (`SpellPart::Mode`) at a slot level (None = the lowest).
     SpellMode(String, usize, Option<u32>),
+    /// The first spell of a wand or staff in its mode `k`, outside a fight.
+    ItemMode(String, usize),
+    /// A scroll of this spell read outside a fight, in its mode `k`.
+    ScrollMode(String, usize),
     /// A travel spell's place `k` (`SpellPart::Travel`).
     Place(usize),
 }
@@ -383,6 +387,21 @@ impl Game {
             BarPick::Act(a) => self.bar_act(a),
             BarPick::Shape(form) => self.pick_shape(form),
             BarPick::Place(k) => self.pick_spell_place(*k),
+            BarPick::ItemMode(item, k) => {
+                let who = self.actor();
+                if let Err(why) = self.cast_from_item_in_mode(who, item, *k) {
+                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                }
+            }
+            BarPick::ScrollMode(id, k) => {
+                let (who, level) = (self.actor(), self.project.db.spell(id).map(|d| d.level));
+                self.resolving.mode = *k;
+                match self.cast_out_of_fight_by(who, id, level, true) {
+                    Ok(()) => self.use_up_scroll(who, id),
+                    Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
+                }
+                self.resolving.mode = 0;
+            }
             BarPick::SpellMode(id, k, slot) => {
                 self.resolving.mode = *k;
                 self.cast_spell_in_mode(id, *slot);
@@ -439,6 +458,10 @@ impl Game {
     pub(super) fn make_camp(&mut self) {
         if let Some(why) = self.cant_camp() {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
+            return;
+        }
+        if self.no_long_rest_yet().is_some() {
+            self.ask_camp();
             return;
         }
         self.start_sleep(8.0);

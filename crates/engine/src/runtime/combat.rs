@@ -36,11 +36,13 @@ pub(super) struct Fighter {
     pub(super) last_hit: i32,
     /// Seconds before it uses another item it carries.
     pub(super) item_cd: f32,
+    /// When it was last kept from dying (`undying.rs`; the window's clock).
+    pub(super) spared_at: f64,
 }
 
 impl Default for Fighter {
     fn default() -> Fighter {
-        Fighter { weapon: None, strike: 0.0, strike_len: 0.5, strike_melee: false, combat_t: 0.0, invuln: 0.0, flash: 0.0, hurt: 0.0, bar: 0.0, bar_lag: 0.0, last_hit: 0, item_cd: 0.0 }
+        Fighter { weapon: None, strike: 0.0, strike_len: 0.5, strike_melee: false, combat_t: 0.0, invuln: 0.0, flash: 0.0, hurt: 0.0, bar: 0.0, bar_lag: 0.0, last_hit: 0, item_cd: 0.0, spared_at: f64::MIN }
     }
 }
 
@@ -101,6 +103,8 @@ pub(super) struct Projectile {
     /// A spell's impact, shown when the bolt arrives ([`Game::impact_on_arrival`]): where it hits,
     /// at the bolt's end when it misses.
     impact: Option<Impact>,
+    /// Seconds until it sets off, unseen till then: a leap waits for the orb it leaps from ([`Game::leap_shots`]).
+    wait: f32,
 }
 
 /// Where a fight's shot was aimed: from the hand at the chest, which shoulder a miss passes and
@@ -496,7 +500,7 @@ impl Game {
         // (Which shoulder it misses by: the one or the other, as the two places fall.)
         let side = if ((from.ground.x + to.ground.y) / ts).floor() as i32 % 2 == 0 { 1.0 } else { -1.0 };
         let aim = ShotAim { from, chest: to, hit, side, size };
-        self.effects.projectiles.push(Projectile { pos: from.ground, vel: Vec2::ZERO, dist_left: 0.0, traveled: 0.0, heights: (0.0, 0.0), sprite, aim: None, impact: None });
+        self.effects.projectiles.push(Projectile { pos: from.ground, vel: Vec2::ZERO, dist_left: 0.0, traveled: 0.0, heights: (0.0, 0.0), sprite, aim: None, impact: None, wait: 0.0 });
         let k = self.effects.projectiles.len() - 1;
         self.aim_shot(k, aim);
     }
@@ -531,6 +535,27 @@ impl Game {
             Some(p) => p.impact = Some(impact),
             None => self.show_impact(impact),
         }
+    }
+
+    /// Seconds until every shot in the air has landed.
+    pub(super) fn shots_land(&self) -> f32 {
+        self.effects.projectiles.iter().map(|p| p.wait + p.dist_left / p.vel.length().max(1.0)).fold(0.0, f32::max)
+    }
+
+    /// The shots launched since there were `before` set off in `wait` seconds (Chromatic Orb's leap: when the orb is there), and
+    /// bring `impact` where they land.
+    pub(super) fn leap_shots(&mut self, before: usize, wait: f32, impact: Impact) {
+        if let Some(p) = self.effects.projectiles.get_mut(before) {
+            p.wait = wait;
+        }
+        if impact.sprite.is_some() {
+            self.impact_on_arrival(before, impact);
+        }
+    }
+
+    /// The seconds each shot in the air still waits before it sets off (0: it flies; for tests).
+    pub fn shots_waiting(&self) -> Vec<f32> {
+        self.effects.projectiles.iter().map(|p| p.wait).collect()
     }
 
     /// Shows a spell's impact effect now.
@@ -597,6 +622,11 @@ impl Game {
         let mut i = 0;
         while i < self.effects.projectiles.len() {
             let p = &mut self.effects.projectiles[i];
+            if p.wait > 0.0 {
+                p.wait -= dt;
+                i += 1;
+                continue;
+            }
             let step = p.vel * dt;
             p.pos += step;
             p.dist_left -= step.length();
@@ -694,6 +724,10 @@ impl Game {
         }
         // (A character in a beast's shape: itself again, the rest carried over, as in a fight.)
         let (before, hit) = self.npc_shape_takes(i, before, hit);
+        // (One who can't die: on 1 hit point.)
+        if self.hp_of(&self.loaded.entities[i]) <= 0 {
+            self.spared(i);
+        }
         let killed = self.hp_of(&self.loaded.entities[i]) <= 0;
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
@@ -799,6 +833,9 @@ impl Game {
     }
 
     fn defeat_how(&mut self, i: usize, xp: bool, bestiary: bool, knocked: bool, gone: bool) {
+        if self.spared(i) {
+            return;
+        }
         // A shapechanger (*Change shape* keeping its hit points) dies in its own shape: its
         // experience, loot and *Defeat* triggers are its own.
         if self.loaded.entities[i].shape.as_ref().is_some_and(|s| s.keep_hp) {
@@ -1167,7 +1204,7 @@ impl Game {
 
     /// Draws projectile `k` (in the depth-sorted world drawing, see `Game::draw`).
     pub(super) fn draw_projectile(&self, k: usize) {
-        let Some(p) = self.effects.projectiles.get(k) else { return };
+        let Some(p) = self.effects.projectiles.get(k).filter(|p| p.wait <= 0.0) else { return };
         // Drawn standing at the ground point under it (the upright camera there): its height over that.
         let h = crate::render::iso::HEIGHT;
         let at = p.pos - vec2(0.0, p.height() * h);

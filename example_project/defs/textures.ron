@@ -380,6 +380,12 @@
         frame_h: 32,
     ),
     (
+        id: "fxp_chromatic-orb",
+        image: "textures/fx/fxp_chromatic-orb.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
+    (
         id: "fx_healing-word",
         image: "textures/fx/fx_healing-word.png",
         frame_w: 64,

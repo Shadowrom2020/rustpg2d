@@ -671,7 +671,7 @@ running in the Play tab too: each has its own look, fonts and language.
   log (and the Play tab) says which, and the function goes on with its next action. They are what walks somebody (*Move*, *Move
   route*, *Patrol*, *Walk to tile*, *Walk up to character*, *Rush to*, *Fall*, *Climb out*), *Teleport*, *Sleep*, *Let time pass*, *Pick a pocket*, *Short rest* and
   *Long rest*, *Start fight*, *Cast spell*, *Aim*, *Fly effect to point*, *Damage around player*, *Damage area*, *Expose to
-  poison*, *Start timer*, *Autosave*, and the windows of play (*Open shop*, *Open crafting*, *Open companion window*, *Open world
+  poison*, *Start timer*, *Autosave*, *Turn hostile*, *Send home*, and the windows of play (*Open shop*, *Open crafting*, *Open companion window*, *Open world
   map*). A cut-scene plays without its skipped actions. The example's title screen has a custom *Credits* entry that runs
   `roll_credits()`, which rolls its credits up the screen with `scroll_text`.
 - **Credits** (on the *Game* page): the text of the Credits page, which a menu with a *Credits* entry shows (scrolling

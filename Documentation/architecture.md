@@ -722,6 +722,11 @@ always uses the full plan. Buildings' pictures are not reduced.
 hasn't arrived there and then, so no answer depends on what the threads did. The first frame is drawn once ahead and thrown
 away, so that everything only a first drawing makes is made behind the loading.
 
+A ground material's picture is needed whole only on a map that shows it, whose atlas is packed from the files on a thread. Every
+other use (the map screen, the overview, blending) needs its average colour alone. The game keeps those colours between starts
+(`render/keptground.rs`: a small file per project in the cache folder, by each picture's size and time) and decodes at the
+start only pictures that changed or that it never saw.
+
 Once the loaded models hold more than 192 MB (`LET_GO_ABOVE_MB`), entering a map lets go of those neither it nor the map before
 shows. The game keeps a picture only once: after its texture is made, the copy in memory goes. glibc would keep freed blocks in
 its arenas, so `sys::keep_memory_together` gives large blocks back at once and holds the arenas at four, and
@@ -862,10 +867,14 @@ the screens were shortened. The counts are of 2026-12-01.
 A project is one file, `<name>.rpgproject`, in the format of `data.pack` (`project_file.rs`). The editor unpacks it into a
 **working copy**, a plain folder in the user's data, and everything works on that folder. Every two seconds and after a save a
 fingerprint of the copy (paths, sizes, times) is compared (it is taken only once no file is younger than the file system's clock
-step, so a later write always shows); when it differs, a thread packs the copy and renames the result over the project file. A record in
+step, `sys::TIME_STEP`, so a later write always shows); when it differs, a thread packs the copy and renames the result over the project file. A record in
 the copy (`.rpgwork`) says at the next opening whether the copy is the file's, holds work saved after the last packing, or must be
 unpacked afresh. A project file changed behind the editor's back is not overwritten: the work goes to
 `<name> (changed N).rpgproject`.
+
+**Whether a file changed** is asked in one way (`filestamp.rs`): its size and time in nanoseconds, and a stamp taken while the file
+was younger than the clock step isn't trusted: the file is read again. So a file written twice within one step with as many bytes is
+seen to be another by the Problems list, the names offered, the project check, the unknown fields and the agents' watcher.
 
 **Saves of play-tests** are not in the file (`playsaves.rs`). They lie in the user's data under the project's id
 (`ProjectConfig::id`), so a moved or renamed file finds them; a copy of a file that is still there gets a new id.
@@ -1083,14 +1092,13 @@ what a build would change before it writes (A22).
 ### Known gaps
 
 What is known not to work, or was never tried, on 2026-12-26. Plans are in ROADMAP.md: 0.46.0 (*More beautiful*) holds the cloth, the
-rebuilt figure kit, the buildings, class features for foes, and commoners who fight or flee.
+rebuilt figure kit, the buildings, and commoners who fight or flee.
 
 **Rules and play**
 - Not built, each needing a system of its own: a ghost's possession, a kraken's swallowing, an aboleth's command over the charmed, webs and
   ropes that can be cut, whirlwinds and gelatinous cubes that carry their victims.
 - Three deaths cost no standing with a faction, since nobody is blamed for them: by a trap, by a fall down a drop, and by a script's
   damage. The last is meant so (the manual says it). A push into a chasm does count.
-- Only party members have class features; a foe has what its stat block names.
 - In a fight a thin wall closes its whole tile, and so does a closed door; elsewhere a thin wall cuts only the edge it stands on.
 - A door that the hero opened on a click's route stays open.
 

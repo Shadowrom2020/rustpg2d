@@ -99,7 +99,7 @@ Two more things the lists say: 13 of 31 conditions and 3 of 21 triggers are used
 nor a stage; 35 editor commands are run by the sweep `every_command.rs` alone (it checks that they run and undo, not
 what they make).
 
-**Twenty tests worth writing first**, the most untested code first. The first ten are written (2026-12-25; the play
+**Twenty tests worth writing first**, the most untested code first. All are written (the first ten on 2026-12-25, the others on 2026-12-27; the play
 tests in `crates/engine/tests/play/`):
 
 1. *Written:* `fight_menu.rs`, fights played through the menu by the pointer and by the keys (`turns/menu.rs`, `turns/ui.rs`; the bar has no Item entry).
@@ -112,16 +112,16 @@ tests in `crates/engine/tests/play/`):
 8. *Written:* `studio/src/kindpage.rs`, `ui_tests`: a kind's cards, list and table.
 9. *Written:* `quest_story.rs`, a quest from its offer to its reward, and the marker over a step's target.
 10. *Written:* `fight_answers.rs`, a fight's questions and its ends (`turns/reactions.rs`, `turns/ending.rs`), and how long Shield holds.
-11. A play test with a trap that springs and one that is disarmed, and a fall into a chasm, each with its trigger setting a flag (`TrapSprung`, `TrapDisarmed`, `Fell`, `runtime/traps.rs`).
-12. A play test of the 13 conditions no data uses, each true and false on one test map (`Condition::eval`).
-13. A UI test of the map view's presses: each tool clicked and dragged, one step of the history each (`studio/src/mapview/press.rs`).
-14. A unit test of each pack tool of the agent server on a scratch library: list, look, install, share, add and remove a source (`mcp/exec_packs.rs`).
-15. A play test that buys a home, names and unlocks it and places furniture, then loads the save (`runtime/housing.rs`).
-16. An integration test that reads back what each of the 35 sweep-only editor commands made (the walls, the opening, the pasted region), beyond their undo.
-17. A play test with `RUSTPG_PERF=1` that checks the `[perf]` report of a few frames in and out of a fight (`runtime/timing.rs`).
-18. A play test that uses the objects in the world and an animated prop: lever, sign, a played animation (`runtime/objects.rs`, `animations.rs`).
-19. A play test that searches and detects (a secret found, Detect Magic's marks) and reads `detect=` (`runtime/detect.rs`).
-20. A walk line (or UI test) for the script word `playmessages`, the one word nothing uses, and an autoplay run of the eight words only documents name (`bagtab`, `clickenemy`, `crit`, `desc`, `hoverpx`, `mapbtn`, `rhold`, `slotdrag`).
+11. *Written:* `trap_events.rs`, a trap that springs, ones disarmed by hand and by a script, and falls into a chasm, each counted by its trigger (`TrapSprung`, `TrapDisarmed`, `Fell`).
+12. *Written:* `conditions.rs`, the conditions no data used, each false and true on one map, and its negation (`KnockedOut` in `fight_answers.rs`, where someone is).
+13. *Written:* `studio/src/mapview/press.rs`, `ui_tests`: the tools of placing, terrain, building, zones, collision and transitions clicked and dragged, one step of the history each.
+14. *Written:* `mcp/exec_packs.rs`, `tests`: the agent server's pack tools on scratch libraries (made, looked at, shared, a source added and removed, installed, taken into a project; wrong words refused).
+15. *Written:* `own_home.rs`, a home bought, named, unlocked, furnished and there again after loading (found: a table was refused right below the feet and beside another).
+16. *Written:* `editor-core/tests/command_results.rs`, what each of the 35 sweep-only editor commands made, read back.
+17. *Written:* `perf_report.rs`, the `[perf]` report of a game's loading, its seconds in and out of a fight, its rounds and its save.
+18. *Written:* `things_used.rs`, a lever, a sign, a crate and a door used and struck; a played animation.
+19. *Written:* `searching.rs`, a secret found by a search and what the detection spells mark (`detect=`).
+20. *Written:* `playmessages` in the walk's `06-play.py`; the eight autoplay words in the playthrough's `59-pointer-words.txt`.
 
 ## The tables
 

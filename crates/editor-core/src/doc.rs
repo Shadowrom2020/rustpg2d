@@ -157,7 +157,7 @@ impl MapDoc {
     }
 
     /// [`MapDoc::record_objects`] as a step of its own, never merged with the one before (each
-    /// click of a tool is a step: the Terrain tool's *Water's way*).
+    /// click of a tool is a step: something placed, a zone drawn, the Terrain tool's *Water's way*).
     pub fn record_objects_alone(&mut self, before: Objects, tag: &'static str) {
         let after = Objects::of(&self.map);
         if after != before {

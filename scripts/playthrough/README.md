@@ -63,3 +63,4 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 53-saves, 54-controls, 55-option-choices | 38 | save slots, delete, quit questions; rebinding and resets; every choice of the options |
 | 56-member-alone, 57-own-member | 38, new | a member walked alone; a self-made member |
 | 58-friends | 09 | Ida attacked on purpose: the question left alone, then answered; her death cancels her quest |
+| 59-pointer-words | 38 | what only the pointer does: a vein mined with the button held, an item dragged from bag to bag, a description scrolled, the map's buttons, a foe pointed at and struck by a click, critically |

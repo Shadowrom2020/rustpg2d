@@ -224,7 +224,9 @@ impl Game {
             TurnAct::Attack | TurnAct::Grapple | TurnAct::Shove if t.attacks_left > 0 && t.begun => Ok(()),
             // (Raging: none, whatever it knows; a spell cast before may still be used again.)
             TurnAct::Magic if self.raging(c.current().who) && self.cast_options(c.current().who).is_empty() && !self.cast_rows(c.current().who).is_empty() => Err("No spells while raging"),
-            TurnAct::Magic if self.cast_options(c.current().who).is_empty() && self.item_casts(c.current().who).iter().all(|x| x.1.is_some()) => Err("No spells"),
+            TurnAct::Magic if self.cast_options(c.current().who).is_empty() && self.item_casts(c.current().who).iter().all(|x| x.1.is_some()) && self.worn_uses(c.current().who).is_empty() => Err("No spells"),
+            // (What an item does while worn is ended with a Bonus Action or for nothing.)
+            TurnAct::Magic if t.action && self.worn_uses(c.current().who).iter().any(|u| u.1 && u.2.is_none()) => Ok(()),
             // (Fast Hands: a wand or a staff with the bonus action.)
             TurnAct::Magic if t.action && self.utilizes_with_bonus(c.current().who) && self.item_casts(c.current().who).iter().any(|x| x.1.is_none()) => Ok(()),
             TurnAct::Class if self.class_rows(c.current().who).is_empty() => Err("No class actions"),
@@ -259,6 +261,14 @@ impl Game {
                 if let Some(c) = &mut self.fight {
                     c.turn.action = true;
                 }
+                return Ok(());
+            }
+            // On fire: the same button puts it out (once nothing holds it).
+            TurnAct::Grapple if conditions::burning(self.who_conditions(who)) => {
+                if self.fight.as_ref().is_some_and(|c| c.turn.action) {
+                    return Err("Action used");
+                }
+                self.puts_out_fire(who);
                 return Ok(());
             }
             TurnAct::Attack | TurnAct::Help | TurnAct::Grapple | TurnAct::Shove | TurnAct::OffHand => {
@@ -328,18 +338,24 @@ impl Game {
                 let side = self.fight.as_ref().ok_or("No fight")?.current().side;
                 let hidden: Vec<(Who, i32)> = self.fight.as_ref().ok_or("No fight")?.order.iter().filter(|f| f.side != side && f.hidden && !f.out).map(|f| (f.who, f.hide_total)).collect();
                 // (The roll log's DC: the lowest total to reach, so a success there finds someone.)
-                let dc = hidden.iter().map(|h| h.1).min().unwrap_or(HIDE_DC);
-                let roll = self.who_check(who, "perception", dc, false).map_or(0, |r| r.total as i32);
-                let mut found = 0;
-                for (h, total) in hidden {
-                    if finds(roll, total) {
-                        if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(h)) {
-                            f.hidden = false;
-                        }
-                        found += 1;
+                // (Hunter's Mark: with Advantage for its quarry, a roll of its own when others hide too.)
+                let (quarry, others): (Vec<_>, Vec<_>) = hidden.into_iter().partition(|h| self.hunts(who, h.0));
+                let plain = !others.is_empty() || quarry.is_empty();
+                let mut hits: Vec<Who> = Vec::new();
+                for (list, mode) in [(others, Mode::Normal), (quarry, Mode::Advantage)] {
+                    if list.is_empty() && !(mode == Mode::Normal && plain) {
+                        continue;
+                    }
+                    let dc = list.iter().map(|h| h.1).min().unwrap_or(HIDE_DC);
+                    let roll = self.who_check_with(who, "perception", dc, false, mode).map_or(0, |r| r.total as i32);
+                    hits.extend(list.into_iter().filter(|h| finds(roll, h.1)).map(|h| h.0));
+                }
+                for h in &hits {
+                    if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(*h)) {
+                        f.hidden = false;
                     }
                 }
-                say(self, if found > 0 { "finds a hidden foe" } else { "searches" });
+                say(self, if !hits.is_empty() { "finds a hidden foe" } else { "searches" });
             }
         }
         self.fight.as_mut().ok_or("No fight")?.turn.action = true;
@@ -363,7 +379,7 @@ impl Game {
         let Some(c) = &self.fight else { return };
         let Some(side) = c.fighter(who).map(|f| f.side) else { return };
         let passive = self.passive_of(who);
-        let found: Vec<Who> = c.order.iter().filter(|f| f.side != side && f.hidden && !f.out && finds(passive, f.hide_total)).map(|f| f.who).collect();
+        let found: Vec<Who> = c.order.iter().filter(|f| f.side != side && f.hidden && !f.out && finds(passive + if self.hunts(who, f.who) { 5 } else { 0 }, f.hide_total)).map(|f| f.who).collect();
         if found.is_empty() {
             return;
         }
@@ -374,6 +390,12 @@ impl Game {
         }
         let name = self.who_name(who);
         self.fight_log(format!("{name} {}", crate::lang::tr_ui("finds a hidden foe")));
+    }
+
+    /// Whether `target` is the quarry `who` has marked (`Buff::Quarry`: Hunter's Mark), found with Advantage.
+    fn hunts(&self, who: Who, target: Who) -> bool {
+        let tag = self.who_tag(target);
+        conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Quarry { mark } if *mark == tag))
     }
 
     /// A combatant's passive Perception: 10 + its Perception modifier (the hero's travel pace when the fight finds them
@@ -500,10 +522,11 @@ impl Game {
         }
     }
 
-    /// The fighter standing on tile `t`.
+    /// The fighter standing on tile `t`; one out of the world (Banishment) stands nowhere, but on its own turn.
     pub(in crate::runtime) fn who_at(&self, t: TilePos) -> Option<Who> {
         let c = self.fight.as_ref()?;
-        c.order.iter().filter(|f| !f.out).map(|f| f.who).find(|w| self.who_space(*w).contains(&t))
+        let me = c.current().who;
+        c.order.iter().filter(|f| !f.out).map(|f| f.who).find(|w| self.who_space(*w).contains(&t) && (*w == me || !self.apart(*w)))
     }
 
     /// Does the targeted act `aim` on `target`; Ok once done (the action spent).
@@ -828,6 +851,48 @@ impl Game {
             self.fight_log(format!("{name} {}", crate::lang::tr_ui("escapes")));
         } else {
             self.fight_log(format!("{name} {}", crate::lang::tr_ui("can't escape")));
+        }
+    }
+
+    /// `who`, on fire, takes its action to drop to the ground and roll (SRD 5.2.1, *Burning*): it is prone and the fire is out.
+    pub(super) fn puts_out_fire(&mut self, who: Who) {
+        self.fire_out(who);
+        if let Some(l) = self.who_conditions_mut(who) {
+            conditions::apply(l, &ConditionSpec::new(Condition::Prone, 0.0));
+        }
+        if let Some(c) = &mut self.fight {
+            c.turn.action = true;
+        }
+        self.fight_log(format!("{} {}", self.who_name(who), crate::lang::tr_ui("rolls on the ground and puts out the fire")));
+    }
+
+    /// The fire on `who` is out (`Buff::Burning`).
+    fn fire_out(&mut self, who: Who) {
+        if let Some(l) = self.who_conditions_mut(who) {
+            l.retain(|a| a.buff != Some(conditions::Buff::Burning));
+        }
+    }
+
+    /// Fires that go out by themselves: on whoever is immune to fire (it never caught) and, said, on whoever stands in water. Outside a
+    /// fight the others beat theirs out within a round.
+    pub(in crate::runtime) fn douse_fires(&mut self) {
+        let on = |l: &[conditions::ActiveCondition]| conditions::burning(l);
+        let mut who: Vec<Who> = self.loaded.entities.iter().filter(|e| on(&e.person.own_effects)).map(|e| e.who()).collect();
+        who.extend(self.world.party.members.iter().filter(|m| on(&m.sheet.effects)).map(|m| Who::of(super::super::companions::member_uid(m))));
+        who.extend(on(&self.world.hero.effects).then_some(Who::HERO));
+        for w in who {
+            let wet = self.in_water(w);
+            if wet || self.fight_defenses(w).apply(100, Some(crate::srd::DamageType::Fire)) == 0 {
+                self.fire_out(w);
+                if wet {
+                    let line = format!("{}: {}", self.who_name(w), crate::lang::tr_ui("the water puts out the fire"));
+                    if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+                }
+            } else if self.fight.is_none() {
+                for a in self.who_conditions_mut(w).into_iter().flatten().filter(|a| a.buff == Some(conditions::Buff::Burning) && a.remaining.is_none()) {
+                    a.remaining = Some(conditions::ROUND);
+                }
+            }
         }
     }
 

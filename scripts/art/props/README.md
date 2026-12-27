@@ -120,6 +120,8 @@ and write the starter history.
   area's *object*, a prop standing on each of its tiles while the spell lasts), voxels written with the figure kit's mesh
   writer as `solids.py` does (needs numpy; the same bytes each run): `force_bars_3d` (*Forcecage*'s bars: a frame of pale
   force with nine slender bars), `prismatic_light_3d` (*Prismatic Wall*: a pillar of light in seven layers, red to
-  violet) and `tsunami_wave_3d` (*Tsunami*: a blue body rising to a curling crest of foam); the first two glow
-  (`emissiveFactor`). It prints each model's triangles and the `height` for its definition (32, 42 and 38). The props
-  `force_bars`, `prismatic_light` and `tsunami_wave` are not solid; their pictures are `assets.render_prop ID`.
+  violet), `ice_wall_3d` (*Wall of Ice*: slanting columns of ice in flat facets, no voxels; their pattern goes on over the
+  tile's edges, so tiles side by side in any direction are one wall) and `tsunami_wave_3d` (*Tsunami*: a blue body rising to a
+  curling crest of foam); the bars and the light glow, the ice a little (`emissiveFactor`). It prints each model's triangles and
+  the `height` for its definition (32, 42, 50.1 and 38). The props `force_bars`, `prismatic_light`, `ice_wall` and
+  `tsunami_wave` are not solid; their pictures are `assets.render_prop ID`.

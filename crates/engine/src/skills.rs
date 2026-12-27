@@ -447,7 +447,7 @@ pub enum SpellPart {
     /// side, for the spell's duration (an instantaneous spell's stay until they drop to 0 hit
     /// points or the map is left): Find Familiar, Conjure Animals. Summoned by the party, they are
     /// companions the AI plays. Cast again by the same caster, the earlier ones vanish; not with `hours`: these obey the caster
-    /// for so many hours, several castings add up, and one whose hours are over falls apart (Animate Dead: 24). With `scale`
+    /// for so many hours, several castings add up, and one whose hours are over stops obeying: it turns on the party that made it (Animate Dead: 24). With `scale`
     /// their numbers grow with the slot the spell is cast at (the SRD 5.2.1's spirits: Find Steed,
     /// Giant Insect, Summon Dragon): the creature's stat block holds them at the spell's own level.
     Summon {
@@ -571,6 +571,9 @@ pub enum SpellPart {
         /// way chosen when it was cast and for the time it has left (Hex).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         when_down: bool,
+        /// With *Once its target is down*: in the turn it fell already, not only on a later one (Hunter's Mark).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        same_turn: bool,
     },
     /// The caster regains hit points equal to half the damage the spell's attack dealt (Vampiric
     /// Touch).
@@ -770,6 +773,10 @@ pub enum SpellPart {
     /// Mends one thing of the target's (Mending): what rust ate off a piece of its metal gear, worn first, then carried; with
     /// nothing of the kind, the damaged prop nearest to it within reach is whole again.
     Mend,
+    /// Whom the spell holds out of the world (`Buff::Apart`) doesn't come back when the caster concentrated on it for its whole
+    /// duration, a creature of these types: it is gone for good, defeated without a body (Banishment: a fiend is back on its own
+    /// plane). A party member always comes back.
+    NoReturn { types: Vec<String> },
 }
 
 /// When a creature that comes into a lasting area is acted on by it, once a turn ([`Lasting::enters`]).
@@ -1460,7 +1467,7 @@ mod tests {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
         assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false, skill: String::new(), dc: 0 });
         assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false, skill: String::new(), dc: 0 });
-        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0, one_at_a_time: false, when_down: false });
+        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0, one_at_a_time: false, when_down: false, same_turn: false });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;
         d.parts = vec![SpellPart::WeaponAttack];

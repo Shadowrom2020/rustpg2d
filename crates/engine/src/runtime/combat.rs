@@ -542,6 +542,16 @@ impl Game {
         self.effects.projectiles.iter().map(|p| p.wait + p.dist_left / p.vel.length().max(1.0)).fold(0.0, f32::max)
     }
 
+    /// What is shown now waits until shot `at` lands (more of what a spell's bolt does to the one it hits). None: no such shot, or
+    /// everything is shown at once (`turn fast`, outside fights).
+    pub(super) fn shot_lands(&self, at: usize) -> Option<super::shown::Hold> {
+        if self.fight.as_ref().is_none_or(|c| c.fast) {
+            return None;
+        }
+        let land = self.effects.projectiles.get(at).map(|p| p.wait + p.dist_left / p.vel.length().max(1.0))?;
+        Some(super::shown::Hold { release: land, land, from: self.shown_queued(), leap: true })
+    }
+
     /// The shots launched since there were `before` set off in `wait` seconds (Chromatic Orb's leap: when the orb is there), and
     /// bring `impact` where they land.
     pub(super) fn leap_shots(&mut self, before: usize, wait: f32, impact: Impact) {
@@ -553,14 +563,15 @@ impl Game {
         }
     }
 
-    /// The leap just launched (shot `at`, at `target`) sets off in `wait` seconds, and its number, sounds and flash wait until it lands.
+    /// The spell's shot just launched (`at`, at `target`) sets off in `wait` seconds (a leap's: when the orb is there; a bolt's from
+    /// the caster: now), and its number, sounds and flash wait until it lands.
     pub(super) fn leap_holds(&mut self, at: usize, wait: f32, target: Who) {
         if self.fight.as_ref().is_none_or(|c| c.fast) {
             return;
         }
         let Some(p) = self.effects.projectiles.get_mut(at) else { return };
         p.wait = wait;
-        self.shown.hold = Some(super::shown::Hold { release: wait, land: self.shots_land(), from: self.shown_queued(), leap: true });
+        self.shown.hold = self.shot_lands(at).map(|h| super::shown::Hold { release: wait, ..h });
         let hp = self.who_hp(target).0;
         self.show(super::shown::Show::Target(target, hp));
     }
@@ -1152,6 +1163,15 @@ impl Game {
                 draw_rectangle(x, y, w * frac, 2.0 * u, Color::new(0.9, 0.2, 0.2, a));
             });
         }
+        // Flames on whoever burns (`Buff::Burning`).
+        for e in self.loaded.entities.iter().filter(|e| e.active && crate::srd::conditions::burning(self.effects_of(e))) {
+            let lying = crate::srd::conditions::rules(self.effects_of(e)).lying;
+            self.upright(e.body.pos, || self.draw_flames(e.body.pos, self.who_look_scale(e.who()), lying, e.uid));
+        }
+        if crate::srd::conditions::burning(&self.world.hero.effects) {
+            let lying = crate::srd::conditions::rules(&self.world.hero.effects).lying;
+            self.upright(self.player().pos, || self.draw_flames(self.player().pos, self.who_look_scale(Who::HERO), lying, 0));
+        }
         // Status effects: small colored squares over the head (lower for one lying down).
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             let sick = e.companion.is_some() && !self.member_sick_with(e.uid).is_empty();
@@ -1173,6 +1193,26 @@ impl Game {
                     draw_rectangle(pos.x + a.cos() * d - u, pos.y + a.sin() * d - u, 2.0 * u, 2.0 * u, c);
                 }
             });
+        }
+    }
+
+    /// Tongues of fire on a figure with its feet at `at`, drawn `size` times a person's (`lying`: along the ground): each rises, thins
+    /// and goes out, and another follows.
+    fn draw_flames(&self, at: Vec2, size: f32, lying: bool, seed: u32) {
+        let u = self.u() * size;
+        let t = get_time() as f32;
+        for k in 0..11u32 {
+            let phase = (seed.wrapping_mul(7).wrapping_add(k * 37) % 100) as f32 / 100.0;
+            let life = (t * (0.9 + phase * 0.5) + phase).fract();
+            let side = ((k as f32 * 2.4 + phase * 6.0).sin() * if lying { 11.0 } else { 5.0 } + (t * 5.0 + k as f32).sin() * 0.8) * u;
+            let from = if lying { 1.0 } else { 2.0 + (k % 4) as f32 * 4.5 } * u;
+            let (x, y) = (at.x + side, at.y - from - life * 8.0 * u);
+            let (w, h) = ((1.0 - life) * 2.6 * u + 0.4 * u, (1.0 - life * 0.6) * 6.5 * u);
+            let alpha = (1.0 - life).min(life * 6.0).clamp(0.0, 1.0);
+            for (s, c) in [(1.0, Color::new(1.0, 0.36, 0.08, 0.6 * alpha)), (0.55, Color::new(1.0, 0.82, 0.3, 0.8 * alpha))] {
+                draw_circle(x, y, w * s, c);
+                draw_triangle(vec2(x - w * s, y), vec2(x + w * s, y), vec2(x + (t * 7.0 + phase * 9.0).sin() * u, y - h * s), c);
+            }
         }
     }
 

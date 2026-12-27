@@ -1,0 +1,12 @@
+# The magmin by the pool in the depths (a death burst, a touch that sets alight), off the way to the spiders; the party at level 4, AI plays all.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@at mine_depths 29 5
+@timeout 250
+seed 9; wait 1; press f9; wait 4; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+click 33 7; wait 5; status; shot {shots}/magmin.png
+waitpeace 120; wait 3; status; shot {shots}/magmin-after.png
+@expect * map=mine_depths
+@expect * magminx1
+@expect * combat=off
+quit

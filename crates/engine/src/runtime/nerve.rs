@@ -29,7 +29,7 @@ const HURT: f32 = 0.5;
 /// How much faster than it walks one who runs away is.
 const RUN: f32 = 1.6;
 /// Seconds those who came to a call go on looking for the party.
-const ROUSED: f32 = 20.0;
+pub(super) const ROUSED: f32 = 20.0;
 /// One who comes back does so out of the party's sight: at least this many tiles away.
 const BACK_TILES: f32 = 10.0;
 /// How far (steps) a way out is looked for.

@@ -51571,6 +51571,12 @@
         height: 42.0,
     ),
     (
+        id: "ice_wall_3d",
+        name: "Ice Wall (3D)",
+        file: "models/ice_wall_3d.glb",
+        height: 50.1,
+    ),
+    (
         id: "tsunami_wave_3d",
         name: "Tsunami Wave (3D)",
         file: "models/tsunami_wave_3d.glb",

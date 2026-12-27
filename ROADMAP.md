@@ -835,6 +835,17 @@ filled in from that choice, and only then is it built.
   playtest's finding): its lock is the new library prop *Arched front door* (`scripts/art/props/house_doors.py`), which covers the
   door the house draws.
 
+- [x] The fifteenth SRD batch — `feature/srd-batch-15` (the maintainer's choices, 2026-12-27)
+
+  Freed undead turn on their maker, *Banishment* takes its target out of the world, *Hunter's Mark* moves on, what the ring, the cloak and the dust of
+  invisibility say, readying as casting, the experience of a foe with a class, whom an aura spares, the *Burning* hazard, a bolt's number at its landing;
+  a drawn *Wall of Ice*, a foe with a class and a creature with an aura in the example.
+
+  **Built (2026-12-27).** `Buff::Burning` and `Buff::Quarry`, the spell part `NoReturn`, `Again.same_turn`, five fields of `MagicItem` (`use_minutes`, `use_feet`,
+  `use_charges`, `use_worn`, `use_ends_free`); `Game::xp_of` and the difficulty share `encounter::class_part`; what a bolt does to its target is held until it lands
+  (`combat.rs` `shot_lands`). The auras' data did not change: each spares whom its text spares, and a text that says *each creature* takes the party too.
+  *Not built:* burning objects (only creatures burn), Counterspell against a spell being readied.
+
 ## 0.47.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
@@ -1013,6 +1024,20 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   **Verify.** The checklist above, recorded in the release pull request.
 
 ## Backlog (unscheduled ideas)
+
+- **Waiting wards** (the maintainer, 2026-12-27): eleven of the 50 spells the starter library lacks need one thing the engine has not: something the hero lays on
+  a place, a thing or a creature, which waits and acts when its condition is met. *Alarm*, *Magic Mouth*, *Glyph of Warding*, *Symbol*, *Programmed
+  Illusion*, *Contingency*, *Private Sanctum*, *Forbiddance*, *Hallow*, *Guards and Wards*, *Antipathy/Sympathy*. Its design as a first sketch:
+  - **A ward** is kept in the saved world: its map and tiles (or the thing or creature it hangs on), who laid it, until when (or until dispelled), its condition
+    and what it does. It lives on while the party is on another map and is drawn faintly for whoever laid it.
+  - **Conditions,** chosen from a list as the spell is cast, never typed: somebody comes in (anyone, foes, a creature type, all but those named as it is laid), a thing is
+    opened or taken, the bearer drops below half its hit points or to 0.
+  - **What it does:** a stored spell goes off at who set it off (*Glyph of Warding*, *Contingency*), one of its own effects (*Symbol*), a line and a sound (*Alarm*,
+    *Magic Mouth*, *Programmed Illusion*), or a rule that holds in the place while it lasts (*Private Sanctum*, *Forbiddance*, *Hallow*, *Guards and Wards*; *Antipathy/Sympathy* around its target).
+  - **Found and undone** as the traps are: Perception or Investigation against the spell's save DC, *Detect Magic*, *Dispel Magic*. Foes notice the hero's wards so too.
+  - **Engine:** a spell part *Ward* on top of the traps there are (`runtime/traps.rs`, `srd/traps.rs`), a field in the save, the casting window's choice of the condition;
+    it needs the maintainer's word before it is built. **Library:** the eleven spells, in the order above (the first three show whether it holds).
+  - **Verify:** a play test per condition; a glyph laid, the map left, saved and loaded, set off by a foe; the manual's list in `19-srd-rules.md` loses its line.
 
 - **Hirelings** (the maintainer, 2026-12-17; first part of the party system's design, then taken out of 0.44.0 *A party*
   into the backlog): a tavern NPC offers random hirelings of the hero's level, one below and one above, who can join the

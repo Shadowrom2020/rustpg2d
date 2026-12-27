@@ -734,6 +734,9 @@ impl Game {
             // (An orb's leap sets off when the orb is there, and what it does is seen where it lands.)
             if spec.from.is_some() {
                 self.leap_holds(shots, wait, target);
+            } else if spec.spell {
+                // (A bolt from the caster's hand: what it does is seen when it arrives, as a weapon's shot.)
+                self.leap_holds(shots, 0.0, target);
             }
         }
         self.show(Show::Sound(self.project.config.sfx.attack.clone()));

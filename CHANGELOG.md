@@ -158,6 +158,23 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - A class action or a trait that casts a spell with modes asks for the mode in a fight too.
 - A monster whose only far-reaching spell takes a minute to cast (*Geas*) comes near instead of standing off for the whole fight.
 - Sending a class, species, feat or item to the library takes along the script functions its actions, potions and mishaps call.
+- **The fifteenth batch of SRD 5.2.1 mends:**
+  - Undead of *Animate Dead* and *Create Undead* whose 24 hours end without *Keep control* turn on their maker and the maker's side instead of falling apart.
+  - *Banishment* takes its target out of the world: nobody sees, reaches or strikes it until the spell ends, then it is back where it stood, or beside it. An
+    aberration, celestial, elemental, fey or fiend banished for the whole minute does not come back; it counts as beaten.
+  - *Hunter's Mark* moves to a new creature with a bonus action once its target has dropped to 0 hit points, without a slot, in the same turn too. Its caster has
+    Advantage on finding the marked creature.
+  - A *Ring of Invisibility* hides its wearer for as long as they like and a *Cloak of Invisibility* for an hour a charge, without concentration, through
+    attacks and spells, until taken off or ended with a bonus action. *Dust of Disappearance* hides everyone within 10 ft for 2d4 minutes; whoever attacks or casts is seen again.
+  - A spell is readied the way it is cast: not in *Silence* or an antimagic field, *Slow* can spoil it, and it ends the caster's own *Invisibility* and *Sanctuary*.
+  - A foe with a class gives the experience the encounter's difficulty counts for it: its stat block's and that of a challenge rating of a quarter of its level.
+  - *Burning* is a hazard: 1d4 fire damage at the start of each turn until the creature drops prone and rolls on the ground (an action, **Put out** in the fight's bar),
+    or something douses it. Alchemist's fire, a fire elemental's *Burn* and *Fire Aura* and a magmin's touch set alight; the computer's creatures put themselves out when they are low.
+  - A spell's bolt hurts when it lands: the number, the flash and the fall of its target came at the cast.
+  - *Wall of Ice* is a wall of ice columns (the new prop *Ice Wall*), and a broken section is gone.
+  - For creators: a spell's *Again* has *In the turn it fell already*, the spell part *No return*, the boons *Burning* and *Quarry*, and a magic item *Use lasts*, *Acts on everyone
+    within*, *Charges a use spends*, *Used while worn* and *Ending it is free*.
+  - In the starter library and the example: *Outlaw Cutpurse*, an outlaw with a rogue's class, one of the two at the raided flour cart in the forest.
 - **The fourteenth batch of SRD 5.2.1 mends:**
   - *Sanctuary* asks for its Wisdom save when a damaging spell is cast at its bearer, not only at an attack (one save for the spell, however many darts; none
     for an area).

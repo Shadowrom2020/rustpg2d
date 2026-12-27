@@ -54,11 +54,12 @@ impl Game {
             spec.condition = None;
         }
         // (Whose damage per round it is: a death by it counts for that one.)
-        let giver = self.resolving.killer.filter(|_| spec.ongoing.is_some()).map(|w| self.who_tag(w));
+        let burns = spec.buff == Some(conditions::Buff::Burning);
+        let giver = self.resolving.killer.filter(|_| spec.ongoing.is_some() || burns).map(|w| self.who_tag(w));
         let Some(list) = self.who_conditions_mut(who) else { return };
         conditions::apply(list, &spec);
         if let Some(tag) = giver {
-            list.iter_mut().filter(|a| a.by.is_empty() && a.ongoing == spec.ongoing).for_each(|a| a.by = tag.clone());
+            list.iter_mut().filter(|a| a.by.is_empty() && (a.ongoing == spec.ongoing || (burns && a.source == conditions::BURNING))).for_each(|a| a.by = tag.clone());
         }
         if conditions::rules(list).dead {
             self.dies_of_exhaustion(who);

@@ -265,6 +265,8 @@ pub(super) struct Combat {
     pub covered: (Vec<TilePos>, f32),
     /// Whom which aura (its creature and its name) has acted on this turn: once a turn (`auras.rs`).
     pub aura_hit: Vec<(Who, String, Who)>,
+    /// Who was out of the world when last looked (`Buff::Apart`: `back_in_the_world`).
+    pub away: Vec<Who>,
 }
 
 /// How long the tiles of a breath stay marked (seconds).
@@ -338,6 +340,15 @@ impl Game {
         }
         // (Before this turn takes a stun away: the concentration it broke is over.)
         self.drop_concentration_when_incapacitated();
+        // (Its Banishment has lasted its whole minute: those of other planes don't come back, before what holds them ends.)
+        if self.concentration_mut(f.who).is_some_and(|(_, t)| *t <= conditions::ROUND) {
+            if let Some(source) = self.concentration_of(f.who) {
+                self.never_come_back(&source);
+            }
+            if self.fight.is_none() {
+                return;
+            }
+        }
         // (The rounds of what it gave, on whoever has it, also when it is dead: a spell, a stun, a poison last their time.)
         self.rounds_run(f.who, false);
         if f.out {
@@ -362,6 +373,7 @@ impl Game {
         }
         // (Its target made its save, or fell, since: free to concentrate on another spell this turn.)
         self.drop_idle_concentration();
+        self.back_in_the_world();
         // (Shapes, summons and lasting areas: a round of their caster's; those it starts in act on it.)
         self.tick_shapes(conditions::ROUND, Some(f.who));
         self.areas_new_turn();
@@ -374,6 +386,7 @@ impl Game {
         self.whirl_moves(f.who);
         self.areas_turn(f.who);
         self.auras_turn_start(f.who);
+        self.douse_fires();
         // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
         // (What somebody in the fight gave counts its rounds on that one's turns, `rounds_run`.)

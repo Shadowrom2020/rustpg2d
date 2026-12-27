@@ -883,10 +883,16 @@ impl Game {
     pub(super) fn tick_concentration(&mut self, dt: f32) {
         let mut over = Vec::new();
         for who in self.concentrating() {
-            if let Some((_, t)) = self.concentration_mut(who) {
-                *t -= dt;
-                if *t <= 0.0 {
-                    over.push(who);
+            let Some((_, t)) = self.concentration_mut(who) else { continue };
+            *t -= dt;
+            let left = *t;
+            if left <= 0.0 {
+                over.push(who);
+            }
+            // (A moment before: what the spell gave its targets may end first.)
+            if left <= 0.5 {
+                if let Some(source) = self.concentration_of(who) {
+                    self.never_come_back(&source);
                 }
             }
         }
@@ -908,6 +914,30 @@ impl Game {
             self.all_effects_mut().for_each(stays);
         }
         self.end_concentration(who);
+    }
+
+    /// The spell of `source` lasted for its whole duration: those it holds out of the world who are of the types it doesn't give back
+    /// (`SpellPart::NoReturn`: Banishment's fiends) are gone, defeated without a body.
+    pub(super) fn never_come_back(&mut self, source: &str) {
+        use crate::srd::conditions::Buff;
+        let parts = self.project.db.spell(source.split('@').next().unwrap_or("")).map(|d| d.parts.clone()).unwrap_or_default();
+        let Some(types) = parts.into_iter().find_map(|p| if let crate::skills::SpellPart::NoReturn { types } = p { Some(types) } else { None }) else { return };
+        let held = |e: &&super::RtEntity| e.active && e.companion.is_none() && e.person.own_effects.iter().any(|a| a.source == source && a.buff == Some(Buff::Apart));
+        let gone: Vec<Who> = self.loaded.entities.iter().filter(held).map(|e| e.who()).filter(|w| crate::skills::type_matches(&self.who_kind(*w), &types)).collect();
+        for who in gone {
+            let line = format!("{} {}", self.who_name(who), crate::lang::tr_ui("doesn't come back"));
+            if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+            if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
+                (f.out, f.down) = (true, false);
+            }
+            let Some(i) = self.who_index(who) else { continue };
+            if self.loaded.entities[i].summon.is_some() {
+                self.unsummon(i);
+            } else {
+                self.defeat_gone(i, true);
+            }
+            self.check_over();
+        }
     }
 
     /// A caster that can't act (incapacitated, stunned, unconscious at 0 HP…) loses its concentration. The one place for
@@ -1383,6 +1413,8 @@ impl Game {
             B::CheckFloor { ability, at_least } => format!("{}: d20 {at_least}+", ability.shown()),
             B::Carries { pounds } => format!("{} +{}", crate::lang::tr_ui("Carries"), crate::lang::pounds(*pounds as f32)),
             B::Disguised { .. } => crate::lang::tr_ui("Taken for somebody else").into_owned(),
+            B::Quarry { .. } => crate::lang::tr_ui("Advantage on checks to find it").into_owned(),
+            B::Burning => crate::lang::tr_ui("Burning").into_owned(),
             B::NaturalWeapon { dice, damage_type } => format!("{} {dice} {}", crate::lang::tr_ui("Unarmed strike"), crate::lang::tr_ui(damage_type.id())),
             B::Truthful => crate::lang::tr_ui("Can't lie").into_owned(),
             B::Maddened => crate::lang::tr_ui("Out of its mind: a d8 says what it does").into_owned(),
@@ -1465,6 +1497,7 @@ impl Game {
                 P::Script { .. } => {}
                 P::Shape { types, .. } => out.push(crate::lang::tr_ui(if types.is_empty() { "A beast's shape" } else { "Another creature's shape" }).into_owned()),
                 P::Mend => out.push(crate::lang::tr_ui("Mends one thing").into_owned()),
+                P::NoReturn { .. } => out.push(crate::lang::tr_ui("Creatures of other planes don't come back after the whole duration").into_owned()),
                 P::Reassert { count, per_slot } => out.push(crate::lang::tr_ui("Keeps hold of up to {} it made before").replacen("{}", &(count + per_slot * slot.saturating_sub(d.level)).to_string(), 1)),
                 P::Summon { creature, count, scale, hours } => {
                     let name = self.project.db.character(creature).map_or(creature.clone(), |c| crate::lang::tr(&c.name));

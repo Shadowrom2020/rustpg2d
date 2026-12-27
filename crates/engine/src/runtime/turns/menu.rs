@@ -43,6 +43,8 @@ pub(in crate::runtime) enum MenuPick {
     Attack { thrown: bool },
     /// A spell from an item (a wand) at a slot level, spending its charges.
     ItemCast { item: String, spell: String, slot: u32 },
+    /// The magic of an item that is used while it is worn (`MagicItem::use_worn`).
+    WornUse(String),
     /// The held finishing blow kills or knocks out.
     Finish { knock_out: bool },
     /// Ready the attack: when a foe comes within reach.
@@ -213,6 +215,16 @@ impl Game {
                 let slot = if c.slot == 0 { crate::lang::tr_ui("cantrip").into_owned() } else { format!("{} {}", crate::lang::tr_ui("slot"), c.slot) };
                 MenuRow { label: format!("{spell} ({item})"), detail: format!("{slot}{charges}"), why, pick: MenuPick::ItemCast { item: c.item.clone(), spell: c.spell.spell.clone(), slot: c.slot } }
             })
+            .chain(self.worn_uses(who).into_iter().filter(|u| only.is_none_or(|o| o == u.0)).map(|(id, on, why)| {
+                let m = self.project.db.item(&id).and_then(|d| d.magic.clone()).unwrap_or_default();
+                let detail = match (on, m.use_charges) {
+                    (true, _) => crate::lang::tr_ui(if m.use_ends_free { "on: end it, free" } else { "on: end it, Bonus Action" }).into_owned(),
+                    (false, 0) => String::new(),
+                    (false, 1) => format!("1 {}", crate::lang::tr_ui("charge")),
+                    (false, n) => format!("{n} {}", crate::lang::tr_ui("charges")),
+                };
+                MenuRow { label: self.project.db.item(&id).map_or(id.clone(), |d| crate::lang::tr(&d.name)), detail, why, pick: MenuPick::WornUse(id) }
+            }))
             .collect()
     }
 
@@ -307,11 +319,20 @@ impl Game {
     }
 
     /// Why `who` hasn't what readying spell `d` at `slot` takes: it is cast as it is readied (SRD 5.2.1, *Ready*: "expending any
-    /// resources used to cast it"), so one spell slot a turn, and its costly component at hand.
+    /// resources used to cast it"), so one spell slot a turn, its costly component at hand, and where and as it can cast at all: not
+    /// silenced, in an antimagic field, raging or in a shape without spells.
     fn cant_ready(&self, who: Who, d: &crate::skills::SpellDef, slot: u32) -> Option<&'static str> {
         let spent = self.fight.as_ref().is_some_and(|c| c.turn.slot_spent);
         if !super::casting::slot_allowed(spent, slot >= 1 && !self.monster_innate(who, &d.id)) {
             Some("One spell slot a turn")
+        } else if self.raging(who) {
+            Some("No spells while raging")
+        } else if self.harmless(who) {
+            Some("Not in this shape")
+        } else if d.verbal() && self.silenced(who) {
+            Some("Silence: no words of magic here")
+        } else if self.in_antimagic(who) {
+            Some("Antimagic: no magic works here")
         } else if !self.has_costly(who, d) {
             Some("Its costly component is missing")
         } else {
@@ -337,13 +358,20 @@ impl Game {
             }
         }
         self.use_costly(who, &d);
-        // (Holding it takes concentration: one it had ends.)
-        self.begin_concentration(who, &format!("ready:{id}"), 60.0);
         if let Some(c) = &mut self.fight {
             c.turn.action = true;
-            if let Some(f) = c.fighter_mut(who) {
-                f.readied_spell = Some((id.to_string(), slot, mode));
+            if let Some(f) = c.fighter_mut(who).filter(|_| d.verbal()) {
                 f.hidden = false;
+            }
+        }
+        // (Cast as any other: over with its Invisibility and Sanctuary; Slow may spoil the gestures, and what it cost is spent.)
+        self.acted_openly(who);
+        let fails = d.somatic() && self.gestures_fail(who);
+        if !fails {
+            // (Holding it takes concentration: one it had ends.)
+            self.begin_concentration(who, &format!("ready:{id}"), 60.0);
+            if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
+                f.readied_spell = Some((id.to_string(), slot, mode));
             }
         }
         let name = self.who_name(who);
@@ -434,6 +462,7 @@ impl Game {
                 }
                 self.ask_mode(&spell, slot);
             }
+            MenuPick::WornUse(item) => self.use_worn(self.acting(), &item)?,
             MenuPick::Finish { knock_out } => self.finish_blow(knock_out),
             MenuPick::ReadyAttack => self.ready_attack(),
             // (The way it goes off in is chosen now.)

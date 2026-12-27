@@ -254,9 +254,8 @@ fn a_leaps_damage_is_shown_when_the_orb_lands() {
         assert_eq!(g.turn_command("cast chromatic-orb Gob slot 9 mode Cold"), "ok");
         let leaps = lines(g, &["leaps to"]).len() - n;
         if leaps > 0 {
-            // Only the first orb's number is up while the leaps are still to come; then one orb after the other comes down, and with
-            // each its number (or its *miss*).
-            assert_ne!(field(g, "shown"), "-", "the leaps' numbers wait");
+            // No number is up yet: one orb after the other comes down, the first too, and with each its number (or its *miss*).
+            assert_ne!(field(g, "shown"), "-", "the numbers wait");
             let (mut last, mut air) = (numbers(g), g.shots_waiting().len());
             let (mut came, mut landed) = (Vec::new(), Vec::new());
             for k in 0..400 {
@@ -273,8 +272,8 @@ fn a_leaps_damage_is_shown_when_the_orb_lands() {
                     break;
                 }
             }
-            // (The first to land is the orb itself: its number was up already. A frame more or less between the two.)
-            assert!(came.len() == leaps && came.iter().zip(&landed[1..]).all(|(a, b)| i32::abs(a - b) <= 1), "a number as each orb of {leaps} lands: numbers in frames {came:?}, orbs in {landed:?}");
+            // (The first to land is the orb itself. A frame more or less between the two.)
+            assert!(came.len() == leaps + 1 && came.iter().zip(&landed).all(|(a, b)| i32::abs(a - b) <= 1), "a number as each orb of {leaps} lands: numbers in frames {came:?}, orbs in {landed:?}");
             assert!(until(g, 60, |g| field(g, "shown") == "-"));
             return;
         }

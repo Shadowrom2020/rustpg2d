@@ -331,8 +331,11 @@ impl Game {
 
     fn bar_text(&self, k: usize, a: TurnAct) -> String {
         // (Held by a grapple or a restraint with an escape DC: Grapple is Escape.)
-        let escape = a == TurnAct::Grapple && self.fight.as_ref().is_some_and(|c| self.escape_dc(c.current().who).is_some());
-        let label = crate::lang::tr_ui(if escape { "Escape" } else { a.label() });
+        let me = self.fight.as_ref().map(|c| c.current().who).filter(|_| a == TurnAct::Grapple);
+        let escape = me.is_some_and(|w| self.escape_dc(w).is_some());
+        // (On fire: it is Put out.)
+        let burns = me.is_some_and(|w| super::conditions::burning(self.who_conditions(w)));
+        let label = crate::lang::tr_ui(if escape { "Escape" } else if burns { "Put out" } else { a.label() });
         match k {
             0..=7 => format!("{} {label}", k + 1),
             _ if a == TurnAct::EndTurn => format!("{label} [{}]", crate::keys::key_text("end_turn").unwrap_or_default()),

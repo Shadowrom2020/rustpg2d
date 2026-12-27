@@ -120,6 +120,8 @@ impl Game {
         }
         self.drop_concentration_when_incapacitated();
         self.drop_idle_concentration();
+        self.back_in_the_world();
+        self.douse_fires();
         self.end_broken_bonds();
     }
 

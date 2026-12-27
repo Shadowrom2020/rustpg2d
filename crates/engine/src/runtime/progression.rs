@@ -280,9 +280,11 @@ impl Game {
         }
     }
 
-    /// The experience defeating character `i` gives: its stat block's (SRD 5.2.1: the XP of its Challenge Rating).
+    /// The experience defeating character `i` gives: its stat block's (SRD 5.2.1: the XP of its Challenge Rating) and,
+    /// with a class, what that adds to an encounter's difficulty too (`encounter::class_part`).
     pub(super) fn xp_of(&self, i: usize) -> u32 {
-        self.stat_block(&self.loaded.entities[i]).map_or(0, |b| b.xp)
+        let e = &self.loaded.entities[i];
+        self.stat_block(e).map_or(0, |b| b.xp + self.project.db.character(&e.def).map_or(0, crate::srd::encounter::class_part))
     }
 
     /// Progress inside the current level for the HUD bar: (XP since the level, XP to the next).

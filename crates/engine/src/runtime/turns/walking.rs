@@ -40,8 +40,8 @@ impl Game {
     /// The fighters' tiles (the living ones), but `except`.
     pub(in crate::runtime) fn fighter_tiles(&self, except: Who) -> Vec<(Who, Side, TilePos)> {
         let Some(c) = &self.fight else { return Vec::new() };
-        // (Every tile of a big creature's space.)
-        c.order.iter().filter(|f| f.who != except && !f.out).flat_map(|f| self.who_space(f.who).into_iter().map(move |t| (f.who, f.side, t))).collect()
+        // (Every tile of a big creature's space; one out of the world, Banishment, stands in nobody's way.)
+        c.order.iter().filter(|f| f.who != except && !f.out && !self.apart(f.who)).flat_map(|f| self.who_space(f.who).into_iter().map(move |t| (f.who, f.side, t))).collect()
     }
 
     // ---------------------------------------------------------------------------- moving
@@ -501,6 +501,12 @@ impl Game {
                 continue;
             }
             self.end_concentration(caster);
+            // (Let go where no magic works: lost.)
+            if self.in_antimagic(caster) {
+                let line = format!("{}: {} ({})", self.who_name(caster), crate::lang::tr(&d.name), crate::lang::tr_ui("Antimagic: no magic works here"));
+                self.fight_log(line);
+                continue;
+            }
             let Ok((targets, point)) = self.spell_targets(caster, &d, slot, casting::CastAt::On(mover)) else { continue };
             let name = self.who_name(caster);
             self.fight_log(format!("{name}: {} ({})", crate::lang::tr(&d.name), crate::lang::tr_ui("readied")));

@@ -670,6 +670,40 @@ impl Game {
         }
     }
 
+    /// Whether what summoned `i` only makes it obey for so many hours (`SpellPart::Summon`'s `hours`: Animate Dead).
+    fn obeys_by_hours(&self, i: usize) -> bool {
+        let spell = self.loaded.entities[i].summon.as_ref().and_then(|s| self.project.db.spell(s.source.split('@').next().unwrap_or("")));
+        spell.is_some_and(|d| d.obeyed_hours() > 0)
+    }
+
+    /// The hours summoned creature `i` obeys its caster are over ("it stops obeying any command you've given it"): it is nobody's any
+    /// more, no spell renews or ends it, and it turns on the party that made it, in a fight going on too. A foe's stays what it is, a
+    /// monster. It keeps its place, hit points and numbers, and gives no XP: it was no foe met, but one made.
+    fn stops_obeying(&mut self, i: usize) {
+        let was_party = self.loaded.entities[i].companion.is_some();
+        let e = &mut self.loaded.entities[i];
+        if let Some(s) = &mut e.summon {
+            (s.source, s.left) = (String::new(), 0.0);
+        }
+        let who = e.who();
+        let name = self.display_name(i);
+        self.shape_note(format!("{name} {}", tr_ui("no longer obeys")));
+        if !was_party {
+            return;
+        }
+        let e = &mut self.loaded.entities[i];
+        (e.companion, e.solid) = (None, true);
+        e.body.move_target = None;
+        self.turn_hostile(i, true);
+        let seen = self.walked_body().pos;
+        let ai = &mut self.loaded.entities[i].ai;
+        (ai.aggro, ai.last_seen, ai.returning) = (super::nerve::ROUSED, seen, false);
+        if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
+            (f.side, f.ai) = (Side::Enemy, true);
+            self.start_combat(false, true);
+        }
+    }
+
     /// Summoned creature `i` is gone (its time, the spell's end, 0 HP). It stays in the list,
     /// inactive and out of everything, until the next frame starts: this is called from deep
     /// inside a fight's damage, where callers still hold entity indices.
@@ -793,7 +827,9 @@ impl Game {
                 s.left -= dt;
                 s.left <= 0.0
             });
-            if gone {
+            if gone && self.obeys_by_hours(i) {
+                self.stops_obeying(i);
+            } else if gone {
                 self.unsummon(i);
                 continue;
             }
@@ -834,7 +870,7 @@ impl Game {
         }
         // (A spirit summoned at a slot, `SummonScale`: its AC and attacks as cast too, `giant-insect:40/40:600s:ac16:+9x2`.)
         let scaled = |s: &Summoned| s.block.as_ref().map_or(String::new(), |b| format!(":ac{}:{}x{}", b.ac, b.attacks.first().map_or(String::new(), |a| format!("{:+}({})", a.bonus, a.dice)), b.multiattack.max(1)));
-        let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().map(|s| format!("{}:{}/{}:{}{}", e.def, self.hp_of(e), e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }, scaled(s)))).collect();
+        let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().filter(|s| !s.source.is_empty()).map(|s| format!("{}:{}/{}:{}{}", e.def, self.hp_of(e), e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }, scaled(s)))).collect();
         format!("shape={} summons={}", if out.is_empty() { "-".to_string() } else { out.join(",") }, if summons.is_empty() { "-".to_string() } else { summons.join(",") })
     }
 }

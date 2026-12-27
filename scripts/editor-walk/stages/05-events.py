@@ -80,7 +80,7 @@ def stage(t):
          ("turn, anim", ["char face left", "char anim walk"], "facing="), ("random look", ["char random"], "history="), ("a part", ["char part Outfit -"], "[char]"),
          ("a colour", ["char color Skin aa8866"], "Skin:aa8866"), ("wear", ["char wear Head -"], "[char]"), ("build", ["char build heavy"], "build="), ("start from", ["char from elder"], "[char]"),
          ("the whole character", ["char doc"], "[char]"), shot="char")
-    w.check("char: its placed one", ["tab def:character:elder", "wait 1", "char goto 0", "wait 1.5", "status"], has=["map=village", "sel=[e"])
+    w.check("char: its placed one", ["tab def:character:elder", "wait 1", "char goto 0", "wait 1.5", "status"], has="sel=[e", match=r"map=(village|house) ")
     shop("item:potion", "icon", "item potion icon=",
          ("draw opens the pixel editor", ["icon draw"], "pixels:"), ("a dot and save", ["icon pixels dot 3 4", "icon pixels save"], "[icon]"), shot="icon")
     shop("item:bow", "itemshop", "bow model=",

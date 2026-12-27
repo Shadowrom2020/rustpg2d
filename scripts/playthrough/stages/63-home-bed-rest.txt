@@ -1,0 +1,17 @@
+# The bed of the hero's own stone house gives a long rest of 8 hours: hit points, spell slots and hit dice of the hero and
+# the members. A second sleep within a day passes the hours but gives nothing (SRD 5.2.1: one long rest in 24 hours).
+@args --dev --no-title --map house --spawn entrance
+@from 28-home
+@timeout 250
+seed 9; wait 1; press f9; wait 4; console heal(-10); console heal_character("edda", -12); console teleport("stone_house", "entrance"); waitmap stone_house; wait 3; select player; console place("player", 1, 6); wait 2; status; shot {shots}/before.png
+rclick 1 4; wait 12; status; press e; wait 14; status; shot {shots}/after.png
+console heal(-10); console heal_character("edda", -12); wait 1; status; rclick 1 4; wait 12; status; press e; wait 4; status; shot {shots}/again.png
+quit
+@expect 1 time=10:
+@expect 2 Sleep for 8 hours
+@expect 3 time=18:
+@expect 3 rest=closed:long:0.0
+@expect 3 "edda:35/35:hd=4/4:spells=guidance,light,sacred-flame,spare-the-dying:slots=1:4/4,2:3/3
+@expect 3 hp:32/32
+@expect 6 You rested less than a day ago.
+@expect 6 hp:22/32

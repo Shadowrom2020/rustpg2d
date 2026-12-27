@@ -98,6 +98,7 @@
                 ),
             ],
         ),
+        goes_on_without_giver: true,
     ),
     (
         id: "pest_control",
@@ -856,6 +857,7 @@
                 ),
             ],
         ),
+        goes_on_without_giver: true,
     ),
     (
         id: "home_in_emberbrook",
@@ -993,6 +995,7 @@
                 name: "junk_bones",
             ),
         ],
+        goes_on_without_giver: true,
     ),
     (
         id: "hot_soup",

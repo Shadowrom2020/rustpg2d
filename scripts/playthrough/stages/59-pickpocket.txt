@@ -1,0 +1,20 @@
+# A villager who catches the hero's hand a third time turns hostile, and the standing with their people falls by 5 (as for
+# a killing that is seen). The hero is alone and
+# worn out first (-8 to every d20), so each try is caught.
+@args --dev --no-title --map house --spawn entrance
+@from 09-cat
+@at village 58 42
+@timeout 280
+seed 3; wait 1; press f9; wait 5; settime 8; wait 3; console leave_party("edda"); console leave_party("fenwick"); console leave_party("milo"); wait 2; answer; wait 1; answer; wait 1; answer; wait 1; answer; wait 1; answer; wait 1; answer; wait 1; answer; wait 1; answer; wait 1; answer; wait 1; console set_exhaustion(5); wait 1; status
+console pick_pocket("ida"); wait 1; status; shot {shots}/caught1.png; answer; wait 1; answer; wait 1; status; console teleport("house", "entrance"); waitmap house; wait 1; console teleport("village", "house_door"); waitmap village; wait 1
+console pick_pocket("ida"); wait 1; status; shot {shots}/caught2.png; answer; wait 1; answer; wait 1; status; console teleport("house", "entrance"); waitmap house; wait 1; console teleport("village", "house_door"); waitmap village; wait 1
+console pick_pocket("ida"); wait 1; status; shot {shots}/caught3.png; answer; wait 2.5; status; shot {shots}/standing-line.png; answer; wait 2; status
+quit
+@expect 1 humans:100
+@expect 3 humans:100
+@expect 5 humans:100
+@expect 6 Again! That is enough. Thief! Help, a thief!
+@expect 8 turned=ida:hostile:24h
+@expect 8 humans:95
+@expect * your standing with their people falls.
+@reject 5 ida:hostile

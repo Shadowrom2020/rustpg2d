@@ -1,0 +1,12 @@
+# A monster's fight right beside the elder: he keeps out of it (When it turns hostile: Flees), nothing touches him.
+@args --dev --no-title --map house --spawn entrance
+@from 09-cat
+@at village 34 23
+@timeout 250
+seed 7; wait 1; press f9; wait 5; settime 10; wait 2; console set_faction("guard", "monsters"); wait 0.3; console place("guard", 35.0, 22.0); wait 0.5; console start_combat(); wait 2; status; shot {shots}/fight.png
+turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn end; waitpeace 90; wait 3; answer; wait 1; console set_var("eh", hp_of("elder")); wait 0.5; status
+quit
+@expect 1 combat=1:
+@expect 2 "eh": 9
+@expect 2 elder:07:00@
+@reject * Elder Rowan falls

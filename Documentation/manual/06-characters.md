@@ -1571,6 +1571,39 @@ hostile**, on the character's *Basics*, says what it does once it is hostile to 
 In the starter library and the example the villagers, shopkeepers and farmers flee, smiths, priests, dock workers, sailors and the
 tavern keeper flee when hurt, and the guards fight.
 
+### Someone who can't die
+
+There is no setting for it; a [script hook](08-scripting.md#script-hooks) does it. On the *Scripts & plugins* page register a
+function on the `damage` hook. It sees every hit before it lands, in a fight or outside one: cut the hit short of the last
+hit point and say what happens instead.
+
+```rust
+// Hook "damage": the elder never drops to 0 hit points.
+fn elder_cant_die(m) {
+    if m.target_def != "elder" { return m; }
+    let hp = hp_of(m.target);
+    if hp >= 0 && m.amount >= hp {
+        m.amount = hp - 1;
+        calm_down(m.target);
+        heal_character(m.target, npc_stat(m.target, "hp"));
+        say("", "Elder Rowan falls!");
+    }
+    m
+}
+```
+
+The function returns the map it was given; what it queues (`calm_down`, `heal_character`, `say`) runs after the hit. What is
+not a hit passes the hook by: *Power Word Kill* and other spells that kill without damage, *Defeat all enemies*, six levels
+of exhaustion, a deadly chasm. Tick the quests he gives to go on without their giver, so that none of those cancels them.
+
+To have him **gone home** afterwards: there is no action that sends a character to another map and leaves its daily routine
+running (`wait_at` moves it for good). The example's elder therefore has a second, hidden elder placed in his house, named
+`elder_abed`: `set_active` switches the one in the village off and, from the house's *Map enter*, the other on, until 7:00 of
+the next morning (`main.rhai`, from `elder_cant_die` on). It has the same definition, so talking to it and his quests are
+his, while a quest or script that asks for `elder` still means the one in the village; the example's friendship functions
+take a `NAME_abed` for `NAME` (`friend_name`). In a fight the hook waits a moment before it switches him off: a fighter who
+is just gone is logged as dead.
+
 ## What characters carry
 
 Characters have equipment and carried items too, set in the character editor for the definition or for one

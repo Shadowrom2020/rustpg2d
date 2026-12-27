@@ -434,6 +434,7 @@ impl Renamer<'_> {
                 crate::skills::SpellPart::Summon { creature, .. } => self.fix(RefKind::Character, creature),
                 // (A spell-made object's prop travels with it.)
                 crate::skills::SpellPart::Lasting { effect } => self.fix(RefKind::Prop, &mut effect.prop),
+                crate::skills::SpellPart::Repeat { skill, .. } => self.follow(RefKind::Skill, skill),
                 crate::skills::SpellPart::Buff { buff, .. } | crate::skills::SpellPart::Mark { buff } => self.buff(buff),
                 // (Its places' maps are renamed with them; a spell travels without its maps.)
                 crate::skills::SpellPart::Travel { places, .. } => {

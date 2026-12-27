@@ -130,7 +130,7 @@ tests in `crates/engine/tests/play/`):
 
 | Crate | files | lines without tests | unit tests | files with unit tests | reached by play / integration / stage / walk / agent | 200+ lines nothing reaches |
 |---|---:|---:|---:|---:|---|---:|
-| `engine` | 347 | 143870 | 821 | 189 | 254 / 59 / 75 / 2 / 24 | 6 |
+| `engine` | 347 | 143871 | 821 | 189 | 254 / 59 / 75 / 2 / 24 | 6 |
 | `content` | 9 | 3712 | 40 | 8 | 0 / 4 / 0 / 1 / 0 | 0 |
 | `editor-core` | 84 | 39513 | 288 | 72 | 0 / 38 / 0 / 19 / 8 | 0 |
 | `studio` | 94 | 39149 | 248 | 82 | 0 / 0 / 0 / 37 / 1 | 1 |
@@ -226,7 +226,7 @@ Read: 136 files of play tests (468 tests), 6 other integration test files, 71 pl
 | `src/project.rs` | 854 | 4 | 86 | aim_escape areas_and_counts asked_only +115 | editor-core/content editor-core/every_command editor-core/walkable_interiors +2 |  |  |  |
 | `src/quest.rs` | 455 | 7 | 8 | friends quest_story world_paths |  |  |  |  |
 | `src/races.rs` | 476 | 8 | 6 | creator | editor-core/content |  |  |  |
-| `src/refactor.rs` | 1325 | 12 | 79 |  | editor-core/content editor-core/every_command editor-core/workspace |  |  |  |
+| `src/refactor.rs` | 1326 | 12 | 79 |  | editor-core/content editor-core/every_command editor-core/workspace |  |  |  |
 | `src/render/character.rs` | 79 |  | 4 |  |  |  |  |  |
 | `src/render/chasm.rs` | 661 | 8 | 1 |  |  |  |  |  |
 | `src/render/cloth.rs` | 994 | 7 | 8 | fight_answers fight_by_ai round_buildings | editor-core/content |  |  |  |

@@ -753,7 +753,7 @@ fn weapons_follow_the_srd_table() {
         let Some(cat) = w.category else { continue };
         let kind = if d.srd.is_empty() { d.id.as_str() } else { d.srd.as_str() };
         // (Adventuring gear thrown as an improvised weapon: no weapon of the table.)
-        if ["acid-vial", "alchemists-fire-flask"].contains(&kind) {
+        if ["acid-vial", "alchemists-fire-flask", "holy-water-flask"].contains(&kind) {
             continue;
         }
         let row = SRD_WEAPONS.iter().find(|r| r.0 == kind).unwrap_or_else(|| panic!("the weapon {} is of the kind {kind}, which the SRD's table lacks", d.id));

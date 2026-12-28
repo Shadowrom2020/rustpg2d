@@ -686,6 +686,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   A house rule: the SRD 5.2.1 has only the saving throw. The flask is never swung as a club any more, its damage has no Strength on it, and party members can throw it.
 - **Acid works like alchemist's fire:** the vial is thrown, and a creature that is hit makes the same Dexterity save: 2d6 acid damage, or half. An object makes no save.
   The same house rule. It is no longer splashed at arm's length as a melee strike, and has no Strength on its damage.
+- **Holy water can be thrown**, as the other two: an attack roll, then the same Dexterity save for a Fiend or an Undead: 2d8 radiant damage, or half. Any other creature
+  and any object takes nothing, and the flask is used up all the same. Until now it was only a spell's component, which it still is, now also out of the hand that
+  holds it. For creators: a weapon's new field **Harms only creature types** (`harms`). The computer's fighters don't throw it at whom it can't harm.
 - **A spell being readied can be countered:** it is cast as it is readied, so a foe with *Counterspell* that sees it may counter it then. Countered, nothing
   is held: the action is gone, the slot isn't, as for any countered spell.
 - **An agent's play-test may run up to 15 minutes** (`timeout_secs` up to 900, before 300): on a software renderer a longer script didn't

@@ -1630,21 +1630,24 @@ impl Game {
         text
     }
 
-    /// Whether `who` carries spell `d`'s costly component (monsters' spells need none).
+    /// Whether `who` carries spell `d`'s costly component, in its bag or in hand (a flask of holy water; monsters' spells need none).
     pub(super) fn has_costly(&self, who: Who, d: &SpellDef) -> bool {
         let Some(c) = d.costly.as_ref().filter(|c| !c.item.is_empty() && c.count > 0) else { return true };
         if self.monster_casting(who).is_some() {
             return true;
         }
-        self.bag_count(who, &c.item) >= c.count
+        // (Not what it wears: a spell must not eat the rings on its caster's fingers.)
+        self.bag_count(who, &c.item) + self.held_count(who, &c.item) >= c.count
     }
 
-    /// Casting spell `d` uses up its costly component.
+    /// Casting spell `d` uses up its costly component: from the bag first, then from the hands, never what is worn.
     pub(super) fn use_costly(&mut self, who: Who, d: &SpellDef) {
         let Some(c) = d.costly.as_ref().filter(|c| !c.item.is_empty() && c.count > 0) else { return };
         if self.monster_casting(who).is_some() {
             return;
         }
-        self.bag_remove(who, &c.item, c.count);
+        let bag = self.bag_count(who, &c.item).min(c.count);
+        self.bag_remove(who, &c.item, bag);
+        self.hands_take(who, &c.item, c.count - bag);
     }
 }

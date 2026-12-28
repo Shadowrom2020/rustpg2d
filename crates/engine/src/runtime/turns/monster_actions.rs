@@ -421,9 +421,9 @@ impl Game {
 
     /// Whether the AI's `me` can attack a foe this turn: from where it stands, or after the walk it still has.
     pub(super) fn ai_can_hit(&self, me: Who, side: Side) -> bool {
-        let specs: Vec<super::AttackSpec> = self.attack_specs(me).into_iter().filter(|s| self.attack_fits(me, s)).collect();
         let foes = self.ai_foes(me, side);
-        foes.iter().any(|f| specs.iter().any(|s| self.can_attack(me, *f, s).is_ok())) || self.melee_reachable(me, &specs, &foes, true)
+        let specs: Vec<super::AttackSpec> = self.ai_specs(me, &foes).into_iter().filter(|s| self.attack_fits(me, s)).collect();
+        foes.iter().any(|f| specs.iter().any(|s| self.harmed_by(*f, s) && self.can_attack(me, *f, s).is_ok())) || self.melee_reachable(me, &specs, &foes, true)
     }
 
     /// How near a foe must be (tiles) for a ready save action of `who`'s this turn; 0: it has none.

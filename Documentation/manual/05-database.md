@@ -208,7 +208,7 @@ spells' icons and effects and for most props (the 3D ones and the small painted 
   Weapons with the **Two-handed** property (bow, crossbow, greataxe) can't be used with a shield or
   a light. A weapon can apply a **condition on hit** (poisoned, prone…, with a saving throw and
   damage every round: [Gameplay › Conditions](09-gameplay.md#conditions-and-damage)). **Bursts, saving throw** (since 0.46) makes it a flask that bursts: only thrown, its dice alone, and a creature
-  that is hit makes that save (DC 8 + Dexterity modifier + proficiency bonus) for half the damage and no condition ([alchemist's fire and acid](09-gameplay.md#burning)). A hit is
+  that is hit makes that save (DC 8 + Dexterity modifier + proficiency bonus) for half the damage and no condition ([alchemist's fire, acid and holy water](09-gameplay.md#burning)). **Harms only creature types** (since 0.46: `undead`, `fiend`, holy water's) makes a hit on any other creature or on an object do nothing. A hit is
   critical on a natural 20 (the SRD's: the dice twice and a big yellow number). Since 0.42 a weapon
   has no damage number, cooldown, swing reach and arc, knockback or critical chance of the
   real-time fights any more: how long a swing at a tree takes follows its properties.

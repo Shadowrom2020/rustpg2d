@@ -252,6 +252,41 @@ fn a_member_throws_a_flask_of_alchemists_fire() {
 }
 
 #[test]
+fn a_member_throws_holy_water_at_the_undead() {
+    if !crate::common::start("party_members::a_member_throws_holy_water_at_the_undead", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    for (kind, harmed) in [("undead", true), ("humanoid", false)] {
+        let tmp = Scratch::new("party_members_holy");
+        let mut game = room(&tmp, "guard_f", "kit", "fighter", 1, |p| {
+            let goblin = p.db.characters.iter_mut().find(|c| c.id == "goblin").unwrap().stats.as_mut().unwrap();
+            (goblin.ac, goblin.abilities, goblin.creature_type) = (1, rustpg_engine::srd::Abilities([1; 6]), kind.into());
+            goblin.attacks.clear();
+        });
+        fight(&mut game);
+        let held = |g: &Game| g.world.party.members[0].sheet.equipment.weapon.as_ref().map(|s| s.item.clone());
+        let mut hits = 0;
+        for _ in 0..4 {
+            until_turn_of(&mut game, "kit", 8);
+            game.console_command(r#"equip("kit", "holy-water-flask")"#);
+            assert!(until(&mut game, 60, |g| held(g).as_deref() == Some("holy-water-flask")), "{:?} {}", held(&game), game.status());
+            let before = goblin_hp(&game);
+            assert_eq!(game.turn_command("attack Gob"), "ok", "{}", game.turn_command("log 6"));
+            frames(&mut game, 6);
+            let (log, dealt) = (game.turn_command("log 3"), before - goblin_hp(&game));
+            assert!(held(&game).is_none(), "it shattered: {log}");
+            if !log.contains("miss") {
+                hits += 1;
+                assert_eq!((log.contains("DEX"), log.contains("no effect"), dealt > 0), (harmed, !harmed, harmed), "{kind} {dealt} {log}");
+            }
+            assert_eq!(game.turn_command("end"), "ok");
+            frames(&mut game, 2);
+        }
+        assert!(hits > 0, "{kind}: {}", game.turn_command("log 40"));
+    }
+}
+
+#[test]
 fn a_dragonborn_member_breathes() {
     if !crate::common::start("party_members::a_dragonborn_member_breathes", 640, 360, 1.0 / 20.0) {
         return;

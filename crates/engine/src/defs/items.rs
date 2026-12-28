@@ -80,6 +80,10 @@ pub struct Weapon {
     /// makes none and takes all of it. `None` = an ordinary weapon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub burst_save: Option<crate::srd::Ability>,
+    /// The creature types it harms (`undead`, `fiend`: holy water's). A hit on any other creature or on an object does nothing: no
+    /// damage, no condition, no saving throw; what shatters is used up all the same. Empty = it harms everyone and everything.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub harms: Vec<String>,
 }
 
 /// A weapon's mastery property (SRD 5.2.1, *Mastery Properties*): usable only by a character

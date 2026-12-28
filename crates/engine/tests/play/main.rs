@@ -74,6 +74,7 @@ mod furniture;
 mod hazards;
 mod headless;
 mod hero_from_definition;
+mod holy_water;
 mod hp_max;
 mod hud_pointer;
 mod initiative;

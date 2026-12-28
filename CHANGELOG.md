@@ -27,6 +27,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
     animation that plays it keeps it so (a figure laid on its side stays as it was laid). A checkbox in the animation's row, off for all clips there were
     before: they look as they did. In the file `as_made: true` beside the clip; word: `model asmade ANIM on|off`.
   - The manual's *Making an animation* (chapter 6) goes through it step by step.
+- **What this model still lacks:** the model workshop lists the animations this project asks of a figure's model and it hasn't got (the five every
+  figure plays, those of the weapons its characters hold, their work, seats and beds) with who asks for each and what the game does meanwhile, and the bones held
+  things hang on. *Make it* starts a new clip that the animation plays once it is saved, *Use …* and *Map a clip* give it one of the model's files,
+  *Carry over…* opens other models' clips. For agents it is in `model_check`; words: `model lacks`, `make`, `carry`, and `lacks=` in the status.
 
 ### Changed
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.

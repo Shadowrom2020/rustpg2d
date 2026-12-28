@@ -297,6 +297,27 @@ enough. *Mirror the clip* does that to the whole clip. Left and right are found 
 - *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it).
 - AI agents make clips with `clip_edit` and `clip_key` and look at them with `model_sheet` ([AI agents](13-ai-agents.md)).
 
+### What a model still lacks
+
+The game asks a figure for more than walking and standing: the blow of the weapon in its hand, the work it is seen doing, sitting, lying, falling. The block
+**What this model still lacks** in the model workshop (since 0.47) lists what this project asks of this model and it hasn't got, and how to give it:
+
+- **What is asked.** Every figure: walk, idle, attack, hurt, die. Besides, what your project makes of the characters with this model: the attack, stance and
+  guard of the weapons and shields they hold, their work, seats, beds and loads on the maps, also at the stops of their day. A body the hero can have is
+  asked for every weapon and shield of the project, sneaking, running, bare hands, felling and mining, and what can be sat or lain on. Each gap
+  says who asks and **what the game does meanwhile**: most have a stand-in (a bow without its shot plays the plain attack), a missing `die` has none.
+- **Use …** appears when the model's files hold a clip whose name fits: one click maps it. **Map a clip** picks any other.
+- **Make it** starts a new clip of that name in the 3D view, from the standing pose ([Making an animation](#making-an-animation)); with *Save clip* the
+  animation plays it.
+- **Carry over…** opens *Take clips from another model…* for this animation and shows the models that play it. It works between models with the same skeleton.
+- **Bones** the game looks for by name are listed too: the hands (*RightHand*, *LeftHand*) that hold things, the back (*Spine*, *Chest*) for a backpack and a
+  two-handed weapon, the hips (*Hips*, *Pelvis*) for a weapon put away, the head for portraits. A missing one is said with what isn't shown then; it
+  counts only when somebody with the model holds something. Bones are added in a modelling program.
+
+A model that has everything is one closed line; inside, *Other animations the game knows* are those nothing asks this model for yet. The list is no check: the
+Problems page doesn't have it. Props' models and pieces have none. A model counts as a figure when a character has it, the hero can have it, or its
+skeleton has limbs and no prop is drawn as it.
+
 ### Pieces: hair, outfits and shown equipment
 
 A figure doesn't have to be one model. A **piece** is a 3D model that other models wear: hair, a

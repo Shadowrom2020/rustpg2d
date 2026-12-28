@@ -53,6 +53,23 @@ pub(super) fn shape_of(def: &ModelDef, model: &Model) -> Vec<(usize, Mat4)> {
     out
 }
 
+/// The bones a backpack and a weapon put away hang on, by the names they are looked for (parts of them, the first found).
+const BACK: [&str; 7] = ["spine02", "spine2", "upperchest", "chest", "spine01", "spine1", "spine"];
+const HIPS: [&str; 3] = ["hips", "pelvis", "hip"];
+
+/// The bones of a model the game found by their names for what hangs on them ([`Models::bones_used`]); None: it has none such.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BonesUsed {
+    pub right_hand: Option<String>,
+    pub left_hand: Option<String>,
+    /// A backpack's, and a two-handed weapon's slung across it.
+    pub back: Option<String>,
+    /// A one-handed weapon's put away.
+    pub hips: Option<String>,
+    /// What a portrait looks at.
+    pub head: Option<String>,
+}
+
 /// The upper back of a model: the spine bone nearest the shoulders and, in its own space, the
 /// point on the back's skin behind it, up along the spine and out of the back.
 #[derive(Clone, Copy, Debug)]
@@ -66,7 +83,7 @@ pub(super) struct BackBone {
 /// [`BackBone`] of a model at rest (it faces +Z, so its back is the skin furthest toward -Z
 /// around the bone's height and the body's middle).
 pub(super) fn back_bone(model: &Model, rest: &[Mat4]) -> Option<BackBone> {
-    let node = ["spine02", "spine2", "upperchest", "chest", "spine01", "spine1", "spine"].iter().find_map(|n| model.node(n))?;
+    let node = BACK.iter().find_map(|n| model.node(n))?;
     let m = rest[node];
     let at = m.w_axis.truncate();
     let (lo, hi) = model.bounds();
@@ -95,7 +112,7 @@ pub(super) struct HipBone {
 /// (`right`: of the right one, mirrored) around the hip bone's height (not the widest skin
 /// there: the hands hang beside the hips).
 pub(super) fn hip_bone(model: &Model, rest: &[Mat4], right: bool) -> Option<HipBone> {
-    let node = ["hips", "pelvis", "hip"].iter().find_map(|n| model.node(n))?;
+    let node = HIPS.iter().find_map(|n| model.node(n))?;
     let m = rest[node];
     let at = m.w_axis.truncate();
     let (lo, hi) = model.bounds();
@@ -127,6 +144,19 @@ pub(super) fn hip_bone(model: &Model, rest: &[Mat4], right: bool) -> Option<HipB
 }
 
 impl Models {
+    /// The bones of model `id` that held items, backpacks and portraits go by.
+    pub fn bones_used(&self, id: &str) -> Option<BonesUsed> {
+        let l = self.get(id)?;
+        let name = |n: usize| l.model.nodes[n].name.clone();
+        Some(BonesUsed {
+            right_hand: l.hands[0].as_ref().map(|h| name(h.node)),
+            left_hand: l.hands[1].as_ref().map(|h| name(h.node)),
+            back: l.back.map(|b| name(b.node)),
+            hips: l.hip[0].map(|h| name(h.node)),
+            head: l.model.node("head").map(name),
+        })
+    }
+
     /// The pose: live while the scene is collected and everywhere after [`Models::set_live`] (the
     /// game), with the clip's next pose and how far on the way there it is ([`Cell::next`]: a figure is
     /// drawn between them), else its picture at [`PX`] ([`Models::picture`]).

@@ -10,6 +10,17 @@ use rustpg_engine::map::{Map, ZoneKind};
 use crate::filestamp::FileStamp;
 use crate::workspace::Workspace;
 
+/// What a placed character is seen doing ([`Refs::works`]).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Does {
+    /// It plays this animation: at work, carrying something.
+    Anim(String),
+    /// It sits or lies on a placed prop of this definition.
+    Uses(String),
+    /// It has this item in hand or on its back.
+    Holds(String),
+}
+
 /// Values offered by pickers and checked by the script check.
 #[derive(Default, Clone)]
 pub struct Refs {
@@ -52,6 +63,8 @@ pub struct Refs {
     pub people: Vec<String>,
     /// The placed characters of every map: (name, definition).
     pub placed_characters: Vec<(String, String)>,
+    /// What the placed characters of every map do where they stand and at their day's stops: (their definition, what).
+    pub works: Vec<(String, Does)>,
     pub quest_stages: HashMap<String, Vec<String>>,
     pub skills: Vec<String>,
     pub spells: Vec<String>,
@@ -95,6 +108,7 @@ pub struct MapRefs {
     zones: Vec<String>,
     /// The placed characters: (name, definition) (quest givers and talk targets).
     people: Vec<(String, String)>,
+    works: Vec<(String, Does)>,
     flags: Vec<String>,
     vars: Vec<String>,
     spawns: Vec<String>,
@@ -107,6 +121,27 @@ impl MapRefs {
         r.names.extend(map.entities.iter().filter(|e| !e.name.is_empty()).map(|e| e.name.clone()));
         r.zones.extend(map.zones.iter().filter(|z| !z.name.is_empty()).map(|z| z.name.clone()));
         r.people.extend(map.entities.iter().filter(|e| !e.name.is_empty() && e.kind == rustpg_engine::entity::EntityKind::Character).map(|e| (e.name.clone(), e.def.clone())));
+        for e in map.entities.iter().filter(|e| e.kind == EntityKind::Character) {
+            let mut does = |d: Does| r.works.push((e.def.clone(), d));
+            for a in e.activity.iter().chain(e.schedule.iter().filter_map(|s| s.activity.as_ref())) {
+                does(Does::Anim(if a.anim.is_empty() { a.kind.id().to_string() } else { a.anim.clone() }));
+            }
+            // (A stop's furniture on another map isn't followed.)
+            for s in e.schedule.iter().filter(|s| !s.prop.is_empty() && (s.map.is_empty() || s.map == map.name)) {
+                if let Some(p) = map.entities.iter().find(|p| p.kind == EntityKind::Prop && p.name == s.prop) {
+                    does(Does::Uses(p.def.clone()));
+                }
+            }
+            if !e.carrying.is_empty() {
+                does(Does::Anim("carry".into()));
+                does(Does::Anim("walk_carry".into()));
+            }
+            if let Some(q) = &e.equipment {
+                crate::modellacks::in_hands(q).for_each(|i| does(Does::Holds(i.to_string())));
+            }
+        }
+        r.works.sort();
+        r.works.dedup();
         collect_map_names(map, &mut r.flags, &mut r.vars);
         r.spawns = map.zones.iter().filter(|z| z.kind == ZoneKind::Spawn).map(|z| z.name.clone()).collect();
         r.transitions = map
@@ -209,6 +244,7 @@ impl Workspace {
         let mut all_flags: Vec<String> = Vec::new();
         let mut all_vars: Vec<String> = Vec::new();
         let mut people: Vec<(String, String)> = Vec::new();
+        let mut works: Vec<(String, Does)> = Vec::new();
         for m in &self.maps {
             let refs = match &self.doc {
                 Some(d) if &d.map.name == m => MapRefs::of(&d.map, FileStamp::default()),
@@ -230,6 +266,7 @@ impl Workspace {
             all_names.extend(refs.names);
             zone_names.extend(refs.zones);
             people.extend(refs.people);
+            works.extend(refs.works);
             all_flags.extend(refs.flags);
             all_vars.extend(refs.vars);
             spawns.insert(m.clone(), refs.spawns);
@@ -291,6 +328,11 @@ impl Workspace {
                 people.sort();
                 people.dedup();
                 people
+            },
+            works: {
+                works.sort();
+                works.dedup();
+                works
             },
             quest_stages: self.project.db.quests.iter().map(|q| (q.id.clone(), q.stages.clone())).collect(),
             // Proficiency ids (SRD skills, tools, saving throws) for skill fields.

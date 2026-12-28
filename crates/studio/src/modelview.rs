@@ -63,6 +63,8 @@ pub struct ModelView {
     hold: Option<(egui::Vec2, Vec3)>,
     /// A key being dragged on its row: its bone, where it was, where it is.
     key: Option<(String, f32, f32)>,
+    /// Asked for from further down the page: scrolled to when it is drawn next.
+    reveal: bool,
     /// The bone whose row was last brought into view on the strip.
     row: Option<String>,
     /// Where the keys are in the window, for the script.
@@ -80,7 +82,7 @@ pub struct ModelView {
 
 impl Default for ModelView {
     fn default() -> ModelView {
-        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, hold: None, key: None, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), screen: None, input: Default::default(), texture: None }
+        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), screen: None, input: Default::default(), texture: None }
     }
 }
 
@@ -275,6 +277,13 @@ impl ModelView {
         r.map(|m| println!("[model] {m}"))
     }
 
+    /// A new clip for animation `anim`, which plays it once it is saved; the view comes into sight for it.
+    pub fn make(&mut self, ws: &mut Workspace, id: &str, anim: &str) -> Result<(), String> {
+        let (name, said) = ws.clip_make(id, anim)?;
+        self.reveal = true;
+        self.begun(Ok(said), &name)
+    }
+
     /// Clip `name` is begun or opened: it is shown from its start.
     fn begun(&mut self, r: Result<String, String>, name: &str) -> Result<(), String> {
         let ok = r.is_ok();
@@ -313,6 +322,9 @@ impl ModelView {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, id: &str, look: &Appearance) {
+        if std::mem::take(&mut self.reveal) {
+            ui.scroll_to_cursor(Some(egui::Align::TOP));
+        }
         let clips = clips(ws, id, look);
         // (A clip its files don't hold any more: at rest.)
         if self.clip.as_ref().is_some_and(|n| !clips.iter().any(|c| c.0 == *n)) {
@@ -471,6 +483,9 @@ impl ModelView {
                 ui.colored_label(ui.visuals().warn_fg_color, "not saved");
             }
         });
+        if let Some(a) = ws.made.edits.get(id).filter(|e| !e.in_file()).and_then(|e| e.for_anim.as_ref()) {
+            ui.weak(format!("Once it is saved, {} plays it.", crate::modelshop::anim_label(a)));
+        }
         let numbers = |ui: &mut egui::Ui, what: &str, v: &mut [f32; 3], range: f32, speed: f32, decimals: usize| {
             let mut changed = false;
             for (k, axis) in ["X", "Y", "Z"].iter().enumerate() {

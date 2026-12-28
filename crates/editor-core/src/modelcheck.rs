@@ -197,7 +197,7 @@ impl Workspace {
     /// Animation `anim` of model `id` plays `clip` (a clip of its files), or none any more
     /// (`None`: one of the four every figure plays is then missing, another is gone). One step.
     pub fn model_play(&mut self, id: &str, anim: &str, clip: Option<&str>) -> Result<(), String> {
-        let anim = anim.trim().to_lowercase().replace([' ', '-'], "_");
+        let anim = crate::clipedit::anim_name(anim);
         if anim.is_empty() {
             return Err("which animation?".into());
         }

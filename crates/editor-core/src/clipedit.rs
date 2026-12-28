@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use gfx::math::{EulerRot, Mat4, Quat, Vec3};
-use rustpg_engine::defs::ModelDef;
+use rustpg_engine::defs::{ClipMap, ModelDef};
 use rustpg_engine::model::{Clip, Model, Path as Moves, Track};
 use rustpg_engine::render::model::ClipOf;
 
@@ -48,6 +48,8 @@ pub struct ClipEdit {
     pub fps: f32,
     /// As its file has it (`None`: it was never saved).
     kept: Option<(Clip, f32)>,
+    /// The animation it is made for: that plays it once it is saved, when it has no clip till then.
+    pub for_anim: Option<String>,
     draft: Option<Draft>,
     done: Vec<Step>,
     undone: Vec<Step>,
@@ -328,7 +330,7 @@ fn fps_of_keys(clip: &Clip) -> f32 {
 
 impl ClipEdit {
     fn of(clip: Clip, fps: f32, kept: bool) -> ClipEdit {
-        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, draft: None, done: Vec::new(), undone: Vec::new(), going: None, reach: None }
+        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, for_anim: None, draft: None, done: Vec::new(), undone: Vec::new(), going: None, reach: None }
     }
 
     /// How many steps can be undone and redone in the clip.
@@ -468,6 +470,11 @@ pub struct Made {
     pub pose: Option<Pose>,
     /// The clips' names in the files of made clips, read again when a file changed.
     names: std::cell::RefCell<BTreeMap<PathBuf, (FileStamp, Vec<String>)>>,
+}
+
+/// An animation's name as the definitions have it: `Attack 2H` is `attack_2h`.
+pub fn anim_name(anim: &str) -> String {
+    anim.trim().to_lowercase().replace([' ', '-'], "_")
 }
 
 /// The file the clips made for a model go into: beside its own.
@@ -624,6 +631,24 @@ impl Workspace {
         let edit = ClipEdit::of(clip, NEW.1, false);
         self.made.edits.insert(id.to_string(), edit);
         Ok(format!("{name}: a new clip of {id}, not saved yet"))
+    }
+
+    /// *Make it*: a new clip for animation `anim` of model `id`, named after it (`die`, `die_2` when it has such a clip), which plays it
+    /// as soon as it is saved. Its name, and what was done.
+    pub fn clip_make(&mut self, id: &str, anim: &str) -> Result<(String, String), String> {
+        let anim = anim_name(anim);
+        if anim.is_empty() {
+            return Err("which animation?".into());
+        }
+        let (def, m) = self.clip_model(id)?;
+        let names = self.names_in(&self.project.root.join(made_file(def)));
+        let free = |n: &String| m.clip(n).is_none() && !names.contains(n);
+        let name = std::iter::once(anim.clone()).chain((2..).map(|k| format!("{anim}_{k}"))).find(free).unwrap_or_default();
+        self.clip_new(id, &name)?;
+        if let Some(e) = self.made.edits.get_mut(id) {
+            e.for_anim = Some(anim.clone());
+        }
+        Ok((name.clone(), format!("{name}: a new clip of {id}, which {anim} plays once it is saved")))
     }
 
     /// *Copy of…*: clip `from` of model `id` (any it has) as a new clip `name`, only in the editor until it is saved.
@@ -1059,16 +1084,24 @@ impl Workspace {
         let was = self.read_made(&rel)?;
         let bytes = rustpg_engine::model::put_clip(was.as_deref(), m, &clip).map_err(|e| format!("{} can't be saved: {e:#}", clip.name))?;
         let name = clip.name.clone();
+        // (Made for an animation: that plays it from its first save on, unless it has got another clip meanwhile.)
+        let has = |a: &str| self.project.db.model(id).and_then(|d| d.clip_of(a)).is_some_and(|c| m.clip(&c.clip).is_some());
+        let plays = e.for_anim.clone().filter(|a| !e.in_file() && !has(a));
+        let map = plays.as_ref().map(|a| ClipMap { anim: a.clone(), clip: name.clone(), fps, hit: None, as_made: true });
         self.write_made(id, &rel, was, Some(bytes), &format!("Save the clip {name}"), |d| {
             if !d.clip_files.contains(&rel) {
                 d.clip_files.push(rel.clone());
+            }
+            if let Some(map) = map {
+                d.clips.retain(|c| c.anim != map.anim);
+                d.clips.push(map);
             }
             d.clips.iter_mut().filter(|c| c.clip == name).for_each(|c| c.fps = fps);
         })?;
         if let Some(e) = self.made.edits.get_mut(id) {
             e.kept = Some((clip, fps));
         }
-        let said = format!("Saved the clip {name} in {rel}");
+        let said = format!("Saved the clip {name} in {rel}{}", plays.map_or(String::new(), |a| format!(": {a} plays it")));
         self.set_status(said.clone());
         Ok(said)
     }
@@ -1126,7 +1159,7 @@ impl Workspace {
         if !e.in_file() {
             return Err(format!("save {name} first: the game plays it from its file"));
         }
-        let anim = anim.trim().to_lowercase().replace([' ', '-'], "_");
+        let anim = anim_name(anim);
         self.history_frame(None);
         let was = self.project.db.model(id).cloned();
         self.model_play(id, &anim, Some(&name))?;
@@ -1225,7 +1258,6 @@ impl Workspace {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use rustpg_engine::defs::ClipMap;
     use rustpg_engine::render::model::Models;
 
     /// An empty project with model `id` from `files` (its own, then its clips'), `idle` its idle clip; read without a graphics
@@ -1505,7 +1537,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    fn wolf(tag: &str) -> (Workspace, PathBuf) {
+    pub(crate) fn wolf(tag: &str) -> (Workspace, PathBuf) {
         scratch(tag, "wolf", &["assets/starter_library/models/wolf.glb", "assets/starter_library/models/wolf_clips.glb"], "wolf_stand")
     }
 

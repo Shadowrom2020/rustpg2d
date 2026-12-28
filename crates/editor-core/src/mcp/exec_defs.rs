@@ -629,7 +629,7 @@ impl Workspace {
         Ok(Reply::TextImages(note, vec![png]))
     }
 
-    /// `model_check`: what is wrong with a model, and its measures.
+    /// `model_check`: what is wrong with a model, its measures, and what a figure's still lacks of all the game can ask of it.
     pub(crate) fn mcp_model_check(&mut self, p: ModelCheckParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         let db = &self.project.db;
@@ -640,7 +640,7 @@ impl Workspace {
         };
         let problems = lines.iter().filter(|l| l.starts_with('!')).count();
         let size = std::fs::metadata(self.project.root.join(&d.file)).map(|m| m.len() / 1024).unwrap_or(0);
-        text(format!("{} ({}), {} ({size} KB): {}\n{}", d.label(), d.id, d.file, if problems == 0 { "no problems".to_string() } else { format!("{problems} problem(s), marked !") }, lines.join("\n")))
+        text(format!("{} ({}), {} ({size} KB): {}\n{}", d.label(), d.id, d.file, if problems == 0 { "no problems".to_string() } else { format!("{problems} problem(s), marked !") }, lines.into_iter().chain(self.model_lacks(&p.model).into_iter().flat_map(|l| l.lines())).collect::<Vec<_>>().join("\n")))
     }
 
     /// `kit_build`: runs the figure kit's build script and takes its models into the project.

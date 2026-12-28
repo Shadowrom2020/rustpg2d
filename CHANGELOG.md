@@ -19,6 +19,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - *Copy pose* takes a pose out of any clip shown, *Paste* sets it as keys, *Paste mirrored* with left and right changed over (a raised right arm
     is the same raised left arm, on people and animals); *Mirror the clip* does it to the whole clip. Words: `copypose`, `paste`, `pastemirrored`, `mirrorclip`.
   - *Undo* and *Redo* for single changes of a clip, also Ctrl+Z and Ctrl+Y while the pointer is over the 3D view (`model undo`, `model redo`).
+  - A hand, a foot or a paw is dragged by the square on it and the two bones above it follow, elbow and knee bent the way they are; or its *Place* is
+    typed in numbers. A whole drag is one step, one *Key* keeps the limb. Word: `model reach X Y Z`; for agents `reach` in `clip_key`.
   - AI agents make clips without a window: `clip_edit` (begin, copy, save, map, undo…) and `clip_key` (a pose for several bones at a moment, pasted, mirrored,
     moved, removed); `model_sheet` shows one clip at chosen moments from any side, saved or not, and `model_info` lists the bones.
   - The manual's *Making an animation* (chapter 6) goes through it step by step.

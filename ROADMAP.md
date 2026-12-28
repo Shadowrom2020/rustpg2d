@@ -908,6 +908,13 @@ then the ruins, so their pieces are built to fit the new walls.
     UI tests, the editor walk's stage, the manual; 4. hands and feet that follow a drag (two-bone IK), left out of the first
     version by agreement.
 
+  **Decided while building** (the maintainer, 2026-12-28): steps 1 to 4 are built (the fourth, hands, feet and paws that
+  follow a drag, too). The view also pans (right or middle button) and has *Centre on the bone*. **Keep as made:** a switch
+  on a mapped clip (`ClipMap`) that stops the game turning it to the front, on by default for clips made in the editor (a
+  figure lying on its side was turned unpredictably without it). **Next, agreed:** the list *What this model still lacks*
+  first, then retargeting through a bone map (one engine addition: carrying a clip between skeletons whose bones are named
+  differently), which hangs on the list's *Carry over* button; after those parts on their bone, proportions, the kit's figures.
+
   **Verify.** A rigged file imported, a part put on, a new clip made by keys and played by a character in the game; a kit
   figure changed and still drawn as before where it was not touched; UI tests for the workshop, the editor walk's stage.
 

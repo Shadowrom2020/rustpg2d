@@ -788,7 +788,9 @@ within 1.5 seconds is one step, and so is a drag.
   model, `models/<file>_made.glb`, listed in `ModelDef::clip_files` (`model::put_clip`). File and definition are saved together as one
   step, and undoing it writes the file back. A model's other files are never written. Single keys are no steps of
   the history: the edited clip has its own (`clipedit.rs` `clip_step`), and Ctrl+Z is the clip's while the pointer is over its view, as over a painted
-  picture (`pixeledit.rs` `take_undo`). A pose is mirrored by each bone's turn away from its rest, so left and right bones need no mirrored axes.
+  picture (`pixeledit.rs` `take_undo`). A pose is mirrored by each bone's turn away from its rest, so left and right bones need no mirrored axes. A hand, a foot or a paw
+  brought to a place (`limbs.rs` `solve`, called by `clipedit.rs` `clip_drag`) turns the two bones above it: the lower one about the axis it bends about already, then the
+  limb the shortest way. A foot keeps its turn in the model's space, a hand goes with the forearm. It only makes keys: the game knows nothing of it.
 - The creator's notes, tags and folders (`meta.rs`) are written at once and are steps. What the Outliner hides and where the
   World view's cards lie is kept with them but is no step.
 

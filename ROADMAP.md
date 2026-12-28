@@ -861,7 +861,7 @@ missing, the screens as sketches, the engine and format changes), and nothing in
 its 3D view is the base of the rest), then the rest of the studio and the prop workshop on the same view, then the houses,
 then the ruins, so their pieces are built to fit the new walls.
 
-- [ ] Creature studio — `feature/creature-studio` (a plan first)
+- [~] feature/creature-studio — Creature studio (the animation editor's plan agreed 2026-12-28, being built)
 
   **Goal.** One workshop in the editor where a creature is brought in, looked at from every side, changed and animated: a
   rigged mesh from a file (glTF / GLB, Meshy's exports) and the kit's figures and their parts alike. A creator makes a
@@ -887,6 +887,26 @@ then the ruins, so their pieces are built to fit the new walls.
 
   **Engine.** To be named in the plan: writing models and clips (today the engine only reads them), the editor's 3D view
   with its own camera, picking bones. The game's drawing of figures should not change.
+
+  **The animation editor as agreed** (the maintainer, 2026-12-28):
+  - *The screen:* a 3D view of the model drawn by the game's own pass (drag turns, the wheel zooms, a button shows it as
+    the game sees it), the skeleton over it, a click picks the nearest bone; beside it the picked bone (turned by dragging or
+    by three numbers, the hips also moved; *Key*, *Remove key*, *Copy pose*, *Paste*, *Paste mirrored*: left and right bones
+    swapped by name); under it the time strip: a row per bone that has keys, keys dragged, copied and deleted, a playhead,
+    *Play*, *Loop*, the speed (fps) and the length.
+  - *A clip starts* empty from the idle pose or as a copy of any clip the model has. **An existing clip is never changed in
+    place**: changing one makes a copy under its own name and the mapping points at it, so bought and kit clips stay as they are.
+  - *Where clips are kept:* **one clips-only file beside the model**, which the model's definition lists as an extra clip
+    file (`ModelDef::clip_files`); the game plays it as any other clip. A kit figure's file lies beside it too, so a kit
+    rebuild never touches it.
+  - *Engine additions (agreed):* a writer for clips (a new animation into a clips-only GLB, one replaced, one removed); a
+    public call that poses a model from a clip held in memory and gives the posed joints' places; a free orbit camera for one
+    model (orthographic, as the game's); saving a clip file as one step of the history, the file written back on undo. No
+    format number is raised and no existing model changes.
+  - *Build order:* 1. the view (turn, zoom, skeleton, picking, any clip played from any side); 2. keys, the time strip,
+    saving, mapping, undo, a clip made by keys played by a character in the game; 3. copy, mirror, script words, agent tools,
+    UI tests, the editor walk's stage, the manual; 4. hands and feet that follow a drag (two-bone IK), left out of the first
+    version by agreement.
 
   **Verify.** A rigged file imported, a part put on, a new clip made by keys and played by a character in the game; a kit
   figure changed and still drawn as before where it was not touched; UI tests for the workshop, the editor walk's stage.
@@ -1047,14 +1067,14 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
 
 - [ ] A colour-blind option — `feature/colour-blind` (a study first; wanted before 1.0.0, the maintainer, 2026-12-28)
 
-  **Goal.** Nothing in the game is said by colour alone, and a player picks a palette that suits their eyes.
+  **Goal.** With the option on nothing in the game is said by colour alone, and a player picks a palette that suits their eyes.
 
   **Design.**
   - **The study finds every place** the game speaks by colour alone: sides in a fight, the outlines, movement and range
     tiles, hit point bars, damage kinds, quest markers, the minimap; the editor's own screens the same way.
   - **Shape first, palette second.** Where colour is the only sign a second one is added (a pattern on range tiles, another
-    outline for foes, a small mark on bars): on for everyone where it doesn't clutter, the stronger ones behind the option
-    (proposed 2026-12-28, not yet answered by the maintainer).
+    outline for foes, a small mark on bars): **all of them only behind the option** (the maintainer, 2026-12-28): with it off
+    the game looks as it does today.
   - **One setting** in Options › Accessibility with palettes for what remains: the common red-green forms and the rarer
     blue-yellow one.
 

@@ -60,6 +60,7 @@ mod logpage;
 mod mapview;
 mod menus;
 mod modelshop;
+mod modelview;
 mod namespage;
 mod nav;
 mod nodesview;

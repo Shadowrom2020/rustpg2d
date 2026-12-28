@@ -3,6 +3,14 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Added
+- **A 3D model seen from every side:** the model workshop has a 3D view, drawn as the game draws the model: a drag turns it, the wheel
+  zooms, *As the game sees it* goes back to the game's view. Its skeleton lies over it in the pose shown, a click picks the nearest bone and
+  names it, and any clip the model's files hold (not only those its animations play) can be played, looped and stopped at a moment.
+  For scripts: `model turn`, `zoom`, `bone`, `boneat`, `bones`, `clip`, `time`, `play`, `pause` and `loop`.
+
 ## 0.46.0-alpha.1 — 2026-12-28
 
 ### Added

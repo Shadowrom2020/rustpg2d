@@ -47,6 +47,28 @@ pub fn guess_for(anim: &str, clips: &[(String, f32)]) -> Option<ClipMap> {
     rustpg_engine::model::guess_clips(&names).into_iter().find(|c| c.anim == anim)
 }
 
+/// The bone a click at `at` means: `joints` = each joint's parent and its place in the picture. A bone runs from its
+/// joint to the joints under it (a last one is a point); the nearest one no further than `within`.
+pub fn nearest_bone(joints: &[(Option<usize>, [f32; 2])], at: [f32; 2], within: f32) -> Option<usize> {
+    let away = |a: [f32; 2], b: [f32; 2]| {
+        let (d, to) = ([b[0] - a[0], b[1] - a[1]], [at[0] - a[0], at[1] - a[1]]);
+        let long = d[0] * d[0] + d[1] * d[1];
+        // (Not quite to its end: there the next bone begins, and a click on a joint means the bone it turns.)
+        let t = if long > 0.0 { ((to[0] * d[0] + to[1] * d[1]) / long).clamp(0.0, 0.85) } else { 0.0 };
+        (to[0] - d[0] * t).hypot(to[1] - d[1] * t)
+    };
+    let mut best: Option<(f32, usize)> = None;
+    for (k, (parent, p)) in joints.iter().enumerate() {
+        let bone = parent.and_then(|q| Some((away(joints.get(q)?.1, *p), q)));
+        for (d, owner) in [Some((away(*p, *p), k)), bone].into_iter().flatten() {
+            if d <= within && best.is_none_or(|b| d < b.0) {
+                best = Some((d, owner));
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
 impl Workspace {
     /// Model `id` looked over (it must be loaded: the editor has a graphics adapter).
     pub fn model_checked(&self, id: &str) -> Checked {
@@ -450,6 +472,21 @@ mod tests {
     /// Models loaded when first shown (the editor's): the project check, an undo and the sizes of
     /// the other models load none of them; a model that doesn't load says why when it is looked
     /// at, and the check of every model finds it without keeping any.
+    #[test]
+    fn a_click_means_the_nearest_bone() {
+        use super::nearest_bone;
+        // A shoulder, an elbow to its right, a hand below the elbow; a head apart from them.
+        let arm = [(None, [0.0, 0.0]), (Some(0), [100.0, 0.0]), (Some(1), [100.0, 100.0]), (None, [0.0, -80.0])];
+        let at = |x, y| nearest_bone(&arm, [x, y], 30.0);
+        assert_eq!(at(50.0, 8.0), Some(0), "along the upper arm");
+        assert_eq!(at(100.0, 0.0), Some(1), "on the elbow: the bone it turns");
+        assert_eq!(at(108.0, 50.0), Some(1), "along the forearm");
+        assert_eq!(at(100.0, 104.0), Some(2), "the hand, a last joint");
+        assert_eq!(at(5.0, -70.0), Some(3));
+        assert_eq!(at(0.0, 200.0), None, "nothing near");
+        assert_eq!(nearest_bone(&[], [0.0, 0.0], 30.0), None);
+    }
+
     #[test]
     fn models_loaded_when_shown_are_checked_without_loading_them() {
         let (mut ws, dir) = scratch("ondemand", &[]);

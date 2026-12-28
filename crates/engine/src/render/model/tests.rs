@@ -1219,3 +1219,115 @@ fn a_models_texel_density_is_measured_from_its_mesh() {
     let m = Model::still(both, vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], None);
     assert!((texel_density(&m, 64.0, 64.0) - 8.0).abs() < 1e-3);
 }
+
+/// The free camera: at rest it is the game's own (the world's south and east along the ground's
+/// diamonds, 30 degrees from above); turned, the front goes to the right; straight from above
+/// works; what it looks at stays in the middle and zoom 2 is twice as large.
+#[test]
+fn the_orbit_camera_starts_as_the_games_and_goes_round_the_model() {
+    let near = |a: Vec2, b: Vec2| (a - b).length() < 1e-4;
+    let middle = vec3(0.0, 1.0, 0.0);
+    // A picture of 230 x 230 pixels of a sphere of radius 1: 100 pixels a unit.
+    let pose = ClipPose { joints: Vec::new(), middle, radius: 1.0, parts: Vec::new(), scale: 1.0, stand: 2.0, near: true };
+    let at = |o: Orbit, p: Vec3| pose.to_picture(&o, vec2(230.0, 230.0))(p) - vec2(115.0, 115.0);
+    let game = Orbit::default();
+    assert_eq!((game.yaw, game.elevation, game.zoom), (-45.0, 30.0, 1.0));
+    let d = std::f32::consts::FRAC_1_SQRT_2 * 100.0;
+    assert!(near(at(game, middle), Vec2::ZERO));
+    assert!(near(at(game, middle + Vec3::Z), vec2(-d, d / 2.0)), "its front (south) down and to the left, 2:1: {}", at(game, middle + Vec3::Z));
+    assert!(near(at(game, middle + Vec3::X), vec2(d, d / 2.0)), "east down and to the right");
+    assert!(near(at(game, middle + Vec3::Y), vec2(0.0, -100.0 * 30f32.to_radians().cos())));
+    // From its left side (the front to the right), level.
+    let side = Orbit { yaw: 90.0, elevation: 0.0, zoom: 1.0 };
+    assert!(near(at(side, middle + Vec3::Z), vec2(100.0, 0.0)) && near(at(side, middle + Vec3::Y), vec2(0.0, -100.0)));
+    // Straight from above, twice as large: the front down, the height gone.
+    let above = Orbit { yaw: 0.0, elevation: 90.0, zoom: 2.0 };
+    assert!(near(at(above, middle + Vec3::Z), vec2(0.0, 200.0)) && near(at(above, middle + Vec3::Y), Vec2::ZERO));
+    // A wide picture shows the sphere whole too, and the nearer point is nearer in depth.
+    let m = side.matrix(middle, 1.0, vec2(460.0, 230.0));
+    assert!((m.project_point3(middle + Vec3::Y).y - 1.0 / 1.15).abs() < 1e-5 && (m.project_point3(middle + Vec3::Z).x - 0.5 / 1.15).abs() < 1e-5);
+    assert!(m.project_point3(middle - Vec3::X).z < m.project_point3(middle + Vec3::X).z, "its right side is the near one");
+}
+
+/// A clip posed by its name and by value gives the joints' places: the fixture's `bend` turns the
+/// upper bone a quarter about Z in one second, the root's move sideways taken out.
+#[test]
+fn a_clip_by_name_or_by_value_poses_the_joints() {
+    let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+    let mut db = Database::default();
+    db.models.push(ModelDef::new("m", "models/m.glb"));
+    db.reindex();
+    let m = Models::load(&db, &|_| Ok(glb.clone()));
+    let look = Appearance { model: "m".into(), ..Default::default() };
+    let pose = |clip: ClipOf, t: f32| m.clip_pose(&db, &look, clip, t).expect("a pose").joints;
+    let near = |a: Vec3, b: Vec3| (a - b).length() < 1e-3;
+    for clip in [ClipOf::Rest, ClipOf::Named("bend")] {
+        let j = pose(clip, 0.0);
+        assert_eq!(j.iter().map(|j| (j.name.as_str(), j.parent)).collect::<Vec<_>>(), [("Root", None), ("Upper", Some(0))]);
+        assert!(near(j[0].at(), Vec3::ZERO) && near(j[1].at(), Vec3::Y), "{j:?}");
+        assert!(near(j[1].place.transform_vector3(Vec3::X), Vec3::X), "unturned at the start");
+    }
+    // Past its end: its last moment, not its start again; the root's two units sideways left out.
+    for t in [1.0, 7.0] {
+        let j = pose(ClipOf::Named("bend"), t);
+        assert!(near(j[0].at(), Vec3::ZERO) && near(j[1].at(), Vec3::Y), "{j:?}");
+        assert!(near(j[1].place.transform_vector3(Vec3::X), Vec3::Y), "a quarter turn about Z: {j:?}");
+    }
+    // A clip no file holds: the upper bone lifted by one.
+    let own = crate::model::Clip { name: "own".into(), duration: 1.0, tracks: vec![crate::model::Track { node: m.get("m").unwrap().model.node("Upper").unwrap(), path: crate::model::Path::Translation, step: false, times: vec![0.0, 1.0], values: vec![[0.0, 1.0, 0.0, 0.0], [0.0, 2.0, 0.0, 0.0]] }] };
+    assert!(near(pose(ClipOf::Given(&own), 0.5)[1].at(), Vec3::Y * 1.5));
+    assert!(m.clip_pose(&db, &look, ClipOf::Named("own"), 0.0).is_none(), "its files have no such clip");
+}
+
+/// What is drawn over a clip's picture lies on it: the meshes' bones are the joints' places also
+/// where a clip is turned to face the front, and the picture's pixels are where
+/// [`ClipPose::to_picture`] puts the mesh, from any side. Skipped without a graphics adapter, unless
+/// `RUSTPG_GPU_TESTS=1`.
+#[test]
+fn a_clips_picture_and_its_joints_agree() {
+    let done = std::thread::spawn(|| {
+        if let Err(e) = gfx::init_headless(64, 64) {
+            assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut db = Database::default();
+        db.models.push(ModelDef::new("m", "models/m.glb"));
+        db.reindex();
+        let m = Models::load(&db, &|_| Ok(glb.clone()));
+        let l = m.get("m").unwrap();
+        let look = Appearance { model: "m".into(), ..Default::default() };
+        let gear = Gear::default();
+        let req = PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.5, once: true, facing: Facing::Down, turn: 0, bust: false };
+        let bend = l.model.clip("bend");
+        let mut p = posed_in(l, &[], None, &|_| None, &db, &req, (bend, 0.7), 0.5, true);
+        p.turn_by(-ISO_TURN);
+        for ((j, bone), ib) in posed_joints(l, bend, 0.7, 0.5).iter().zip(&p.parts[0].bones).zip(&l.model.inverse_bind) {
+            assert!((j.place * *ib).abs_diff_eq(*bone, 1e-4), "{}", j.name);
+        }
+        let (w, h) = (200u32, 160u32);
+        for (yaw, elevation, zoom, time) in [(0.0, 0.0, 1.0, 0.0), (-45.0, 30.0, 1.0, 0.0), (30.0, -20.0, 1.3, 0.5), (200.0, 60.0, 0.7, 0.9)] {
+            let view = Orbit { yaw, elevation, zoom };
+            let pose = m.clip_pose(&db, &look, ClipOf::Named("bend"), time).unwrap();
+            let to = pose.to_picture(&view, vec2(w as f32, h as f32));
+            let mut points = Vec::new();
+            l.model.skin(&l.model.pose(bend, time), &mut points);
+            let (lo, hi) = points.iter().map(|(p, _)| to(*p)).fold((Vec2::MAX, Vec2::MIN), |(lo, hi), p| (lo.min(p), hi.max(p)));
+            let image = m.clip_picture(&pose, &view, w, h).expect("a picture").get_texture_data();
+            // (Smoothed by its size: twice as large.)
+            let k = image.width as f32 / w as f32;
+            let (mut a, mut b) = (Vec2::MAX, Vec2::MIN);
+            for y in 0..image.height as u32 {
+                for x in 0..image.width as u32 {
+                    if image.get_pixel(x, y).a > 0.5 {
+                        (a, b) = (a.min(vec2(x as f32, y as f32) / k), b.max(vec2(x as f32 + 1.0, y as f32 + 1.0) / k));
+                    }
+                }
+            }
+            // (A corner's last pixel may be covered by less than half.)
+            assert!((a - lo).abs().max_element() < 4.0 && (b - hi).abs().max_element() < 4.0, "{view:?}: drawn {a} to {b}, said {lo} to {hi}");
+        }
+    });
+    done.join().unwrap();
+}

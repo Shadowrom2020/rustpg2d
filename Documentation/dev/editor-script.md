@@ -467,6 +467,13 @@ Each of these works while its tab is in front.
   `model view front|side|top`, `model jointat JOINT` (where a joint is drawn, for `drag`),
   `model mirror`, `model hit ANIM 0..1|-` (*Where the blow lands*), `model colour RRGGBB`,
   `model feature RRGGBB NAME|-`; the status adds `view= hits=[anim@t …] features=[name:N …] [colour=]`.
+  The 3D view above them (*From every side*): `model turn YAW ELEVATION` (degrees: yaw 0 = its front to the
+  viewer, above it the front goes to the right; elevation 90 = straight from above) or `model turn game`
+  (as the game sees it, zoom 1), `model zoom N` (0.5 to 10), `model bone NAME|-` (picks a bone),
+  `model boneat NAME` (where it is drawn, for `click`), `model bones on|off` (the skeleton over the model),
+  `model clip NAME|-` (any clip its files hold; `-` = at rest), `model time SECONDS` (stops there),
+  `model play` (alone), `model pause`, `model loop on|off`; the status ends with
+  `seen=YAW,ELEVATIONxZOOM bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]`.
 - `anim` an animation's stage (`def:animation:ID`): prints
   `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the
   sounds started while it played, also muted); `anim time SECS|play|pause|loop on|off`.

@@ -858,8 +858,8 @@ last two steps before 1.0.0, and the numbers between are free for what comes bef
 missing, the screens as sketches, the engine and format changes), and nothing in `crates/` changes before their word.
 
 **The order** (the maintainer, 2026-12-28): the creature studio's animation editor first (it works on today's models and
-its 3D view is the base of the rest), then the rest of the studio and the prop workshop on the same view, then the houses,
-then the ruins, so their pieces are built to fit the new walls.
+its 3D view is the base of the rest), then the rest of the studio and the prop workshop on the same view, then
+the ruins. (*Houses of any outline* moved to 0.49.0 on 2026-12-28.)
 
 - [~] feature/creature-studio — Creature studio (the animation editor's plan agreed 2026-12-28, being built)
 
@@ -928,29 +928,6 @@ then the ruins, so their pieces are built to fit the new walls.
   **Verify.** A prop's parts dragged in the window and found so in the game (where the hero stands to use it, what blocks);
   UI tests; the editor walk's stage.
 
-- [ ] Houses of any outline — `feature/free-houses` (a plan first)
-
-  **Goal.** Making and changing a house is easy, and a house need not be a rectangle: an L, a T, a U around a yard, a
-  wing added later, a bay, a tower set into a corner, with roofs that join properly.
-
-  **Design (to be settled in the plan).**
-  - **The outline is drawn** on the map: rooms as shapes that join into one building; a wall dragged to make a room
-    larger; a wing added to a standing house without building it again.
-  - **Roofs follow** the outline (valleys and hips where wings meet, a lower roof for a wing); storeys, the styles of
-    0.46.0 (*Buildings revised*) and the natural walls keep working on every outline.
-  - **Doors, windows, chimneys and signs** are put on a wall by a click and moved along it; the interior of a house (its
-    own map) is made from the same outline, so inside and outside agree.
-  - **Ruined** as a setting of a building: its walls broken down to a height, no roof, rubble at its foot, so a ruin of
-    any outline and in every style is a house with that setting (the ruin props below are for what this can't do).
-  - Interiors with levels (an upper floor, a cellar) are an item of their own: *Stacked interiors* in 0.49.0.
-  - **The example** gets a few such houses where they make the village and the port more believable.
-
-  **Engine.** To be named in the plan: the building's shape as an outline instead of a width and a depth, roofs over it,
-  collision and what hides when the hero walks behind it.
-
-  **Verify.** An L-shaped and a U-shaped house built in the window, entered, seen from all sides in pictures; the houses of
-  the example unchanged where they were not touched; UI tests; the editor walk's stage.
-
 - [ ] Balance view — `feature/balance-view` (a plan first; the maintainer, 2026-12-28)
 
   **Goal.** One page of the editor that shows every fight of a game against the party it is for: the placed foes and
@@ -978,7 +955,7 @@ then the ruins, so their pieces are built to fit the new walls.
   the air), and what the study finds missing beside them.
 
   **Design.** Made by scripts first (as the buildings' and the kit's shapes are); Meshy only for what scripts make poorly,
-  within what the maintainer allows. Built after *Houses of any outline*: pieces that fit each other and its walls, and
+  within what the maintainer allows. Built on today's walls (*Houses of any outline* moved to 0.49.0, 2026-12-28; what must fit its new walls or its *Ruined* setting is made with it): pieces that fit each other, and
   that cover what a building's *Ruined* setting can't do (arches, fallen towers, stairs that end in the air). Into the starter library, and a ruin in the example where the story can use one.
 
   **Engine.** None expected.
@@ -1020,6 +997,29 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
 
 ## 0.49.0 — Places with depth
 
+- [ ] Houses of any outline — `feature/free-houses` (a plan first; moved here from 0.47.0 by the maintainer, 2026-12-28: it suits *Places with depth* better)
+
+  **Goal.** Making and changing a house is easy, and a house need not be a rectangle: an L, a T, a U around a yard, a
+  wing added later, a bay, a tower set into a corner, with roofs that join properly.
+
+  **Design (to be settled in the plan).**
+  - **The outline is drawn** on the map: rooms as shapes that join into one building; a wall dragged to make a room
+    larger; a wing added to a standing house without building it again.
+  - **Roofs follow** the outline (valleys and hips where wings meet, a lower roof for a wing); storeys, the styles of
+    0.46.0 (*Buildings revised*) and the natural walls keep working on every outline.
+  - **Doors, windows, chimneys and signs** are put on a wall by a click and moved along it; the interior of a house (its
+    own map) is made from the same outline, so inside and outside agree.
+  - **Ruined** as a setting of a building: its walls broken down to a height, no roof, rubble at its foot, so a ruin of
+    any outline and in every style is a house with that setting (the ruin props below are for what this can't do).
+  - Interiors with levels (an upper floor, a cellar) are an item of their own: *Stacked interiors* below, built after this one.
+  - **The example** gets a few such houses where they make the village and the port more believable.
+
+  **Engine.** To be named in the plan: the building's shape as an outline instead of a width and a depth, roofs over it,
+  collision and what hides when the hero walks behind it.
+
+  **Verify.** An L-shaped and a U-shaped house built in the window, entered, seen from all sides in pictures; the houses of
+  the example unchanged where they were not touched; UI tests; the editor walk's stage.
+
 - [ ] Stacked interiors — `feature/stacked-interiors` (a plan first; the maintainer, 2026-12-28: "a real alternative to multiple maps per place, we should do that")
 
   **Goal.** A place has levels: an upper floor, a cellar, a tower's storeys, reached by stairs and ladders without a
@@ -1028,7 +1028,7 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
 
   **Design (to be settled in the plan).** Levels as layers of a map (ground, things, zones and light per level); stairs
   that move a creature between levels; what a fight does across levels (who sees and reaches whom); the map screen and
-  the minimap per level; how the houses of 0.47.0 give their interior its floors. **Engine.** The map's format and what
+  the minimap per level; how the houses of any outline (above) give their interior its floors. **Engine.** The map's format and what
   draws, collides and finds ways on it: the plan names the parts. **Verify.** A house with a cellar and an upper floor in
   the example, a fight that goes up the stairs, saved and loaded on a level.
 

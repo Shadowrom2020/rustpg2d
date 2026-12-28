@@ -71,7 +71,8 @@ impl Workspace {
         out.extend(joints.iter().map(|(node, name, at, parent)| {
             let axes = [world[*node].x_axis, world[*node].y_axis, world[*node].z_axis].map(|a| three(a.truncate().normalize_or_zero()));
             let above = parent.map_or("-", |p| m.nodes[p].name.as_str());
-            format!("  {name} < {above} at {}; {}", three(*at / height), axes.join(" | "))
+            let reach = if self.clip_ends_limb(id, name) { "; can reach" } else { "" };
+            format!("  {name} < {above} at {}; {}{reach}", three(*at / height), axes.join(" | "))
         }));
         out
     }
@@ -154,7 +155,8 @@ impl Workspace {
         let said = match p.op.as_deref().unwrap_or("set") {
             "set" => {
                 let bones = p.bones.as_deref().filter(|b| !b.is_empty()).ok_or("bones: [{bone, turn: [x, y, z]}] is needed for set")?;
-                self.clip_at_once(id, &format!("a pose of {} bone(s) at {at:.2} s", bones.len()), |ws| {
+                let put = self.clip_at_once(id, &format!("a pose of {} bone(s) at {at:.2} s", bones.len()), |ws| {
+                    let mut put = Vec::new();
                     for b in bones {
                         if let Some(v) = b.turn {
                             ws.clip_turn(id, &b.bone, v, at)?;
@@ -162,11 +164,15 @@ impl Workspace {
                         if let Some(v) = b.place {
                             ws.clip_move(id, &b.bone, v, at)?;
                         }
+                        if let Some(v) = b.reach {
+                            put.push(ws.clip_reach(id, &b.bone, v, at)?.replace(", not keyed yet", ""));
+                        }
                         ws.clip_key(id, &b.bone, at)?;
                     }
-                    Ok(())
+                    Ok(put)
                 })?;
-                format!("Keyed at {} s: {}", secs(at), bones.iter().map(|b| b.bone.as_str()).collect::<Vec<_>>().join(", "))
+                let named = bones.iter().map(|b| b.bone.as_str()).collect::<Vec<_>>().join(", ");
+                std::iter::once(format!("Keyed at {} s: {named}", secs(at))).chain(put).collect::<Vec<_>>().join("\n")
             }
             op @ ("paste" | "paste_mirrored") => {
                 self.clip_copy_pose(id, Some(p.from_clip.as_deref().unwrap_or(&own)), p.from_at.unwrap_or(0.0))?;
@@ -306,7 +312,6 @@ mod tests {
         assert!(key(&mut ws, json!({"model": "hero", "at": 1.2, "op": "move", "to": 1.4})).starts_with("Moved the keys at 1.2 s to 1.4 s of Hips"));
         assert!(key(&mut ws, json!({"model": "hero", "at": 1.4, "op": "remove"})).starts_with("Removed the keys at 1.4 s"));
         assert!(key(&mut ws, json!({"model": "hero", "at": 1.4, "op": "remove"})).contains("no bone has a key at 1.4 s"));
-        assert_eq!(steps(&ws), (7, 0));
         assert!(edit(&mut ws, json!({"model": "hero", "op": "undo"})).contains("Undone in cheer: the keys at 1.40 s removed"));
         assert!(edit(&mut ws, json!({"model": "hero", "op": "redo"})).contains("steps to undo 7, to redo 0"));
         assert!(edit(&mut ws, json!({"model": "hero", "plays": ["wave"]})).contains("save cheer first"));
@@ -319,8 +324,16 @@ mod tests {
         assert!(r.contains("Saved the clip cheer in models/human_m_made.glb") && r.contains("wave plays cheer") && r.contains("made here (clip_edit open): cheer (played by wave)"), "{r}");
         assert!(!ws.is_dirty() && dir.join("models/human_m_made.glb").is_file());
         let r = said(ws.mcp_exec(Call::ModelInfo(ModelInfoParams { model: "hero".into(), bones: Some(true) })));
-        assert!(r.contains("  LeftArm < LeftShoulder at ") && r.contains("cheer (1.5 s)"), "{r}");
+        assert!(r.contains("  LeftArm < LeftShoulder at ") && r.matches("; can reach").count() == 4 && r.contains("cheer (1.5 s)"), "{r}");
         assert!(edit(&mut ws, json!({"model": "hero", "op": "delete", "name": "cheer"})).contains("played by wave"));
+        // A hand put in a place: its arm is keyed with it. Out of reach is said; what ends no limb is refused.
+        let r = key(&mut ws, json!({"model": "hero", "at": 1.1, "bones": [{"bone": "RightHand", "reach": [-0.25, 1.1, 0.15]}]}));
+        assert!(r.starts_with("Keyed at 1.1 s: RightHand\nRightHand is at -0.25 1.1 0.15\n") && [("RightArm", 1.1), ("RightForeArm", 1.1)].iter().all(|(b, t)| ws.clip_bone("hero", b, *t).unwrap().key), "{r}");
+        assert!(key(&mut ws, json!({"model": "hero", "at": 1.1, "bones": [{"bone": "RightHand", "reach": [-0.2, 3, 0.2]}]})).contains("RightHand can't reach -0.2 3 0.2: it is at "));
+        assert!(key(&mut ws, json!({"model": "hero", "at": 1.1, "bones": [{"bone": "Head", "reach": [0, 1, 0]}]})).contains("no end of a limb"));
+        for _ in 0..2 {
+            edit(&mut ws, json!({"model": "hero", "op": "undo"}));
+        }
         assert!(edit(&mut ws, json!({"model": "hero", "op": "discard"})).contains("no longer edited"));
         let _ = std::fs::remove_dir_all(dir);
     }

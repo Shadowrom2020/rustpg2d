@@ -258,6 +258,8 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
     c.check("clip_key of two bones", text(&r).starts_with("Keyed at 0.25 s: RightArm, RightForeArm"), text(&r));
     let r = call(client, "clip_key", json!({"model": "hero", "at": 0.75, "op": "paste_mirrored", "from_at": 0.25})).await?;
     c.check("clip_key paste_mirrored", text(&r).starts_with("The pose of smoke_wave at 0.25 s pasted mirrored at 0.75 s"), text(&r));
+    let r = call(client, "clip_key", json!({"model": "hero", "at": 0.5, "bones": [{"bone": "RightHand", "reach": [-0.15, 0.8, 0.25]}]})).await?;
+    c.check("clip_key puts a hand in a place", text(&r).contains("RightHand is at -0.15 0.8 0.25"), text(&r));
     let r = call(client, "clip_key", json!({"model": "hero", "at": 0.25, "bones": [{"bone": "Tail", "turn": [0, 0, 0]}]})).await?;
     c.check("clip_key of a bone that isn't there is refused", is_error(&r) && text(&r).contains("no bone Tail"), text(&r));
     let r = call(client, "model_sheet", json!({"model": "hero", "clip": "smoke_wave", "at": [0.0, 0.25, 0.75], "views": [[0, 0], [60, 30]]})).await?;

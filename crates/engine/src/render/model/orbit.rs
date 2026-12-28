@@ -93,6 +93,14 @@ impl Orbit {
         .matrix()
     }
 
+    /// The place under pixel `at` of a picture `size` large ([`Orbit::matrix`]'s sphere), as far from the viewer as `through`: what a drag of
+    /// that place in the plane of the view comes to.
+    pub fn under(&self, middle: Vec3, radius: f32, size: Vec2, at: Vec2, through: Vec3) -> Vec3 {
+        let m = self.matrix(middle, radius, size);
+        let depth = m.project_point3(through).z;
+        m.inverse().project_point3(vec3(at.x / size.x.max(1.0) * 2.0 - 1.0, 1.0 - at.y / size.y.max(1.0) * 2.0, depth))
+    }
+
     /// The model's space (its front +Z, y up) -> clip space (OpenGL's: -1 to 1 each way, y up) of a picture `size`
     /// large, looking at the sphere of `radius` round `middle`, which fills it at zoom 1 and without a pan.
     pub fn matrix(&self, middle: Vec3, radius: f32, size: Vec2) -> Mat4 {

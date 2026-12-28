@@ -478,7 +478,9 @@ Each of these works while its tab is in front.
   `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]`.
   Making a clip there: `model newclip NAME` (from the standing pose), `model copyclip NAME` (of the clip shown),
   `model editclip NAME` (one made before), `model pose X Y Z` / `model move X Y Z` (the picked bone turned, in degrees from how it
-  rests / the hips moved, at the playhead: shown, not keyed yet), `model key` / `model unkey` (the picked bone's key at the
+  rests / the hips moved, at the playhead: shown, not keyed yet), `model reach X Y Z` (the picked hand, foot or paw put there, the two bones above it
+  following: parts of the model's height from the floor between its feet, x right, y up, z front; the same as a `drag` from `model boneat NAME`,
+  where the square on it is), `model key` / `model unkey` (the picked bone's key at the
   playhead, with every other bone posed there), `model movekey FROM TO` (seconds), `model keyat SECONDS` (where the picked bone's
   key is drawn on the strip, for `click` and `drag`), `model length SECONDS`, `model clipfps N`, `model saveclip`,
   `model discardclip` (also closes a saved one), `model plays ANIM` (the animation plays the saved clip), `model deleteclip NAME`;
@@ -486,7 +488,8 @@ Each of these works while its tab is in front.
   of the clip edited), `model mirrorclip` (the whole clip), `model undo` / `model redo` (the clip's own steps; `press ctrl+z` with the pointer over the view
   does the same, `clickon Undo in the clip` the button);
   each prints `[model] what was done`. With a pose copied the status goes on with `copied=CLIP@S` (`copied=rest`), while a clip is edited with
-  `edit=NAME keys=N rows=N fps=N facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` (`facing=`: how far the game turns the whole clip to
+  `edit=NAME keys=N rows=N fps=N [reach=X,Y,Z] facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` (`reach=`: where the picked hand,
+  foot or paw is; `facing=`: how far the game turns the whole clip to
   face the front; `undo=`, `redo=`: the steps in the clip; `posed=`: not keyed yet).
 - `anim` an animation's stage (`def:animation:ID`): prints
   `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the

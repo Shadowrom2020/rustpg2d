@@ -110,7 +110,7 @@ fn row(ui: &mut egui::Ui, id: &str, a: &Asked, clips: &[(String, f32)], makes: b
                 .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, format!("Map a clip: {name}")));
         }
         if makes {
-            let r = ui.small_button("Carry over…").on_hover_text("The clip another model with the same skeleton plays");
+            let r = ui.small_button("Carry over…").on_hover_text("The clip another model plays, carried over to this one's bones; its skeleton may be another");
             if r.clicked() {
                 *does = Some(Close::Carry(a.anim.clone()));
             }

@@ -9,6 +9,8 @@ use anyhow::{anyhow, bail, Context, Result};
 use gfx::math::{Mat4, Quat, Vec2, Vec3};
 use gfx::texture::{Image, Wrap};
 
+pub mod carry;
+
 /// The model characters without one of their own are drawn as (a project may have its own).
 pub const MANNEQUIN: &str = "mannequin";
 

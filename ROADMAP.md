@@ -914,6 +914,9 @@ the ruins. (*Houses of any outline* moved to 0.49.0 on 2026-12-28.)
   figure lying on its side was turned unpredictably without it). **Next, agreed:** the list *What this model still lacks*
   first, then retargeting through a bone map (one engine addition: carrying a clip between skeletons whose bones are named
   differently), which hangs on the list's *Carry over* button; after those parts on their bone, proportions, the kit's figures.
+  **Built since** (2026-12-28): *Keep as made*, the list *What this model still lacks*, and clips carried between skeletons
+  through a bone map (the window *Carry clips over*, the agents' `carry_clips`). Still open: parts moved and turned on their
+  bone, proportions by bone, the kit's figures opened in the workshop, sources from the library or a file for carrying.
 
   **Verify.** A rigged file imported, a part put on, a new clip made by keys and played by a character in the game; a kit
   figure changed and still drawn as before where it was not touched; UI tests for the workshop, the editor walk's stage.

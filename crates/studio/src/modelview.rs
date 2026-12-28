@@ -75,6 +75,13 @@ pub struct ModelView {
     places: Vec<(String, egui::Pos2, Vec3)>,
     /// The sphere round the model the view looks at (`ClipPose::middle`, `radius`), as last drawn.
     sphere: (Vec3, f32),
+    /// A clip shown by value instead of one of the model's (*Carry clips over*: as this model would play it).
+    pub given: Option<rustpg_engine::model::Clip>,
+    /// The picture's size and its name.
+    size: egui::Vec2,
+    called: &'static str,
+    /// Nothing is edited in it.
+    alone: bool,
     screen: Option<gfx::Screen>,
     input: gfx::input::Input,
     texture: Option<(crate::thumbs::Registered, (u32, u32))>,
@@ -82,7 +89,7 @@ pub struct ModelView {
 
 impl Default for ModelView {
     fn default() -> ModelView {
-        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), screen: None, input: Default::default(), texture: None }
+        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), given: None, size: SIZE, called: "The model in 3D", alone: false, screen: None, input: Default::default(), texture: None }
     }
 }
 
@@ -117,6 +124,16 @@ enum OnStrip {
 }
 
 impl ModelView {
+    /// A view that is a picture alone, `size` large, whose owner says what it shows and when ([`ModelView::picture`]).
+    pub fn beside(called: &'static str, size: egui::Vec2) -> ModelView {
+        ModelView { called, size, alone: true, ..Default::default() }
+    }
+
+    /// The picture alone: turned, moved and zoomed by the pointer, a bone picked by a click.
+    pub fn picture(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, id: &str, look: &Appearance) {
+        self.canvas(ui, ws, rs, id, look);
+    }
+
     /// How long the clip shown lasts (0 at rest).
     fn seconds(&self, clips: &[(String, f32)]) -> f32 {
         self.clip.as_ref().and_then(|n| clips.iter().find(|c| c.0 == *n)).map_or(0.0, |c| c.1)
@@ -124,7 +141,7 @@ impl ModelView {
 
     /// Whether the clip shown is the one being edited.
     fn editing(&self, ws: &Workspace, id: &str) -> bool {
-        self.clip.is_some() && ws.made.edits.get(id).map(|e| &e.clip.name) == self.clip.as_ref()
+        !self.alone && self.clip.is_some() && ws.made.edits.get(id).map(|e| &e.clip.name) == self.clip.as_ref()
     }
 
     /// `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]` for scripts; while a clip is
@@ -258,7 +275,7 @@ impl ModelView {
     /// The model in the pose shown (the clip being edited by value, with what is posed and not keyed yet).
     fn pose(&self, ws: &Workspace, id: &str, look: &Appearance) -> Option<ClipPose> {
         let made = if self.editing(ws, id) { ws.clip_shown(id, self.time) } else { None };
-        let clip = made.as_ref().map(ClipOf::Given).unwrap_or_else(|| self.clip.as_deref().map_or(ClipOf::Rest, |c| ws.clip_of(&look.model, c)));
+        let clip = made.as_ref().or(self.given.as_ref()).map(ClipOf::Given).unwrap_or_else(|| self.clip.as_deref().map_or(ClipOf::Rest, |c| ws.clip_of(&look.model, c)));
         ws.assets.models.clip_pose(&ws.project.db, look, clip, self.time)
     }
 
@@ -777,8 +794,8 @@ impl ModelView {
 
     /// The model seen as `orbit` says, its skeleton over it; turned, zoomed and picked on.
     fn canvas(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, id: &str, look: &Appearance) {
-        let (rect, resp) = ui.allocate_exact_size(SIZE, Sense::click_and_drag());
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The model in 3D"));
+        let (rect, resp) = ui.allocate_exact_size(self.size, Sense::click_and_drag());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, self.called));
         // The ring round the picked bone, where it was drawn last: a drag begun on it turns the bone, any other the view.
         let editing = self.editing(ws, id);
         let ring = self.bone.clone().filter(|_| editing && !self.playing).and_then(|b| self.place_of(&b).map(|c| (b, c)));

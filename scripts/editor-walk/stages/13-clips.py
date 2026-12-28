@@ -1,7 +1,8 @@
 """Clips made in the model workshop's 3D view: turned, zoomed and panned, a bone picked by a click, a clip begun, posed by the
 ring and by numbers, keyed, a pose copied and pasted mirrored, single changes undone and redone (keys over the view, buttons),
 saved, given to an animation, the save undone and redone in the history; the wolf's foreleg the same way; a hand and a paw dragged,
-the limb after them; the files looked at; a clip kept as made or turned; a gap in what the model lacks made, saved and gone."""
+the limb after them; the files looked at; a clip kept as made or turned; a gap in what the model lacks made, saved and gone; the wolf's
+attack carried over to the cow, a pair of bones set wrong and put right."""
 import json, os, re, struct
 
 
@@ -141,3 +142,22 @@ def stage(t):
     g.do("tab def:model:hero", "wait 3")
     g.check("the hero's list", "model lacks", has=["[model] still lacks: ", "(for "])
     g.run()
+
+    # The cow has no attack: the wolf's carried over to its skeleton.
+    c = t.editor(proj, "carry")
+    c.do("tab def:model:cow", "wait 3")
+    c.check("the cow lacks two", ["model"], has=" lacks=2 ")
+    c.do("hover 1200 500", "wheel -420", "wait 0.6")
+    c.check("the window opens for the gap", ["clickon Carry over: Attack", "wait 0.4", "model", "model carryfrom wolf", "wait 0.5", "model bonemap"], has=[" carry=- for=attack ", "hips = hips (same name)", "clavicle.L = frontUpr.L (by shape)"])
+    c.do("model carryturn 60 10", "model carryclip wolf_attack 0.55", "wait 0.6")
+    c.shot("14-carry-the-wolfs-attack-to-the-cow")
+    c.check("a pair set wrong by hand", ["model bonemap head tail_01", "wait 0.5", "model bonemap"], has=["head goes by tail_01", "head = tail_01 (by hand)"])
+    c.shot("15-the-head-goes-by-the-tail")
+    c.check("guessed again", ["model bonemap guess", "wait 0.4", "model bonemap"], has="head = head (same name)")
+    c.check("carried over", ["model carryover wolf_attack=attack", "wait 0.8", "model"], has=["Carried over from wolf: wolf_attack, played by attack", "attack=wolf_attack@", " kept=[attack] ", " lacks=1 "], hasnt=" carry=")
+    c.do("model clip wolf_attack", "model time 0.55", "model turn 60 10", "wait 0.4")
+    c.shot("16-the-cows-own-clip")
+    c.check("one step back it is a gap again", ["edit.undo", "wait 0.8", "model"], has=" lacks=2 ")
+    c.do("edit.redo", "wait 0.8")
+    c.run()
+    t.expect("the carried clip lies beside the cow", list(clips_of(os.path.join(proj, "models", "cow_made.glb"))) == ["wolf_attack"])

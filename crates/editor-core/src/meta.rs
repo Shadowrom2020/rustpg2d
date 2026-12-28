@@ -52,6 +52,10 @@ pub struct AssetMeta {
     /// clean-up never offers it when the project is left.
     #[serde(default, skip_serializing_if = "is_false")]
     pub basics: bool,
+    /// A 3D model: which bone of another model (by its id) each of its bones goes by when clips are carried over from there
+    /// (`carry.rs`). Not a step of the history.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bone_maps: BTreeMap<String, crate::bonemap::BoneMap>,
 }
 
 /// How a thing of a map is named among its view marks: `e12` a placed thing, `z3` a zone,
@@ -236,15 +240,15 @@ impl Meta {
         self.assets.get(&Meta::key(kind, id))
     }
 
-    /// Takes the view's own state (maps' cards in the World view, what is hidden and locked)
+    /// Takes the view's own state (maps' cards in the World view, what is hidden and locked; models' bone maps)
     /// from `now`: an undone note doesn't bring back how the view was then, which was never a
     /// step of the history.
     pub fn keep_view_of(&mut self, now: &Meta) {
-        let maps: std::collections::BTreeSet<String> = self.assets.keys().chain(now.assets.keys()).filter(|k| k.starts_with("map:")).cloned().collect();
+        let maps: std::collections::BTreeSet<String> = self.assets.keys().chain(now.assets.keys()).filter(|k| k.starts_with("map:") || k.starts_with("model:")).cloned().collect();
         for key in maps {
             let n = now.assets.get(&key).cloned().unwrap_or_default();
             let entry = self.assets.entry(key.clone()).or_default();
-            (entry.card, entry.hidden, entry.locked) = (n.card, n.hidden, n.locked);
+            (entry.card, entry.hidden, entry.locked, entry.bone_maps) = (n.card, n.hidden, n.locked, n.bone_maps);
             if entry.is_empty() {
                 self.assets.remove(&key);
             }
@@ -469,8 +473,20 @@ impl Workspace {
 
     /// An asset was renamed: what is noted about it follows (the rename's step undoes both).
     pub(crate) fn meta_renamed(&mut self, kind: RefKind, old: &str, new: &str) {
+        let mut changed = false;
         if let Some(m) = self.meta.assets.remove(&Meta::key(kind, old)) {
             self.meta.assets.insert(Meta::key(kind, new), m);
+            changed = true;
+        }
+        if kind == RefKind::Model {
+            for m in self.meta.assets.values_mut() {
+                if let Some(map) = m.bone_maps.remove(old) {
+                    m.bone_maps.insert(new.to_string(), map);
+                    changed = true;
+                }
+            }
+        }
+        if changed {
             self.save_meta();
         }
     }

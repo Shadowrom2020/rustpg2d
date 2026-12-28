@@ -27,6 +27,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
     animation that plays it keeps it so (a figure laid on its side stays as it was laid). A checkbox in the animation's row, off for all clips there were
     before: they look as they did. In the file `as_made: true` beside the clip; word: `model asmade ANIM on|off`.
   - The manual's *Making an animation* (chapter 6) goes through it step by step.
+- **Clips carried over between different skeletons:** *Carry clips over…* in the model workshop gives a model clips of another one whose bones have other
+  names and rest another way: a wolf's attack for a cow, a figure's walk for one from another program. Which bone is which is guessed (equal names, names alike,
+  the shape of the skeletons) and shown as a table to correct by hand, beside both models in the same moment of the clip. The clips become the model's own made
+  clips, one step of the history. The table is kept in the editor's data of the project. For scripts: `model carryfrom`, `bonemap`, `carryclip`, `carryturn`, `carrytick`,
+  `carryreplace`, `carryover`, `carryclose`; for agents the tool `carry_clips`. In the engine: `Model::clip_carried`.
 - **What this model still lacks:** the model workshop lists the animations this project asks of a figure's model and it hasn't got (the five every
   figure plays, those of the weapons its characters hold, their work, seats and beds) with who asks for each and what the game does meanwhile, and the bones held
   things hang on. *Make it* starts a new clip that the animation plays once it is saved, *Use …* and *Map a clip* give it one of the model's files,

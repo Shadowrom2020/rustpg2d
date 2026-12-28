@@ -11,6 +11,8 @@ pub mod encounter;
 pub mod along;
 pub mod art;
 pub mod assetfiles;
+pub mod bonemap;
+pub mod carry;
 pub mod cleanup;
 pub mod clipedit;
 pub mod commands;

@@ -16,6 +16,7 @@ use rustpg_engine::entity::Facing;
 use rustpg_engine::render::model::Gear;
 
 use crate::charshop::{PREVIEW, SIDES};
+use crate::carrywin::CarryWindow;
 use crate::modellacks::Close;
 
 pub struct ModelStage {
@@ -25,6 +26,8 @@ pub struct ModelStage {
     pub anim: String,
     /// *Take clips from another model…* while it is open.
     pub share: Option<Share>,
+    /// *Carry clips over* while it is open.
+    pub carry: Option<CarryWindow>,
     /// What adding or taking clips said last.
     pub said: String,
     /// The skeleton seen from the front, the side or above.
@@ -101,15 +104,11 @@ pub struct Share {
     pub source: String,
     pub ticks: std::collections::BTreeMap<String, bool>,
     pub replace: bool,
-    /// The one animation it was opened for (*Carry over…* in what the model lacks).
-    pub wanted: Option<String>,
-    /// Just opened from up there: brought into view.
-    pub fresh: bool,
 }
 
 impl Default for ModelStage {
     fn default() -> ModelStage {
-        ModelStage { facing: Facing::Down, turning: true, anim: "idle".into(), share: None, said: String::new(), view: View::Front, grab: None, joints_at: Vec::new(), colour: None, feature_name: String::new(), moment: None, round: Default::default() }
+        ModelStage { facing: Facing::Down, turning: true, anim: "idle".into(), share: None, carry: None, said: String::new(), view: View::Front, grab: None, joints_at: Vec::new(), colour: None, feature_name: String::new(), moment: None, round: Default::default() }
     }
 }
 
@@ -182,7 +181,7 @@ impl ModelStage {
     }
 
     /// The script's line: `ID ok|problemsN|not loaded clips=N rig=own|TEMPLATE@TURN|none [joints=N] anims=[walk=Clip …] missing=[…] shown=ANIM`
-    /// (`joints=` the rig template's joints moved by hand), then the 3D view's ([`crate::modelview::ModelView::status`]).
+    /// (`joints=` the rig template's joints moved by hand), with *Carry clips over* open what it shows ([`CarryWindow::status`]), then the 3D view's ([`crate::modelview::ModelView::status`]).
     pub fn status(&self, ws: &Workspace, id: &str) -> String {
         let Some(def) = ws.project.db.model(id) else { return "-".into() };
         let c = ws.model_checked(id);
@@ -203,8 +202,9 @@ impl ModelStage {
         let features: Vec<String> = def.features.iter().map(|f| format!("{}:{}", f.name, f.shades.len())).collect();
         let colour = self.colour.map_or(String::new(), |c| format!(" colour={}", hex(c)));
         let lacks = ws.model_lacks(id).map_or("-".to_string(), |l| l.count().to_string());
+        let carry = self.carry.as_ref().map_or(String::new(), |c| format!(" {}", c.status(ws, id)));
         format!(
-            "{id} {} clips={} rig={rig}{joints} anims=[{}]{kept} missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour} lacks={lacks} {}",
+            "{id} {} clips={} rig={rig}{joints} anims=[{}]{kept} missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour} lacks={lacks}{carry} {}",
             if c.problems() == 0 { "ok".to_string() } else { format!("problems{}", c.problems()) },
             c.clips.len(),
             anims.join(" "),
@@ -223,7 +223,8 @@ impl ModelStage {
     /// `face front|left|back|right|turn`, `anim NAME`, `check` (prints the check's lines),
     /// `clips FILE` (a file of clips added), `share SOURCE [ANIM…] [replace]` (clips taken from
     /// another model with the same skeleton; no animations named: all of them), `lacks` (prints what the
-    /// model still lacks), `make ANIM` and `carry ANIM` (its *Make it* and *Carry over…*); the 3D view's
+    /// model still lacks), `make ANIM` and `carry ANIM` (its *Make it* and *Carry over…*); `carryfrom SOURCE`, `bonemap [BONE PARTNER|-]`, `bonemap guess`, `carryover [CLIP[=ANIM]…]`,
+    /// `carryclose` and the open window's ([`CarryWindow::word`]); the 3D view's
     /// ([`crate::modelview::ModelView::word`]).
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
@@ -246,6 +247,34 @@ impl ModelStage {
             },
             "make" => self.close(ws, id, Close::Make(arg(1).to_string()))?,
             "carry" => self.close(ws, id, Close::Carry(editor_core::clipedit::anim_name(arg(1))))?,
+            "carryfrom" => {
+                self.open_carry(ws, id, None)?;
+                self.carry.as_mut().map_or(Ok(()), |c| c.take_from(ws, id, arg(1)))?
+            }
+            "carryclose" => self.carry = None,
+            w if w.starts_with("carry") || w == "bonemap" => {
+                let c = self.carry.as_mut().filter(|c| !c.source.is_empty()).ok_or("open the window with a model first: carryfrom SOURCE")?;
+                let source = c.source.clone();
+                match (w, arg(1)) {
+                    ("bonemap", "") => ws.bone_map_lines(id, &source)?.iter().for_each(|l| println!("[model] {l}")),
+                    ("bonemap", "guess") => println!("[model] {} bones found a partner", ws.bone_map_guess(id, &source)?.paired()),
+                    ("bonemap", bone) if !arg(2).is_empty() => {
+                        println!("[model] {}", ws.bone_map_set(id, &source, bone, Some(arg(2)).filter(|f| *f != "-"))?);
+                        c.pick(bone);
+                    }
+                    ("bonemap", _) => return Err("bonemap [BONE PARTNER|-] | bonemap guess".into()),
+                    ("carryover", _) => {
+                        // (Clips named: those alone; else what is ticked.)
+                        if args.len() > 1 {
+                            c.ticks = args[1..].iter().map(|a| a.split_once('=').map_or((a.clone(), String::new()), |(c, a)| (c.to_string(), a.to_string()))).collect();
+                        }
+                        self.said = c.carry(ws, id)?;
+                        self.carry = None;
+                        println!("[model] {}", self.said);
+                    }
+                    _ => c.word(ws, args)?,
+                }
+            }
             "guess" => println!("[model] guessed: {}", ws.model_guess(id)?.join(" ")),
             "rig" => ws.model_rig(id, arg(1), arg(2).parse().ok())?,
             "joint" if arg(2) == "-" => ws.model_joint(id, arg(1), None)?,
@@ -288,7 +317,7 @@ impl ModelStage {
                 let name = args[2..].join(" ");
                 println!("[model] {}", ws.model_feature_color(id, c, Some(name.as_str()).filter(|n| !n.is_empty() && *n != "-"))?);
             }
-            other => return Err(format!("model {other}: play, fps, asmade, lacks, make, carry, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
+            other => return Err(format!("model {other}: play, fps, asmade, lacks, make, carry, carryfrom, bonemap, carryclip, carryturn, carrytick, carryreplace, carryover, carryclose, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
         }
         Ok(())
     }
@@ -346,6 +375,23 @@ impl ModelStage {
                 self.colours(ui, ws, id, &def);
             });
         });
+        if let Some(mut c) = self.carry.take() {
+            match c.show(ui.ctx(), ws, rs, id) {
+                Some(said) if !said.is_empty() => self.said = said,
+                Some(_) => {}
+                None => self.carry = Some(c),
+            }
+        }
+    }
+
+    /// *Carry clips over*, for animation `anim` when it is one of the gaps.
+    fn open_carry(&mut self, ws: &Workspace, id: &str, anim: Option<String>) -> Result<(), String> {
+        if let Some(why) = ws.clip_refusal(id) {
+            return Err(why);
+        }
+        self.share = None;
+        self.carry = Some(CarryWindow::new(anim));
+        Ok(())
     }
 
     /// One of what the model lacks is seen to: a clip begun in the 3D view, one of its files mapped, the clips of other models opened
@@ -358,14 +404,7 @@ impl ModelStage {
                 self.anim = anim;
                 Ok(())
             }
-            Close::Carry(anim) => {
-                if let Some(why) = ws.clip_refusal(id) {
-                    return Err(why);
-                }
-                // (Replaced: what it plays now, if anything, is a clip its files don't hold.)
-                self.share = Some(Share { wanted: Some(anim), replace: true, fresh: true, ..Default::default() });
-                Ok(())
-            }
+            Close::Carry(anim) => self.open_carry(ws, id, Some(anim)),
         }
     }
 
@@ -733,15 +772,16 @@ impl ModelStage {
             if ui.selectable_label(open, "Take clips from another model…").on_hover_text(format!("The animations of a model with the same skeleton: a figure of the same kit, the same rig ({AT_ONCE})")).clicked() {
                 self.share = if open { None } else { Some(Share::default()) };
             }
+            if ui.selectable_label(self.carry.is_some(), "Carry clips over…").on_hover_text("Clips of a model with another skeleton: which bone is which is guessed and corrected by hand, and the clips become this model's own").clicked() {
+                if let Err(e) = self.open_carry(ws, id, None) {
+                    self.said = e;
+                }
+            }
         });
         if let Some(mut share) = self.share.take() {
             let mut keep = true;
-            let framed = egui::Frame::group(ui.style()).show(ui, |ui| {
-                let mut list = sources(ws, id);
-                if let Some(a) = &share.wanted {
-                    ui.label(format!("For {}: the models that play it", anim_label(a)));
-                    list.retain(|m| ws.project.db.model(&m.0).is_some_and(|d| d.clip_of(a).is_some()));
-                }
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                let list = sources(ws, id);
                 ui.horizontal(|ui| {
                     let l = ui.label("From");
                     let shown = list.iter().find(|m| m.0 == share.source).map_or("pick a model".to_string(), |m| m.1.clone());
@@ -749,9 +789,8 @@ impl ModelStage {
                         for (mid, name) in &list {
                             if ui.selectable_label(share.source == *mid, name).clicked() && share.source != *mid {
                                 share.source = mid.clone();
-                                // (Every animation it has, ticked; opened for one, that one.)
-                                let on = |a: &String| share.wanted.as_ref().is_none_or(|w| w == a);
-                                share.ticks = ws.project.db.model(mid).map(|m| m.clips.iter().map(|c| (c.anim.clone(), on(&c.anim))).collect()).unwrap_or_default();
+                                // (Every animation it has, ticked.)
+                                share.ticks = ws.project.db.model(mid).map(|m| m.clips.iter().map(|c| (c.anim.clone(), true)).collect()).unwrap_or_default();
                             }
                         }
                     })
@@ -759,7 +798,7 @@ impl ModelStage {
                     .labelled_by(l.id);
                 });
                 if list.is_empty() {
-                    ui.weak(if share.wanted.is_some() { "No other model with a skeleton of its own plays it." } else { "No other model has a skeleton of its own and animations." });
+                    ui.weak("No other model has a skeleton of its own and animations.");
                 }
                 if !share.source.is_empty() {
                     ui.horizontal_wrapped(|ui| {
@@ -785,9 +824,6 @@ impl ModelStage {
                     }
                 });
             });
-            if std::mem::take(&mut share.fresh) {
-                framed.response.scroll_to_me(None);
-            }
             if keep {
                 self.share = Some(share);
             }
@@ -1610,6 +1646,7 @@ mod ui_tests {
             let s = h.state().stage.status(&h.state().ws, "hero");
             s.split(" lacks=").nth(1).and_then(|r| r.split(' ').next()).and_then(|n| n.parse::<usize>().ok()).unwrap_or_else(|| panic!("{s}"))
         };
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
         let usual = lacks(&h);
         h.state_mut().ws.model_play("hero", "die", None).unwrap();
         h.run();
@@ -1620,13 +1657,19 @@ mod ui_tests {
         h.get_by_label("Carry over: Die").click();
         h.run();
         h.run();
-        h.get_by_label("For Die: the models that play it");
-        h.get_by_label("Cancel").click();
+        // (The window of the clips carried over, for that animation; the heroine's skeleton is the same: her clips can be shared.)
+        h.get_by_label("for Die: those that play it first");
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Clips of").click();
+        h.run();
+        h.get_by_label("Slim (heroine)").click_accesskit();
+        h.run();
+        assert!(status(&h).contains(" carry=heroine ") && status(&h).contains(" ticked=Dead:die "), "{}", status(&h));
+        h.get_by_label("Share them instead");
+        h.get_by_label("Close").click();
         h.run();
         h.get_by_label("Make it: Die").click();
         h.run();
         h.run();
-        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
         assert!(status(&h).contains(" clip=die ") && status(&h).contains(" edit=die ") && lacks(&h) == usual + 1, "{}", status(&h));
         h.get_by_label("Once it is saved, Die plays it.");
         h.get_by_label("Save clip").click();
@@ -1644,6 +1687,51 @@ mod ui_tests {
         h.run();
         h.run();
         assert!(lacks(&h) == usual && h.state().ws.project.db.model("hero").unwrap().clip_of("die").unwrap().clip == "Dead");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// *Carry clips over* without a graphics device: the wolf's skeleton on the cow's, a row a bone; a pair changed by hand, kept with the
+    /// project; a clip ticked with its animation and carried, one step of the history.
+    #[test]
+    fn a_clip_is_carried_over_through_the_table_of_bones() {
+        let (mut h, dir) = harness("carry", "cow", &["cow", "wolf"]);
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "cow");
+        h.run();
+        h.get_by_label("Carry over: Attack").click();
+        h.run();
+        h.run();
+        assert!(status(&h).contains(" carry=- for=attack "), "{}", status(&h));
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Clips of").click();
+        h.run();
+        h.query_all_by_label("Wolf").last().unwrap().click_accesskit();
+        h.run();
+        h.run();
+        assert!(status(&h).contains(" ticked=wolf_attack:attack "), "{}", status(&h));
+        h.get_by_label("This model in the clip");
+        h.get_by_label("The other model in the clip");
+        assert!(h.query_by_label("Share them instead").is_none(), "another skeleton");
+        assert!(h.query_all_by_label("by shape").next().is_some() && h.query_all_by_label("same name").next().is_some());
+        // The hips set by hand to the neck; the preview is of that map.
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Partner of hips").click();
+        h.run();
+        h.get_by_label("neck2").click_accesskit();
+        h.run();
+        h.run();
+        h.get_by_label("by hand");
+        h.get_by_label("hips goes by neck2");
+        assert_eq!(h.state().ws.bone_map("cow", "wolf").unwrap().of("hips"), Some("neck2"));
+        assert!(std::fs::read_to_string(dir.join("editor/meta.ron")).unwrap().contains("bone_maps"));
+        h.get_by_label("Guess again").click();
+        h.run();
+        h.run();
+        assert_eq!(h.state().ws.bone_map("cow", "wolf").unwrap().of("hips"), Some("hips"));
+        let lacks = h.state().ws.model_lacks("cow").unwrap().count();
+        h.get_by_label("Carry over").click();
+        h.run();
+        h.run();
+        let s = h.state();
+        assert!(s.stage.carry.is_none() && s.stage.said.starts_with("Carried over from wolf: wolf_attack, played by attack"), "{}", s.stage.said);
+        assert_eq!((s.ws.made_clips("cow"), s.ws.model_lacks("cow").unwrap().count()), (vec!["wolf_attack".to_string()], lacks - 1));
         let _ = std::fs::remove_dir_all(dir);
     }
 

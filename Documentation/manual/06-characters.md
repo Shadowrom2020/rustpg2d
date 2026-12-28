@@ -297,6 +297,41 @@ enough. *Mirror the clip* does that to the whole clip. Left and right are found 
 - *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it).
 - AI agents make clips with `clip_edit` and `clip_key` and look at them with `model_sheet` ([AI agents](13-ai-agents.md)).
 
+### Carrying clips from another model
+
+A cow without an attack, a figure from another program that is to walk as your hero does: since 0.47 a clip can be **carried over** from one skeleton to
+another whose bones have other names and rest another way. The workshop's *Carry clips over…* (under *More clips*), or *Carry over…* beside a gap in
+[What a model still lacks](#what-a-model-still-lacks), opens the window:
+
+1. **Clips of** picks the model they come from: any model of the project with a skeleton and clips, also one on a rig template. Opened from a
+   gap, the models that play that animation come first and the clip that does is ticked.
+2. **Which bone is which** is a table: each bone of this model, its partner over there, and how it was found: *same name*, *name alike* (`mixamorig:LeftArm`,
+   `arm.L` and `LeftArm` are one) or *by shape* (the hips, the back, the head, and every leg and arm from the body outwards, so two skeletons without one
+   common name still find each other). A name doesn't count where the shapes say otherwise. A bone without a partner stays as it rests on the bone it hangs on:
+   mostly fingers, ears, extra joints.
+3. **The two pictures** show the same moment of the clip shown, there and here. *Play* it, drag either picture to turn both. A limb that goes wrong is a wrong pair:
+   click a bone, its row comes into view, pick another partner (or *unmapped*), and the picture follows at once. *Guess again* lets go of what you set.
+4. **Clips to carry over**: tick them, and choose the animation each will play.
+5. **Carry over** writes them into this model's own file of made clips (`models/<file>_made.glb`), with *Keep as made* on. From then on they are clips
+   like those [made here](#making-an-animation): *Edit clip* changes them, *Undo* takes the whole step back. A name the model has already gets a number, unless
+   *Replace clips made here* is ticked, which is what you want after correcting a pair.
+
+The table is kept with the project (not in the game), so the next clip from the same model needs no new guessing. Between two models with the same bones the window
+offers *Share them instead*: nothing is copied, the animations play the other model's file.
+
+What to expect:
+
+- Every bone turns away from its rest pose as its partner does. So the nearer two bodies are in build and in how they stand at rest, the better it looks:
+  animal to animal and person to person go well, a person's clip on an animal is a joke at best.
+- **Nothing plants the feet.** The hips' movement is scaled to the model's height, but legs of other proportions make feet slide, hang above the ground or sink into it.
+  Mend it in the clip editor: drag the paw or the foot back at the keys where it shows.
+- **Other numbers of joints.** A wolf's leg has a bone more than the four-legs rig (its `Horselink`): the paws go together and the bone between has no
+  partner. A back of five bones on one of two bends in fewer places.
+- Limbs one of the two lacks (wings, a tail) keep their rest pose. Both models must face the front at rest.
+- A model on a rig template can't get clips of its own; make them on the template.
+
+For AI agents the same is `carry_clips` ([AI agents](13-ai-agents.md)).
+
 ### What a model still lacks
 
 The game asks a figure for more than walking and standing: the blow of the weapon in its hand, the work it is seen doing, sitting, lying, falling. The block
@@ -309,7 +344,8 @@ The game asks a figure for more than walking and standing: the blow of the weapo
 - **Use …** appears when the model's files hold a clip whose name fits: one click maps it. **Map a clip** picks any other.
 - **Make it** starts a new clip of that name in the 3D view, from the standing pose ([Making an animation](#making-an-animation)); with *Save clip* the
   animation plays it.
-- **Carry over…** opens *Take clips from another model…* for this animation and shows the models that play it. It works between models with the same skeleton.
+- **Carry over…** takes it from another model, whose skeleton may be another one: the models that play it come first
+  ([Carrying clips from another model](#carrying-clips-from-another-model)).
 - **Bones** the game looks for by name are listed too: the hands (*RightHand*, *LeftHand*) that hold things, the back (*Spine*, *Chest*) for a backpack and a
   two-handed weapon, the hips (*Hips*, *Pelvis*) for a weapon put away, the head for portraits. A missing one is said with what isn't shown then; it
   counts only when somebody with the model holds something. Bones are added in a modelling program.

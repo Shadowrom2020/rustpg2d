@@ -166,6 +166,13 @@ fn in_order(m: &Model) -> Vec<usize> {
     out
 }
 
+/// The bones of `m` from the hips on, each before those that hang on it, with how deep it hangs.
+pub(crate) fn bones_deep(m: &Model) -> Vec<(String, usize)> {
+    let joints = m.joints_at_rest();
+    let above = |n: usize| joints.iter().find(|j| j.0 == n).and_then(|j| j.3);
+    in_order(m).into_iter().map(|n| (m.nodes[n].name.clone(), std::iter::successors(above(n), |p| above(*p)).count())).collect()
+}
+
 /// The limb that `node` ends.
 fn limb_of(m: &Model, node: usize) -> Option<Limb> {
     limbs::limbs(m).into_iter().find(|l| l.end == node)
@@ -323,7 +330,7 @@ fn alike(a: &Clip, b: &Clip) -> bool {
 }
 
 /// The frames a second whose frames `clip`'s keys lie on.
-fn fps_of_keys(clip: &Clip) -> f32 {
+pub(crate) fn fps_of_keys(clip: &Clip) -> f32 {
     let on = |fps: f32| clip.tracks.iter().flat_map(|t| &t.times).all(|t| (t * fps - (t * fps).round()).abs() < SAME * fps);
     [12.0, 8.0, 10.0, 15.0, 24.0, 25.0, 30.0, 60.0].into_iter().find(|f| on(*f)).unwrap_or(30.0)
 }
@@ -485,7 +492,7 @@ pub fn made_file(def: &ModelDef) -> String {
 
 impl Workspace {
     /// Model `id` for making clips, or why it can't have any of its own.
-    fn clip_model(&self, id: &str) -> Result<(&ModelDef, &Model), String> {
+    pub(crate) fn clip_model(&self, id: &str) -> Result<(&ModelDef, &Model), String> {
         let def = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?;
         if def.part.is_some() {
             return Err(format!("{id} is a piece other models wear: make the clip on the figure that wears it"));
@@ -506,7 +513,7 @@ impl Workspace {
     }
 
     /// The names in the file of made clips at `path` (none without a file).
-    fn names_in(&self, path: &Path) -> Vec<String> {
+    pub(crate) fn names_in(&self, path: &Path) -> Vec<String> {
         let mut names = self.made.names.borrow_mut();
         if let Some((_, n)) = names.get(path).filter(|(s, _)| s.still(path)) {
             return n.clone();
@@ -1171,7 +1178,7 @@ impl Workspace {
     }
 
     /// The file of made clips `rel` as it is (None: there is none yet).
-    fn read_made(&self, rel: &str) -> Result<Option<Vec<u8>>, String> {
+    pub(crate) fn read_made(&self, rel: &str) -> Result<Option<Vec<u8>>, String> {
         if self.exporting {
             return Err("Not saved yet: the game is being exported from the project's files. Save once it is done.".into());
         }
@@ -1185,7 +1192,7 @@ impl Workspace {
     /// Writes the file of made clips `rel` (`now`: None takes it away), changes model `id`'s definition with it and reads the
     /// models that play it again: one step of the history. The definitions are saved with it when this one changed: the file
     /// and what lists it belong together.
-    fn write_made(&mut self, id: &str, rel: &str, was: Option<Vec<u8>>, now: Option<Vec<u8>>, label: &str, change: impl FnOnce(&mut ModelDef)) -> Result<(), String> {
+    pub(crate) fn write_made(&mut self, id: &str, rel: &str, was: Option<Vec<u8>>, now: Option<Vec<u8>>, label: &str, change: impl FnOnce(&mut ModelDef)) -> Result<(), String> {
         // (What was changed just before, another clip saved too, is a step of its own.)
         self.history_frame(None);
         let path = self.project.root.join(rel);
@@ -1262,7 +1269,7 @@ pub(crate) mod tests {
 
     /// An empty project with model `id` from `files` (its own, then its clips'), `idle` its idle clip; read without a graphics
     /// device.
-    fn scratch(tag: &str, id: &str, files: &[&str], idle: &str) -> (Workspace, PathBuf) {
+    pub(crate) fn scratch(tag: &str, id: &str, files: &[&str], idle: &str) -> (Workspace, PathBuf) {
         let dir = std::env::temp_dir().join(format!("rustpg-clipedit-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();

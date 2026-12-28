@@ -464,7 +464,7 @@ Each of these works while its tab is in front.
   not added) / `model joint JOINT -` (put back), `model face front|left|back|right|turn`,
   `model anim NAME`, `model check` = the check's lines, `!` before a problem, `model lacks` = what the model still lacks
   (*What this model still lacks*, as the agents' `model_check` says it), `model make ANIM` (*Make it*: a clip begun that ANIM plays once `model saveclip` saved it),
-  `model carry ANIM` (*Carry over…*: the other models' clips opened at ANIM), `model clips FILE` = a
+  `model carry ANIM` (*Carry over…*: the window *Carry clips over* opened for ANIM), `model clips FILE` = a
   file of clips added, `model share SOURCE [ANIM…] [replace]` = another model's clips taken;
   `model view front|side|top`, `model jointat JOINT` (where a joint is drawn, for `drag`),
   `model mirror`, `model hit ANIM 0..1|-` (*Where the blow lands*), `model colour RRGGBB`,
@@ -479,6 +479,12 @@ Each of these works while its tab is in front.
   `model clip NAME|-` (any clip its files hold; `-` = at rest), `model time SECONDS` (stops there),
   `model play` (alone), `model pause`, `model loop on|off`; the status ends with
   `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]`.
+  *Carry clips over*: `model carryfrom SOURCE` (the window opened with that model), `model bonemap` (prints the map: `BONE = PARTNER (how)`, the bones
+  without a partner, the source's nothing goes by), `model bonemap BONE PARTNER|-` (a pair set by hand, `-` = unmapped), `model bonemap guess` (*Guess again*),
+  `model carryclip CLIP [SECONDS]` (shown on both, stopped there), `model carryturn YAW ELEVATION` (both pictures), `model carrytick CLIP [ANIM|-]` (ticked, with
+  the animation that will play it; ticked without one it is unticked), `model carryreplace on|off`, `model carryover [CLIP[=ANIM] …]` (*Carry over*: those clips, else the ticked ones; the
+  window closes), `model carryclose`. While it is open the status has `carry=SOURCE paired=N/N on=CLIP@S ticked=CLIP:ANIM,…|-` (`carry=- for=ANIM|-` before a model is picked)
+  after `lacks=`.
   Making a clip there: `model newclip NAME` (from the standing pose), `model copyclip NAME` (of the clip shown),
   `model editclip NAME` (one made before), `model pose X Y Z` / `model move X Y Z` (the picked bone turned, in degrees from how it
   rests / the hips moved, at the playhead: shown, not keyed yet), `model reach X Y Z` (the picked hand, foot or paw put there, the two bones above it

@@ -793,6 +793,11 @@ within 1.5 seconds is one step, and so is a drag.
   picture (`pixeledit.rs` `take_undo`). A pose is mirrored by each bone's turn away from its rest, so left and right bones need no mirrored axes. A hand, a foot or a paw
   brought to a place (`limbs.rs` `solve`, called by `clipedit.rs` `clip_drag`) turns the two bones above it: the lower one about the axis it bends about already, then the
   limb the shortest way. A foot keeps its turn in the model's space, a hand goes with the forearm. It only makes keys: the game knows nothing of it.
+- A **clip carried over** from a model with another skeleton (`carry.rs`) becomes such a made clip, one step like it. `Model::clip_carried` (`model/carry.rs`) turns each bone
+  away from its rest as its partner turns away from its own, both in the model's space, so neither bones' axes nor names matter; the hips' moves are scaled by their height above
+  the lowest joint; an arm is first pointed as the other's rests (A-pose and T-pose), a leg isn't, or the body would leave the ground. The source's turn to the front is in the
+  carried keys. The pairs (`bonemap.rs`) are kept in `editor/meta.ron` with the target's model, no step and nothing the game reads. `shared_clips` (the same bone names, fitted at
+  every load by `Model::add_clips_retargeted`) is another way and untouched by it. No feet are planted.
 - The creator's notes, tags and folders (`meta.rs`) are written at once and are steps. What the Outliner hides and where the
   World view's cards lie is kept with them but is no step.
 

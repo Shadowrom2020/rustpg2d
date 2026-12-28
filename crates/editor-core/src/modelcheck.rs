@@ -32,7 +32,7 @@ pub struct Checked {
     pub rigged: bool,
     /// It is a piece worn by other models (it has no animations of its own).
     pub piece: bool,
-    /// The animations of [`BASE`] that have no clip.
+    /// The animations of [`BASE`] that have no clip (of a figure's model: nobody asks a chest's for them).
     pub missing: Vec<String>,
 }
 
@@ -75,9 +75,10 @@ pub fn nearest_bone(joints: &[(Option<usize>, [f32; 2])], at: [f32; 2], within: 
 pub(crate) struct Kept(std::cell::RefCell<std::collections::HashMap<String, (LookedAt, Checked)>>);
 
 /// What a check of a model goes by: its definition and those of the models it wears, fits or has its skeleton from (`None`: not
-/// there), each as the project has it and as it is loaded; its files as they were; how often all art was read again.
+/// there), each as the project has it and as it is loaded; whether it is a figure; its files as they were; how often all art was read again.
 #[derive(PartialEq)]
 struct LookedAt {
+    figure: bool,
     defs: Vec<(Option<ModelDef>, Option<ModelDef>)>,
     files: Vec<(std::path::PathBuf, FileStamp, u64)>,
     generation: u64,
@@ -100,9 +101,11 @@ impl Workspace {
         let models = &self.assets.models;
         let loaded = |id: &str| models.is_loaded(id).then(|| models.def(id).cloned()).flatten();
         let defs: Vec<_> = std::iter::once(&def.id).chain(&def.parts).chain(part).chain(rig).map(|id| (db.model(id).cloned(), loaded(id))).collect();
+        // (Loaded by now, or it isn't one for the check either.)
+        let figure = self.is_figure(id).unwrap_or(true);
         let generation = self.assets.generation;
         if let Some((as_was, c)) = self.checked.0.borrow().get(id) {
-            if as_was.generation == generation && as_was.defs == defs && as_was.still() {
+            if as_was.generation == generation && as_was.figure == figure && as_was.defs == defs && as_was.still() {
                 return c.clone();
             }
         }
@@ -110,7 +113,7 @@ impl Workspace {
         let found = self.look_model_over(id);
         // (Why one didn't load isn't kept: it may be loaded the next time.)
         if found.error.is_none() {
-            self.checked.0.borrow_mut().insert(id.to_string(), (LookedAt { defs, files, generation }, found.clone()));
+            self.checked.0.borrow_mut().insert(id.to_string(), (LookedAt { figure, defs, files, generation }, found.clone()));
         }
         found
     }
@@ -119,7 +122,8 @@ impl Workspace {
         let db = &self.project.db;
         let Some(def) = db.model(id) else { return Checked { error: Some(format!("there is no model \"{id}\"")), ..Default::default() } };
         let models = &self.assets.models;
-        let (Some(lines), Some(info)) = (models.check(db, id), models.info(id)) else {
+        let figure = self.is_figure(id).unwrap_or(true);
+        let (Some(lines), Some(info)) = (models.check(db, id, figure), models.info(id)) else {
             let why = models.error_of(id).unwrap_or_else(|| format!("{} isn't loaded", def.file));
             return Checked { error: Some(why), ..Default::default() };
         };
@@ -132,7 +136,7 @@ impl Workspace {
         if let Ok((_, found)) = std::fs::read(self.project.root.join(&def.file)).map_err(anyhow::Error::from).and_then(|b| rustpg_engine::model::mend(&b)) {
             lines.extend(found.into_iter().map(|f| (true, format!("{}: {f} when the file is imported again", def.file).replace("; that space holds", "; that space would hold").replace("; they take", "; they would take"))));
         }
-        let missing = if piece { Vec::new() } else { BASE.iter().filter(|a| def.clip_of(a).is_none_or(|c| !info.clips.iter().any(|k| k.0 == c.clip))).map(|a| a.to_string()).collect() };
+        let missing = if !figure { Vec::new() } else { BASE.iter().filter(|a| def.clip_of(a).is_none_or(|c| !info.clips.iter().any(|k| k.0 == c.clip))).map(|a| a.to_string()).collect() };
         Checked { error: None, lines, clips: info.clips, rigged: info.rigged, piece, missing }
     }
 
@@ -613,6 +617,14 @@ mod tests {
         ws.history_frame(None);
         let d = ws.project.db.model("hero").unwrap();
         assert!(d.clip_of("wave_hello").is_none() && d.clip_of("walk").unwrap().fps == 20.0);
+        // Nothing of that is asked of what is no figure: a chest has nothing to see to.
+        let look = ws.project.db.props.iter().find(|p| p.id == "chest").unwrap().model.clone();
+        let mut few = rustpg_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| m.id == look).cloned().collect(), ..Default::default() };
+        few.reindex();
+        ws.assets.models = rustpg_engine::render::model::Models::load(&few, &|rel| std::fs::read(ws.project.path(rel)));
+        let c = ws.model_checked(&look);
+        assert!(c.error.is_none() && c.missing.is_empty() && c.problems() == 0, "{c:?}");
+        assert!(c.lines.iter().any(|l| l.1.starts_with("no figure, ")), "{c:?}");
         // A model that isn't there, and one that isn't loaded, say so.
         assert!(ws.model_checked("nobody").error.is_some());
         assert!(ws.model_checked("heroine").error.is_some_and(|e| e.contains("isn't loaded")));

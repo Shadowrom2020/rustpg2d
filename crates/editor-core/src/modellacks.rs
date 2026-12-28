@@ -205,19 +205,30 @@ impl Workspace {
         d.playable || self.project.db.races.iter().any(|r| r.bodies_male.iter().chain(&r.bodies_female).any(|b| *b == d.id))
     }
 
-    /// What the game can ask of model `id` and what it has of it. None: it isn't loaded, or is no figure (a piece, a prop's model).
-    pub fn model_lacks(&self, id: &str) -> Option<Lacks> {
+    /// Whether model `id` is a figure, which the game asks for animations (the module's words): not a piece, a prop's model, a tree. None:
+    /// it would have to be loaded to say so, and isn't.
+    pub fn is_figure(&self, id: &str) -> Option<bool> {
         let db = &self.project.db;
-        let def = db.model(id).filter(|d| d.part.is_none())?;
+        let Some(def) = db.model(id).filter(|d| d.part.is_none()) else { return Some(false) };
+        if self.is_heros(def) || db.characters.iter().any(|c| c.appearance.model == id) {
+            return Some(true);
+        }
+        if db.props.iter().any(|p| p.model == id || p.states.iter().any(|s| s.model == id)) {
+            return Some(false);
+        }
+        self.assets.models.model(id).map(|m| !crate::limbs::limbs(m).is_empty())
+    }
+
+    /// What the game can ask of model `id` and what it has of it. None: it isn't loaded, or is no figure ([`Workspace::is_figure`]).
+    pub fn model_lacks(&self, id: &str) -> Option<Lacks> {
+        if !self.is_figure(id)? {
+            return None;
+        }
+        let db = &self.project.db;
+        let def = db.model(id)?;
         let m = self.assets.models.model(id)?;
         let who: Vec<&rustpg_engine::defs::CharacterDef> = db.characters.iter().filter(|c| c.appearance.model == id).collect();
         let hero = self.is_heros(def);
-        if who.is_empty() && !hero {
-            let drawn = db.props.iter().any(|p| p.model == id || p.states.iter().any(|s| s.model == id));
-            if drawn || crate::limbs::limbs(m).is_empty() {
-                return None;
-            }
-        }
         if m.joints.len() < 2 {
             return Some(Lacks { still: true, ..Default::default() });
         }

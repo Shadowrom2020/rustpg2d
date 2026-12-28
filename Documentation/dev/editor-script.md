@@ -475,7 +475,8 @@ Each of these works while its tab is in front.
   (as the game sees it, zoom 1, no pan), `model zoom N` (0.5 to 10), `model pan X Y` (what lies in the picture's middle:
   so far right of and above the model's, in parts of half its size; `pan 0 0` = the whole), `model centre` (*Centre on the bone*: the
   picked one), `model bone NAME|-` (picks a bone),
-  `model boneat NAME` (where it is drawn, for `click`), `model bones on|off` (the skeleton over the model),
+  `model boneat NAME` (where it is drawn, for `click`), `model bones on|off` (the skeleton over the model), `model holds ITEM|-` (*Holds*: an item of the project by its id, in its hand,
+  on its arm or its back; the status then has `holds=ITEM`),
   `model clip NAME|-` (any clip its files hold; `-` = at rest), `model time SECONDS` (stops there),
   `model play` (alone), `model pause`, `model loop on|off`; the status ends with
   `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]`.
@@ -490,7 +491,7 @@ Each of these works while its tab is in front.
   rests / the hips moved, at the playhead: shown, not keyed yet), `model reach X Y Z` (the picked hand, foot or paw put there, the two bones above it
   following: parts of the model's height from the floor between its feet, x right, y up, z front; the same as a `drag` from `model boneat NAME`,
   where the square on it is), `model key` / `model unkey` (the picked bone's key at the
-  playhead, with every other bone posed there), `model movekey FROM TO` (seconds), `model keyat SECONDS` (where the picked bone's
+  playhead, with every other bone posed there), `model keyall` (*Apply to all keys*: what is posed, as a difference given to every key of those bones), `model movekey FROM TO` (seconds), `model keyat SECONDS` (where the picked bone's
   key is drawn on the strip, for `click` and `drag`), `model length SECONDS`, `model clipfps N`, `model saveclip`,
   `model discardclip` (also closes a saved one), `model plays ANIM` (the animation plays the saved clip), `model deleteclip NAME`;
   `model copypose` (of the clip shown at the playhead, any clip's or at rest), `model paste` / `model pastemirrored` (as keys of every bone at the playhead

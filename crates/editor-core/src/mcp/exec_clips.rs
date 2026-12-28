@@ -228,7 +228,7 @@ impl Workspace {
         for (col, t) in times.iter().enumerate() {
             let t = t.clamp(0.0, seconds);
             let given = edited.and_then(|_| self.clip_shown(id, t));
-            let pose = models.clip_pose(&self.project.db, look, given.as_ref().map_or(ClipOf::Named(clip), ClipOf::Given), t).ok_or_else(|| format!("{id} can't be posed in {clip}"))?;
+            let pose = models.clip_pose(&self.project.db, look, given.as_ref().map_or_else(|| self.clip_of(id, clip), ClipOf::Given), t).ok_or_else(|| format!("{id} can't be posed in {clip}"))?;
             for (row, [yaw, elevation]) in views.iter().enumerate() {
                 let orbit = Orbit { yaw: *yaw, elevation: elevation.clamp(-90.0, 90.0), ..Default::default() };
                 let picture = models.clip_picture(&pose, &orbit, cell, cell).ok_or("the picture couldn't be drawn")?.get_texture_data();

@@ -289,9 +289,11 @@ enough. *Mirror the clip* does that to the whole clip. Left and right are found 
 - **The file** is `models/<model's file>_made.glb`: all clips made for that model lie in it, and the model lists it among its clip files. The
   model's own files stay as they are, so when a model is built or bought anew (the figure kit's too) your clips are still there. Saving is one step of
   the project's history: undoing it puts the file back as it was. Until it is saved a clip counts as unsaved work, and *Save all* saves it too.
-- **The facing turn.** The game turns every clip of a person as a whole so that its hips and shoulders face the front on average. A clip whose hips
-  turn to one side is therefore turned back by the average of that turn, and the view shows it that way too, with the degrees said. A pose
-  pasted from another clip faces as it did there. A figure lying on its side has no such front: there a few degrees more of roll can turn the whole clip far round.
+- **Keep as made.** Clips out of a library often stand turned, so the game turns each clip of a person as a whole until its hips and shoulders face the
+  front on average. A clip you make is not turned: it is shown as you pose it, and an animation given to it has **Keep as made** ticked in
+  its row (*Animations*, beside the frames a second), so the game shows the same. A turn of the hips stays a turn, and a figure laid on its side lies as you
+  laid it. Untick it to have the game turn that clip to the front too; the view then says by how many degrees. A copy of a turned clip, and a pose or the standing pose
+  taken from one, look as they did there.
 - *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it).
 - AI agents make clips with `clip_edit` and `clip_key` and look at them with `model_sheet` ([AI agents](13-ai-agents.md)).
 

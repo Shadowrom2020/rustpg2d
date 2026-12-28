@@ -179,7 +179,7 @@ fn still_geometry(c: &Core) -> StillGeometry {
         vertices,
         indices: c.model.indices.iter().map(|&i| i as u32).collect(),
         scale: c.def.height.max(4.0) / c.height,
-        yaw: clip.and_then(|n| c.align.get(&n).copied()).unwrap_or(0.0),
+        yaw: turn_of(c, req.anim, clip.as_deref()),
         grounded: c.lowest < c.height * 0.1,
         parts: c.model.parts.clone(),
     }

@@ -661,6 +661,7 @@ const LABELS: &[(&str, &str)] = &[
     ("SpellPart.SaveOf.how", "They make the save"),
     ("SpellPart.Repeat.no_save", "Damage only, no save"),
     ("SpellPart.Repeat.by_level", "Its own damage dice"),
+    ("ClipMap.as_made", "Keep as made"),
     ("Lasting.opaque", "Nobody sees through it"),
     ("Lasting.damage_limit", "Gone after damage in all"),
     ("Lasting.steered", "Moved (with Again)"),

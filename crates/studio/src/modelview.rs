@@ -63,8 +63,6 @@ pub struct ModelView {
     hold: Option<(egui::Vec2, Vec3)>,
     /// A key being dragged on its row: its bone, where it was, where it is.
     key: Option<(String, f32, f32)>,
-    /// How far the game turns the clip shown as a whole to face the front (degrees).
-    facing: f32,
     /// The bone whose row was last brought into view on the strip.
     row: Option<String>,
     /// Where the keys are in the window, for the script.
@@ -82,7 +80,7 @@ pub struct ModelView {
 
 impl Default for ModelView {
     fn default() -> ModelView {
-        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, hold: None, key: None, facing: 0.0, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), screen: None, input: Default::default(), texture: None }
+        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, hold: None, key: None, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), screen: None, input: Default::default(), texture: None }
     }
 }
 
@@ -129,7 +127,7 @@ impl ModelView {
 
     /// `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]` for scripts; while a clip is
     /// edited ` edit=NAME keys=N rows=N fps=N [reach=X,Y,Z] facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` after it
-    /// (`reach`: where the picked hand, foot or paw is; `facing`: how far the game turns the whole clip to face the front, as last drawn; `undo`, `redo`: the steps in the clip;
+    /// (`reach`: where the picked hand, foot or paw is; `facing`: how far the game turns the whole clip to face the front where an animation plays it without *Keep as made*, else 0; `undo`, `redo`: the steps in the clip;
     /// `posed`: not keyed yet). With a pose copied ` copied=CLIP@S` (`copied=rest`) before that.
     pub fn status(&self, ws: &Workspace, id: &str, look: &Appearance) -> String {
         let o = &self.orbit;
@@ -144,7 +142,7 @@ impl ModelView {
                 let (undo, redo) = e.steps();
                 let place = self.bone.as_ref().filter(|_| self.editing(ws, id)).and_then(|b| ws.clip_bone(id, b, self.time).ok()?.place);
                 let reach = place.map_or(String::new(), |[x, y, z]| format!(" reach={x:.2},{y:.2},{z:.2}"));
-                format!(" edit={} keys={} rows={} fps={}{reach} facing={:.0} undo={undo} redo={redo} {}{posed}", e.clip.name, rows.iter().map(|r| r.times.len()).sum::<usize>(), rows.len(), e.fps, self.facing + 0.0, if e.saved() { "saved" } else { "unsaved" })
+                format!(" edit={} keys={} rows={} fps={}{reach} facing={:.0} undo={undo} redo={redo} {}{posed}", e.clip.name, rows.iter().map(|r| r.times.len()).sum::<usize>(), rows.len(), e.fps, ws.clip_turned_in_game(id).map_or(0.0, |t| t.1), if e.saved() { "saved" } else { "unsaved" })
             }
             _ => String::new(),
         };
@@ -258,7 +256,7 @@ impl ModelView {
     /// The model in the pose shown (the clip being edited by value, with what is posed and not keyed yet).
     fn pose(&self, ws: &Workspace, id: &str, look: &Appearance) -> Option<ClipPose> {
         let made = if self.editing(ws, id) { ws.clip_shown(id, self.time) } else { None };
-        let clip = made.as_ref().map(ClipOf::Given).unwrap_or_else(|| self.clip.as_deref().map_or(ClipOf::Rest, ClipOf::Named));
+        let clip = made.as_ref().map(ClipOf::Given).unwrap_or_else(|| self.clip.as_deref().map_or(ClipOf::Rest, |c| ws.clip_of(&look.model, c)));
         ws.assets.models.clip_pose(&ws.project.db, look, clip, self.time)
     }
 
@@ -590,8 +588,9 @@ impl ModelView {
                 done = Some(ws.clip_plays(id, &a));
             }
         });
-        if self.facing.abs() >= 1.0 {
-            ui.weak(format!("The game turns the whole clip by {:.0} degrees so that it faces the front.", self.facing));
+        if let Some((anims, by)) = ws.clip_turned_in_game(id) {
+            let anims: Vec<String> = anims.iter().map(|a| crate::modelshop::anim_label(a)).collect();
+            ui.weak(format!("As {} the game turns the whole clip by {by:.0} degrees so that it faces the front. Keep as made, in the animation's row, plays it as it is here.", anims.join(", ")));
         }
         ui.horizontal(|ui| {
             if ui.add_enabled(!saved, egui::Button::new("Save clip")).on_hover_text(format!("Into {} beside the model, which plays it from there. Undo takes it back", ws.project.db.model(id).map(editor_core::clipedit::made_file).unwrap_or_default())).clicked() {
@@ -825,7 +824,6 @@ impl ModelView {
             return;
         }
         let Some(pose) = self.pose(ws, id, look) else { return };
-        self.facing = pose.facing.to_degrees();
         self.draw(ui, ws, rs, &pose, rect);
         if let Some((texture, _)) = &self.texture {
             painter.image(texture.id, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);

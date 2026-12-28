@@ -13,6 +13,10 @@
 //!
 //! The end of a limb (a hand, a foot, a paw) can also be brought to a place: the two bones above it follow (`limbs.rs`). That is a
 //! draft of those bones like any other.
+//!
+//! A clip made here is shown as it is, and an animation keeps it so (`ClipMap::as_made`); one out of the model's other files the
+//! game turns as a whole to face the front ([`Workspace::clip_turned`]). What is taken from such a one (a copy, the idle pose of a
+//! new clip, a pose) takes that turn into its own keys and looks as it did there.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,6 +24,7 @@ use std::path::{Path, PathBuf};
 use gfx::math::{EulerRot, Mat4, Quat, Vec3};
 use rustpg_engine::defs::ModelDef;
 use rustpg_engine::model::{Clip, Model, Path as Moves, Track};
+use rustpg_engine::render::model::ClipOf;
 
 use crate::filestamp::FileStamp;
 use crate::history::{Extra, Written};
@@ -44,9 +49,6 @@ pub struct ClipEdit {
     /// As its file has it (`None`: it was never saved).
     kept: Option<(Clip, f32)>,
     draft: Option<Draft>,
-    /// Which way the clip faced when it was begun or opened (radians about the vertical, as the model's file has it): where left and
-    /// right are in it. (Not asked again as it changes: a pose copied and pasted, or mirrored twice, is the same again.)
-    front: f32,
     done: Vec<Step>,
     undone: Vec<Step>,
     /// The step a change still going on belongs to (a number dragged, the ring): the next of the same name joins it.
@@ -83,7 +85,8 @@ pub struct Pose {
     pub model: String,
     /// The clip and the moment it was taken at (None: the model at rest).
     pub from: Option<(String, f32)>,
-    front: f32,
+    /// How far that clip is turned as a whole where it is shown (radians about the vertical).
+    turned: f32,
     bones: Vec<(String, Vec3, Quat)>,
 }
 
@@ -206,6 +209,44 @@ fn local(m: &Model, clip: &Clip, node: usize, at: f32) -> (Vec3, Quat) {
     (t, r.normalize())
 }
 
+/// The bones no other carries: with them the whole figure turns.
+fn tops(m: &Model) -> Vec<usize> {
+    m.joints_at_rest().iter().filter(|j| j.3.is_none()).map(|j| j.0).collect()
+}
+
+/// Place `t` and turn `r` of the top bone `node` (in its parent's frame) with the figure turned by `by` about the vertical.
+fn turned_whole(m: &Model, node: usize, by: Quat, t: Vec3, r: Quat) -> (Vec3, Quat) {
+    let (frame, rest) = (frame_of(m, node), m.nodes[node].t);
+    let above = frame.to_scale_rotation_translation().1.normalize();
+    (rest + frame.inverse().transform_vector3(by * frame.transform_vector3(t - rest)), (above.inverse() * by * above * r).normalize())
+}
+
+/// `clip` turned as a whole by `by` radians about the vertical, in its own keys.
+fn turn_clip(m: &Model, clip: &mut Clip, by: f32) {
+    if by == 0.0 {
+        return;
+    }
+    let by = Quat::from_rotation_y(by);
+    for node in tops(m) {
+        let (t0, r0) = (m.nodes[node].t, m.nodes[node].r);
+        if !clip.tracks.iter().any(|t| t.node == node && t.path == Moves::Rotation && !t.times.is_empty()) {
+            set_key(clip, node, Moves::Rotation, 0.0, r0.to_array());
+        }
+        for t in clip.tracks.iter_mut().filter(|t| t.node == node) {
+            for v in &mut t.values {
+                match t.path {
+                    Moves::Rotation => *v = turned_whole(m, node, by, t0, Quat::from_array(*v)).1.to_array(),
+                    Moves::Translation => {
+                        let p = turned_whole(m, node, by, Vec3::new(v[0], v[1], v[2]), r0).0;
+                        *v = [p.x, p.y, p.z, v[3]];
+                    }
+                    Moves::Scale => {}
+                }
+            }
+        }
+    }
+}
+
 /// `q` mirrored across the plane between left and right (x = 0).
 fn mirrored(q: Quat) -> Quat {
     Quat::from_xyzw(q.x, -q.y, -q.z, q.w)
@@ -219,8 +260,6 @@ struct Twin {
     rest: [Quat; 4],
     /// The parents' frames at rest.
     frames: [Mat4; 2],
-    /// Which way the clip faces: the plane stands so for a bone nothing else carries (what hangs on it is mirrored with it).
-    front: Quat,
     places: [Vec3; 2],
 }
 
@@ -228,20 +267,20 @@ impl Twin {
     /// Turn `r` of `from` (in its parent's frame) as `to`'s.
     fn turn(&self, r: Quat) -> Quat {
         let [from_above, to_above, from, to] = self.rest;
-        let away = self.front.inverse() * from_above * r * from.inverse();
-        (to_above.inverse() * self.front * mirrored(away) * to).normalize()
+        let away = from_above * r * from.inverse();
+        (to_above.inverse() * mirrored(away) * to).normalize()
     }
 
     /// Place `t` of `from` (in its parent's frame) as `to`'s.
     fn place(&self, t: Vec3) -> Vec3 {
-        let away = self.front.inverse() * self.frames[0].transform_vector3(t - self.places[0]);
-        self.places[1] + self.frames[1].inverse().transform_vector3(self.front * Vec3::new(-away.x, away.y, away.z))
+        let away = self.frames[0].transform_vector3(t - self.places[0]);
+        self.places[1] + self.frames[1].inverse().transform_vector3(Vec3::new(-away.x, away.y, away.z))
     }
 }
 
 /// The partner of each bone, by the names of left and right; a bone in the middle is its own. One on a side without a partner (or
-/// whose partner hangs elsewhere) has none and is left out. `front`: which way the clip faces.
-fn twins(m: &Model, front: f32) -> Vec<Twin> {
+/// whose partner hangs elsewhere) has none and is left out.
+fn twins(m: &Model) -> Vec<Twin> {
     let joints = m.joints_at_rest();
     let mut other: BTreeMap<usize, usize> = BTreeMap::new();
     for (l, name, ..) in &joints {
@@ -268,7 +307,6 @@ fn twins(m: &Model, front: f32) -> Vec<Twin> {
             to,
             rest: [turned(parent(from)), turned(parent(to)), turned(Some(from)), turned(Some(to))],
             frames: [frame_of(m, from), frame_of(m, to)],
-            front: if above(from).is_none() { Quat::from_rotation_y(front) } else { Quat::IDENTITY },
             places: [m.nodes[from].t, m.nodes[to].t],
         });
     }
@@ -289,9 +327,8 @@ fn fps_of_keys(clip: &Clip) -> f32 {
 }
 
 impl ClipEdit {
-    fn of(m: &Model, clip: Clip, fps: f32, kept: bool) -> ClipEdit {
-        let front = m.facing_of(Some(&clip)).unwrap_or(0.0);
-        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, draft: None, front, done: Vec::new(), undone: Vec::new(), going: None, reach: None }
+    fn of(clip: Clip, fps: f32, kept: bool) -> ClipEdit {
+        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, draft: None, done: Vec::new(), undone: Vec::new(), going: None, reach: None }
     }
 
     /// How many steps can be undone and redone in the clip.
@@ -483,6 +520,31 @@ impl Workspace {
         self.names_in(&self.project.root.join(rel))
     }
 
+    /// Clip `name` of model `id` as the editor shows it: one made here as it was made, any other as the game turns it.
+    pub fn clip_of<'a>(&self, id: &str, name: &'a str) -> ClipOf<'a> {
+        if self.made_clips(id).iter().any(|n| n == name) { ClipOf::Made(name) } else { ClipOf::Named(name) }
+    }
+
+    /// How far clip `name` of model `id` is turned as a whole where it is shown (radians about the vertical): one made here never.
+    pub fn clip_turned(&self, id: &str, name: &str) -> f32 {
+        match self.clip_of(id, name) {
+            ClipOf::Named(n) => self.assets.models.clip_turn(id, n),
+            _ => 0.0,
+        }
+    }
+
+    /// The animations that play model `id`'s edited clip without keeping it as made, and by how many degrees the game turns it there
+    /// so that it faces the front (None: it plays it as it is).
+    pub fn clip_turned_in_game(&self, id: &str) -> Option<(Vec<String>, f32)> {
+        let (e, m) = self.clip_edit(id).ok()?;
+        let anims: Vec<String> = self.project.db.model(id)?.clips.iter().filter(|c| c.clip == e.clip.name && !c.as_made).map(|c| c.anim.clone()).collect();
+        if anims.is_empty() {
+            return None;
+        }
+        let by = -m.facing_of(Some(&e.clip))?.to_degrees();
+        (by.abs() >= 1.0).then_some((anims, by))
+    }
+
     /// The edited clip of model `id` with its model.
     fn clip_edit(&self, id: &str) -> Result<(&ClipEdit, &Model), String> {
         let (_, m) = self.clip_model(id)?;
@@ -558,7 +620,8 @@ impl Workspace {
                 set_key(&mut clip, t.node, t.path, 0.0, v);
             }
         }
-        let edit = ClipEdit::of(m, clip, NEW.1, false);
+        turn_clip(m, &mut clip, idle.map_or(0.0, |c| self.clip_turned(id, &c.name)));
+        let edit = ClipEdit::of(clip, NEW.1, false);
         self.made.edits.insert(id.to_string(), edit);
         Ok(format!("{name}: a new clip of {id}, not saved yet"))
     }
@@ -571,7 +634,8 @@ impl Workspace {
         let mut clip = Workspace::clip_from(m, from).ok_or_else(|| format!("{id} has no clip {from}"))?;
         let fps = Workspace::clip_fps_of(def, &clip);
         clip.name = name.to_string();
-        let edit = ClipEdit::of(m, clip, fps, false);
+        turn_clip(m, &mut clip, self.clip_turned(id, from));
+        let edit = ClipEdit::of(clip, fps, false);
         self.made.edits.insert(id.to_string(), edit);
         Ok(format!("{name}: a copy of {from}, not saved yet"))
     }
@@ -588,7 +652,7 @@ impl Workspace {
             return Err(format!("{name} wasn't made here and stays as it is: edit a copy of it"));
         }
         let fps = Workspace::clip_fps_of(def, &clip);
-        let edit = ClipEdit::of(m, clip, fps, true);
+        let edit = ClipEdit::of(clip, fps, true);
         self.made.edits.insert(id.to_string(), edit);
         Ok(format!("{name} is being edited"))
     }
@@ -611,8 +675,7 @@ impl Workspace {
             moved,
             place: limb_of(m, node).map(|_| {
                 let shown = e.shown(m, at);
-                let front = Quat::from_rotation_y(-m.facing_of(Some(&shown)).unwrap_or(0.0));
-                let p = front * m.pose(Some(&shown), at.min(shown.duration.next_down()))[node].w_axis.truncate() / self.clip_height(id, m);
+                let p = m.pose(Some(&shown), at.min(shown.duration.next_down()))[node].w_axis.truncate() / self.clip_height(id, m);
                 p.to_array().map(|v| (v * 1000.0).round() / 1000.0 + 0.0)
             }),
             key: e.clip.tracks.iter().any(|t| t.node == node && key_at(&t.times, at).is_some()),
@@ -647,8 +710,7 @@ impl Workspace {
         let node = Workspace::bone_of(m, bone)?;
         let at = e.moment(at);
         let shown = e.shown(m, at);
-        // (The figure shows turned to the front as a whole: the axis in the clip's own space.)
-        let axis = Quat::from_rotation_y(m.facing_of(Some(&shown)).unwrap_or(0.0)) * axis.normalize_or_zero();
+        let axis = axis.normalize_or_zero();
         if axis == Vec3::ZERO || !by.is_finite() {
             return Ok(());
         }
@@ -712,8 +774,8 @@ impl Workspace {
         let turned = |n: usize| world[n].to_scale_rotation_translation().1.normalize();
         let joints = bones.map(place);
         let hinge = held.map(|r| r.hinge).or_else(|| limbs::hinge(joints)).unwrap_or_else(|| turned(limb.upper) * limbs::hinge_at_rest(m, &limb));
-        // (The figure shows turned to the front as a whole: the place in the clip's own space. A paw is brought there by its hock.)
-        let goal = Quat::from_rotation_y(m.facing_of(Some(&shown)).unwrap_or(0.0)) * to - (place(node) - place(limb.knuckle));
+        // (A paw is brought there by its hock.)
+        let goal = to - (place(node) - place(limb.knuckle));
         let bent = limbs::solve(joints, hinge, goal);
         // Each bone's new turn in the model's space, said in its parent's frame, which has turned too.
         let own = |k: usize, above: Quat, turn: Quat| {
@@ -855,14 +917,14 @@ impl Workspace {
         let (_, m) = self.clip_model(id)?;
         let none = Clip { name: String::new(), duration: 0.0, tracks: Vec::new() };
         let edited = self.made.edits.get(id).filter(|e| Some(e.clip.name.as_str()) == clip);
-        let (shown, at, front) = match (edited, clip) {
+        let (shown, at, turned) = match (edited, clip) {
             (Some(e), _) => {
                 let at = e.moment(at);
-                (e.shown(m, at), at, e.front)
+                (e.shown(m, at), at, 0.0)
             }
             (None, Some(name)) => {
                 let c = m.clip(name).ok_or_else(|| format!("{id} has no clip {name}"))?;
-                (c.clone(), if at.is_finite() { at.clamp(0.0, c.duration) } else { 0.0 }, m.facing_of(Some(c)).unwrap_or(0.0))
+                (c.clone(), if at.is_finite() { at.clamp(0.0, c.duration) } else { 0.0 }, self.clip_turned(id, name))
             }
             (None, None) => (none, 0.0, 0.0),
         };
@@ -870,14 +932,14 @@ impl Workspace {
             let (t, r) = local(m, &shown, n, at);
             (m.nodes[n].name.clone(), t, r)
         });
-        let pose = Pose { model: id.to_string(), from: clip.map(|c| (c.to_string(), at)), front, bones: bones.collect() };
+        let pose = Pose { model: id.to_string(), from: clip.map(|c| (c.to_string(), at)), turned, bones: bones.collect() };
         let said = format!("Copied the pose {}", pose.said());
         self.made.pose = Some(pose);
         Ok(said)
     }
 
     /// *Paste*, *Paste mirrored*: the copied pose as keys of every bone at `at` of model `id`'s edited clip; `mirror`: left and right
-    /// changed over. A pose out of another clip faces the way this one does, as both are shown.
+    /// changed over. A pose out of another clip faces the way it did there.
     pub fn clip_paste(&mut self, id: &str, mirror: bool, at: f32) -> Result<String, String> {
         self.clip_edit(id)?;
         let pose = self.made.pose.clone().ok_or("no pose is copied yet")?;
@@ -886,22 +948,15 @@ impl Workspace {
         }
         let (e, m) = self.clip_edit_mut(id)?;
         let at = e.moment(at);
-        let tops: Vec<usize> = m.joints_at_rest().iter().filter(|j| j.3.is_none()).map(|j| j.0).collect();
-        let by = Quat::from_rotation_y(e.front - pose.front);
+        let tops = tops(m);
         let mut bones: BTreeMap<usize, (Vec3, Quat)> = BTreeMap::new();
         for (name, t, r) in &pose.bones {
             let Ok(node) = Workspace::bone_of(m, name) else { continue };
-            let (mut t, mut r) = (*t, *r);
-            if tops.contains(&node) && e.front != pose.front {
-                let (frame, rest) = (frame_of(m, node), m.nodes[node].t);
-                let above = frame.to_scale_rotation_translation().1.normalize();
-                r = (above.inverse() * by * above * r).normalize();
-                t = rest + frame.inverse().transform_vector3(by * frame.transform_vector3(t - rest));
-            }
-            bones.insert(node, (t, r));
+            let turns = pose.turned != 0.0 && tops.contains(&node);
+            bones.insert(node, if turns { turned_whole(m, node, Quat::from_rotation_y(pose.turned), *t, *r) } else { (*t, *r) });
         }
         if mirror {
-            bones = twins(m, e.front).iter().filter_map(|w| bones.get(&w.from).map(|(t, r)| (w.to, (w.place(*t), w.turn(*r))))).collect();
+            bones = twins(m).iter().filter_map(|w| bones.get(&w.from).map(|(t, r)| (w.to, (w.place(*t), w.turn(*r))))).collect();
         }
         let how = if mirror { "pasted mirrored" } else { "pasted" };
         let was = e.now(format!("the pose {how} at {at:.2} s"));
@@ -916,7 +971,7 @@ impl Workspace {
     /// *Mirror the clip*: left and right changed over in the whole edited clip, its keys where they were.
     pub fn clip_mirror(&mut self, id: &str) -> Result<String, String> {
         let (e, m) = self.clip_edit_mut(id)?;
-        let twins = twins(m, e.front);
+        let twins = twins(m);
         let was = e.now("the clip mirrored");
         // (A pose not keyed is no part of the clip: it is let go of.)
         e.draft = None;
@@ -1153,8 +1208,7 @@ impl Workspace {
                 // (What the file has now is what is edited: the exact one stays.)
                 (Some(_), Some(e)) if same => e.kept = Some((e.clip.clone(), e.fps)),
                 (Some((c, fps)), Some(_)) if saved => {
-                    let Some(m) = self.assets.models.model(&id) else { continue };
-                    let edit = ClipEdit::of(m, c, fps, true);
+                    let edit = ClipEdit::of(c, fps, true);
                     self.made.edits.insert(id, edit);
                 }
                 (None, Some(_)) if saved => {
@@ -1172,7 +1226,7 @@ impl Workspace {
 pub(crate) mod tests {
     use super::*;
     use rustpg_engine::defs::ClipMap;
-    use rustpg_engine::render::model::{ClipOf, Models};
+    use rustpg_engine::render::model::Models;
 
     /// An empty project with model `id` from `files` (its own, then its clips'), `idle` its idle clip; read without a graphics
     /// device.
@@ -1187,7 +1241,7 @@ pub(crate) mod tests {
             std::fs::copy(root.join(from), dir.join(to)).unwrap();
         }
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        let idle = ClipMap { anim: "idle".into(), clip: idle.into(), fps: 8.0, hit: None };
+        let idle = ClipMap { anim: "idle".into(), clip: idle.into(), fps: 8.0, hit: None, as_made: false };
         ws.project.db.models.push(ModelDef { clip_files: rels[1..].to_vec(), clips: vec![idle], ..ModelDef::new(id, &rels[0]) });
         ws.project.db.reindex();
         ws.save_defs().unwrap();
@@ -1341,7 +1395,7 @@ pub(crate) mod tests {
     }
 
     /// The hero: a new clip starts as he stands; an arm turned about the view goes round in the picture; what the editor shows is
-    /// what the file gives, turned to the front alike, with the hips turned too.
+    /// what the file gives and what the animation plays once it is mapped, the hips turned too: nothing turns it back.
     #[test]
     fn the_heros_clip_is_shown_as_the_game_will_draw_it() {
         let (mut ws, dir) = hero("hero");
@@ -1349,8 +1403,11 @@ pub(crate) mod tests {
         let new = ws.clip_shown("hero", 0.0).unwrap();
         let idle = ws.assets.models.model("hero").unwrap().clip("Idle_3").unwrap().clone();
         let m = ws.assets.models.model("hero").unwrap();
-        for (a, b) in m.pose(Some(&new), 0.0).iter().zip(m.pose(Some(&idle), 0.0)) {
-            assert!(a.abs_diff_eq(b, 1e-3));
+        // (As it is shown: the idle clip's own turn to the front is in the new clip's keys.)
+        let turned = ws.clip_turned("hero", "Idle_3");
+        let (a, b) = (m.pose(Some(&new), 0.0), m.pose(Some(&idle), 0.0));
+        for &j in &m.joints {
+            assert!(a[j].abs_diff_eq(Mat4::from_rotation_y(turned) * b[j], 1e-3), "{}", m.nodes[j].name);
         }
         // The upper arm by 40 degrees against the clock, seen from the front: the elbow goes round the shoulder so.
         let from = |ws: &Workspace| {
@@ -1368,18 +1425,83 @@ pub(crate) mod tests {
         ws.clip_save("hero").unwrap();
         for at in [0.0, 0.4, 0.75, 1.0] {
             for bone in ["Hips", "LeftHand", "RightFoot", "Head"] {
-                let (a, b) = (place(&ws, "hero", ClipOf::Given(&made), bone, at), place(&ws, "hero", ClipOf::Named("salute"), bone, at));
+                let (a, b) = (place(&ws, "hero", ClipOf::Given(&made), bone, at), place(&ws, "hero", ws.clip_of("hero", "salute"), bone, at));
                 assert!(a.abs_diff_eq(b, 1e-3), "{bone} at {at}: {a:?} is not {b:?}");
             }
         }
-        // The game turns a clip as a whole so that it faces the front on average: a turn of the hips stays one from key to key.
+        // Mapped it is played as it was made; unticked the game turns the whole clip to face the front, as it does with bought ones.
         let hips = |at: f32| place(&ws, "hero", ClipOf::Named("salute"), "Hips", at).to_scale_rotation_translation().1;
         let turned = hips(0.0).angle_between(hips(0.75)).to_degrees();
         assert!((turned - 30.0).abs() < 1.0, "{turned}");
-        let m = ws.assets.models.model("hero").unwrap();
-        let facing = m.facing_of(m.clip("salute")).unwrap().to_degrees();
-        println!("[clipedit] a clip whose hips turn by 30 degrees is turned back by {facing:.1}");
-        assert!(facing.abs() < 40.0);
+        ws.clip_plays("hero", "wave").unwrap();
+        assert!(ws.project.db.model("hero").unwrap().clip_of("wave").unwrap().as_made && ws.clip_turned_in_game("hero").is_none());
+        ws.history_frame(None);
+        ws.model_as_made("hero", "wave", false).unwrap();
+        let (anims, by) = ws.clip_turned_in_game("hero").unwrap();
+        println!("[clipedit] a clip whose hips turn by 30 degrees would be turned back by {by:.1}");
+        assert!(anims == ["wave"] && (1.0..40.0).contains(&by.abs()), "{anims:?} {by}");
+        // Chosen once more the switch stays as the creator left it; undo ticks it again.
+        ws.model_play("hero", "wave", Some("salute")).unwrap();
+        assert!(!ws.project.db.model("hero").unwrap().clip_of("wave").unwrap().as_made);
+        ws.history_frame(None);
+        ws.undo().unwrap();
+        assert!(ws.project.db.model("hero").unwrap().clip_of("wave").unwrap().as_made && ws.model_as_made("hero", "sit", true).is_err());
+        // One of the bought clips in its place: turned to the front, as ever.
+        ws.model_play("hero", "wave", Some("Idle_3")).unwrap();
+        assert!(!ws.project.db.model("hero").unwrap().clip_of("wave").unwrap().as_made);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Lying on his side the hero has no front of his own to tell: a few degrees of the hips would turn the whole clip far. Kept as made
+    /// he lies the same at 80 and at 95 degrees, in the editor, by its name and as the animation.
+    #[test]
+    fn a_figure_on_its_side_stays_as_it_was_laid() {
+        let (mut ws, dir) = hero("side");
+        let heads: Vec<(Vec3, f32)> = [("lie80", 80.0), ("lie95", 95.0)]
+            .into_iter()
+            .map(|(name, z)| {
+                ws.clip_new("hero", name).unwrap();
+                ws.clip_turn("hero", "Hips", [0.0, 0.0, z], 0.0).unwrap();
+                ws.clip_key("hero", "Hips", 0.0).unwrap();
+                ws.clip_save("hero").unwrap();
+                ws.clip_plays("hero", "sleep").unwrap();
+                ws.history_frame(None);
+                let along = |ws: &Workspace, clip: ClipOf| (place(ws, "hero", clip, "Head", 0.0).w_axis - place(ws, "hero", clip, "Hips", 0.0).w_axis).truncate().normalize();
+                let (seen, played) = (along(&ws, ClipOf::Given(&ws.clip_shown("hero", 0.0).unwrap())), along(&ws, ClipOf::Named(name)));
+                assert!((seen - played).length() < 1e-3, "{name}: {seen} in the editor, {played} in the game");
+                ws.model_as_made("hero", "sleep", false).unwrap();
+                let by = ws.clip_turned_in_game("hero").unwrap().1;
+                assert!((along(&ws, ClipOf::Named(name)) - seen).length() > 0.1, "{name}: turned by {by} once it isn't kept");
+                ws.model_as_made("hero", "sleep", true).unwrap();
+                (seen, by)
+            })
+            .collect();
+        let apart = |a: f32, b: f32| ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs();
+        println!("[clipedit] on its side: {heads:?}");
+        assert!(apart(heads[0].1, heads[1].1) > 40.0, "the turns the game would give");
+        assert!((heads[0].0 - heads[1].0).length() < 0.3 && heads[0].0.z.abs() < 0.2 && heads[1].0.z.abs() < 0.2, "the head to the side both times");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A copy of a clip the game turns looks as its original did, though nothing turns it any more: the turn is in its own keys.
+    #[test]
+    fn a_copy_looks_as_its_original() {
+        let (mut ws, dir) = hero("copy");
+        let names: Vec<String> = m_of(&ws, "hero").clips.iter().map(|c| c.name.clone()).collect();
+        let most = names.into_iter().max_by(|a, b| ws.clip_turned("hero", a).abs().total_cmp(&ws.clip_turned("hero", b).abs())).unwrap();
+        assert!(ws.clip_turned("hero", &most).to_degrees().abs() > 5.0);
+        ws.clip_copy("hero", &most, "mine").unwrap();
+        // (Turned about its hips, which keep their place; the game turns the original about the middle between its feet, a few centimetres off.)
+        let from_hips = |clip: ClipOf, bone: &str, at: f32| Mat4::from_translation(-place(&ws, "hero", clip, "Hips", at).w_axis.truncate()) * place(&ws, "hero", clip, bone, at);
+        for at in [0.0, 0.31, 0.6] {
+            let c = ws.clip_shown("hero", at).unwrap();
+            for bone in ["Hips", "LeftHand", "RightFoot", "Head"] {
+                let (a, b) = (from_hips(ClipOf::Given(&c), bone, at), from_hips(ClipOf::Named(&most), bone, at));
+                assert!(a.abs_diff_eq(b, 5e-3), "{bone} at {at}: {a:?} is not {b:?}");
+            }
+            let off = place(&ws, "hero", ClipOf::Given(&c), "Hips", at).w_axis - place(&ws, "hero", ClipOf::Named(&most), "Hips", at).w_axis;
+            assert!(off.length() < 0.04 && off.y.abs() < 1e-3, "{off}");
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1457,7 +1579,7 @@ pub(crate) mod tests {
         ws.assets.models.model(id).unwrap()
     }
 
-    /// A pose out of a clip that came with the model is shown in the new one as it was in its own, though the two face otherwise;
+    /// A pose out of a clip that came with the model is shown in the new one as it was in its own, the turn the game gives that one in it;
     /// the hips' place comes with it. Of another model there is none to paste.
     #[test]
     fn a_pose_is_taken_out_of_a_bought_clip() {
@@ -1470,7 +1592,6 @@ pub(crate) mod tests {
         let most = turned.iter().max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())).unwrap().clone();
         println!("[clipedit] the hero's clips face {turned:?}");
         ws.clip_copy_pose("hero", Some(&most.0), 0.2).unwrap();
-        // (Over the whole clip, so that it faces as that one pose does.)
         ws.clip_paste("hero", false, 0.0).unwrap();
         let e = &ws.made.edits["hero"];
         let (m, clip) = (m_of(&ws, "hero"), &e.clip);
@@ -1479,7 +1600,7 @@ pub(crate) mod tests {
         for bone in ["Hips", "LeftHand", "RightFoot", "Head"] {
             let n = m.nodes.iter().position(|x| x.name == bone).unwrap();
             let q = |c: &Clip, at: f32| m.pose(Some(c), at)[n].to_scale_rotation_translation().1;
-            let (a, b) = (back(m.facing_of(Some(src)).unwrap()) * q(src, 0.2), back(e.front) * q(clip, 0.0));
+            let (a, b) = (back(m.facing_of(Some(src)).unwrap()) * q(src, 0.2), q(clip, 0.0));
             assert!(a.angle_between(b).to_degrees() < 0.5, "{bone} of {}: {}", most.0, a.angle_between(b).to_degrees());
         }
         let hips = in_order(m)[0];
@@ -1560,7 +1681,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Hands, feet and paws brought to a place: what is shown is there, also when the game turns the whole clip; the elbow and the knee
+    /// Hands, feet and paws brought to a place: what is shown is there, also when the hips are turned far; the elbow and the knee
     /// keep their side over a long drag, which is one step; a foot and a paw stay level; one key keeps the limb.
     #[test]
     fn a_limb_follows_its_end() {
@@ -1570,8 +1691,6 @@ pub(crate) mod tests {
             if which == "hero" {
                 ws.clip_turn("hero", "Hips", [0.0, 50.0, 0.0], 0.25).unwrap();
                 ws.clip_key("hero", "Hips", 0.25).unwrap();
-                let m = m_of(&ws, "hero");
-                assert!(m.facing_of(Some(&ws.clip_shown("hero", 0.5).unwrap())).unwrap().to_degrees().abs() > 10.0, "the clip is turned as a whole");
             }
             let height = ws.clip_height(which, m_of(&ws, which));
             let shown = |ws: &Workspace, bone: &str| place(ws, which, ClipOf::Given(&ws.clip_shown(which, 0.5).unwrap()), bone, 0.5);

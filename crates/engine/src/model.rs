@@ -1111,7 +1111,7 @@ pub fn guess_clips(names: &[String]) -> Vec<crate::defs::ClipMap> {
             words.iter().any(|w| l.contains(w)) && !(anim == "walk" && (l.contains("back") || l.contains("run")))
         });
         if let Some(clip) = best.min_by_key(|n| n.len()) {
-            out.push(crate::defs::ClipMap { anim: anim.to_string(), clip: clip.clone(), fps: if anim == "idle" { 8.0 } else { 12.0 }, hit: None });
+            out.push(crate::defs::ClipMap { anim: anim.to_string(), clip: clip.clone(), fps: if anim == "idle" { 8.0 } else { 12.0 }, hit: None, as_made: false });
         }
     }
     out

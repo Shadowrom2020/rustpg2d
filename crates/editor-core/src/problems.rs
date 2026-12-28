@@ -2389,7 +2389,7 @@ mod tests {
         let file = dir.join("models/bones.glb");
         std::fs::create_dir_all(dir.join("models")).unwrap();
         std::fs::write(&file, &glb).unwrap();
-        let clip = |clip: &str| rustpg_engine::defs::ClipMap { anim: "idle".into(), clip: clip.into(), fps: 12.0, hit: None };
+        let clip = |clip: &str| rustpg_engine::defs::ClipMap { anim: "idle".into(), clip: clip.into(), fps: 12.0, hit: None, as_made: false };
         ws.project.db.models.push(rustpg_engine::defs::ModelDef { clips: vec![clip("bend")], ..rustpg_engine::defs::ModelDef::new("bones", "models/bones.glb") });
         ws.problem_clips();
         assert_eq!(ws.clips_of("bones"), Some(vec!["bend".to_string()]));

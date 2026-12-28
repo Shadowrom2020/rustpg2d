@@ -75,7 +75,7 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     let mut project = Project::load(&root).expect("the example loads");
     // (Bodies that go, as in a project without corpses: the corpses that stay are `corpses.rs`'s.)
     project.config.corpse_minutes = 0;
-    let bend = |anim: &str| ClipMap { anim: anim.into(), clip: "bend".into(), fps: 10.0, hit: None };
+    let bend = |anim: &str| ClipMap { anim: anim.into(), clip: "bend".into(), fps: 10.0, hit: None, as_made: false };
     project.db.models.push(ModelDef { clips: vec![bend("walk"), bend("idle"), bend("die")], ..ModelDef::new("faller", "models/faller.glb") });
     project.db.models.push(ModelDef { clips: vec![bend("walk"), bend("idle")], ..ModelDef::new("stiff", "models/faller.glb") });
     // Foes and a friend made from the example's guard (its stat block), in that model.

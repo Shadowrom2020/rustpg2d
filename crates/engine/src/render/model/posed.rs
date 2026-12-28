@@ -306,9 +306,21 @@ impl Models {
     }
 }
 
+/// What animation `anim` plays: its own clip, else the idle one's.
+fn map_of<'a>(l: &'a Core, anim: &str) -> Option<&'a ClipMap> {
+    l.def.clip_of(anim).or_else(|| l.def.clip_of("idle"))
+}
+
+/// The turn about the vertical (radians) clip `clip` is drawn with when animation `anim` plays it: the one that makes it face the
+/// front ([`Core::align`]), none where the animation keeps it as it was made ([`ClipMap::as_made`]).
+pub(super) fn turn_of(l: &Core, anim: &str, clip: Option<&str>) -> f32 {
+    let kept = |c: &str| map_of(l, anim).is_some_and(|m| m.as_made && m.clip == c);
+    clip.filter(|c| !kept(c)).and_then(|c| l.align.get(c)).copied().unwrap_or(0.0)
+}
+
 /// The clip of a request, its frame number and the time in it.
 pub(super) fn clip_frame(l: &Core, req: &PoseReq) -> (Option<String>, u32, f32) {
-    let map = l.def.clip_of(req.anim).or_else(|| l.def.clip_of("idle"));
+    let map = map_of(l, req.anim);
     let clip = map.and_then(|m| l.model.clip(&m.clip)).or_else(|| l.model.clips.first());
     let Some(clip) = clip else { return (None, 0, 0.0) };
     let fps = map.map_or(12.0, |m| m.fps).max(1.0);
@@ -320,7 +332,7 @@ pub(super) fn clip_frame(l: &Core, req: &PoseReq) -> (Option<String>, u32, f32) 
 /// The time to ask for to get the pose after `req`'s and how far on the way to it `req` is (0 to 1); None at the end of a clip played
 /// once.
 fn next_pose(l: &Core, req: &PoseReq) -> Option<(f32, f32)> {
-    let map = l.def.clip_of(req.anim).or_else(|| l.def.clip_of("idle"));
+    let map = map_of(l, req.anim);
     let clip = map.and_then(|m| l.model.clip(&m.clip)).or_else(|| l.model.clips.first())?;
     let fps = map.map_or(12.0, |m| m.fps).max(1.0);
     let n = ((clip.duration * fps).round() as u32).max(1);
@@ -407,12 +419,12 @@ impl Posed {
 /// at rest; a live pose's are moved on by [`super::super::moving`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, still: bool) -> Posed {
-    let align = clip.and_then(|n| l.align.get(n)).copied().unwrap_or(0.0);
+    let align = turn_of(l, req.anim, clip);
     posed_in(l, parts, carried, items, db, req, (clip.and_then(|n| l.model.clip(n)), align), time, still)
 }
 
-/// [`posed`] in a clip given by value (also one no file holds: [`Models::clip_pose`]) with the turn that makes it face
-/// the front ([`Core::align`]).
+/// [`posed`] in a clip given by value (also one no file holds: [`Models::clip_pose`]) with the turn it is
+/// drawn with ([`turn_of`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn posed_in<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, (clip, align): (Option<&crate::model::Clip>, f32), time: f32, still: bool) -> Posed {
     let world = l.model.pose(clip, time);

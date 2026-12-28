@@ -131,6 +131,15 @@ pub(crate) fn anim_label(anim: &str) -> String {
     c
 }
 
+/// What was changed in the rows of the animations.
+enum RowDoes {
+    /// The animation's clip (None: none any more).
+    Play(String, Option<String>),
+    Fps(String, f32),
+    /// *Keep as made*.
+    AsMade(String, bool),
+}
+
 /// What an animation is played for.
 pub(crate) fn anim_help(anim: &str) -> &'static str {
     match anim {
@@ -181,13 +190,15 @@ impl ModelStage {
             None => "none".to_string(),
         };
         let anims: Vec<String> = def.clips.iter().map(|m| format!("{}={}@{}", m.anim, m.clip, m.fps)).collect();
+        let kept: Vec<&str> = def.clips.iter().filter(|m| m.as_made).map(|m| m.anim.as_str()).collect();
+        let kept = if kept.is_empty() { String::new() } else { format!(" kept=[{}]", kept.join(" ")) };
         let joints = def.rig.as_ref().map_or(0, |r| r.joints.len());
         let joints = if joints > 0 { format!(" joints={joints}") } else { String::new() };
         let hits: Vec<String> = def.clips.iter().filter(|m| rustpg_engine::model::has_hit(&m.anim)).map(|m| format!("{}@{:.2}", m.anim, m.hit_point())).collect();
         let features: Vec<String> = def.features.iter().map(|f| format!("{}:{}", f.name, f.shades.len())).collect();
         let colour = self.colour.map_or(String::new(), |c| format!(" colour={}", hex(c)));
         format!(
-            "{id} {} clips={} rig={rig}{joints} anims=[{}] missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour} {}",
+            "{id} {} clips={} rig={rig}{joints} anims=[{}]{kept} missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour} {}",
             if c.problems() == 0 { "ok".to_string() } else { format!("problems{}", c.problems()) },
             c.clips.len(),
             anims.join(" "),
@@ -200,7 +211,7 @@ impl ModelStage {
         )
     }
 
-    /// The script's words: `play ANIM CLIP|-`, `fps ANIM N`, `guess`, `rig TEMPLATE|- [TURN]`,
+    /// The script's words: `play ANIM CLIP|-`, `fps ANIM N`, `asmade ANIM on|off` (*Keep as made*), `guess`, `rig TEMPLATE|- [TURN]`,
     /// `joint JOINT DX DY DZ` (a joint of the rig template moved, in parts of the height) or
     /// `joint JOINT -` (put back),
     /// `face front|left|back|right|turn`, `anim NAME`, `check` (prints the check's lines),
@@ -218,6 +229,10 @@ impl ModelStage {
             }
             "play" => ws.model_play(id, arg(1), Some(arg(2)).filter(|c| !c.is_empty() && *c != "-"))?,
             "fps" => ws.model_fps(id, arg(1), arg(2).parse().map_err(|_| "fps ANIM NUMBER")?)?,
+            "asmade" => match arg(2) {
+                "on" | "off" => ws.model_as_made(id, arg(1), arg(2) == "on")?,
+                _ => return Err("asmade ANIM on|off".into()),
+            },
             "guess" => println!("[model] guessed: {}", ws.model_guess(id)?.join(" ")),
             "rig" => ws.model_rig(id, arg(1), arg(2).parse().ok())?,
             "joint" if arg(2) == "-" => ws.model_joint(id, arg(1), None)?,
@@ -260,7 +275,7 @@ impl ModelStage {
                 let name = args[2..].join(" ");
                 println!("[model] {}", ws.model_feature_color(id, c, Some(name.as_str()).filter(|n| !n.is_empty() && *n != "-"))?);
             }
-            other => return Err(format!("model {other}: play, fps, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
+            other => return Err(format!("model {other}: play, fps, asmade, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
         }
         Ok(())
     }
@@ -733,8 +748,8 @@ impl ModelStage {
 
     /// Rows of animations: its name (a click shows it played), the clip it plays, how fast.
     #[allow(clippy::too_many_arguments)]
-    fn rows(&mut self, ui: &mut egui::Ui, id: &str, def: &rustpg_engine::defs::ModelDef, c: &Checked, salt: &str, anims: &[String], play: &mut Option<(String, Option<String>)>, fps: &mut Option<(String, f32)>) {
-        egui::Grid::new(("model animations", id, salt)).num_columns(4).spacing([8.0, 3.0]).show(ui, |ui| {
+    fn rows(&mut self, ui: &mut egui::Ui, ws: &Workspace, id: &str, def: &rustpg_engine::defs::ModelDef, c: &Checked, salt: &str, anims: &[String], does: &mut Vec<RowDoes>) {
+        egui::Grid::new(("model animations", id, salt)).num_columns(5).spacing([8.0, 3.0]).show(ui, |ui| {
             for anim in anims {
                 let map = def.clip_of(anim);
                 let there = map.is_some_and(|m| c.clips.iter().any(|k| k.0 == m.clip));
@@ -751,7 +766,7 @@ impl ModelStage {
                 egui::ComboBox::from_id_salt(("clip of", id, anim)).selected_text(text).width(230.0).show_ui(ui, |ui| {
                     for (clip, secs) in &c.clips {
                         if ui.selectable_label(map.is_some_and(|m| m.clip == *clip), format!("{clip}  ·  {secs:.1} s")).clicked() {
-                            *play = Some((anim.clone(), Some(clip.clone())));
+                            does.push(RowDoes::Play(anim.clone(), Some(clip.clone())));
                         }
                     }
                 })
@@ -763,10 +778,21 @@ impl ModelStage {
                         let mut f = m.fps;
                         if ui.add(egui::DragValue::new(&mut f).range(1.0..=60.0).speed(0.25).suffix(" a second")).on_hover_text("Frames a second it is drawn with: stepped, like pixel animation").changed() {
                             crate::shell::hold_step(ui.ctx(), ("model fps", id, anim.as_str()));
-                            *fps = Some((anim.clone(), f));
+                            does.push(RowDoes::Fps(anim.clone(), f));
+                        }
+                        // (Offered where it changes something: a clip made here, one the game turns.)
+                        if m.as_made || there && (ws.clip_turned(id, &m.clip) != 0.0 || ws.made_clips(id).contains(&m.clip)) {
+                            let mut on = m.as_made;
+                            let r = ui.checkbox(&mut on, "Keep as made").on_hover_text("The figure faces the way its clip was made. Without it the game turns the whole clip so that its hips and shoulders face the front, as clips out of a library need it");
+                            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("Keep as made: {}", anim_label(anim))));
+                            if r.changed() {
+                                does.push(RowDoes::AsMade(anim.clone(), on));
+                            }
+                        } else {
+                            ui.label("");
                         }
                         if !BASE.contains(&anim.as_str()) && ui.small_button("Remove").on_hover_text("The model doesn't play this animation any more").clicked() {
-                            *play = Some((anim.clone(), None));
+                            does.push(RowDoes::Play(anim.clone(), None));
                         }
                     }
                     None => {
@@ -801,13 +827,12 @@ impl ModelStage {
         }
         let base: Vec<String> = BASE.iter().map(|a| a.to_string()).collect();
         let others: Vec<String> = def.clips.iter().map(|m| m.anim.clone()).filter(|a| !BASE.contains(&a.as_str())).collect();
-        let mut play: Option<(String, Option<String>)> = None;
-        let mut fps: Option<(String, f32)> = None;
-        self.rows(ui, id, def, c, "base", &base, &mut play, &mut fps);
+        let mut does: Vec<RowDoes> = Vec::new();
+        self.rows(ui, ws, id, def, c, "base", &base, &mut does);
         // (What every figure plays is always in view; a long list of the others folds away.)
         if !others.is_empty() {
             egui::CollapsingHeader::new(format!("Its other animations ({})", others.len())).id_salt(("other animations", id)).default_open(others.len() <= 6).show(ui, |ui| {
-                self.rows(ui, id, def, c, "others", &others, &mut play, &mut fps);
+                self.rows(ui, ws, id, def, c, "others", &others, &mut does);
             });
         }
         // One more animation: the kinds the game knows that it has none for yet.
@@ -818,22 +843,20 @@ impl ModelStage {
                     if ui.selectable_label(false, anim_label(a)).on_hover_text(anim_help(a)).clicked() {
                         // (It starts with the clip its name suggests, else the first.)
                         let clip = modelcheck::guess_for(a, &c.clips).map(|g| g.clip).or_else(|| c.clips.first().map(|k| k.0.clone()));
-                        play = Some((a.to_string(), clip));
+                        does.push(RowDoes::Play(a.to_string(), clip));
                     }
                 }
             })
             .response
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Add an animation"));
         }
-        if let Some((anim, clip)) = play {
-            match ws.model_play(id, &anim, clip.as_deref()) {
-                Ok(()) if clip.is_some() => self.anim = anim,
-                Ok(()) => self.anim = "idle".into(),
-                Err(e) => ws.set_status(e),
-            }
-        }
-        if let Some((anim, f)) = fps {
-            if let Err(e) = ws.model_fps(id, &anim, f) {
+        for d in does {
+            let done = match d {
+                RowDoes::Play(anim, clip) => ws.model_play(id, &anim, clip.as_deref()).map(|()| self.anim = if clip.is_some() { anim } else { "idle".into() }),
+                RowDoes::Fps(anim, f) => ws.model_fps(id, &anim, f),
+                RowDoes::AsMade(anim, on) => ws.model_as_made(id, &anim, on),
+            };
+            if let Err(e) = done {
                 ws.set_status(e);
             }
         }
@@ -1371,6 +1394,20 @@ mod ui_tests {
         assert!(h.state().ws.made.edits.is_empty());
         h.get_by_label("Edit clip");
         assert!(word(&mut h, "deleteclip salute").unwrap_err().contains("played by read"));
+        // Kept as it was made: a box in the animation's row, the word does the same; one that the game never turns has none.
+        h.get_by_label_contains("Its other animations").click();
+        h.run_steps(20);
+        let kept = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero").contains(" kept=[read] ");
+        assert!(kept(&h) && h.query_by_label("Keep as made: Hurt").is_some(), "a bought clip that is turned has the box too");
+        h.get_by_label("Keep as made: Read").click();
+        h.run();
+        h.run();
+        assert!(!kept(&h) && !h.state().ws.project.db.model("hero").unwrap().clip_of("read").unwrap().as_made);
+        word(&mut h, "asmade read on").unwrap();
+        assert!(kept(&h) && word(&mut h, "asmade read maybe").is_err());
+        h.state_mut().ws.undo().unwrap();
+        h.state_mut().ws.undo().unwrap();
+        assert!(kept(&h));
         h.state_mut().ws.undo().unwrap();
         h.state_mut().ws.undo().unwrap();
         h.run();

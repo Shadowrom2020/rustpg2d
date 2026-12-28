@@ -34,6 +34,8 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("import_model", Own("Workspace::use_model_file (fromfile.rs, the model workshop)")),
     ("model_info", Own("reads: a 3D model's facts")),
     ("model_sheet", Own("a picture of a 3D model (Models::sheet)")),
+    ("clip_edit", Own("clipedit.rs: Workspace::clip_new / clip_copy / clip_open / clip_save / clip_plays… (the model workshop's 3D view)")),
+    ("clip_key", Own("clipedit.rs: Workspace::clip_turn / clip_move / clip_key / clip_paste / clip_unkey / clip_move_key (the 3D view's strip)")),
     ("model_check", Own("reads: Workspace::model_checked")),
     ("kit_build", Own("the figure kit's scripts (scripts/art/kit)")),
     ("compact_models", Commands(&["assets.compact_models"])),

@@ -2343,8 +2343,8 @@ impl Shell {
 
     /// The command whose shortcut was pressed in the window `ctx` is drawing now. While typing
     /// only shortcuts with Ctrl and the function keys count (Alt+Left moves the cursor there);
-    /// Ctrl+Z and Ctrl+Y are the text field's own, and the picture's being painted while the
-    /// pointer is on it.
+    /// Ctrl+Z and Ctrl+Y are the text field's own, and the picture's being painted or the
+    /// clip's being edited while the pointer is on it.
     fn pressed(&self, ctx: &egui::Context) -> Option<&'static str> {
         if self.prefs.sheet.capturing() {
             return None;

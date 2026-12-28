@@ -2,7 +2,7 @@
 ring and by numbers, keyed, a pose copied and pasted mirrored, single changes undone and redone (keys over the view, buttons),
 saved, given to an animation, the save undone and redone in the history; the wolf's foreleg the same way; a hand and a paw dragged,
 the limb after them; the files looked at; a clip kept as made or turned; a gap in what the model lacks made, saved and gone; the wolf's
-attack carried over to the cow, a pair of bones set wrong and put right."""
+attack carried over to the cow, a pair of bones set wrong and put right, its head raised through the whole clip; the hero with a crossbow in hand."""
 import json, os, re, struct
 
 
@@ -54,6 +54,9 @@ def stage(t):
     s.check("a drag on the ring turns the bone, not the view", ["model time 0.25", f"drag {ax} {ay + 46} {ax - 44} {ay - 12}", "wait 0.4", "model"], has=["seen=0,0x1 ", " undo=1 redo=0 ", "posed=RightArm@0.25"])
     s.check("Key keeps it", ["clickon Key #1", "wait 0.3", "model"], has=" undo=2 redo=0 unsaved", hasnt="posed=")
     s.shot("2-right-arm-raised-front")
+    s.check("Holds puts an item into its hand", ["model holds crossbow", "wait 0.5", "model"], has=" holds=crossbow", hasnt="[model] no item")
+    s.shot("2b-with-a-crossbow")
+    s.check("and takes it away", ["model holds -", "wait 0.3", "model"], hasnt="holds=")
     s.check("Copy pose", ["clickon Copy pose", "wait 0.3", "model"], has="copied=salute@0.25")
     s.check("Paste mirrored at a later moment", ["model time 0.75", "clickon Paste mirrored", "wait 0.4", "model"], has=[" at=0.75/1.00", " undo=3 redo=0 "])
     s.shot("3-pasted-mirrored-left-arm-front")
@@ -157,6 +160,10 @@ def stage(t):
     c.check("carried over", ["model carryover wolf_attack=attack", "wait 0.8", "model"], has=["Carried over from wolf: wolf_attack, played by attack", "attack=wolf_attack@", " kept=[attack] ", " lacks=1 "], hasnt=" carry=")
     c.do("model clip wolf_attack", "model time 0.55", "model turn 60 10", "wait 0.4")
     c.shot("16-the-cows-own-clip")
+    c.do("model editclip wolf_attack", "model time 0.55", "model bone head", "model pose 0 0 30", "hover 1200 500", "wheel 900", "wait 0.6")
+    c.check("a pose given to every key is one step", ["clickon Apply to all keys", "wait 0.4", "model"], has=" undo=2 redo=0 unsaved", hasnt="posed=")
+    c.shot("17-its-head-turned-through-the-whole-clip")
+    c.do("model discardclip", "wait 0.4")
     c.check("one step back it is a gap again", ["edit.undo", "wait 0.8", "model"], has=" lacks=2 ")
     c.do("edit.redo", "wait 0.8")
     c.run()

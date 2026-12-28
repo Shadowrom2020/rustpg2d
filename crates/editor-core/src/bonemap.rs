@@ -57,6 +57,11 @@ impl BoneMap {
         self.0.values().filter(|p| p.from.is_some()).count()
     }
 
+    /// Whether every bone has the same partner in both, however it was found.
+    pub fn pairs_as(&self, other: &BoneMap) -> bool {
+        self.0.keys().chain(other.0.keys()).all(|b| self.of(b) == other.of(b))
+    }
+
     /// Without the bones either model hasn't (any more).
     pub fn kept(mut self, to: &Model, from: &Model) -> BoneMap {
         let has = |m: &Model, bone: &str| joint(m, bone).is_some();

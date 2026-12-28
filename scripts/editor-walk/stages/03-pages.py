@@ -13,7 +13,7 @@ SETTINGS = [
     ("world", "/day_minutes", "200"),
     ("look-feel", "/dialog_portraits", "false"),
     ("title-menus", "/skin", '"wood"'),
-    ("sound", "/battle_music", '"music_forest"'),
+    ("sound", "/battle_music", '"music_boss"'),
     ("languages", "/language", '"en"'),
     ("scripts-plugins", "/skin", None),  # its values are hooks and plugins: below
 ]
@@ -98,7 +98,16 @@ def stage(t):
     h.shot("plugins")
     h.run()
 
-    c = t.editor(t.example("cleanup"), name="cleanup")
+    # (The example has nothing unused: a track of the starter library that nothing plays is put into the copy.)
+    unused = t.example("cleanup")
+    shutil.copy(os.path.join(ROOT, "assets", "starter_library", "sounds", "music_battle.ogg"), os.path.join(unused, "sounds", "music_battle.ogg"))
+    defs = os.path.join(unused, "defs", "sounds.ron")
+    with open(defs) as f:
+        text = f.read().rstrip()
+    assert text.endswith("]"), "sounds.ron ends with its list"
+    with open(defs, "w") as f:
+        f.write(text[:-1] + '    (\n        id: "music_battle",\n        file: "sounds/music_battle.ogg",\n        volume: 1.0,\n        caption: "Steel in the Woods",\n    ),\n]')
+    c = t.editor(unused, name="cleanup")
     c.do("wait 2")
     c.check("nothing shown before", "cleanup", has="closed")
     c.check("the clean-up lists the unused", ["cleanup open", "wait 1", "cleanup"], match=r"\[cleanup\] \d+/\d+")

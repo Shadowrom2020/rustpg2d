@@ -130,7 +130,7 @@ tests in `crates/engine/tests/play/`):
 
 | Crate | files | lines without tests | unit tests | files with unit tests | reached by play / integration / stage / walk / agent | 200+ lines nothing reaches |
 |---|---:|---:|---:|---:|---|---:|
-| `engine` | 350 | 145700 | 823 | 190 | 256 / 60 / 85 / 2 / 24 | 5 |
+| `engine` | 350 | 145729 | 823 | 190 | 256 / 60 / 85 / 2 / 24 | 5 |
 | `content` | 9 | 3712 | 40 | 8 | 0 / 4 / 0 / 1 / 0 | 0 |
 | `editor-core` | 85 | 39608 | 297 | 75 | 0 / 38 / 0 / 19 / 8 | 0 |
 | `studio` | 94 | 39175 | 257 | 83 | 0 / 0 / 0 / 38 / 1 | 0 |
@@ -141,7 +141,7 @@ tests in `crates/engine/tests/play/`):
 | `packaging` | 1 | 437 | 5 | 1 | 0 / 0 / 0 / 0 / 0 | 0 |
 | `xtask` | 2 | 680 | 8 | 2 | 0 / 0 / 0 / 0 / 0 | 0 |
 
-Read: 147 files of play tests (526 tests), 7 other integration test files, 75 playthrough stages, 12 editor-walk stages, 3 agent clients.
+Read: 147 files of play tests (527 tests), 7 other integration test files, 75 playthrough stages, 12 editor-walk stages, 3 agent clients.
 
 ## 1. Modules against tests
 
@@ -204,7 +204,7 @@ Read: 147 files of play tests (526 tests), 7 other integration test files, 75 pl
 | `src/icon.rs` | 139 | 1 | 4 |  |  |  |  |  |
 | `src/icons.rs` | 194 | 2 |  | party_death |  |  |  |  |
 | `src/imageio.rs` | 96 | 3 | 31 | bestiary headless two_games | editor-core/content engine/editor_play |  |  | mod |
-| `src/inventory.rs` | 298 | 7 | 16 | corpses fight_answers fight_by_ai +23 |  | 52 56 |  |  |
+| `src/inventory.rs` | 298 | 7 | 16 | corpses fight_answers fight_by_ai +24 |  | 52 56 |  |  |
 | `src/item_category.rs` | 399 | 3 | 1 |  |  |  |  |  |
 | `src/keys.rs` | 936 | 5 | 2 | aim_escape bad_data barks +50 |  | 01 02 03 04 05 06 +57 |  |  |
 | `src/lang.rs` | 946 | 12 | 8 | missing_spells own_language party_carry +5 | editor-core/content | 59 |  |  |
@@ -405,12 +405,12 @@ Read: 147 files of play tests (526 tests), 7 other integration test files, 75 pl
 | `src/runtime/soundscape.rs` | 129 | 1 |  |  |  |  |  |  |
 | `src/runtime/spawner.rs` | 408 | 3 | 1 | burning_things bursts_and_auras chasms +19 |  | 03 04 05 06 07 08 +36 |  |  |
 | `src/runtime/speaker.rs` | 103 |  | 13 | own_home party party_ends +3 |  |  |  |  |
-| `src/runtime/spells.rs` | 1650 |  | 1 | chasms classes damage +13 |  |  |  |  |
+| `src/runtime/spells.rs` | 1653 |  | 1 | chasms classes damage +13 |  |  |  |  |
 | `src/runtime/status.rs` | 286 |  | 28 | aim_escape another_game areas_and_counts +136 |  | 01 02 03 04 05 06 +45 | 06 |  |
 | `src/runtime/stealth.rs` | 180 |  |  | party_world pickpocket |  | 50 56 |  |  |
 | `src/runtime/survival.rs` | 309 | 1 |  | every_function party_carry party_death +4 |  |  |  |  |
 | `src/runtime/text.rs` | 480 | 7 | 4 |  |  |  |  |  |
-| `src/runtime/things.rs` | 411 |  | 1 | outside_fights party_carry party_death +11 |  | 52 56 |  |  |
+| `src/runtime/things.rs` | 437 |  | 1 | outside_fights party_carry party_death +11 |  | 52 56 |  |  |
 | `src/runtime/thumbs.rs` | 95 | 1 |  |  |  |  |  |  |
 | `src/runtime/timers.rs` | 76 |  |  | every_action screens |  |  |  |  |
 | `src/runtime/timing.rs` | 239 |  |  | every_field |  |  |  |  |

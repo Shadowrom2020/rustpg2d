@@ -784,6 +784,9 @@ within 1.5 seconds is one step, and so is a drag.
 
 - A rename, *Use another…* and a deleted map are written to the project's files at once and undone by writing back.
 - A script's text and a painted picture have an undo of their own.
+- A **clip made in the model workshop** (`clipedit.rs`) is edited in memory and written with *Save clip* into a clips-only file beside its
+  model, `models/<file>_made.glb`, listed in `ModelDef::clip_files` (`model::put_clip`). File and definition are saved together as one
+  step, and undoing it writes the file back. A model's other files are never written. Single keys are no steps.
 - The creator's notes, tags and folders (`meta.rs`) are written at once and are steps. What the Outliner hides and where the
   World view's cards lie is kept with them but is no step.
 

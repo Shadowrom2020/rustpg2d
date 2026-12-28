@@ -1,12 +1,17 @@
 //! The model workshop's 3D view: the model drawn by the game's own pass from any side (a drag turns
 //! it, the wheel zooms), its skeleton over it in the pose shown, a bone picked by a click, and any clip
-//! its files hold played, paused and looked at in a moment. Nothing here changes the project.
+//! its files hold played, paused and looked at in a moment.
+//!
+//! A clip is made here too: a new one or a copy, its bones turned by numbers or by the ring round the picked one, keyed, the
+//! keys on a strip of time under it, saved into the model's file of made clips and given to an animation. All of that is
+//! `editor_core::clipedit`; the clip edited is shown by value, as the game will draw it once it is saved.
 //!
 //! The pose, its joints' places and the camera are the engine's (`Models::clip_pose`, `Orbit`): the
 //! picture and what is drawn over it go through the same matrix.
 
 use eframe::egui::{self, pos2, vec2, Color32, Rect, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
+use editor_core::modelcheck::{BASE, EXTRAS};
 use editor_core::Workspace;
 use rustpg_engine::defs::Appearance;
 use rustpg_engine::render::model::{ClipOf, ClipPose, Orbit};
@@ -19,8 +24,16 @@ const TURN: f32 = 0.5;
 const ZOOM: (f32, f32) = (0.5, 10.0);
 /// A click further than this from every bone picks none (window points).
 const NEAR: f32 = 30.0;
+/// The ring round the picked bone that turns it, and how near to it a drag takes hold (window points).
+const RING: (f32, f32) = (46.0, 9.0);
+/// The strip's names, a row's height, the rows shown before they scroll (window points).
+const NAMES: f32 = 130.0;
+const ROW: f32 = 18.0;
+const ROWS: f32 = 198.0;
 /// The script's words that are this view's (`ModelStage::word` hands them on).
-pub const WORDS: [&str; 10] = ["turn", "zoom", "bone", "boneat", "bones", "clip", "time", "play", "pause", "loop"];
+pub const WORDS: [&str; 27] = [
+    "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "key", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip",
+];
 
 pub struct ModelView {
     pub orbit: Orbit,
@@ -34,6 +47,20 @@ pub struct ModelView {
     pub bone: Option<String>,
     /// The skeleton is drawn over the model.
     pub bones: bool,
+    /// The name typed for a new clip or a copy.
+    pub name: String,
+    /// What making clips said last.
+    pub said: String,
+    /// The picked bone being turned by its ring: the pointer's angle round it.
+    ring: Option<f32>,
+    /// A key being dragged on its row: its bone, where it was, where it is.
+    key: Option<(String, f32, f32)>,
+    /// How far the game turns the clip shown as a whole to face the front (degrees).
+    facing: f32,
+    /// The bone whose row was last brought into view on the strip.
+    row: Option<String>,
+    /// Where the keys are in the window, for the script.
+    marks: Vec<(String, f32, egui::Pos2)>,
     /// The window's clock at the last frame (the time runs on by what passed since).
     last: Option<f64>,
     /// Where the joints are in the window, for clicks and the script.
@@ -45,7 +72,7 @@ pub struct ModelView {
 
 impl Default for ModelView {
     fn default() -> ModelView {
-        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, last: None, places: Vec::new(), screen: None, input: Default::default(), texture: None }
+        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, key: None, facing: 0.0, row: None, marks: Vec::new(), last: None, places: Vec::new(), screen: None, input: Default::default(), texture: None }
     }
 }
 
@@ -54,9 +81,29 @@ fn wrapped(yaw: f32) -> f32 {
     (yaw + 180.0).rem_euclid(360.0) - 180.0
 }
 
-/// The clips the shown model's files hold, mapped to an animation or not: name and seconds.
-fn clips(ws: &Workspace, look: &Appearance) -> Vec<(String, f32)> {
-    ws.assets.models.info(&look.model).map(|i| i.clips).unwrap_or_default()
+/// The clips the shown model's files hold, mapped to an animation or not, and the one being edited: name and seconds.
+fn clips(ws: &Workspace, id: &str, look: &Appearance) -> Vec<(String, f32)> {
+    let mut all = ws.assets.models.info(&look.model).map(|i| i.clips).unwrap_or_default();
+    if let Some(e) = ws.made.edits.get(id) {
+        match all.iter_mut().find(|c| c.0 == e.clip.name) {
+            Some(c) => c.1 = e.clip.duration,
+            None => all.push((e.clip.name.clone(), e.clip.duration)),
+        }
+    }
+    all
+}
+
+/// The pointer's angle round `c`, against the clock, in degrees.
+fn angle(at: egui::Pos2, c: egui::Pos2) -> f32 {
+    (c.y - at.y).atan2(at.x - c.x).to_degrees()
+}
+
+/// What the strip of time was asked for.
+enum OnStrip {
+    /// A key clicked: its bone and moment.
+    Go(String, f32),
+    Pick(String),
+    Move(String, f32, f32),
 }
 
 impl ModelView {
@@ -65,32 +112,54 @@ impl ModelView {
         self.clip.as_ref().and_then(|n| clips.iter().find(|c| c.0 == *n)).map_or(0.0, |c| c.1)
     }
 
-    /// `seen=YAW,ELEVATIONxZOOM bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]` for scripts.
-    pub fn status(&self, ws: &Workspace, look: &Appearance) -> String {
+    /// Whether the clip shown is the one being edited.
+    fn editing(&self, ws: &Workspace, id: &str) -> bool {
+        self.clip.is_some() && ws.made.edits.get(id).map(|e| &e.clip.name) == self.clip.as_ref()
+    }
+
+    /// `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]` for scripts; while a clip is
+    /// edited ` edit=NAME keys=N rows=N fps=N facing=DEGREES saved|unsaved [posed=BONE,…@S]` after it
+    /// (`facing`: how far the game turns the whole clip to face the front, as last drawn; `posed`: not keyed yet).
+    pub fn status(&self, ws: &Workspace, id: &str, look: &Appearance) -> String {
         let o = &self.orbit;
         let zoom = (o.zoom * 100.0).round() / 100.0;
+        let p = o.panned();
+        let pan = if o.pan == Default::default() { String::new() } else { format!(" pan={:.2},{:.2}", p.x + 0.0, p.y + 0.0) };
         let name = |n: &Option<String>| n.clone().unwrap_or("-".into());
+        let edit = match (ws.made.edits.get(id), ws.assets.models.model(id)) {
+            (Some(e), Some(m)) => {
+                let rows = e.rows(m);
+                let posed = e.not_keyed(m).map_or(String::new(), |(at, b)| format!(" posed={}@{at:.2}", b.join(",")));
+                format!(" edit={} keys={} rows={} fps={} facing={:.0} {}{posed}", e.clip.name, rows.iter().map(|r| r.times.len()).sum::<usize>(), rows.len(), e.fps, self.facing + 0.0, if e.saved() { "saved" } else { "unsaved" })
+            }
+            _ => String::new(),
+        };
         format!(
-            "seen={:.0},{:.0}x{zoom} bone={} clip={} at={:.2}/{:.2} {}{}{}",
+            "seen={:.0},{:.0}x{zoom}{pan} bone={} clip={} at={:.2}/{:.2} {}{}{}{edit}",
             o.yaw,
             o.elevation,
             name(&self.bone),
             name(&self.clip),
             self.time,
-            self.seconds(&clips(ws, look)),
+            self.seconds(&clips(ws, id, look)),
             if self.playing { "playing" } else { "paused" },
             if self.looping { " loop" } else { "" },
             if self.bones { "" } else { " bones=off" }
         )
     }
 
-    /// The script's words ([`WORDS`]): `turn YAW ELEVATION` (degrees) or `turn game`, `zoom N`, `bone NAME|-`,
+    /// The script's words ([`WORDS`]): `turn YAW ELEVATION` (degrees) or `turn game`, `zoom N`, `pan X Y`, `centre`, `bone NAME|-`,
     /// `boneat NAME` (where it is in the window), `bones on|off`, `clip NAME|-`, `time SECONDS`, `play`, `pause`,
-    /// `loop on|off`.
-    pub fn word(&mut self, ws: &Workspace, look: &Appearance, args: &[String]) -> Result<(), String> {
+    /// `loop on|off`; making clips: `newclip NAME`, `copyclip NAME` (of the clip shown), `editclip NAME`, `deleteclip NAME`,
+    /// `pose X Y Z` / `move X Y Z` (the picked bone, at the playhead), `key`, `unkey`, `movekey FROM TO`, `keyat SECONDS` (where
+    /// the picked bone's key is in the window), `length S`, `clipfps N`, `plays ANIM`, `saveclip`, `discardclip`.
+    pub fn word(&mut self, ws: &mut Workspace, id: &str, look: &Appearance, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
         let number = |i: usize, help: &str| arg(i).parse::<f32>().ok().filter(|v| v.is_finite()).ok_or(help.to_string());
+        let three = |help: &str| Ok::<_, String>([number(1, help)?, number(2, help)?, number(3, help)?]);
         let rest = args.get(1..).unwrap_or_default().join(" ");
+        let bone = self.bone.clone().unwrap_or_default();
+        let at = self.time;
         match arg(0) {
             "turn" if arg(1) == "game" => self.orbit = Orbit::default(),
             "turn" => {
@@ -98,6 +167,8 @@ impl ModelView {
                 (self.orbit.yaw, self.orbit.elevation) = (wrapped(number(1, help)?), number(2, help)?.clamp(-90.0, 90.0));
             }
             "zoom" => self.orbit.zoom = number(1, "zoom NUMBER")?.clamp(ZOOM.0, ZOOM.1),
+            "pan" => self.orbit.pan_to(gfx::prelude::vec2(number(1, "pan X Y")?, number(2, "pan X Y")?)),
+            "centre" => self.centre(ws, id, look)?,
             "bone" if rest == "-" => self.bone = None,
             "bone" => {
                 let bones = ws.assets.models.info(&look.model).map(|i| i.bones).unwrap_or_default();
@@ -110,26 +181,97 @@ impl ModelView {
             "bones" => self.bones = arg(1) != "off",
             "clip" if rest == "-" => self.show_clip(None),
             "clip" => {
-                let clips = clips(ws, look);
+                let clips = clips(ws, id, look);
                 let found = clips.iter().find(|c| c.0 == rest).ok_or_else(|| format!("no clip {rest} (it has {})", clips.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(", ")))?;
                 self.show_clip(Some(found.0.clone()));
             }
             "time" => {
-                self.time = number(1, "time SECONDS")?.clamp(0.0, self.seconds(&clips(ws, look)));
-                self.playing = false;
+                self.time = number(1, "time SECONDS")?.clamp(0.0, self.seconds(&clips(ws, id, look)));
+                self.stop(ws, id);
             }
             "play" => {
-                let seconds = self.seconds(&clips(ws, look));
+                let seconds = self.seconds(&clips(ws, id, look));
                 if seconds <= 0.0 {
                     return Err("nothing to play: choose a clip first (clip NAME)".into());
                 }
                 self.play(seconds);
             }
-            "pause" => self.playing = false,
+            "pause" => self.stop(ws, id),
             "loop" => self.looping = arg(1) != "off",
+            "newclip" => self.begun(ws.clip_new(id, &rest), rest.trim())?,
+            "copyclip" => {
+                let from = self.clip.clone().ok_or("show the clip to copy first (clip NAME)")?;
+                self.begun(ws.clip_copy(id, &from, &rest), rest.trim())?;
+            }
+            "editclip" => self.begun(ws.clip_open(id, &rest), &rest)?,
+            "deleteclip" => self.says(ws.clip_delete(id, &rest))?,
+            "saveclip" => self.says(ws.clip_save(id))?,
+            "discardclip" => self.says(ws.clip_discard(id))?,
+            "plays" => self.says(ws.clip_plays(id, &rest))?,
+            "keyat" => {
+                let t = number(1, "keyat SECONDS")?;
+                let p = self.marks.iter().find(|m| m.0 == bone && (m.1 - t).abs() < 0.006).ok_or_else(|| format!("no key of {bone} at {t} s is shown"))?.2;
+                println!("[model] key@{:.0},{:.0}", p.x, p.y);
+            }
+            w @ ("pose" | "move" | "key" | "unkey" | "movekey" | "length" | "clipfps") => {
+                if !self.editing(ws, id) {
+                    return Err("the clip shown isn't being edited (newclip, copyclip or editclip NAME)".into());
+                }
+                let r = match w {
+                    "pose" => ws.clip_turn(id, &bone, three("pose X Y Z")?, at),
+                    "move" => ws.clip_move(id, &bone, three("move X Y Z")?, at),
+                    "key" => ws.clip_key(id, &bone, at),
+                    "unkey" => ws.clip_unkey(id, &bone, at),
+                    "movekey" => ws.clip_move_key(id, &bone, number(1, "movekey FROM TO")?, number(2, "movekey FROM TO")?),
+                    "length" => ws.clip_length(id, number(1, "length SECONDS")?),
+                    _ => ws.clip_fps(id, number(1, "clipfps NUMBER")?),
+                };
+                self.says(r)?;
+            }
             other => return Err(format!("{other}: {}", WORDS.join(", "))),
         }
         Ok(())
+    }
+
+    /// The model in the pose shown (the clip being edited by value, with what is posed and not keyed yet).
+    fn pose(&self, ws: &Workspace, id: &str, look: &Appearance) -> Option<ClipPose> {
+        let made = if self.editing(ws, id) { ws.clip_shown(id, self.time) } else { None };
+        let clip = made.as_ref().map(ClipOf::Given).unwrap_or_else(|| self.clip.as_deref().map_or(ClipOf::Rest, ClipOf::Named));
+        ws.assets.models.clip_pose(&ws.project.db, look, clip, self.time)
+    }
+
+    /// *Centre on the bone*: the picked bone's place in the picture's middle.
+    fn centre(&mut self, ws: &Workspace, id: &str, look: &Appearance) -> Result<(), String> {
+        let bone = self.bone.clone().ok_or("pick a bone first")?;
+        let pose = self.pose(ws, id, look).ok_or("the model isn't loaded")?;
+        let joint = pose.joints.iter().find(|j| j.name == bone).ok_or_else(|| format!("no bone {bone} is shown"))?;
+        pose.centre(&mut self.orbit, joint.at());
+        Ok(())
+    }
+
+    /// What making a clip said, for the script too.
+    fn says(&mut self, r: Result<String, String>) -> Result<(), String> {
+        self.said = r.clone().unwrap_or_else(|e| e);
+        r.map(|m| println!("[model] {m}"))
+    }
+
+    /// Clip `name` is begun or opened: it is shown from its start.
+    fn begun(&mut self, r: Result<String, String>, name: &str) -> Result<(), String> {
+        let ok = r.is_ok();
+        self.says(r)?;
+        if ok && self.clip.as_deref() != Some(name) {
+            self.show_clip(Some(name.to_string()));
+        }
+        self.name.clear();
+        Ok(())
+    }
+
+    /// Stopped: in the clip being edited at a frame or a key.
+    fn stop(&mut self, ws: &Workspace, id: &str) {
+        self.playing = false;
+        if self.editing(ws, id) {
+            self.time = ws.made.edits[id].moment(self.time);
+        }
     }
 
     /// Where bone `name` begins in the window, as last drawn.
@@ -150,36 +292,229 @@ impl ModelView {
         (self.playing, self.last) = (true, None);
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, ws: &Workspace, rs: Option<&RenderState>, look: &Appearance) {
-        let clips = clips(ws, look);
+    pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, id: &str, look: &Appearance) {
+        let clips = clips(ws, id, look);
         // (A clip its files don't hold any more: at rest.)
         if self.clip.as_ref().is_some_and(|n| !clips.iter().any(|c| c.0 == *n)) {
             self.show_clip(None);
         }
         let seconds = self.seconds(&clips);
         self.run(ui, seconds);
+        let editing = self.editing(ws, id);
         ui.horizontal_top(|ui| {
-            self.canvas(ui, ws, rs, look);
+            self.canvas(ui, ws, rs, id, look);
             ui.vertical(|ui| {
                 ui.label(egui::RichText::new("From every side").strong());
-                ui.weak("Drag to turn it, the wheel zooms, a click picks the nearest bone.");
+                ui.weak("Drag to turn it, with the right or the middle button to move it; the wheel zooms, a click picks the nearest bone.");
                 ui.horizontal(|ui| {
                     if ui.button("As the game sees it").on_hover_text("From 30 degrees above, turned as a figure looking south is on a map").clicked() {
                         self.orbit = Orbit::default();
                     }
                     ui.checkbox(&mut self.bones, "Bones").on_hover_text("Its skeleton drawn over it");
                 });
-                ui.label(match &self.bone {
-                    Some(b) => format!("Bone: {b}"),
-                    None => "No bone is picked".to_string(),
+                ui.horizontal(|ui| {
+                    ui.label(match &self.bone {
+                        Some(b) => format!("Bone: {b}"),
+                        None => "No bone is picked".to_string(),
+                    });
+                    let button = ui.add_enabled(self.bone.is_some(), egui::Button::new("Centre on the bone"));
+                    if button.on_hover_text("The picked bone in the picture's middle: the view turns and zooms about it").clicked() {
+                        if let Err(e) = self.centre(ws, id, look) {
+                            self.said = e;
+                        }
+                    }
                 });
                 ui.add_space(6.0);
-                self.clip_row(ui, &clips, seconds);
-                if seconds > 0.0 {
-                    self.strip(ui, seconds);
+                self.clip_row(ui, ws, id, &clips, seconds);
+                if seconds > 0.0 && !editing {
+                    self.strip(ui, ws, id, seconds);
                 }
+                self.making(ui, ws, id);
             });
         });
+        // (The one edited: its keys under it, as wide as the page. Asked again: it may just have been let go of.)
+        self.marks.clear();
+        if self.editing(ws, id) {
+            let seconds = ws.made.edits[id].clip.duration;
+            self.strip(ui, ws, id, seconds);
+        }
+    }
+
+    /// Making clips: a new one, a copy of the one shown, one made before opened; the one edited with the picked bone's numbers,
+    /// its length and speed, what plays it, *Save clip* and *Discard*.
+    fn making(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str) {
+        ui.add_space(6.0);
+        ui.separator();
+        if let Some(why) = ws.clip_refusal(id) {
+            ui.weak(format!("No clips are made here: {why}."));
+            return;
+        }
+        let mut done: Option<Result<String, String>> = None;
+        match ws.made.edits.get(id).map(|e| e.clip.name.clone()) {
+            None => {
+                ui.label(egui::RichText::new("Make a clip").strong());
+                ui.horizontal(|ui| {
+                    let label = ui.label("Its name");
+                    ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(170.0)).labelled_by(label.id);
+                });
+                let name = self.name.trim().to_string();
+                ui.horizontal_wrapped(|ui| {
+                    if ui.add_enabled(!name.is_empty(), egui::Button::new("New clip")).on_hover_text("An empty clip that starts as the model stands idle").on_disabled_hover_text("Name it first").clicked() {
+                        done = Some(self.begun(ws.clip_new(id, &name), &name).map(|()| self.said.clone()));
+                    }
+                    let Some(shown) = self.clip.clone() else { return };
+                    if ui.add_enabled(!name.is_empty(), egui::Button::new(format!("Copy of {shown}"))).on_hover_text("The clip shown stays as it is: a copy under the name typed is changed").on_disabled_hover_text("Name the copy first").clicked() {
+                        done = Some(self.begun(ws.clip_copy(id, &shown, &name), &name).map(|()| self.said.clone()));
+                    }
+                    if ws.made_clips(id).contains(&shown) {
+                        if ui.button("Edit clip").on_hover_text(format!("{shown} was made here: its keys are changed")).clicked() {
+                            done = Some(self.begun(ws.clip_open(id, &shown), &shown).map(|()| self.said.clone()));
+                        }
+                        if ui.button("Delete clip").on_hover_text(format!("{shown} leaves the model's file of made clips (Undo brings it back)")).clicked() {
+                            done = Some(ws.clip_delete(id, &shown));
+                        }
+                    }
+                });
+            }
+            Some(name) if !self.editing(ws, id) => {
+                ui.horizontal(|ui| {
+                    ui.label(format!("{name} is being edited."));
+                    if ui.button("Show it").clicked() {
+                        self.show_clip(Some(name));
+                    }
+                });
+            }
+            Some(name) => done = self.edited(ui, ws, id, &name),
+        }
+        if let Some(r) = done {
+            self.said = r.unwrap_or_else(|e| e);
+        }
+        if !self.said.is_empty() {
+            ui.weak(&self.said);
+        }
+    }
+
+    /// The clip being edited: the picked bone, then the clip itself. What was asked of it said.
+    fn edited(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, name: &str) -> Option<Result<String, String>> {
+        let mut done = None;
+        let (saved, in_file, mut length, mut fps) = {
+            let e = &ws.made.edits[id];
+            (e.saved(), e.in_file(), e.clip.duration, e.fps)
+        };
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(format!("Editing {name}")).strong());
+            if saved {
+                ui.weak("saved");
+            } else {
+                ui.colored_label(ui.visuals().warn_fg_color, "not saved");
+            }
+        });
+        let numbers = |ui: &mut egui::Ui, what: &str, v: &mut [f32; 3], range: f32, speed: f32, decimals: usize| {
+            let mut changed = false;
+            for (k, axis) in ["X", "Y", "Z"].iter().enumerate() {
+                let r = ui.add(egui::DragValue::new(&mut v[k]).range(-range..=range).speed(speed).max_decimals(decimals).prefix(format!("{axis} ")));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, format!("{what} {axis}")));
+                changed |= r.changed();
+            }
+            changed
+        };
+        match self.bone.clone().map(|b| (ws.clip_bone(id, &b, self.time), b)) {
+            None => {
+                ui.weak("Pick a bone: click it in the picture, or its name under it.");
+            }
+            Some((Err(e), _)) => {
+                ui.weak(e);
+            }
+            Some((Ok(now), bone)) => {
+                ui.add_enabled_ui(!self.playing, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Turned").on_hover_text("Degrees round the bone's own X, Y and Z from its rest. The ring round it in the picture turns it too");
+                        let mut v = now.turned;
+                        if numbers(ui, "Turn", &mut v, 180.0, 1.0, 1) {
+                            self.stop(ws, id);
+                            done = Some(ws.clip_turn(id, &bone, v, self.time));
+                        }
+                    });
+                    if let Some(mut v) = now.moved {
+                        ui.horizontal(|ui| {
+                            ui.label("Moved").on_hover_text("Parts of the model's height from its rest place: X right, Y up, Z to the front. The game keeps a figure over its feet: of the hips only up and down show");
+                            if numbers(ui, "Move", &mut v, 2.0, 0.002, 3) {
+                                self.stop(ws, id);
+                                done = Some(ws.clip_move(id, &bone, v, self.time));
+                            }
+                        });
+                    }
+                    ui.horizontal(|ui| {
+                        if ui.button("Key").on_hover_text("The bone keeps how it is at this moment; between its keys it goes from one to the next").clicked() {
+                            self.stop(ws, id);
+                            done = Some(ws.clip_key(id, &bone, self.time));
+                        }
+                        if ui.add_enabled(now.key || now.draft, egui::Button::new("Remove key")).on_disabled_hover_text("The bone has no key at this moment").clicked() {
+                            done = Some(ws.clip_unkey(id, &bone, self.time));
+                        }
+                        match (now.draft, now.key) {
+                            (true, _) => ui.colored_label(ui.visuals().warn_fg_color, "not keyed yet"),
+                            (_, true) => ui.weak("a key is here"),
+                            _ => ui.weak("between its keys"),
+                        };
+                    });
+                });
+            }
+        }
+        let posed = ws.made.edits[id].not_keyed(ws.assets.models.model(id)?).filter(|(at, _)| (at - self.time).abs() > 1e-3);
+        if let Some((at, bones)) = posed {
+            ui.weak(format!("Posed at {at:.2} s and not keyed: {}.", bones.join(", ")));
+        }
+        ui.horizontal(|ui| {
+            ui.label("Length");
+            let r = ui.add(egui::DragValue::new(&mut length).range(0.02..=60.0).speed(1.0 / fps).fixed_decimals(2).suffix(" s"));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Length of the clip"));
+            if r.changed() {
+                done = Some(ws.clip_length(id, length));
+            }
+            ui.label("Speed");
+            let r = ui.add(egui::DragValue::new(&mut fps).range(1.0..=60.0).speed(0.25).max_decimals(0).suffix(" a second")).on_hover_text("Frames a second it is drawn with: keys lie on them");
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Frames a second of the clip"));
+            if r.changed() {
+                done = Some(ws.clip_fps(id, fps.round()));
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label("Plays");
+            let played = ws.clip_played_by(id, name);
+            let mut pick = None;
+            ui.add_enabled_ui(in_file, |ui| {
+                egui::ComboBox::from_id_salt(("clip plays", id)).selected_text(if played.is_empty() { "no animation".to_string() } else { played.iter().map(|a| crate::modelshop::anim_label(a)).collect::<Vec<_>>().join(", ") }).width(190.0).show_ui(ui, |ui| {
+                    let own = ws.project.db.model(id).map(|d| d.clips.iter().map(|c| c.anim.clone()).collect::<Vec<_>>()).unwrap_or_default();
+                    let known = || BASE.iter().chain(EXTRAS.iter()).map(|a| a.to_string());
+                    for a in known().chain(own.into_iter().filter(|a| !known().any(|k| k == *a))) {
+                        if ui.selectable_label(played.contains(&a), crate::modelshop::anim_label(&a)).on_hover_text(crate::modelshop::anim_help(&a)).clicked() {
+                            pick = Some(a);
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("The animation that plays this clip in the game, in place of the one it plays now")
+                .on_disabled_hover_text("Save the clip first: the game plays it from its file")
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, in_file, "The animation it plays as"));
+            });
+            if let Some(a) = pick {
+                done = Some(ws.clip_plays(id, &a));
+            }
+        });
+        if self.facing.abs() >= 1.0 {
+            ui.weak(format!("The game turns the whole clip by {:.0} degrees so that it faces the front.", self.facing));
+        }
+        ui.horizontal(|ui| {
+            if ui.add_enabled(!saved, egui::Button::new("Save clip")).on_hover_text(format!("Into {} beside the model, which plays it from there. Undo takes it back", ws.project.db.model(id).map(editor_core::clipedit::made_file).unwrap_or_default())).clicked() {
+                done = Some(ws.clip_save(id));
+            }
+            let (text, help) = if saved { ("Close clip", "It is no longer edited") } else { ("Discard", "What isn't saved of it is dropped") };
+            if ui.button(text).on_hover_text(help).clicked() {
+                done = Some(ws.clip_discard(id));
+            }
+        });
+        done
     }
 
     /// The time runs on while the clip plays.
@@ -202,7 +537,7 @@ impl ModelView {
     }
 
     /// The clip shown, *Play* / *Pause*, *Loop* and the time.
-    fn clip_row(&mut self, ui: &mut egui::Ui, clips: &[(String, f32)], seconds: f32) {
+    fn clip_row(&mut self, ui: &mut egui::Ui, ws: &Workspace, id: &str, clips: &[(String, f32)], seconds: f32) {
         const REST: &str = "At rest";
         if clips.is_empty() {
             ui.weak("Its files hold no clips.");
@@ -232,7 +567,7 @@ impl ModelView {
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, seconds > 0.0, name));
             if r.clicked() {
                 if self.playing {
-                    self.playing = false;
+                    self.stop(ws, id);
                 } else {
                     self.play(seconds);
                 }
@@ -242,17 +577,23 @@ impl ModelView {
         });
     }
 
-    /// The clip's time: a ruler and the playhead, dragged to look at a moment.
-    fn strip(&mut self, ui: &mut egui::Ui, seconds: f32) {
-        let width = ui.available_width().clamp(200.0, 640.0);
-        let (rect, resp) = ui.allocate_exact_size(vec2(width, 30.0), Sense::click_and_drag());
+    /// The clip's time: a ruler and the playhead, dragged to look at a moment; under it for the clip being edited a row for each
+    /// bone with keys, a key clicked (the playhead goes there, its bone is picked) or dragged to another frame.
+    fn strip(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, seconds: f32) {
+        let edited = self.editing(ws, id);
+        let names = if edited { NAMES } else { 0.0 };
+        let width = (ui.available_width() - names - 16.0).clamp(200.0, if edited { 1000.0 } else { 640.0 });
+        let (whole, _) = ui.allocate_exact_size(vec2(names + width, 30.0), Sense::hover());
+        let rect = Rect::from_min_max(pos2(whole.left() + names, whole.top()), whole.max);
+        let resp = ui.interact(rect, ui.scope_id().with(("the clip's time", id)), Sense::click_and_drag());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, "The clip's time"));
-        let p = ui.painter_at(rect);
-        let v = ui.visuals();
+        let p = ui.painter_at(whole);
+        let v = ui.visuals().clone();
         p.rect_filled(rect, 3.0, v.extreme_bg_color);
         p.rect_stroke(rect, 3.0, v.widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
         let (left, wide) = (rect.left() + 6.0, rect.width() - 12.0);
         let x_of = |t: f32| left + t / seconds * wide;
+        let time_at = |x: f32| ((x - left) / wide * seconds).clamp(0.0, seconds);
         // A tick every tenth of a second (every second in a long clip), a number every fifth.
         let step = if seconds > 6.0 { 1.0 } else { 0.1 };
         for k in 0..=(seconds / step + 1e-3) as u32 {
@@ -262,20 +603,102 @@ impl ModelView {
                 p.text(pos2(x + 2.0, rect.top() + 3.0), egui::Align2::LEFT_TOP, format!("{:.1}", k as f32 * step), egui::FontId::proportional(9.0), v.weak_text_color());
             }
         }
-        let x = x_of(self.time);
-        p.line_segment([pos2(x, rect.top()), pos2(x, rect.bottom())], Stroke::new(2.0_f32, if v.dark_mode { Color32::from_rgb(255, 90, 90) } else { Color32::from_rgb(210, 30, 30) }));
+        let head = Stroke::new(2.0_f32, if v.dark_mode { Color32::from_rgb(255, 90, 90) } else { Color32::from_rgb(210, 30, 30) });
+        p.line_segment([pos2(x_of(self.time), rect.top()), pos2(x_of(self.time), rect.bottom())], head);
         if let Some(at) = resp.interact_pointer_pos().filter(|_| resp.clicked() || resp.dragged()) {
-            self.time = ((at.x - left) / wide * seconds).clamp(0.0, seconds);
-            self.playing = false;
+            self.time = time_at(at.x);
+            self.stop(ws, id);
+        }
+        let Some((rows, fps)) = ws.assets.models.model(id).filter(|_| edited).map(|m| (ws.made.edits[id].rows(m), ws.made.edits[id].fps)) else { return };
+        p.text(whole.left_center(), egui::Align2::LEFT_CENTER, "Bones with keys", egui::FontId::proportional(12.0), v.weak_text_color());
+        let mut ask = None;
+        egui::ScrollArea::vertical().id_salt(("clip rows", id)).max_height(ROWS).auto_shrink([false, true]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for row in &rows {
+                let (r, _) = ui.allocate_exact_size(vec2(names + width, ROW), Sense::hover());
+                // (A bone just picked in the picture: its row is brought into view.)
+                if self.bone.as_ref() == Some(&row.bone) && self.row != self.bone {
+                    self.row = self.bone.clone();
+                    ui.scroll_to_rect(r, None);
+                }
+                if !ui.is_rect_visible(r) {
+                    continue;
+                }
+                let picked = self.bone.as_ref() == Some(&row.bone);
+                let p = ui.painter_at(r);
+                if picked {
+                    p.rect_filled(r, 0.0, v.selection.bg_fill.gamma_multiply(0.45));
+                }
+                p.line_segment([r.left_bottom(), r.right_bottom()], v.widgets.noninteractive.bg_stroke);
+                let name = ui.interact(Rect::from_min_size(r.min, vec2(names - 4.0, ROW)), ui.scope_id().with(("row", &row.bone)), Sense::click());
+                name.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, format!("Row of {}", row.bone)));
+                p.text(r.left_center() + vec2(2.0, 0.0), egui::Align2::LEFT_CENTER, &row.bone, egui::FontId::proportional(12.0), v.text_color());
+                if name.clicked() {
+                    ask = Some(OnStrip::Pick(row.bone.clone()));
+                }
+                p.line_segment([pos2(x_of(self.time), r.top()), pos2(x_of(self.time), r.bottom())], Stroke::new(1.0_f32, head.color));
+                for (k, t) in row.times.iter().enumerate() {
+                    let held = self.key.as_ref().filter(|h| h.0 == row.bone && h.1 == *t).map(|h| h.2);
+                    let at = pos2(x_of(held.unwrap_or(*t)), r.center().y);
+                    let mark = ui.interact(Rect::from_center_size(pos2(x_of(*t), at.y), vec2(10.0, ROW - 2.0)), ui.scope_id().with(("key", &row.bone, k)), Sense::click_and_drag());
+                    mark.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Key of {} at {t:.2} s", row.bone)));
+                    let here = picked && (t - self.time).abs() < 1e-3;
+                    let color = if here { Color32::from_rgb(90, 220, 255) } else if mark.hovered() || held.is_some() { v.strong_text_color() } else { Color32::from_rgb(230, 190, 90) };
+                    p.add(egui::Shape::convex_polygon(vec![at + vec2(0.0, -5.0), at + vec2(5.0, 0.0), at + vec2(0.0, 5.0), at + vec2(-5.0, 0.0)], color, Stroke::new(1.0_f32, v.extreme_bg_color)));
+                    self.marks.push((row.bone.clone(), *t, at));
+                    if mark.clicked() {
+                        ask = Some(OnStrip::Go(row.bone.clone(), *t));
+                    }
+                    if let Some(at) = mark.interact_pointer_pos().filter(|_| mark.dragged()) {
+                        self.key = Some((row.bone.clone(), *t, ((time_at(at.x) * fps).round() / fps).min(seconds)));
+                    }
+                    if mark.drag_stopped() {
+                        ask = self.key.take().map(|(b, from, to)| OnStrip::Move(b, from, to));
+                    }
+                }
+            }
+        });
+        match ask {
+            Some(OnStrip::Pick(bone)) => self.bone = Some(bone),
+            Some(OnStrip::Go(bone, t)) => (self.bone, self.time, self.playing) = (Some(bone), t, false),
+            Some(OnStrip::Move(bone, from, to)) => {
+                let r = ws.clip_move_key(id, &bone, from, to);
+                if r.is_ok() {
+                    (self.time, self.playing) = (to, false);
+                }
+                self.bone = Some(bone);
+                self.said = r.unwrap_or_else(|e| e);
+            }
+            None => {}
         }
     }
 
     /// The model seen as `orbit` says, its skeleton over it; turned, zoomed and picked on.
-    fn canvas(&mut self, ui: &mut egui::Ui, ws: &Workspace, rs: Option<&RenderState>, look: &Appearance) {
+    fn canvas(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, id: &str, look: &Appearance) {
         let (rect, resp) = ui.allocate_exact_size(SIZE, Sense::click_and_drag());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The model in 3D"));
+        // The ring round the picked bone, where it was drawn last: a drag begun on it turns the bone, any other the view.
+        let editing = self.editing(ws, id);
+        let ring = self.bone.clone().filter(|_| editing && !self.playing).and_then(|b| self.place_of(&b).map(|c| (b, c)));
+        let left = egui::PointerButton::Primary;
+        if resp.drag_started_by(left) {
+            let from = ui.input(|i| i.pointer.press_origin());
+            self.ring = from.zip(ring.as_ref()).filter(|(p, (_, c))| (p.distance(*c) - RING.0).abs() <= RING.1).map(|(p, (_, c))| angle(p, *c));
+        }
+        if !resp.dragged_by(left) {
+            self.ring = None;
+        }
         self.places.clear();
-        if resp.dragged() {
+        if let (Some(was), Some((bone, c)), Some(p)) = (self.ring, &ring, resp.interact_pointer_pos()) {
+            let now = angle(p, *c);
+            if let Err(e) = ws.clip_turn_about(id, bone, self.orbit.to_viewer(), wrapped(now - was), self.time) {
+                self.said = e;
+            }
+            self.ring = Some(now);
+        } else if resp.dragged_by(egui::PointerButton::Middle) || resp.dragged_by(egui::PointerButton::Secondary) {
+            let d = resp.drag_delta();
+            self.orbit.pan_by(gfx::prelude::vec2(d.x, d.y), gfx::prelude::vec2(rect.width(), rect.height()));
+        } else if resp.dragged_by(left) {
             let d = resp.drag_delta();
             self.orbit.yaw = wrapped(self.orbit.yaw + d.x * TURN);
             self.orbit.elevation = (self.orbit.elevation + d.y * TURN).clamp(-90.0, 90.0);
@@ -290,8 +713,8 @@ impl ModelView {
         if !ui.is_rect_visible(rect) {
             return;
         }
-        let clip = self.clip.as_deref().map_or(ClipOf::Rest, ClipOf::Named);
-        let Some(pose) = ws.assets.models.clip_pose(&ws.project.db, look, clip, self.time) else { return };
+        let Some(pose) = self.pose(ws, id, look) else { return };
+        self.facing = pose.facing.to_degrees();
         self.draw(ui, ws, rs, &pose, rect);
         if let Some((texture, _)) = &self.texture {
             painter.image(texture.id, rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
@@ -319,6 +742,11 @@ impl ModelView {
             for (k, p) in at.iter().enumerate().filter(|(k, _)| shown(*k)) {
                 painter.circle(*p, if Some(k) == picked { 4.5 } else { 2.5 }, color, Stroke::new(1.0_f32, edge));
             }
+        }
+        if let Some(k) = picked.filter(|_| editing && !self.playing) {
+            let color = if self.ring.is_some() { Color32::WHITE } else { chosen };
+            painter.circle_stroke(at[k], RING.0, Stroke::new(4.0_f32, edge));
+            painter.circle_stroke(at[k], RING.0, Stroke::new(2.0_f32, color));
         }
         if let Some(k) = picked {
             let text = painter.layout_no_wrap(pose.joints[k].name.clone(), egui::FontId::proportional(13.0), Color32::WHITE);

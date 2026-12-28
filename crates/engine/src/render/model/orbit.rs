@@ -8,6 +8,9 @@ use crate::model::Clip;
 /// Room left round the model in the picture at zoom 1 (a swung arm reaches past the model at rest).
 const ORBIT_ROOM: f32 = 1.15;
 
+/// How far the picture's middle goes from the model's, in radii of its sphere ([`Orbit::pan_by`]).
+const PAN_MAX: f32 = 1.5;
+
 /// Where one model is looked at from: orthographic, as the game's camera.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Orbit {
@@ -17,12 +20,15 @@ pub struct Orbit {
     pub elevation: f32,
     /// 1 = the whole model from any side, 2 = twice as large.
     pub zoom: f32,
+    /// How far what is in the picture's middle lies from the model's middle: in the model's space, in parts of its sphere's
+    /// radius ([`Orbit::pan_by`], [`ClipPose::centre`]). The view turns and zooms about that place.
+    pub pan: Vec3,
 }
 
 impl Default for Orbit {
     /// As the game sees a figure looking south.
     fn default() -> Orbit {
-        Orbit { yaw: ISO_TURN.to_degrees(), elevation: ELEVATION, zoom: 1.0 }
+        Orbit { yaw: ISO_TURN.to_degrees(), elevation: ELEVATION, zoom: 1.0, pan: Vec3::ZERO }
     }
 }
 
@@ -33,10 +39,42 @@ impl Orbit {
         Mat4::from_rotation_y(self.yaw.to_radians())
     }
 
+    /// The way to the viewer in the model's space: what turns about it turns in the picture, against the clock.
+    pub fn to_viewer(&self) -> Vec3 {
+        self.turn().inverse().transform_vector3(view_axes(self.elevation.to_radians()).2)
+    }
+
+    /// The picture's right and down in the model's space.
+    fn plane(&self) -> (Vec3, Vec3) {
+        let (right, down, _) = view_axes(self.elevation.to_radians());
+        let back = self.turn().inverse();
+        (back.transform_vector3(right), back.transform_vector3(down))
+    }
+
+    /// Moves what is seen by `d` pixels (x right, y down) of a picture `size` large, as a drag does. The picture's middle stays within
+    /// [`PAN_MAX`] radii of the model's, so the model isn't lost.
+    pub fn pan_by(&mut self, d: Vec2, size: Vec2) {
+        let (right, down) = self.plane();
+        let radii = 2.0 * ORBIT_ROOM / self.zoom.max(1e-3) / size.min_element().max(1.0);
+        self.pan = (self.pan - (right * d.x + down * d.y) * radii).clamp_length_max(PAN_MAX);
+    }
+
+    /// The picture's middle put `to` from the model's as it is seen now: x to the right, y up, in parts of the sphere's radius.
+    pub fn pan_to(&mut self, to: Vec2) {
+        let (right, down) = self.plane();
+        self.pan = (right * to.x - down * to.y).clamp_length_max(PAN_MAX);
+    }
+
+    /// Where the picture's middle is now ([`Orbit::pan_to`]'s numbers).
+    pub fn panned(&self) -> Vec2 {
+        let (right, down) = self.plane();
+        vec2(self.pan.dot(right), -self.pan.dot(down))
+    }
+
     /// The turned model's space -> clip space.
     fn lens(&self, middle: Vec3, radius: f32, size: Vec2) -> Mat4 {
         let (_, down, back) = view_axes(self.elevation.to_radians());
-        let target = self.turn().transform_point3(middle);
+        let target = self.turn().transform_point3(middle + self.pan * radius);
         let aspect = size.x.max(1.0) / size.y.max(1.0);
         let radius = radius.max(1e-4);
         // (Deep enough for a pose that leaves the sphere, however close the view.)
@@ -56,7 +94,7 @@ impl Orbit {
     }
 
     /// The model's space (its front +Z, y up) -> clip space (OpenGL's: -1 to 1 each way, y up) of a picture `size`
-    /// large, looking at the sphere of `radius` round `middle`, which fills it at zoom 1.
+    /// large, looking at the sphere of `radius` round `middle`, which fills it at zoom 1 and without a pan.
     pub fn matrix(&self, middle: Vec3, radius: f32, size: Vec2) -> Mat4 {
         self.lens(middle, radius, size) * self.turn()
     }
@@ -97,6 +135,9 @@ pub struct ClipPose {
     /// The sphere round the model at rest with what it wears: the same in every moment, so a picture of it stays still.
     pub middle: Vec3,
     pub radius: f32,
+    /// How far the game turns the whole clip about the vertical so that it faces the front (radians;
+    /// [`crate::model::Model::facing_of`]): part of every joint's place.
+    pub facing: f32,
     /// Its meshes with their bones (none without a graphics device).
     pub(super) parts: Vec<LivePart>,
     pub(super) scale: f32,
@@ -105,6 +146,11 @@ pub struct ClipPose {
 }
 
 impl ClipPose {
+    /// `view` looking at place `at` of the model's space: it is in the picture's middle.
+    pub fn centre(&self, view: &mut Orbit, at: Vec3) {
+        view.pan = (at - self.middle) / self.radius.max(1e-4);
+    }
+
     /// The model's space -> the pixels of a picture `size` large seen as `view` (x right, y down): what
     /// [`Models::clip_picture`] draws through, for drawing over it and for what lies under a click.
     pub fn to_picture(&self, view: &Orbit, size: Vec2) -> impl Fn(Vec3) -> Vec2 {
@@ -151,7 +197,7 @@ impl Models {
         } else {
             Vec::new()
         };
-        Some(ClipPose { joints: posed_joints(l, clip, align, time), middle: (lo + hi) / 2.0, radius: (hi - lo).length() / 2.0, parts, scale: l.def.height.max(4.0) / l.height, stand: l.height, near: l.lowest < l.height * 0.1 })
+        Some(ClipPose { joints: posed_joints(l, clip, align, time), middle: (lo + hi) / 2.0, radius: (hi - lo).length() / 2.0, facing: align, parts, scale: l.def.height.max(4.0) / l.height, stand: l.height, near: l.lowest < l.height * 0.1 })
     }
 
     /// `pose` seen as `view`, for `w` x `h` pixels (the picture may be twice as large: drawn into that size it is

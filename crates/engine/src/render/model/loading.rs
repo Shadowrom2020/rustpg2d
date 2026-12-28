@@ -743,6 +743,28 @@ impl Models {
         self.store.loaded.retain(|id, _| crate::building::prop_of(id).is_none() || !which(id));
     }
 
+    /// Models `ids` are read from their files again, by their definitions in `db` (a clip file was written: nothing else need
+    /// differ): when next asked for, those loaded at once now, through `read`. One that isn't loaded yet only takes its definition.
+    pub fn read_again(&mut self, db: &Database, ids: &[String], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) {
+        for id in ids {
+            let (Some(def), true) = (db.model(id), self.store.loaded.contains_key(id)) else { continue };
+            let head = format!("model {id}:");
+            self.errors.retain(|e| !e.starts_with(&head));
+            self.later.get_mut().retain(|e| !e.starts_with(&head));
+            if self.loader.is_some() {
+                self.store.loaded.insert(id.clone(), Slot::new());
+                self.set_def(def);
+            } else {
+                let need = Need::Model(id.clone());
+                let made = make(&need, &db.models, read, &|_| None);
+                self.install_at_once(db, &need, made);
+            }
+        }
+        let mut c = self.cache.borrow_mut();
+        c.forget(|k| ids.contains(&k.model));
+        c.live.retain(|k, _| !ids.contains(&k.model));
+    }
+
     /// Takes an edited definition (height, clips, colour features…) without reading the files
     /// again; its poses render anew. A model loading on demand that isn't loaded yet is read with
     /// it when it is asked for ([`Models::on_demand`]). False when it can't be taken so: the files

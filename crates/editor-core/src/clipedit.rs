@@ -1,0 +1,1001 @@
+//! Clips made in the editor: a [`Clip`] held in memory while it is edited ([`ClipEdit`], one a model), its bones posed and
+//! keyed on a strip of time, written into the model's own file of made clips (`models/<its file>_made.glb`, one of the
+//! definition's `clip_files`) as a step of the history, and mapped to the animations that play it.
+//!
+//! Only clips of that file are opened for editing; any other is copied first. What is posed at the playhead and not keyed yet
+//! (the draft) shows with the clip and is no part of it. The bones' numbers are degrees round X, Y and Z of the bone's own
+//! axes at rest; the hips' moves are parts of the model's height (x right, y up, z front).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use gfx::math::{EulerRot, Mat4, Quat, Vec3};
+use rustpg_engine::defs::ModelDef;
+use rustpg_engine::model::{Clip, Model, Path as Moves, Track};
+
+use crate::filestamp::FileStamp;
+use crate::history::{Extra, Written};
+use crate::workspace::Workspace;
+
+/// Two moments nearer than this (seconds) are one.
+const SAME: f32 = 1e-3;
+/// How long a clip can be (seconds).
+const LONGEST: f32 = 60.0;
+/// A new clip's length and frames a second (a mapped animation's usual ones).
+const NEW: (f32, f32) = (1.0, 12.0);
+
+/// The clip of a model being edited.
+#[derive(Clone, Debug)]
+pub struct ClipEdit {
+    pub clip: Clip,
+    /// Frames a second: keys lie on its frames, and the animations it is mapped to are drawn with it.
+    pub fps: f32,
+    /// As its file has it (`None`: it was never saved).
+    kept: Option<(Clip, f32)>,
+    draft: Option<Draft>,
+}
+
+/// Bones posed at a moment and not keyed yet: their nodes, the numbers they were turned by, their place and turn.
+#[derive(Clone, Debug)]
+struct Draft {
+    at: f32,
+    bones: Vec<Posed>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Posed {
+    node: usize,
+    turned: [f32; 3],
+    r: Quat,
+    t: Vec3,
+}
+
+/// A bone with keys: a row of the time strip.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub bone: String,
+    pub times: Vec<f32>,
+}
+
+/// A bone at a moment of the edited clip.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoneNow {
+    /// Degrees round X, Y and Z from its rest.
+    pub turned: [f32; 3],
+    /// From its rest place in parts of the model's height (None: it can't be moved, only turned).
+    pub moved: Option<[f32; 3]>,
+    /// It has a key here.
+    pub key: bool,
+    /// Posed here and not keyed.
+    pub draft: bool,
+}
+
+/// `q` as degrees round X, Y and Z: of the two ways to say it the one with the smaller numbers.
+fn degrees(q: Quat) -> [f32; 3] {
+    let wrap = |v: f32| (v + 180.0).rem_euclid(360.0) - 180.0;
+    let (x, y, z) = q.normalize().to_euler(EulerRot::XYZ);
+    let a = [x, y, z].map(f32::to_degrees);
+    let b = [wrap(a[0] + 180.0), wrap(180.0 - a[1]), wrap(a[2] + 180.0)];
+    let size = |v: [f32; 3]| v.iter().map(|n| n.abs()).sum::<f32>();
+    let v = if size(b) + 0.01 < size(a) { b } else { a };
+    // (No -0 and no thousandths of floats' rounding.)
+    v.map(|n| (n * 100.0).round() / 100.0 + 0.0)
+}
+
+fn turn(v: [f32; 3]) -> Quat {
+    Quat::from_euler(EulerRot::XYZ, v[0].to_radians(), v[1].to_radians(), v[2].to_radians())
+}
+
+/// Bones that can also be moved: the hips, and the skeleton's first joint (a wolf's `root` over its hips).
+fn can_move(m: &Model, node: usize) -> bool {
+    m.root_joint() == Some(node) || m.joints_at_rest().iter().any(|j| j.0 == node && j.3.is_none())
+}
+
+/// The bones, each under its parent (the hips first).
+fn in_order(m: &Model) -> Vec<usize> {
+    fn below(of: Option<usize>, joints: &[(usize, String, Vec3, Option<usize>)], out: &mut Vec<usize>) {
+        for j in joints.iter().filter(|j| j.3 == of) {
+            if !out.contains(&j.0) {
+                out.push(j.0);
+                below(Some(j.0), joints, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    below(None, &m.joints_at_rest(), &mut out);
+    out
+}
+
+/// The rest place's frame of `node` (its parent's, in the model's space).
+fn frame_of(m: &Model, node: usize) -> Mat4 {
+    m.nodes[node].parent.map_or(Mat4::IDENTITY, |p| m.pose(None, 0.0)[p])
+}
+
+fn key_at(times: &[f32], at: f32) -> Option<usize> {
+    times.iter().position(|t| (t - at).abs() < SAME)
+}
+
+/// Sets the key of `node`'s `path` at `at`.
+fn set_key(clip: &mut Clip, node: usize, path: Moves, at: f32, v: [f32; 4]) {
+    let k = clip.tracks.iter().position(|t| t.node == node && t.path == path).unwrap_or_else(|| {
+        clip.tracks.push(Track { node, path, step: false, times: Vec::new(), values: Vec::new() });
+        clip.tracks.len() - 1
+    });
+    let t = &mut clip.tracks[k];
+    match key_at(&t.times, at) {
+        Some(i) => t.values[i] = v,
+        None => {
+            let i = t.times.partition_point(|x| *x < at);
+            t.times.insert(i, at);
+            t.values.insert(i, v);
+        }
+    }
+}
+
+/// Where `node` is and how it is turned in `clip` at `at`, in its parent's frame.
+fn local(m: &Model, clip: &Clip, node: usize, at: f32) -> (Vec3, Quat) {
+    let (mut t, mut r) = (m.nodes[node].t, m.nodes[node].r);
+    for tr in clip.tracks.iter().filter(|t| t.node == node && !t.times.is_empty()) {
+        let v = tr.at(at);
+        match tr.path {
+            Moves::Translation => t = Vec3::new(v[0], v[1], v[2]),
+            Moves::Rotation => r = Quat::from_array(v),
+            Moves::Scale => {}
+        }
+    }
+    (t, r.normalize())
+}
+
+/// Whether the clips are the same but for what storing rounds.
+fn alike(a: &Clip, b: &Clip) -> bool {
+    a.duration == b.duration
+        && a.tracks.len() == b.tracks.len()
+        && a.tracks.iter().zip(&b.tracks).all(|(s, t)| (s.node, s.path, s.step, &s.times) == (t.node, t.path, t.step, &t.times) && s.values.iter().zip(&t.values).all(|(x, y)| x.iter().zip(y).all(|(p, q)| (p - q).abs() < 1e-4)))
+}
+
+/// The frames a second whose frames `clip`'s keys lie on.
+fn fps_of_keys(clip: &Clip) -> f32 {
+    let on = |fps: f32| clip.tracks.iter().flat_map(|t| &t.times).all(|t| (t * fps - (t * fps).round()).abs() < SAME * fps);
+    [12.0, 8.0, 10.0, 15.0, 24.0, 25.0, 30.0, 60.0].into_iter().find(|f| on(*f)).unwrap_or(30.0)
+}
+
+impl ClipEdit {
+    fn of(clip: Clip, fps: f32, kept: bool) -> ClipEdit {
+        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, draft: None }
+    }
+
+    /// Whether its file has it as it is here (a pose not keyed isn't asked about).
+    pub fn saved(&self) -> bool {
+        self.kept.as_ref().is_some_and(|(c, f)| *c == self.clip && *f == self.fps)
+    }
+
+    /// Whether its file has it at all, perhaps otherwise.
+    pub fn in_file(&self) -> bool {
+        self.kept.is_some()
+    }
+
+    /// The moment `at` means: that of a key close by, else the nearest frame, inside the clip.
+    pub fn moment(&self, at: f32) -> f32 {
+        let at = if at.is_finite() { at.clamp(0.0, self.clip.duration) } else { 0.0 };
+        match self.clip.tracks.iter().flat_map(|t| &t.times).find(|t| (**t - at).abs() < SAME) {
+            Some(t) => *t,
+            None => ((at * self.fps).round() / self.fps).min(self.clip.duration),
+        }
+    }
+
+    /// The clip as shown at `at`: with what is posed there and not keyed.
+    pub fn shown(&self, m: &Model, at: f32) -> Clip {
+        let mut clip = self.clip.clone();
+        for p in self.draft_at(at) {
+            put_pose(m, &mut clip, p, at);
+        }
+        clip
+    }
+
+    fn draft_at(&self, at: f32) -> &[Posed] {
+        self.draft.as_ref().filter(|d| (d.at - at).abs() < SAME).map_or(&[], |d| &d.bones)
+    }
+
+    /// The bones posed and not keyed, and when.
+    pub fn not_keyed(&self, m: &Model) -> Option<(f32, Vec<String>)> {
+        self.draft.as_ref().map(|d| (d.at, d.bones.iter().map(|p| m.nodes[p.node].name.clone()).collect()))
+    }
+
+    /// The bones with keys, from the hips on; then anything else the clip moves.
+    pub fn rows(&self, m: &Model) -> Vec<Row> {
+        let mut nodes = in_order(m);
+        for t in &self.clip.tracks {
+            if !nodes.contains(&t.node) {
+                nodes.push(t.node);
+            }
+        }
+        let row = |n: usize| {
+            let mut times: Vec<f32> = self.clip.tracks.iter().filter(|t| t.node == n).flat_map(|t| t.times.iter().copied()).collect();
+            times.sort_by(f32::total_cmp);
+            times.dedup_by(|b, a| *b - *a < SAME);
+            Row { bone: m.nodes[n].name.clone(), times }
+        };
+        nodes.into_iter().map(row).filter(|r| !r.times.is_empty()).collect()
+    }
+
+    fn last_key(&self) -> f32 {
+        self.clip.tracks.iter().filter_map(|t| t.times.last()).copied().fold(0.0, f32::max)
+    }
+
+    fn pose_bone(&mut self, m: &Model, node: usize, at: f32, change: impl FnOnce(&mut Posed)) {
+        let at = self.moment(at);
+        let shown = self.shown(m, at);
+        if self.draft.as_ref().is_none_or(|d| (d.at - at).abs() >= SAME) {
+            self.draft = Some(Draft { at, bones: Vec::new() });
+        }
+        let Some(d) = &mut self.draft else { return };
+        let k = d.bones.iter().position(|p| p.node == node).unwrap_or_else(|| {
+            let (t, r) = local(m, &shown, node, at);
+            d.bones.push(Posed { node, turned: degrees(m.nodes[node].r.inverse() * r), r, t });
+            d.bones.len() - 1
+        });
+        change(&mut d.bones[k]);
+    }
+}
+
+/// Keys for a posed bone: its turn, and its place when it can be moved.
+fn put_pose(m: &Model, clip: &mut Clip, p: &Posed, at: f32) {
+    set_key(clip, p.node, Moves::Rotation, at, p.r.to_array());
+    if can_move(m, p.node) {
+        set_key(clip, p.node, Moves::Translation, at, [p.t.x, p.t.y, p.t.z, 0.0]);
+    }
+}
+
+/// What the workspace keeps of the clips being made.
+#[derive(Default)]
+pub struct Made {
+    /// The clip being edited, by its model's id.
+    pub edits: BTreeMap<String, ClipEdit>,
+    /// The clips' names in the files of made clips, read again when a file changed.
+    names: std::cell::RefCell<BTreeMap<PathBuf, (FileStamp, Vec<String>)>>,
+}
+
+/// The file the clips made for a model go into: beside its own.
+pub fn made_file(def: &ModelDef) -> String {
+    let stem = def.file.rsplit_once('.').map_or(def.file.as_str(), |(s, _)| s);
+    format!("{stem}_made.glb")
+}
+
+impl Workspace {
+    /// Model `id` for making clips, or why it can't have any of its own.
+    fn clip_model(&self, id: &str) -> Result<(&ModelDef, &Model), String> {
+        let def = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?;
+        if def.part.is_some() {
+            return Err(format!("{id} is a piece other models wear: make the clip on the figure that wears it"));
+        }
+        if let Some(r) = &def.rig {
+            return Err(format!("{id} has the skeleton of {}: make the clip on that model", r.template));
+        }
+        let m = self.assets.models.model(id).ok_or_else(|| format!("{id} isn't loaded"))?;
+        if m.joints.len() < 2 {
+            return Err(format!("{id} has no skeleton: nothing of it can be animated"));
+        }
+        Ok((def, m))
+    }
+
+    /// Whether clips can be made for model `id`: why not.
+    pub fn clip_refusal(&self, id: &str) -> Option<String> {
+        self.clip_model(id).err()
+    }
+
+    /// The names in the file of made clips at `path` (none without a file).
+    fn names_in(&self, path: &Path) -> Vec<String> {
+        let mut names = self.made.names.borrow_mut();
+        if let Some((_, n)) = names.get(path).filter(|(s, _)| s.still(path)) {
+            return n.clone();
+        }
+        let stamp = FileStamp::of(path);
+        let read = if stamp.there() { rustpg_engine::model::clip_names_in_file(path).unwrap_or_default() } else { Vec::new() };
+        names.insert(path.to_path_buf(), (stamp, read.clone()));
+        read
+    }
+
+    /// The clips made for model `id` (those of its own file of them): what can be edited and deleted.
+    pub fn made_clips(&self, id: &str) -> Vec<String> {
+        let Some(def) = self.project.db.model(id) else { return Vec::new() };
+        let rel = made_file(def);
+        if !def.clip_files.contains(&rel) {
+            return Vec::new();
+        }
+        self.names_in(&self.project.root.join(rel))
+    }
+
+    /// The edited clip of model `id` with its model.
+    fn clip_edit(&self, id: &str) -> Result<(&ClipEdit, &Model), String> {
+        let (_, m) = self.clip_model(id)?;
+        Ok((self.made.edits.get(id).ok_or("no clip is being edited: start a new one, copy one or edit one made before")?, m))
+    }
+
+    fn clip_edit_mut(&mut self, id: &str) -> Result<(&mut ClipEdit, &Model), String> {
+        self.clip_edit(id)?;
+        let m = self.assets.models.model(id).ok_or("not loaded")?;
+        Ok((self.made.edits.get_mut(id).ok_or("no clip")?, m))
+    }
+
+    fn bone_of(m: &Model, bone: &str) -> Result<usize, String> {
+        m.joints.iter().copied().find(|&j| !bone.is_empty() && m.nodes[j].name == bone).ok_or_else(|| if bone.is_empty() { "no bone is picked".into() } else { format!("no bone {bone}") })
+    }
+
+    /// Frames a second of clip `name`: as an animation plays it, else as its keys lie.
+    fn clip_fps_of(def: &ModelDef, clip: &Clip) -> f32 {
+        def.clips.iter().find(|c| c.clip == clip.name).map_or_else(|| fps_of_keys(clip), |c| c.fps.clamp(1.0, 60.0))
+    }
+
+    /// A clip of `m`'s as it is edited: without the still track that keeps its length in the file.
+    fn clip_from(m: &Model, name: &str) -> Option<Clip> {
+        let mut c = m.clip(name)?.clone();
+        c.tracks.retain(|t| !m.keeps_length(t));
+        Some(c)
+    }
+
+    /// Whether another clip can be begun on model `id`, and named `name`.
+    fn clip_begins(&self, id: &str, name: &str) -> Result<(), String> {
+        let (def, m) = self.clip_model(id)?;
+        self.clip_free(id)?;
+        if name.is_empty() {
+            return Err("name the clip first".into());
+        }
+        // (In the file, too, when the definition doesn't list it: writing would replace it.)
+        if m.clip(name).is_some() || self.names_in(&self.project.root.join(made_file(def))).iter().any(|n| n == name) {
+            return Err(format!("{id} has a clip {name} already: choose another name"));
+        }
+        Ok(())
+    }
+
+    fn clip_free(&self, id: &str) -> Result<(), String> {
+        match self.made.edits.get(id).filter(|e| !e.saved()) {
+            Some(e) => Err(format!("{} isn't saved: save or discard it first", e.clip.name)),
+            None => Ok(()),
+        }
+    }
+
+    /// *New*: an empty clip `name` for model `id`, every bone keyed at its start as the model stands idle (at rest without an
+    /// idle clip). It is only in the editor until it is saved.
+    pub fn clip_new(&mut self, id: &str, name: &str) -> Result<String, String> {
+        let name = name.trim();
+        self.clip_begins(id, name)?;
+        let (def, m) = self.clip_model(id)?;
+        let idle = def.clip_of("idle").and_then(|c| m.clip(&c.clip));
+        let mut clip = Clip { name: name.to_string(), duration: NEW.0, tracks: Vec::new() };
+        let none = Clip { name: String::new(), duration: 0.0, tracks: Vec::new() };
+        for node in in_order(m) {
+            let (t, r) = local(m, idle.unwrap_or(&none), node, 0.0);
+            put_pose(m, &mut clip, &Posed { node, turned: [0.0; 3], r, t }, 0.0);
+        }
+        // What else the idle clip has otherwise than at rest.
+        for t in idle.iter().flat_map(|c| &c.tracks) {
+            let (n, v) = (&m.nodes[t.node], t.at(0.0));
+            let rest = match t.path {
+                Moves::Translation => n.t,
+                Moves::Scale => n.s,
+                Moves::Rotation => continue,
+            };
+            let there = clip.tracks.iter().any(|o| (o.node, o.path) == (t.node, t.path));
+            if !there && (Vec3::new(v[0], v[1], v[2]) - rest).length() > 1e-4 * rest.length().max(1e-3) {
+                set_key(&mut clip, t.node, t.path, 0.0, v);
+            }
+        }
+        self.made.edits.insert(id.to_string(), ClipEdit::of(clip, NEW.1, false));
+        Ok(format!("{name}: a new clip of {id}, not saved yet"))
+    }
+
+    /// *Copy of…*: clip `from` of model `id` (any it has) as a new clip `name`, only in the editor until it is saved.
+    pub fn clip_copy(&mut self, id: &str, from: &str, name: &str) -> Result<String, String> {
+        let name = name.trim();
+        self.clip_begins(id, name)?;
+        let (def, m) = self.clip_model(id)?;
+        let mut clip = Workspace::clip_from(m, from).ok_or_else(|| format!("{id} has no clip {from}"))?;
+        let fps = Workspace::clip_fps_of(def, &clip);
+        clip.name = name.to_string();
+        self.made.edits.insert(id.to_string(), ClipEdit::of(clip, fps, false));
+        Ok(format!("{name}: a copy of {from}, not saved yet"))
+    }
+
+    /// *Edit*: a clip made for model `id` before. Any other clip stays as it is: a copy is edited.
+    pub fn clip_open(&mut self, id: &str, name: &str) -> Result<String, String> {
+        if self.made.edits.get(id).is_some_and(|e| e.clip.name == name) {
+            return Ok(format!("{name} is being edited"));
+        }
+        self.clip_free(id)?;
+        let (def, m) = self.clip_model(id)?;
+        let clip = Workspace::clip_from(m, name).ok_or_else(|| format!("{id} has no clip {name}"))?;
+        if !self.made_clips(id).iter().any(|n| n == name) {
+            return Err(format!("{name} wasn't made here and stays as it is: edit a copy of it"));
+        }
+        let fps = Workspace::clip_fps_of(def, &clip);
+        self.made.edits.insert(id.to_string(), ClipEdit::of(clip, fps, true));
+        Ok(format!("{name} is being edited"))
+    }
+
+    /// The edited clip of model `id` as shown at `at`.
+    pub fn clip_shown(&self, id: &str, at: f32) -> Option<Clip> {
+        let (e, m) = self.clip_edit(id).ok()?;
+        Some(e.shown(m, at))
+    }
+
+    /// Bone `bone` in model `id`'s edited clip at `at`.
+    pub fn clip_bone(&self, id: &str, bone: &str, at: f32) -> Result<BoneNow, String> {
+        let (e, m) = self.clip_edit(id)?;
+        let node = Workspace::bone_of(m, bone)?;
+        let draft = e.draft_at(at).iter().find(|p| p.node == node);
+        let (t, r) = local(m, &e.shown(m, at), node, at);
+        let moved = can_move(m, node).then(|| (frame_of(m, node).transform_vector3(t - m.nodes[node].t) / self.clip_height(id, m)).to_array().map(|v| (v * 10_000.0).round() / 10_000.0 + 0.0));
+        Ok(BoneNow {
+            turned: draft.map_or_else(|| degrees(m.nodes[node].r.inverse() * r), |p| p.turned),
+            moved,
+            key: e.clip.tracks.iter().any(|t| t.node == node && key_at(&t.times, at).is_some()),
+            draft: draft.is_some(),
+        })
+    }
+
+    /// The model's standing height in its own units.
+    fn clip_height(&self, id: &str, m: &Model) -> f32 {
+        let (lo, hi) = m.bounds();
+        self.project.db.model(id).map(|d| d.stand).filter(|s| *s > 0.0).unwrap_or(hi.y - lo.y).max(1e-3)
+    }
+
+    /// Bone `bone` turned by `v` degrees round X, Y and Z from its rest, at `at`: shown, a part of the clip once it is keyed.
+    pub fn clip_turn(&mut self, id: &str, bone: &str, v: [f32; 3], at: f32) -> Result<String, String> {
+        if v.iter().any(|n| !n.is_finite()) {
+            return Err("three numbers of degrees".into());
+        }
+        let (e, m) = self.clip_edit_mut(id)?;
+        let node = Workspace::bone_of(m, bone)?;
+        let r = m.nodes[node].r * turn(v);
+        e.pose_bone(m, node, at, |p| (p.turned, p.r) = (v, r.normalize()));
+        Ok(format!("{bone} turned to {} {} {}, not keyed yet", v[0], v[1], v[2]))
+    }
+
+    /// Bone `bone` turned by `degrees` about `axis` (in the model's space as it is shown: `Orbit::to_viewer` for a drag round it
+    /// in the picture) from how it is at `at`.
+    pub fn clip_turn_about(&mut self, id: &str, bone: &str, axis: Vec3, by: f32, at: f32) -> Result<(), String> {
+        let (e, m) = self.clip_edit_mut(id)?;
+        let node = Workspace::bone_of(m, bone)?;
+        let at = e.moment(at);
+        let shown = e.shown(m, at);
+        // (The figure shows turned to the front as a whole: the axis in the clip's own space.)
+        let axis = Quat::from_rotation_y(m.facing_of(Some(&shown)).unwrap_or(0.0)) * axis.normalize_or_zero();
+        if axis == Vec3::ZERO || !by.is_finite() {
+            return Ok(());
+        }
+        let world = m.pose(Some(&shown), at.min(shown.duration.next_down()))[node].to_scale_rotation_translation().1;
+        let (_, l) = local(m, &shown, node, at);
+        let above = world * l.inverse();
+        let r = (above.inverse() * Quat::from_axis_angle(axis, by.to_radians()) * above * l).normalize();
+        let turned = degrees(m.nodes[node].r.inverse() * r);
+        e.pose_bone(m, node, at, |p| (p.turned, p.r) = (turned, r));
+        Ok(())
+    }
+
+    /// The hips (or the skeleton's first joint) moved to `v` from its rest place, in parts of the model's height (x right, y up,
+    /// z front), at `at`. The game keeps a figure over its feet: of the hips' moves only those up and down show.
+    pub fn clip_move(&mut self, id: &str, bone: &str, v: [f32; 3], at: f32) -> Result<String, String> {
+        if v.iter().any(|n| !n.is_finite()) {
+            return Err("three numbers, in parts of the model's height".into());
+        }
+        let (_, m) = self.clip_edit(id)?;
+        let node = Workspace::bone_of(m, bone)?;
+        if !can_move(m, node) {
+            return Err(format!("{bone} can only be turned: the hips move"));
+        }
+        let t = m.nodes[node].t + frame_of(m, node).inverse().transform_vector3(Vec3::from(v) * self.clip_height(id, m));
+        let (e, m) = self.clip_edit_mut(id)?;
+        e.pose_bone(m, node, at, |p| p.t = t);
+        Ok(format!("{bone} moved to {} {} {}, not keyed yet", v[0], v[1], v[2]))
+    }
+
+    /// *Key*: bone `bone` keeps how it is at `at` there (its turn, the hips' place too), and with it every bone posed there and
+    /// not keyed yet.
+    pub fn clip_key(&mut self, id: &str, bone: &str, at: f32) -> Result<String, String> {
+        let (e, m) = self.clip_edit_mut(id)?;
+        let node = Workspace::bone_of(m, bone)?;
+        let at = e.moment(at);
+        e.pose_bone(m, node, at, |_| {});
+        let bones = e.draft.take().map(|d| d.bones).unwrap_or_default();
+        for p in &bones {
+            put_pose(m, &mut e.clip, p, at);
+        }
+        let more: Vec<&str> = bones.iter().filter(|p| p.node != node).map(|p| m.nodes[p.node].name.as_str()).collect();
+        Ok(format!("a key of {bone} at {at:.2} s{}", if more.is_empty() { String::new() } else { format!(", and of {}", more.join(", ")) }))
+    }
+
+    /// *Remove key*: that of bone `bone` at `at`, and what is posed there and not keyed.
+    pub fn clip_unkey(&mut self, id: &str, bone: &str, at: f32) -> Result<String, String> {
+        let (e, m) = self.clip_edit_mut(id)?;
+        let node = Workspace::bone_of(m, bone)?;
+        let mut gone = false;
+        if let Some(d) = e.draft.as_mut().filter(|d| (d.at - at).abs() < SAME) {
+            let n = d.bones.len();
+            d.bones.retain(|p| p.node != node);
+            gone = d.bones.len() < n;
+        }
+        e.draft = e.draft.take().filter(|d| !d.bones.is_empty());
+        for t in e.clip.tracks.iter_mut().filter(|t| t.node == node) {
+            if let Some(k) = key_at(&t.times, at) {
+                t.times.remove(k);
+                t.values.remove(k);
+                gone = true;
+            }
+        }
+        e.clip.tracks.retain(|t| !t.times.is_empty());
+        if gone { Ok(format!("no key of {bone} at {at:.2} s any more")) } else { Err(format!("{bone} has no key at {at:.2} s")) }
+    }
+
+    /// The key of `bone` at `from` moved to `to` (the nearest frame), refused where the bone has another.
+    pub fn clip_move_key(&mut self, id: &str, bone: &str, from: f32, to: f32) -> Result<String, String> {
+        let (e, m) = self.clip_edit_mut(id)?;
+        // (A row of the strip may also be a node that is no joint.)
+        let node = Workspace::bone_of(m, bone).or_else(|w| m.nodes.iter().position(|n| n.name == bone).ok_or(w))?;
+        let to = ((to.clamp(0.0, e.clip.duration) * e.fps).round() / e.fps).min(e.clip.duration);
+        let mine = |t: &&Track| t.node == node;
+        if !e.clip.tracks.iter().filter(mine).any(|t| key_at(&t.times, from).is_some()) {
+            return Err(format!("{bone} has no key at {from:.2} s"));
+        }
+        if (to - from).abs() < SAME {
+            return Ok(format!("the key of {bone} stays at {from:.2} s"));
+        }
+        if e.clip.tracks.iter().filter(mine).any(|t| key_at(&t.times, to).is_some()) {
+            return Err(format!("{bone} has a key at {to:.2} s already"));
+        }
+        for t in e.clip.tracks.iter_mut().filter(|t| t.node == node) {
+            let Some(k) = key_at(&t.times, from) else { continue };
+            t.times.remove(k);
+            let v = t.values.remove(k);
+            let i = t.times.partition_point(|x| *x < to);
+            t.times.insert(i, to);
+            t.values.insert(i, v);
+        }
+        Ok(format!("the key of {bone} moved from {from:.2} to {to:.2} s"))
+    }
+
+    /// The edited clip lasts `seconds` (whole frames), never less than to its last key.
+    pub fn clip_length(&mut self, id: &str, seconds: f32) -> Result<String, String> {
+        let (e, _) = self.clip_edit_mut(id)?;
+        if !seconds.is_finite() || seconds <= 0.0 || seconds > LONGEST {
+            return Err(format!("a clip lasts up to {LONGEST} seconds"));
+        }
+        let (last, whole) = (e.last_key(), (seconds * e.fps).round().max(1.0) / e.fps);
+        if whole < last - SAME {
+            return Err(format!("its last key is at {last:.2} s: move or remove the keys after {whole:.2} s first"));
+        }
+        e.clip.duration = whole.max(last);
+        e.draft = e.draft.take().filter(|d| d.at <= e.clip.duration);
+        Ok(format!("{} lasts {:.2} s", e.clip.name, e.clip.duration))
+    }
+
+    /// The edited clip is drawn with `fps` frames a second (as its animations are, once it is saved): new and moved keys lie
+    /// on them. Keys set before stay where they are.
+    pub fn clip_fps(&mut self, id: &str, fps: f32) -> Result<String, String> {
+        let (e, _) = self.clip_edit_mut(id)?;
+        if !(1.0..=60.0).contains(&fps) {
+            return Err("1 to 60 frames a second".into());
+        }
+        e.fps = fps;
+        Ok(format!("{}: {fps} frames a second", e.clip.name))
+    }
+
+    /// Whether a clip is being edited that its file hasn't as it is.
+    pub fn clips_unsaved(&self) -> bool {
+        self.made.edits.iter().any(|(id, e)| !e.saved() && self.project.db.model(id).is_some())
+    }
+
+    /// Saves every edited clip that isn't: how many, and what couldn't be.
+    pub fn save_clips(&mut self) -> (usize, Vec<String>) {
+        let ids: Vec<String> = self.made.edits.iter().filter(|(id, e)| !e.saved() && self.project.db.model(id).is_some()).map(|(id, _)| id.clone()).collect();
+        let (mut saved, mut failed) = (0, Vec::new());
+        for id in ids {
+            match self.clip_save(&id) {
+                Ok(_) => saved += 1,
+                Err(e) => failed.push(e),
+            }
+            // (Each a step of its own.)
+            self.history_frame(None);
+        }
+        (saved, failed)
+    }
+
+    /// *Save clip*: the edited clip of model `id` written into its file of made clips, which its definition lists from then on.
+    /// One step of the history: undo writes the file back as it was.
+    pub fn clip_save(&mut self, id: &str) -> Result<String, String> {
+        let (e, m) = self.clip_edit(id)?;
+        if e.saved() {
+            return Ok(format!("{} is saved", e.clip.name));
+        }
+        let (clip, fps) = (e.clip.clone(), e.fps);
+        let rel = made_file(self.clip_model(id)?.0);
+        let was = self.read_made(&rel)?;
+        let bytes = rustpg_engine::model::put_clip(was.as_deref(), m, &clip).map_err(|e| format!("{} can't be saved: {e:#}", clip.name))?;
+        let name = clip.name.clone();
+        self.write_made(id, &rel, was, Some(bytes), &format!("Save the clip {name}"), |d| {
+            if !d.clip_files.contains(&rel) {
+                d.clip_files.push(rel.clone());
+            }
+            d.clips.iter_mut().filter(|c| c.clip == name).for_each(|c| c.fps = fps);
+        })?;
+        if let Some(e) = self.made.edits.get_mut(id) {
+            e.kept = Some((clip, fps));
+        }
+        let said = format!("Saved the clip {name} in {rel}");
+        self.set_status(said.clone());
+        Ok(said)
+    }
+
+    /// *Discard*: the edited clip of model `id` is let go of, what isn't saved of it dropped.
+    pub fn clip_discard(&mut self, id: &str) -> Result<String, String> {
+        let e = self.made.edits.remove(id).ok_or("no clip is being edited")?;
+        Ok(match (e.saved(), e.in_file()) {
+            (true, _) => format!("{} is no longer edited", e.clip.name),
+            (false, true) => format!("{} is as it was saved", e.clip.name),
+            (false, false) => format!("{} is dropped", e.clip.name),
+        })
+    }
+
+    /// *Delete*: clip `name`, made for model `id`, leaves its file (the last one takes the file with it). Refused while an
+    /// animation plays it. One step of the history.
+    pub fn clip_delete(&mut self, id: &str, name: &str) -> Result<String, String> {
+        let (def, _) = self.clip_model(id)?;
+        if !self.made_clips(id).iter().any(|n| n == name) {
+            return Err(format!("{name} is no clip made for {id}"));
+        }
+        let rel = made_file(def);
+        let users: Vec<&ModelDef> = self.project.db.models.iter().filter(|d| d.clip_files.contains(&rel)).collect();
+        let played: Vec<String> = users.iter().flat_map(|d| d.clips.iter().filter(|c| c.clip == name).map(|c| if d.id == id { c.anim.clone() } else { format!("{} of {}", c.anim, d.id) })).collect();
+        if !played.is_empty() {
+            return Err(format!("{name} is played by {}: give it another clip first", played.join(", ")));
+        }
+        let was = self.read_made(&rel)?.ok_or_else(|| format!("{rel} is gone"))?;
+        let left = rustpg_engine::model::remove_clip(&was, name).map_err(|e| format!("{name} can't be deleted: {e:#}"))?;
+        // (The file goes with its last clip, unless another model lists it.)
+        let last = users.len() == 1 && self.made_clips(id).len() == 1;
+        if self.made.edits.get(id).is_some_and(|e| e.clip.name == name) {
+            self.made.edits.remove(id);
+        }
+        self.write_made(id, &rel, Some(was), (!last).then_some(left), &format!("Delete the clip {name}"), |d| {
+            if last {
+                d.clip_files.retain(|f| *f != rel);
+            }
+        })?;
+        let said = format!("Deleted the clip {name} (Undo brings it back)");
+        self.set_status(said.clone());
+        Ok(said)
+    }
+
+    /// The animations of model `id` that play clip `name`.
+    pub fn clip_played_by(&self, id: &str, name: &str) -> Vec<String> {
+        self.project.db.model(id).map(|d| d.clips.iter().filter(|c| c.clip == name).map(|c| c.anim.clone()).collect()).unwrap_or_default()
+    }
+
+    /// *Plays*: animation `anim` of model `id` plays the edited clip, at its frames a second (a change of the definition like
+    /// any other).
+    pub fn clip_plays(&mut self, id: &str, anim: &str) -> Result<String, String> {
+        let (e, _) = self.clip_edit(id)?;
+        let (name, fps) = (e.clip.name.clone(), e.fps);
+        if !e.in_file() {
+            return Err(format!("save {name} first: the game plays it from its file"));
+        }
+        let anim = anim.trim().to_lowercase().replace([' ', '-'], "_");
+        self.history_frame(None);
+        let was = self.project.db.model(id).cloned();
+        self.model_play(id, &anim, Some(&name))?;
+        self.model_fps(id, &anim, fps)?;
+        if self.project.db.model(id) != was.as_ref() {
+            self.begin(&format!("{}: {anim} plays {name}", was.as_ref().map_or(id, ModelDef::label)));
+        }
+        Ok(format!("{anim} plays {name}"))
+    }
+
+    /// The file of made clips `rel` as it is (None: there is none yet).
+    fn read_made(&self, rel: &str) -> Result<Option<Vec<u8>>, String> {
+        if self.exporting {
+            return Err("Not saved yet: the game is being exported from the project's files. Save once it is done.".into());
+        }
+        let path = self.project.root.join(rel);
+        if !path.exists() {
+            return Ok(None);
+        }
+        std::fs::read(&path).map(Some).map_err(|e| format!("{rel} can't be read: {e}"))
+    }
+
+    /// Writes the file of made clips `rel` (`now`: None takes it away), changes model `id`'s definition with it and reads the
+    /// models that play it again: one step of the history. The definitions are saved with it when this one changed: the file
+    /// and what lists it belong together.
+    fn write_made(&mut self, id: &str, rel: &str, was: Option<Vec<u8>>, now: Option<Vec<u8>>, label: &str, change: impl FnOnce(&mut ModelDef)) -> Result<(), String> {
+        // (What was changed just before, another clip saved too, is a step of its own.)
+        self.history_frame(None);
+        let path = self.project.root.join(rel);
+        match &now {
+            Some(b) => crate::files::write_file(&path, b),
+            None => std::fs::remove_file(&path),
+        }
+        .map_err(|e| format!("{rel} can't be written: {e}"))?;
+        rustpg_engine::sys::file_changed(&path);
+        let mut changed = false;
+        if let Some(d) = self.project.db.models.iter_mut().find(|d| d.id == id) {
+            let before = d.clone();
+            change(d);
+            changed = *d != before;
+        }
+        self.begin(label);
+        self.db_hist.record(Extra::Written(Box::new(Written { files: vec![(path.clone(), was)], docs: Vec::new() })));
+        self.watch_note(&path);
+        self.read_models_again(&[path]);
+        self.search_stale = true;
+        self.stale = true;
+        self.problems.stale = true;
+        if changed {
+            self.defs_dirty = true;
+            self.save_defs()?;
+        }
+        Ok(())
+    }
+
+    /// Files were written or taken away: the models that are made from one (or were, or take their skeleton from such a one) are
+    /// read again, and the clips edited of them follow what is in the files now.
+    pub(crate) fn read_models_again(&mut self, paths: &[PathBuf]) {
+        let rels: Vec<String> = paths.iter().filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("glb"))).filter_map(|p| p.strip_prefix(&self.project.root).ok()).map(|p| p.to_string_lossy().replace('\\', "/")).collect();
+        if rels.is_empty() {
+            return;
+        }
+        let models = &self.assets.models;
+        let of = |d: &ModelDef| d.files().any(|f| rels.contains(f));
+        let touched = |d: &ModelDef| of(d) || (models.is_loaded(&d.id) && models.def(&d.id).is_some_and(of));
+        let own: Vec<&str> = self.project.db.models.iter().filter(|d| touched(d)).map(|d| d.id.as_str()).collect();
+        let ids: Vec<String> = self.project.db.models.iter().filter(|d| own.contains(&d.id.as_str()) || d.rig.as_ref().is_some_and(|r| own.contains(&r.template.as_str()))).map(|d| d.id.clone()).collect();
+        let root = self.project.root.clone();
+        self.assets.models.read_again(&self.project.db, &ids, &|rel| rustpg_engine::sys::read(&root.join(rel)));
+        for id in ids {
+            let Some(e) = self.made.edits.get(&id) else { continue };
+            let Ok((def, m)) = self.clip_model(&id) else { continue };
+            let now = Some(e.clip.name.as_str()).filter(|n| self.made_clips(&id).iter().any(|c| c == n)).and_then(|n| Workspace::clip_from(m, n)).map(|c| {
+                let fps = Workspace::clip_fps_of(def, &c);
+                (c, fps)
+            });
+            let (saved, same) = (e.saved(), now.as_ref().is_some_and(|(c, f)| alike(c, &e.clip) && *f == e.fps));
+            match (now, self.made.edits.get_mut(&id)) {
+                // (What the file has now is what is edited: the exact one stays.)
+                (Some(_), Some(e)) if same => e.kept = Some((e.clip.clone(), e.fps)),
+                (Some((c, fps)), Some(_)) if saved => {
+                    self.made.edits.insert(id, ClipEdit::of(c, fps, true));
+                }
+                (None, Some(_)) if saved => {
+                    self.made.edits.remove(&id);
+                }
+                // (Changed and not saved: it stays, to be saved into the file as it is now.)
+                (now, Some(e)) => e.kept = now,
+                (_, None) => {}
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustpg_engine::defs::ClipMap;
+    use rustpg_engine::render::model::{ClipOf, Models};
+
+    /// An empty project with model `id` from `files` (its own, then its clips'), `idle` its idle clip; read without a graphics
+    /// device.
+    fn scratch(tag: &str, id: &str, files: &[&str], idle: &str) -> (Workspace, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("rustpg-clipedit-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        std::fs::create_dir_all(dir.join("models")).unwrap();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let rels: Vec<String> = files.iter().map(|f| format!("models/{}", f.rsplit_once('/').unwrap().1)).collect();
+        for (from, to) in files.iter().zip(&rels) {
+            std::fs::copy(root.join(from), dir.join(to)).unwrap();
+        }
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let idle = ClipMap { anim: "idle".into(), clip: idle.into(), fps: 8.0, hit: None };
+        ws.project.db.models.push(ModelDef { clip_files: rels[1..].to_vec(), clips: vec![idle], ..ModelDef::new(id, &rels[0]) });
+        ws.project.db.reindex();
+        ws.save_defs().unwrap();
+        ws.assets.models = Models::load(&ws.project.db, &|rel| std::fs::read(dir.join(rel)));
+        ws.history_frame(None);
+        (ws, dir)
+    }
+
+    fn bones(tag: &str) -> (Workspace, PathBuf) {
+        scratch(tag, "bones", &["crates/engine/tests/fixtures/model_two_bones.glb"], "bend")
+    }
+
+    fn hero(tag: &str) -> (Workspace, PathBuf) {
+        scratch(tag, "hero", &["assets/starter_library/models/human_m.glb", "assets/starter_library/models/human_m_clips.glb"], "Idle_3")
+    }
+
+    fn times(ws: &Workspace, id: &str, bone: &str) -> Vec<f32> {
+        let m = ws.assets.models.model(id).unwrap();
+        ws.made.edits[id].rows(m).into_iter().find(|r| r.bone == bone).map(|r| r.times).unwrap_or_default()
+    }
+
+    /// Joint `bone` of `id` in `clip` as drawn at `at`.
+    fn place(ws: &Workspace, id: &str, clip: ClipOf, bone: &str, at: f32) -> Mat4 {
+        let look = rustpg_engine::defs::Appearance { model: id.into(), ..Default::default() };
+        ws.assets.models.clip_pose(&ws.project.db, &look, clip, at).unwrap().joints.into_iter().find(|j| j.name == bone).unwrap().place
+    }
+
+    #[test]
+    fn turns_are_said_as_degrees_and_back() {
+        for v in [[0.0, 0.0, 0.0], [90.0, 0.0, 0.0], [0.0, 120.0, 0.0], [-30.0, 45.0, 170.0], [10.0, -80.0, 5.0]] {
+            let d = degrees(turn(v));
+            assert!(d.iter().zip(v).all(|(a, b)| (a - b).abs() < 0.05), "{v:?} came back as {d:?}");
+        }
+    }
+
+    /// A clip from nothing to an animation: keys set, moved and removed, its length and speed, saved into the model's own
+    /// file, mapped, undone and redone, opened again and deleted.
+    #[test]
+    fn a_clip_is_made_saved_mapped_undone_and_deleted() {
+        let (mut ws, dir) = bones("made");
+        let file = dir.join("models/model_two_bones_made.glb");
+        assert!(ws.clip_key("bones", "Upper", 0.0).unwrap_err().contains("no clip is being edited"));
+        assert!(ws.clip_new("bones", " ").unwrap_err().contains("name the clip"));
+        assert!(ws.clip_new("bones", "bend").unwrap_err().contains("already"));
+        ws.clip_new("bones", "wave").unwrap();
+        assert!(ws.clips_unsaved() && !ws.is_dirty() && !file.exists());
+        assert_eq!((times(&ws, "bones", "Root"), times(&ws, "bones", "Upper")), (vec![0.0], vec![0.0]));
+        // Turned: shown there, a part of the clip once it is keyed. The moment is the nearest frame (12 a second).
+        ws.clip_turn("bones", "Upper", [0.0, 0.0, 60.0], 0.51).unwrap();
+        let now = ws.clip_bone("bones", "Upper", 0.5).unwrap();
+        assert_eq!((now.turned, now.moved, now.key, now.draft), ([0.0, 0.0, 60.0], None, false, true));
+        assert_eq!(times(&ws, "bones", "Upper"), [0.0]);
+        assert_eq!(ws.clip_bone("bones", "Upper", 0.25).unwrap().turned, [0.0; 3], "only at its moment");
+        ws.clip_key("bones", "Upper", 0.51).unwrap();
+        assert_eq!(times(&ws, "bones", "Upper"), [0.0, 0.5]);
+        // (On the way between the keys as the game goes.)
+        let half = ws.clip_bone("bones", "Upper", 0.25).unwrap();
+        assert!((half.turned[2] - 30.0).abs() < 0.05 && !half.key && !half.draft, "{half:?}");
+        // The root moves too, up by a quarter of the height; a bone that isn't the first can't. One posed there is keyed with it.
+        assert!(ws.clip_move("bones", "Upper", [0.0, 0.1, 0.0], 0.5).unwrap_err().contains("only be turned"));
+        ws.clip_move("bones", "Root", [0.0, 0.25, 0.0], 0.5).unwrap();
+        ws.clip_turn("bones", "Upper", [0.0, 0.0, 90.0], 0.5).unwrap();
+        assert_eq!(ws.clip_key("bones", "Root", 0.5).unwrap(), "a key of Root at 0.50 s, and of Upper");
+        assert_eq!(ws.clip_bone("bones", "Root", 0.5).unwrap().moved, Some([0.0, 0.25, 0.0]));
+        assert_eq!(ws.clip_bone("bones", "Upper", 0.5).unwrap().turned, [0.0, 0.0, 90.0]);
+        let shown = ws.clip_shown("bones", 0.5).unwrap();
+        let up = |c: ClipOf, t: f32| place(&ws, "bones", c, "Root", t).w_axis.y;
+        assert!((up(ClipOf::Given(&shown), 0.5) - up(ClipOf::Rest, 0.0) - 0.5).abs() < 1e-3, "the model is 2 units tall");
+        // Moved along its row, to a frame; not onto another key.
+        ws.clip_move_key("bones", "Upper", 0.5, 0.76).unwrap();
+        assert_eq!(times(&ws, "bones", "Upper"), [0.0, 0.75]);
+        assert!(ws.clip_move_key("bones", "Upper", 0.75, 0.0).unwrap_err().contains("already"));
+        assert!(ws.clip_move_key("bones", "Upper", 0.5, 0.6).unwrap_err().contains("no key"));
+        assert!(ws.clip_unkey("bones", "Upper", 0.5).is_err());
+        ws.clip_unkey("bones", "Root", 0.5).unwrap();
+        assert_eq!(times(&ws, "bones", "Root"), [0.0]);
+        // Never shorter than to the last key; the speed.
+        assert!(ws.clip_length("bones", 0.5).unwrap_err().contains("last key is at 0.75"));
+        ws.clip_length("bones", 1.5).unwrap();
+        ws.clip_fps("bones", 24.0).unwrap();
+        assert!(ws.clip_fps("bones", 0.0).is_err() && ws.clip_length("bones", f32::NAN).is_err());
+        // Unsaved: no other is begun, no animation plays it.
+        assert!(ws.clip_copy("bones", "bend", "other").unwrap_err().contains("save or discard"));
+        assert!(ws.clip_plays("bones", "idle").unwrap_err().contains("save wave first"));
+        // Saved: the file beside the model, listed; read back as it was, its length too.
+        let made = ws.made.edits["bones"].clip.clone();
+        ws.clip_save("bones").unwrap();
+        assert!(!ws.clips_unsaved() && !ws.is_dirty() && file.is_file());
+        assert_eq!(ws.made_clips("bones"), ["wave"]);
+        let disk = rustpg_engine::project::Project::load(&dir).unwrap();
+        assert_eq!(disk.db.model("bones").unwrap().clip_files, ["models/model_two_bones_made.glb"]);
+        let back = Workspace::clip_from(ws.assets.models.model("bones").unwrap(), "wave").unwrap();
+        assert!(alike(&back, &made), "{back:?}\nis not\n{made:?}");
+        for at in [0.0, 0.3, 0.75, 1.4] {
+            let (a, b) = (place(&ws, "bones", ClipOf::Given(&made), "Upper", at), place(&ws, "bones", ClipOf::Named("wave"), "Upper", at));
+            assert!(a.abs_diff_eq(b, 1e-3), "drawn from its file as in the editor at {at}");
+        }
+        // Mapped with its speed: a step that is not saved by itself, its own also right after the save.
+        ws.clip_plays("bones", "Idle").unwrap();
+        ws.history_frame(None);
+        let steps = ws.timeline.done.len() - 1;
+        assert_eq!(ws.clip_played_by("bones", "wave"), ["idle"]);
+        assert_eq!((ws.project.db.model("bones").unwrap().clip_of("idle").unwrap().fps, ws.is_dirty()), (24.0, true));
+        assert!(ws.clip_delete("bones", "wave").unwrap_err().contains("played by idle"));
+        // Undone: the mapping, then the save with its file; redone.
+        ws.undo().unwrap();
+        assert_eq!(ws.project.db.model("bones").unwrap().clip_of("idle").unwrap().clip, "bend");
+        assert!(ws.timeline.done.len() == steps && file.is_file());
+        ws.undo().unwrap();
+        assert!(!file.exists() && ws.made_clips("bones").is_empty() && ws.project.db.model("bones").unwrap().clip_files.is_empty());
+        assert!(ws.assets.models.model("bones").unwrap().clip("wave").is_none() && ws.made.edits.is_empty());
+        ws.redo().unwrap();
+        assert!(file.is_file() && ws.assets.models.model("bones").unwrap().clip("wave").is_some());
+        // Opened again: its speed is read from its keys, the length kept; saved again it is replaced, undo has the one before.
+        ws.clip_open("bones", "wave").unwrap();
+        assert_eq!((times(&ws, "bones", "Upper"), ws.made.edits["bones"].clip.duration, ws.made.edits["bones"].fps), (vec![0.0, 0.75], 1.5, 12.0));
+        assert!(!ws.clips_unsaved());
+        ws.clip_turn("bones", "Upper", [45.0, 0.0, 0.0], 1.0).unwrap();
+        ws.clip_key("bones", "Upper", 1.0).unwrap();
+        assert!(ws.clips_unsaved());
+        assert_eq!(ws.save_clips().0, 1);
+        assert_eq!(ws.assets.models.model("bones").unwrap().clip("wave").unwrap().tracks.iter().map(|t| t.times.len()).max(), Some(3));
+        ws.undo().unwrap();
+        assert_eq!(times(&ws, "bones", "Upper"), [0.0, 0.75], "the edited clip follows its file");
+        // Any other clip is only copied; the copy changes nothing of it. A second clip goes into the same file.
+        assert!(ws.clip_open("bones", "bend").unwrap_err().contains("edit a copy"));
+        ws.clip_copy("bones", "bend", "bow").unwrap();
+        ws.clip_unkey("bones", "Upper", 0.0).unwrap();
+        ws.clip_save("bones").unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.made_clips("bones"), ["wave", "bow"]);
+        assert_eq!(ws.assets.models.model("bones").unwrap().clip("bend").unwrap().tracks.len(), 2);
+        // Deleted: the last one takes the file with it, undo brings it back.
+        ws.clip_delete("bones", "wave").unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.made_clips("bones"), ["bow"]);
+        ws.clip_delete("bones", "bow").unwrap();
+        ws.history_frame(None);
+        assert!(!file.exists() && ws.project.db.model("bones").unwrap().clip_files.is_empty() && ws.made.edits.is_empty());
+        ws.undo().unwrap();
+        assert_eq!(ws.made_clips("bones"), ["bow"]);
+        // Discarded: a new one is gone, nothing written.
+        ws.clip_new("bones", "nothing").unwrap();
+        assert!(ws.clip_discard("bones").unwrap().contains("dropped"));
+        assert!(!ws.clips_unsaved() && ws.made_clips("bones") == ["bow"]);
+        // Another model's id: the clip being made goes with it.
+        ws.clip_new("bones", "later").unwrap();
+        ws.try_rename_id(rustpg_engine::refactor::RefKind::Model, "bones", "skeleton").unwrap();
+        assert!(ws.made.edits.contains_key("skeleton") && ws.clips_unsaved());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The hero: a new clip starts as he stands; an arm turned about the view goes round in the picture; what the editor shows is
+    /// what the file gives, turned to the front alike, with the hips turned too.
+    #[test]
+    fn the_heros_clip_is_shown_as_the_game_will_draw_it() {
+        let (mut ws, dir) = hero("hero");
+        ws.clip_new("hero", "salute").unwrap();
+        let new = ws.clip_shown("hero", 0.0).unwrap();
+        let idle = ws.assets.models.model("hero").unwrap().clip("Idle_3").unwrap().clone();
+        let m = ws.assets.models.model("hero").unwrap();
+        for (a, b) in m.pose(Some(&new), 0.0).iter().zip(m.pose(Some(&idle), 0.0)) {
+            assert!(a.abs_diff_eq(b, 1e-3));
+        }
+        // The upper arm by 40 degrees against the clock, seen from the front: the elbow goes round the shoulder so.
+        let from = |ws: &Workspace| {
+            let c = ws.clip_shown("hero", 0.5).unwrap();
+            place(ws, "hero", ClipOf::Given(&c), "LeftForeArm", 0.5).w_axis.truncate() - place(ws, "hero", ClipOf::Given(&c), "LeftArm", 0.5).w_axis.truncate()
+        };
+        let was = from(&ws);
+        ws.clip_turn_about("hero", "LeftArm", Vec3::Z, 40.0, 0.5).unwrap();
+        let want = Quat::from_rotation_z(40f32.to_radians()) * was;
+        assert!((from(&ws) - want).length() < 0.01 * want.length(), "{:?} is not {want:?}", from(&ws));
+        ws.clip_key("hero", "LeftArm", 0.5).unwrap();
+        ws.clip_turn("hero", "Hips", [0.0, 30.0, 0.0], 0.75).unwrap();
+        ws.clip_key("hero", "Hips", 0.75).unwrap();
+        let made = ws.clip_shown("hero", 0.0).unwrap();
+        ws.clip_save("hero").unwrap();
+        for at in [0.0, 0.4, 0.75, 1.0] {
+            for bone in ["Hips", "LeftHand", "RightFoot", "Head"] {
+                let (a, b) = (place(&ws, "hero", ClipOf::Given(&made), bone, at), place(&ws, "hero", ClipOf::Named("salute"), bone, at));
+                assert!(a.abs_diff_eq(b, 1e-3), "{bone} at {at}: {a:?} is not {b:?}");
+            }
+        }
+        // The game turns a clip as a whole so that it faces the front on average: a turn of the hips stays one from key to key.
+        let hips = |at: f32| place(&ws, "hero", ClipOf::Named("salute"), "Hips", at).to_scale_rotation_translation().1;
+        let turned = hips(0.0).angle_between(hips(0.75)).to_degrees();
+        assert!((turned - 30.0).abs() < 1.0, "{turned}");
+        let m = ws.assets.models.model("hero").unwrap();
+        let facing = m.facing_of(m.clip("salute")).unwrap().to_degrees();
+        println!("[clipedit] a clip whose hips turn by 30 degrees is turned back by {facing:.1}");
+        assert!(facing.abs() < 40.0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Why a model can't have clips of its own is said: a piece, one with another's skeleton, one without any.
+    #[test]
+    fn a_model_that_cannot_have_clips_says_why() {
+        let (mut ws, dir) = bones("refused");
+        assert_eq!(ws.clip_refusal("bones"), None);
+        assert!(ws.clip_refusal("nobody").unwrap().contains("no model"));
+        ws.project.db.models[0].rig = Some(rustpg_engine::defs::RigFit { template: "rig".into(), ..ron::from_str("(template: \"rig\")").unwrap() });
+        assert!(ws.clip_new("bones", "x").unwrap_err().contains("skeleton of rig"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

@@ -1025,7 +1025,13 @@ impl Shell {
         if self.ws.exporting {
             return 0;
         }
-        let mut saved = 0;
+        // (The clips being made in the models' tabs are files too.)
+        let (mut saved, failed) = self.ws.save_clips();
+        if !failed.is_empty() {
+            let e = failed.join("; ");
+            crate::toasts::refuse(format!("Not saved: {e}"));
+            self.ws.set_status(e);
+        }
         for tab in self.scripts.values_mut().filter(|t| t.dirty()) {
             match tab.save(&mut self.ws) {
                 Ok(()) => saved += 1,

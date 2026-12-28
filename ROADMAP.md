@@ -854,6 +854,10 @@ last two steps before 1.0.0, and the numbers between are free for what comes bef
 **How this release works.** Each item begins with a short plan the maintainer sees (what the editor has today, what is
 missing, the screens as sketches, the engine and format changes), and nothing in `crates/` changes before their word.
 
+**The order** (the maintainer, 2026-12-28): the creature studio's animation editor first (it works on today's models and
+its 3D view is the base of the rest), then the rest of the studio and the prop workshop on the same view, then the houses,
+then the ruins, so their pieces are built to fit the new walls.
+
 - [ ] Creature studio — `feature/creature-studio` (a plan first)
 
   **Goal.** One workshop in the editor where a creature is brought in, looked at from every side, changed and animated: a
@@ -866,19 +870,33 @@ missing, the screens as sketches, the engine and format changes), and nothing in
   - **A 3D view:** the model turned and zoomed freely, its skeleton shown, bones picked by a click; parts (hair, outfit,
     headwear, held things) put on and taken off; sizes, the standing height, the grip and the colours set on the model.
   - **Editing:** what can be changed without a modelling program: scale and proportions by bone, parts moved and turned
-    on their bone, colours and textures, which piece shows with which equipment. How far mesh editing itself goes
-    (moving vertices, cutting, joining) is the plan's first question.
-  - **An animation editor:** poses set bone by bone on a time strip (keys, copy and mirror a pose, loop, the speed), clips
-    of the kit carried over to another skeleton, the game's own names for clips (walk, idle, attack, hurt, die and the
-    weapon and work animations) offered as a list with what each still lacks.
+    on their bone, colours and textures, which piece shows with which equipment. **No vertex editing** (moving vertices,
+    cutting, joining) in this release: the maintainer's decision of 2026-12-28; a modelling program stays the place for that.
+  - **An animation editor, built first:** poses set bone by bone on a time strip (keys, copy and mirror a pose, loop, the
+    speed), on today's models as they are.
+  - **Retargeting:** a clip carried from one skeleton to another (the kit's clips onto an imported model, one import's onto
+    another), the commonest gap of imported models (the wolf and the cat came without an attack).
+  - **What this model still lacks:** a list in the studio of the clips the game asks for (walk, idle, attack, hurt, die, the
+    weapon and work animations) and the bones held items hang on, each with a button to make it, map it or carry it over.
   - **The kit:** the figures and parts the kit's scripts build today (`scripts/art/kit/`) opened and changed in the same
-    workshop; whether the scripts stay the source or the editor's file becomes it is the plan's second question.
+    workshop. **The scripts stay the source** (the maintainer's decision of 2026-12-28): what the editor changes on a kit
+    figure is kept beside it and laid over what the scripts build, so a kit rebuild loses nothing.
 
   **Engine.** To be named in the plan: writing models and clips (today the engine only reads them), the editor's 3D view
   with its own camera, picking bones. The game's drawing of figures should not change.
 
   **Verify.** A rigged file imported, a part put on, a new clip made by keys and played by a character in the game; a kit
   figure changed and still drawn as before where it was not touched; UI tests for the workshop, the editor walk's stage.
+
+- [ ] Prop workshop on the 3D view — `feature/prop-workshop-3d` (a plan first; after the creature studio's view)
+
+  **Goal.** A prop's hitbox, use spot, light and anchor set on its model by dragging, in the studio's 3D view, instead of
+  numbers in a form: for the castle ruins and every other prop.
+
+  **Engine.** None expected beyond the view the creature studio brings.
+
+  **Verify.** A prop's parts dragged in the window and found so in the game (where the hero stands to use it, what blocks);
+  UI tests; the editor walk's stage.
 
 - [ ] Houses of any outline — `feature/free-houses` (a plan first)
 
@@ -892,6 +910,10 @@ missing, the screens as sketches, the engine and format changes), and nothing in
     0.46.0 (*Buildings revised*) and the natural walls keep working on every outline.
   - **Doors, windows, chimneys and signs** are put on a wall by a click and moved along it; the interior of a house (its
     own map) is made from the same outline, so inside and outside agree.
+  - **Ruined** as a setting of a building: its walls broken down to a height, no roof, rubble at its foot, so a ruin of
+    any outline and in every style is a house with that setting (the ruin props below are for what this can't do).
+  - **Interiors with levels:** an upper floor or a cellar reached by stairs, if the plan shows it fits; else it becomes
+    an item of its own.
   - **The example** gets a few such houses where they make the village and the port more believable.
 
   **Engine.** To be named in the plan: the building's shape as an outline instead of a width and a depth, roofs over it,
@@ -906,8 +928,8 @@ missing, the screens as sketches, the engine and format changes), and nothing in
   the air), and what the study finds missing beside them.
 
   **Design.** Made by scripts first (as the buildings' and the kit's shapes are); Meshy only for what scripts make poorly,
-  within what the maintainer allows. Pieces that fit each other and the walls of *Houses of any outline*, so a ruin is
-  put together like a house. Into the starter library, and a ruin in the example where the story can use one.
+  within what the maintainer allows. Built after *Houses of any outline*: pieces that fit each other and its walls, and
+  that cover what a building's *Ruined* setting can't do (arches, fallen towers, stairs that end in the air). Into the starter library, and a ruin in the example where the story can use one.
 
   **Engine.** None expected.
 

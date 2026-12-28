@@ -65,8 +65,9 @@ impl Game {
     /// label).
     pub(super) fn creator_features(&self, c: &Creator) -> Vec<(usize, String, Vec<[u8; 3]>, String)> {
         let features = self.creator_all_features(c);
-        // (Features a race's choice colours, a dragonborn's ancestry, get no row of their own.)
-        let chosen: Vec<String> = self.creator_race(c).map_or(Vec::new(), |r| r.choices.iter().flat_map(|ch| ch.colors.values().flat_map(|m| m.keys().cloned())).collect());
+        // (Features the pick of a race's choice colours, a dragonborn's ancestry or a drow's lineage, get no row of their own; with
+        // another pick, a high elf's, the row is there.)
+        let chosen: Vec<String> = self.creator_race(c).map_or(Vec::new(), |r| r.choices.iter().enumerate().flat_map(|(ci, ch)| Self::choice_colors(c, ci, ch).into_keys()).collect());
         features.iter().enumerate().filter(|(_, f)| !f.colors.is_empty() && !chosen.contains(&f.name)).map(|(k, f)| (k, f.name.clone(), f.colors.clone(), f.label())).collect()
     }
 

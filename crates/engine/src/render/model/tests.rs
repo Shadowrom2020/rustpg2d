@@ -458,23 +458,33 @@ fn models_a_worker_had_finished_are_let_go_too() {
 #[test]
 fn loading_beside_the_frame_stops_past_the_budget() {
     let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
-    let ids = ["a", "b", "c", "d", "e"];
+    let ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
     let mut db = Database::default();
     for id in ids {
         db.models.push(ModelDef::new(id, &format!("models/{id}.glb")));
     }
     db.reindex();
-    // (The rest slow to read: still waiting when the first of them arrives.)
+    // (The rest isn't read through until the test has seen the loading stopped, however late its own thread gets its turn: with
+    // reads that only slept, a busy machine once read the last of them before the first arrival was looked at. Three workers, so
+    // one is free for what is asked for even when two took of the rest before it was asked; three of the rest at most are being
+    // read then, and the last of them never is.)
+    let seen = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let waits = seen.clone();
     let read: Reader = std::sync::Arc::new(move |p: &str| {
-        if ["models/b.glb", "models/c.glb", "models/d.glb"].contains(&p) {
-            std::thread::sleep(std::time::Duration::from_millis(300));
+        if !["models/a.glb", "models/e.glb"].contains(&p) {
+            for _ in 0..15000 {
+                if waits.load(std::sync::atomic::Ordering::SeqCst) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
         }
         Ok(glb.clone())
     });
     let model = |s: &str| Need::Model(s.into());
     let mut m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[model("a")]);
     m.set_let_go_above(0.0);
-    m.need_beside(&[model("e")], 1);
+    m.need_beside(&[model("e")], 3);
     for _ in 0..3000 {
         m.begin_frame();
         if m.is_loaded("e") {
@@ -483,6 +493,7 @@ fn loading_beside_the_frame_stops_past_the_budget() {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     assert!(m.rest_stopped.get());
+    seen.store(true, std::sync::atomic::Ordering::SeqCst);
     for _ in 0..3000 {
         m.begin_frame();
         if m.loading() == 0 {
@@ -492,7 +503,7 @@ fn loading_beside_the_frame_stops_past_the_budget() {
     }
     m.begin_frame();
     assert!(m.is_loaded("a") && m.is_loaded("e"), "the first map's and what the next one asked for");
-    assert!(!m.is_loaded("d"), "the rest no longer loaded beside the frame");
+    assert!(!m.is_loaded("h"), "the rest no longer loaded beside the frame");
 }
 
 /// Items lying on the ground, made from the example's kit models (no graphics device needed

@@ -310,7 +310,8 @@ colours, under the flat colours that colour features change:
   dragonborn** too have base meshes of their own: a tiefling's horns come through its hair, hood and
   helmet; an orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
   has no hair or beard, an open helm above the eyes and a hood open over the snout. Orcs
-  choose among greens for their skin, tieflings among reds; a dragonborn's ancestry colours it. A
+  choose among greens for their skin, tieflings among reds; a dragonborn's ancestry colours it, and
+  an elf of the drow lineage always has the drow's dark skin (the *Skin* row is gone while that lineage is picked). A
   beard grows on the face only and stops at the jaw's angle, so the side of the neck stays bare.
 - **Heads** of the races: since 0.40 the playable races' (elf, dwarf, halfling,
   gnome, orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
@@ -1108,8 +1109,9 @@ where the player picks ready-made characters and may run the creator again for m
    On the right: its **equipment or 50 GP** (*Take: Equipment* / *Take: 50 GP*), the hero's
    **languages** (Common and two chosen from the standard languages: the project's *Character
    creator › Languages*; a background with languages of its own adds rows and offers the rare
-   ones too), a row per **racial choice** (a human's size and skill (*Skillful*), an elf's lineage
-   (Drow, High Elf, Wood Elf), spellcasting ability and *Keen Senses* skill, a gnome's lineage, a
+   ones too), a row per **racial choice** (a human's size and skill (*Skillful*), an elf's
+   spellcasting ability and *Keen Senses* skill (its lineage, Drow, High Elf or Wood Elf, is the *Ancestry* row of the first step,
+   as a dragonborn's ancestry: it colours the figure), a gnome's lineage, a
    goliath's giant ancestry, a tiefling's size, legacy and spellcasting ability) and a rogue's
    **expertise** (chosen here, because it doubles skills the background gives too). Under them,
    what the selected row gives (a lineage's trait, an expertise skill) or else the background:

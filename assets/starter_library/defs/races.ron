@@ -387,6 +387,11 @@
                     "high-elf": "High Elf",
                     "wood-elf": "Wood Elf",
                 },
+                colors: {
+                    "drow": {
+                        "skin": (46, 42, 54),
+                    },
+                },
             ),
             (
                 id: "elven-spellcasting",

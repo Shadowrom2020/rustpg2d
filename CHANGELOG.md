@@ -3,7 +3,7 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## Unreleased
+## 0.46.0-alpha.1 — 2026-12-28
 
 ### Added
 - **The example's elder can't die:** a hit that would drop Elder Rowan to 0 hit points leaves him alive; he is carried home,

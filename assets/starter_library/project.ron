@@ -1,6 +1,6 @@
 (
     name: "R(ust)PG starter assets",
-    engine_version: "0.44.0-beta.1",
+    engine_version: "0.46.0-alpha.1",
     format: 2,
     tile_size: 32,
     start_map: "start",

@@ -6,10 +6,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
-- **A 3D model seen from every side:** the model workshop has a 3D view, drawn as the game draws the model: a drag turns it, the wheel
-  zooms, *As the game sees it* goes back to the game's view. Its skeleton lies over it in the pose shown, a click picks the nearest bone and
+- **A 3D model seen from every side:** the model workshop has a 3D view, drawn as the game draws the model: a drag turns it, one with the
+  right or middle button moves it, the wheel zooms, *Centre on the bone* looks at the picked bone, *As the game sees it* goes back to the game's view. Its skeleton lies over it in the pose shown, a click picks the nearest bone and
   names it, and any clip the model's files hold (not only those its animations play) can be played, looped and stopped at a moment.
-  For scripts: `model turn`, `zoom`, `bone`, `boneat`, `bones`, `clip`, `time`, `play`, `pause` and `loop`.
+  For scripts: `model turn`, `zoom`, `pan`, `centre`, `bone`, `boneat`, `bones`, `clip`, `time`, `play`, `pause` and `loop`.
+- **Clips made in the editor:** in the model workshop's 3D view *New clip* starts an animation from the standing pose and *Copy of …*
+  from any clip of the model. A picked bone is turned by a ring round it or by numbers, the hips are moved too, and *Key* keeps the pose at
+  the playhead; a strip of time shows a row of keys for each bone, which are clicked, dragged and removed. *Save clip* writes it into one
+  file beside the model (`models/<file>_made.glb`), a step of the history that *Undo* takes back, and *Plays* gives it to an animation of the
+  game. The clips a model came with are never changed. For scripts: `model newclip`, `copyclip`, `editclip`, `deleteclip`, `pose`, `move`,
+  `key`, `unkey`, `movekey`, `keyat`, `length`, `clipfps`, `plays`, `saveclip` and `discardclip`.
+
+### Changed
+- A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.
 
 ## 0.46.0-alpha.1 — 2026-12-28
 

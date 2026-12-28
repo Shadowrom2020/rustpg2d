@@ -469,11 +469,22 @@ Each of these works while its tab is in front.
   `model feature RRGGBB NAME|-`; the status adds `view= hits=[anim@t …] features=[name:N …] [colour=]`.
   The 3D view above them (*From every side*): `model turn YAW ELEVATION` (degrees: yaw 0 = its front to the
   viewer, above it the front goes to the right; elevation 90 = straight from above) or `model turn game`
-  (as the game sees it, zoom 1), `model zoom N` (0.5 to 10), `model bone NAME|-` (picks a bone),
+  (as the game sees it, zoom 1, no pan), `model zoom N` (0.5 to 10), `model pan X Y` (what lies in the picture's middle:
+  so far right of and above the model's, in parts of half its size; `pan 0 0` = the whole), `model centre` (*Centre on the bone*: the
+  picked one), `model bone NAME|-` (picks a bone),
   `model boneat NAME` (where it is drawn, for `click`), `model bones on|off` (the skeleton over the model),
   `model clip NAME|-` (any clip its files hold; `-` = at rest), `model time SECONDS` (stops there),
   `model play` (alone), `model pause`, `model loop on|off`; the status ends with
-  `seen=YAW,ELEVATIONxZOOM bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]`.
+  `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]`.
+  Making a clip there: `model newclip NAME` (from the standing pose), `model copyclip NAME` (of the clip shown),
+  `model editclip NAME` (one made before), `model pose X Y Z` / `model move X Y Z` (the picked bone turned, in degrees from how it
+  rests / the hips moved, at the playhead: shown, not keyed yet), `model key` / `model unkey` (the picked bone's key at the
+  playhead, with every other bone posed there), `model movekey FROM TO` (seconds), `model keyat SECONDS` (where the picked bone's
+  key is drawn on the strip, for `click` and `drag`), `model length SECONDS`, `model clipfps N`, `model saveclip`,
+  `model discardclip` (also closes a saved one), `model plays ANIM` (the animation plays the saved clip), `model deleteclip NAME`;
+  each prints `[model] what was done`. While a clip is edited the status goes on with
+  `edit=NAME keys=N rows=N fps=N facing=DEGREES saved|unsaved [posed=BONE,…@S]` (`facing=`: how far the game turns the whole clip to
+  face the front; `posed=`: not keyed yet).
 - `anim` an animation's stage (`def:animation:ID`): prints
   `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the
   sounds started while it played, also muted); `anim time SECS|play|pause|loop on|off`.

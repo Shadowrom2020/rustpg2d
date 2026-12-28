@@ -100,6 +100,11 @@ impl Models {
         Some(out)
     }
 
+    /// Model `id` as it was read: its nodes with their parents and rest transforms, its joints, its clips.
+    pub fn model(&self, id: &str) -> Option<&Model> {
+        self.get(id).map(|l| &l.model)
+    }
+
     /// What model `id` is made of.
     pub fn info(&self, id: &str) -> Option<ModelInfo> {
         let l = self.get(id)?;

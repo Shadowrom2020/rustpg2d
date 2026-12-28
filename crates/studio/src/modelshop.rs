@@ -123,7 +123,7 @@ fn add_clip_file(ws: &mut Workspace, id: &str, file: &std::path::Path) -> String
 }
 
 /// "attack_2h" -> "Attack 2h".
-fn anim_label(anim: &str) -> String {
+pub(crate) fn anim_label(anim: &str) -> String {
     let mut c = anim.replace('_', " ");
     if let Some(f) = c.get_mut(0..1) {
         f.make_ascii_uppercase();
@@ -132,7 +132,7 @@ fn anim_label(anim: &str) -> String {
 }
 
 /// What an animation is played for.
-fn anim_help(anim: &str) -> &'static str {
+pub(crate) fn anim_help(anim: &str) -> &'static str {
     match anim {
         "walk" => "Walking: every figure needs it",
         "idle" => "Standing still: every figure needs it",
@@ -196,7 +196,7 @@ impl ModelStage {
             self.view.label().to_lowercase(),
             hits.join(" "),
             features.join(" "),
-            self.round.status(ws, &Self::look(ws, id))
+            self.round.status(ws, id, &Self::look(ws, id))
         )
     }
 
@@ -212,7 +212,10 @@ impl ModelStage {
         match arg(0) {
             "" => {}
             // (`play` alone plays the 3D view's clip, `play ANIM CLIP` gives an animation its clip.)
-            w if crate::modelview::WORDS.contains(&w) && (w != "play" || args.len() == 1) => self.round.word(ws, &Self::look(ws, id), args)?,
+            w if crate::modelview::WORDS.contains(&w) && (w != "play" || args.len() == 1) => {
+                let look = Self::look(ws, id);
+                self.round.word(ws, id, &look, args)?
+            }
             "play" => ws.model_play(id, arg(1), Some(arg(2)).filter(|c| !c.is_empty() && *c != "-"))?,
             "fps" => ws.model_fps(id, arg(1), arg(2).parse().map_err(|_| "fps ANIM NUMBER")?)?,
             "guess" => println!("[model] guessed: {}", ws.model_guess(id)?.join(" ")),
@@ -266,7 +269,8 @@ impl ModelStage {
         let Some(def) = ws.project.db.model(id).cloned() else { return };
         let checked = ws.model_checked(id);
         if checked.error.is_none() {
-            self.round.show(ui, ws, rs, &Self::look(ws, id));
+            let look = Self::look(ws, id);
+            self.round.show(ui, ws, rs, id, &look);
             ui.separator();
         }
         ui.horizontal_top(|ui| {
@@ -1161,6 +1165,34 @@ mod ui_tests {
         h.get_by_label("As the game sees it").click();
         h.run();
         assert_eq!(h.state().stage.round.orbit, rustpg_engine::render::model::Orbit::default());
+        // Dragged with the right button the model goes with the pointer, unturned; the picked bone centred is in the middle.
+        let (view, head) = (h.state().stage.round.orbit, h.state().stage.round.place_of("Head").unwrap());
+        let middle = h.get_by_label("The model in 3D").rect().center();
+        let button = |h: &mut Harness<'static, State>, pos: egui::Pos2, pressed: bool| {
+            h.hover_at(pos);
+            h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Secondary, pressed, modifiers: Default::default() });
+            h.run();
+        };
+        button(&mut h, middle, true);
+        for k in 1..=4 {
+            h.hover_at(middle + egui::vec2(10.0, 5.0) * k as f32);
+            h.run();
+        }
+        button(&mut h, middle + egui::vec2(40.0, 20.0), false);
+        let o = h.state().stage.round.orbit;
+        assert!(o.yaw == view.yaw && o.elevation == view.elevation && status(&h).contains(" seen=-45,30x1 pan=-"), "{}", status(&h));
+        assert!((h.state().stage.round.place_of("Head").unwrap() - head - egui::vec2(40.0, 20.0)).length() < 1.0);
+        h.state_mut().stage.round.bone = Some("RightHand".into());
+        h.run();
+        h.get_by_label("Centre on the bone").click();
+        h.run();
+        h.run();
+        assert!((h.state().stage.round.place_of("RightHand").unwrap() - middle).length() < 0.5);
+        h.state_mut().stage.round.bone = None;
+        h.get_by_label("As the game sees it").click();
+        h.run();
+        h.run();
+        assert_eq!(h.state().stage.round.place_of("Head"), Some(head));
         // A clip by its name, also one no animation plays; the strip clicked in its middle.
         let clips = h.state().ws.model_checked("hero").clips;
         let (name, secs) = clips.iter().find(|c| c.0 == "Running").cloned().unwrap();
@@ -1217,6 +1249,133 @@ mod ui_tests {
         assert!(word(&mut h, "play").is_err(), "the rest pose doesn't play");
         // Nothing of it changes the project.
         assert!(h.state().ws.timeline.done.is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A clip made in the window without a graphics device: named and begun, a bone posed by its numbers and by the ring round it,
+    /// keyed with *Key*, its key on the strip clicked, dragged and removed; saved, mapped, undone, and closed.
+    #[test]
+    fn a_clip_is_made_by_keys_on_the_strip_and_saved() {
+        let (mut h, dir) = harness("keys", "hero", &["hero"]);
+        h.run();
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        let key = |h: &Harness<'static, State>, bone: &str, at: &str| h.query_by_label(format!("Key of {bone} at {at} s").as_str()).is_some();
+        // Nothing is begun without a name.
+        h.get_by_label("New clip").click();
+        h.run();
+        assert!(h.state().ws.made.edits.is_empty());
+        h.get_by_label("Its name").click();
+        h.run();
+        h.get_by_label("Its name").type_text("salute");
+        h.run();
+        h.get_by_label("New clip").click();
+        h.run();
+        h.run();
+        assert!(status(&h).contains(" clip=salute at=0.00/1.00 ") && status(&h).contains(" edit=salute ") && status(&h).ends_with(" unsaved"), "{}", status(&h));
+        h.get_by_label("not saved");
+        assert!(h.state().ws.clips_unsaved() && key(&h, "Hips", "0.00"));
+        // The bone by its row, the moment on the strip, a number typed: posed, then keyed.
+        h.get_by_label("Row of LeftArm").click();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Slider, "The clip's time").click();
+        h.run();
+        assert_eq!((h.state().stage.round.bone.as_deref(), h.state().stage.round.time), (Some("LeftArm"), 0.5));
+        h.get_by_label("between its keys");
+        let hand = h.state().stage.round.place_of("LeftForeArm").unwrap();
+        // (A number is typed into the field a click opens.)
+        h.get_by_label("Turn X").click();
+        h.run();
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.run();
+        h.get_by_label("Turn X").type_text("-60");
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run();
+        let now = |h: &Harness<'static, State>| h.state().ws.clip_bone("hero", "LeftArm", h.state().stage.round.time).unwrap();
+        assert!((now(&h).turned[0] + 60.0).abs() < 0.1 && now(&h).draft && !key(&h, "LeftArm", "0.50"), "{:?}", now(&h));
+        assert!(status(&h).ends_with(" posed=LeftArm@0.50"), "{}", status(&h));
+        assert_ne!(h.state().stage.round.place_of("LeftForeArm"), Some(hand), "the picture follows");
+        h.get_by_label("Key").click();
+        h.run();
+        assert!(now(&h).key && !now(&h).draft && key(&h, "LeftArm", "0.50"));
+        // The ring round the shoulder dragged a quarter round turns the bone, not the view.
+        let (view, c, was) = (h.state().stage.round.orbit, h.state().stage.round.place_of("LeftArm").unwrap(), now(&h).turned);
+        let on = |deg: f32| c + 46.0 * egui::vec2(deg.to_radians().cos(), -deg.to_radians().sin());
+        h.hover_at(on(0.0));
+        h.run();
+        h.drag_at(on(0.0));
+        h.run();
+        for k in 1..=9 {
+            h.hover_at(on(k as f32 * 10.0));
+            h.run();
+        }
+        h.drop_at(on(90.0));
+        h.run();
+        assert!(h.state().stage.round.orbit == view && now(&h).draft && now(&h).turned != was, "{:?}", now(&h));
+        // *Remove key* takes the pose and the key away; the key at the start stays.
+        h.get_by_label("Remove key").click();
+        h.run();
+        assert!(!key(&h, "LeftArm", "0.50") && key(&h, "LeftArm", "0.00") && h.state().ws.made.edits["hero"].not_keyed(h.state().ws.assets.models.model("hero").unwrap()).is_none());
+        // The start's key clicked, then dragged to the strip's middle.
+        h.get_by_label("Key of LeftArm at 0.00 s").click();
+        h.run();
+        assert_eq!(h.state().stage.round.time, 0.0);
+        h.get_by_label("a key is here");
+        let by = h.get_by_role_and_label(egui::accesskit::Role::Slider, "The clip's time").rect().center().x - h.get_by_label("Key of LeftArm at 0.00 s").rect().center().x;
+        drag(&mut h, "Key of LeftArm at 0.00 s", egui::vec2(by, 0.0));
+        assert!(key(&h, "LeftArm", "0.50") && !key(&h, "LeftArm", "0.00"), "{}", h.state().stage.round.said);
+        assert_eq!(h.state().stage.round.time, 0.5);
+        // The hips move too, a hand doesn't.
+        assert!(h.query_by_label("Move Y").is_none());
+        h.get_by_label("Row of Hips").click();
+        h.run();
+        h.get_by_label("Move Y");
+        // The words: as the controls.
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            let r = s.stage.word(&mut s.ws, "hero", &args);
+            h.run();
+            r
+        };
+        for line in ["length 2", "clipfps 24", "time 1.5", "move 0 -0.1 0", "bone LeftForeArm", "pose 0 0 70", "key", "movekey 1.5 1.75", "keyat 1.75"] {
+            word(&mut h, line).unwrap_or_else(|e| panic!("{line}: {e}"));
+        }
+        assert!(status(&h).contains("/2.00 ") && status(&h).contains(" fps=24 "), "{}", status(&h));
+        assert!(word(&mut h, "length 1").unwrap_err().contains("last key"));
+        assert!(word(&mut h, "editclip Running").is_err() && word(&mut h, "plays idle").unwrap_err().contains("save salute first"));
+        assert!(h.state().ws.timeline.done.is_empty(), "nothing of it changes the project before it is saved");
+        // A bone picked further down the skeleton: its row comes into view.
+        assert!(h.query_by_label("Row of RightFoot").is_none());
+        word(&mut h, "bone RightFoot").unwrap();
+        h.run();
+        h.get_by_label("Row of RightFoot");
+        // Saved, mapped, undone.
+        h.get_by_label("Save clip").click();
+        h.run();
+        h.run();
+        let file = dir.join("models/human_m_made.glb");
+        assert!(file.is_file() && !h.state().ws.clips_unsaved() && status(&h).ends_with(" saved"), "{}", h.state().stage.round.said);
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "The animation it plays as").click();
+        h.run();
+        // (The list's entry; the animations beside the view have a *Read* too. It lies further down the list.)
+        h.query_all_by_label("Read").last().unwrap().click_accesskit();
+        h.run();
+        assert_eq!(h.state().ws.clip_played_by("hero", "salute"), ["read"]);
+        word(&mut h, "clip Running").unwrap();
+        h.get_by_label("salute is being edited.");
+        h.get_by_label("Show it").click();
+        h.run();
+        h.get_by_label("Close clip").click();
+        h.run();
+        assert!(h.state().ws.made.edits.is_empty());
+        h.get_by_label("Edit clip");
+        assert!(word(&mut h, "deleteclip salute").unwrap_err().contains("played by read"));
+        h.state_mut().ws.undo().unwrap();
+        h.state_mut().ws.undo().unwrap();
+        h.run();
+        h.run();
+        assert!(!file.exists() && h.state().stage.round.clip.is_none(), "the clip is gone with its file: at rest");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

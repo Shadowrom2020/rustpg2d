@@ -12,6 +12,7 @@ pub mod along;
 pub mod art;
 pub mod assetfiles;
 pub mod cleanup;
+pub mod clipedit;
 pub mod commands;
 pub mod cutscene;
 pub mod defs;

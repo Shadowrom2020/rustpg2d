@@ -181,11 +181,32 @@ imported in the model workshop.
   the animations to take ticked). Clips that stand turned are straightened by the body's direction,
   and walking stays in place.
 - **From every side** (since 0.47), above the workshop: the model as the game's renderer draws it, seen from wherever
-  you like. Drag to turn it (across, and up or down to look from above or below), the wheel zooms, and *As the game
-  sees it* goes back to the game's own view. Its skeleton is drawn over it (*Bones* hides it) and moves with it; a
+  you like. Drag to turn it (across, and up or down to look from above or below), a drag with the right or the middle
+  mouse button moves it, the wheel zooms, *Centre on the bone* puts the picked bone in the middle (the view then turns and zooms
+  about it: for a hand seen close), and *As the game sees it* goes back to the game's own view. Its skeleton is drawn over it (*Bones* hides it) and moves with it; a
   click picks the nearest bone and says its name. The list under it shows the model at rest or in **any clip its files
   hold**, also one no animation plays yet: *Play* / *Pause*, *Loop*, and a strip of the clip's time, dragged to look
-  at a moment. A piece is shown on a figure it fits. Nothing here changes the model.
+  at a moment. A piece is shown on a figure it fits. Looking at it changes nothing.
+- **Making a clip** (since 0.47), under the list of clips: *New clip* starts one second long from the standing pose under
+  the name you type; *Copy of …* starts from the clip shown. A clip that came with the model is never changed: copy it and
+  change the copy. While a clip is edited:
+  - **Pose a bone:** pick it (a click on the model or on its row), then drag the ring round it, or type *Turn* X, Y and Z:
+    degrees from how the bone rests. The hips can also be moved (*Move*); the game keeps a figure on its place, so only their up and
+    down shows. A pose is shown at once and kept only with **Key**, which sets a key for every bone posed at this moment.
+    Moving the playhead before that leaves the pose behind. *Remove key* takes the picked bone's key away. Between two keys the
+    bone moves evenly from one to the other.
+  - **The strip of time** has a row for each bone with keys. A click on a key goes there and picks its bone; a key dragged moves to
+    another frame. *Length* is the clip's seconds (not shorter than its last key), *Speed* its frames a second: the steps the keys keep to and
+    the speed the game draws it with.
+  - ***Save clip*** writes it into a file of its own beside the model, `models/<model's file>_made.glb`, which the model lists among its
+    clip files. The model's own files stay as they are. Saving is one step of the history: *Undo* puts the file back as it was.
+    Single keys can't be undone; *Discard* goes back to what was saved. Until it is saved a clip counts as unsaved work, and
+    *Save all* saves it too.
+  - ***Plays*** gives the saved clip to an animation (idle, wave, attack…): from then on the game plays it there.
+  - The game turns every clip of a person as a whole so that its hips and shoulders face the front on average. A clip whose hips
+    turn to one side is therefore turned back by the average of that turn, and the view shows it that way too, with the degrees said.
+    A figure lying on its side has no such front: there a few degrees more of roll can turn the whole clip far round.
+  - *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it).
 - Its form sets the **height** (standing, in world pixels: a person is about 40) and *Playable* /
   *Female* for the character creator.
 - **Where the blow lands** (since 0.36): for each attack and block animation a strip of its clip

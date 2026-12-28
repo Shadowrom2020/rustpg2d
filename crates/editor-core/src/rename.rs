@@ -136,6 +136,10 @@ impl Workspace {
         } else {
             self.project.db.rename(kind, old, new);
         }
+        // (A clip being made for the model follows.)
+        if let Some(e) = (kind == RefKind::Model).then_some(old).and_then(|old| self.made.edits.remove(old)) {
+            self.made.edits.insert(new.to_string(), e);
+        }
         // (Its icon at the default place moves with it: `icons/items/old.png` to `new.png`.)
         let icons = self.icon_follows_rename(kind, old, new);
         let (refs, maps_changed, scripts, errors, _) = self.rename_references(kind, old, new);

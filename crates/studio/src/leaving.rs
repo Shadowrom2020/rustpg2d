@@ -47,9 +47,9 @@ impl Shell {
         self.scripts.values().filter(|t| t.dirty()).map(|t| t.path.clone()).collect()
     }
 
-    /// Whether anything waits to be saved: definitions, maps, scripts.
+    /// Whether anything waits to be saved: definitions, maps, scripts, painted pictures, a clip being made.
     pub fn unsaved(&self) -> bool {
-        self.ws.is_dirty() || self.scripts.values().any(|t| t.dirty()) || self.pages.pixels.values().any(|p| p.dirty()) || self.pages.langs.dirty()
+        self.ws.is_dirty() || self.scripts.values().any(|t| t.dirty()) || self.pages.pixels.values().any(|p| p.dirty()) || self.pages.langs.dirty() || self.ws.clips_unsaved()
     }
 
     /// Opens another project in this window (a project file, or a folder). Refused while

@@ -1228,7 +1228,7 @@ fn the_orbit_camera_starts_as_the_games_and_goes_round_the_model() {
     let near = |a: Vec2, b: Vec2| (a - b).length() < 1e-4;
     let middle = vec3(0.0, 1.0, 0.0);
     // A picture of 230 x 230 pixels of a sphere of radius 1: 100 pixels a unit.
-    let pose = ClipPose { joints: Vec::new(), middle, radius: 1.0, parts: Vec::new(), scale: 1.0, stand: 2.0, near: true };
+    let pose = ClipPose { joints: Vec::new(), middle, radius: 1.0, facing: 0.0, parts: Vec::new(), scale: 1.0, stand: 2.0, near: true };
     let at = |o: Orbit, p: Vec3| pose.to_picture(&o, vec2(230.0, 230.0))(p) - vec2(115.0, 115.0);
     let game = Orbit::default();
     assert_eq!((game.yaw, game.elevation, game.zoom), (-45.0, 30.0, 1.0));
@@ -1238,11 +1238,23 @@ fn the_orbit_camera_starts_as_the_games_and_goes_round_the_model() {
     assert!(near(at(game, middle + Vec3::X), vec2(d, d / 2.0)), "east down and to the right");
     assert!(near(at(game, middle + Vec3::Y), vec2(0.0, -100.0 * 30f32.to_radians().cos())));
     // From its left side (the front to the right), level.
-    let side = Orbit { yaw: 90.0, elevation: 0.0, zoom: 1.0 };
+    let side = Orbit { yaw: 90.0, elevation: 0.0, zoom: 1.0, pan: Vec3::ZERO };
     assert!(near(at(side, middle + Vec3::Z), vec2(100.0, 0.0)) && near(at(side, middle + Vec3::Y), vec2(0.0, -100.0)));
     // Straight from above, twice as large: the front down, the height gone.
-    let above = Orbit { yaw: 0.0, elevation: 90.0, zoom: 2.0 };
+    let above = Orbit { yaw: 0.0, elevation: 90.0, zoom: 2.0, pan: Vec3::ZERO };
     assert!(near(at(above, middle + Vec3::Z), vec2(0.0, 200.0)) && near(at(above, middle + Vec3::Y), Vec2::ZERO));
+    // Moved by a drag the picture goes with the pointer, whatever the zoom; a place centred stays there as the view turns.
+    let mut moved = Orbit { yaw: 30.0, elevation: 50.0, zoom: 2.0, pan: Vec3::ZERO };
+    let was = at(moved, middle + Vec3::Y);
+    moved.pan_by(vec2(12.0, -30.0), vec2(230.0, 230.0));
+    assert!(near(at(moved, middle + Vec3::Y) - was, vec2(12.0, -30.0)));
+    moved.pan_to(vec2(0.5, 0.25));
+    assert!(moved.panned().abs_diff_eq(vec2(0.5, 0.25), 1e-5) && near(at(moved, middle), vec2(-100.0, 50.0)));
+    pose.centre(&mut moved, middle + Vec3::X * 0.5);
+    for yaw in [30.0, 200.0] {
+        moved.yaw = yaw;
+        assert!(near(at(moved, middle + Vec3::X * 0.5), Vec2::ZERO));
+    }
     // A wide picture shows the sphere whole too, and the nearer point is nearer in depth.
     let m = side.matrix(middle, 1.0, vec2(460.0, 230.0));
     assert!((m.project_point3(middle + Vec3::Y).y - 1.0 / 1.15).abs() < 1e-5 && (m.project_point3(middle + Vec3::Z).x - 0.5 / 1.15).abs() < 1e-5);
@@ -1307,8 +1319,16 @@ fn a_clips_picture_and_its_joints_agree() {
             assert!((j.place * *ib).abs_diff_eq(*bone, 1e-4), "{}", j.name);
         }
         let (w, h) = (200u32, 160u32);
-        for (yaw, elevation, zoom, time) in [(0.0, 0.0, 1.0, 0.0), (-45.0, 30.0, 1.0, 0.0), (30.0, -20.0, 1.3, 0.5), (200.0, 60.0, 0.7, 0.9)] {
-            let view = Orbit { yaw, elevation, zoom };
+        for (yaw, elevation, zoom, time, pan) in [
+            (0.0, 0.0, 1.0, 0.0, [0.0, 0.0]),
+            (-45.0, 30.0, 1.0, 0.0, [0.0, 0.0]),
+            (30.0, -20.0, 1.3, 0.5, [0.0, 0.0]),
+            (200.0, 60.0, 0.7, 0.9, [0.0, 0.0]),
+            (30.0, 20.0, 0.5, 0.5, [0.6, -0.5]),
+            (200.0, 60.0, 0.5, 0.9, [-0.7, 0.4]),
+        ] {
+            let mut view = Orbit { yaw, elevation, zoom, pan: Vec3::ZERO };
+            view.pan_to(pan.into());
             let pose = m.clip_pose(&db, &look, ClipOf::Named("bend"), time).unwrap();
             let to = pose.to_picture(&view, vec2(w as f32, h as f32));
             let mut points = Vec::new();

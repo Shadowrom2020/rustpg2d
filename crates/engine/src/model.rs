@@ -58,6 +58,13 @@ pub struct Track {
     pub values: Vec<[f32; 4]>,
 }
 
+impl Track {
+    /// Its value at `t` seconds, as the game plays it (held before its first key and after its last).
+    pub fn at(&self, t: f32) -> [f32; 4] {
+        sample(self, t)
+    }
+}
+
 /// An animation clip.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Clip {
@@ -408,6 +415,12 @@ impl Model {
 
     pub fn clip(&self, name: &str) -> Option<&Clip> {
         self.clips.iter().find(|c| c.name == name)
+    }
+
+    /// Whether `t` is the still track [`put_clip`] gives a clip that goes on after its last key: it moves nothing.
+    pub fn keeps_length(&self, t: &Track) -> bool {
+        let Some(n) = self.nodes.get(t.node) else { return false };
+        t.step && t.path == Path::Translation && t.times.len() == 2 && t.times[0] == 0.0 && t.values.iter().all(|v| (Vec3::new(v[0], v[1], v[2]) - n.t).abs().max_element() <= 1e-4 * n.t.abs().max_element().max(1e-3))
     }
 
     /// The node whose name contains `part` (case-insensitive), the shortest such name first
@@ -1993,6 +2006,118 @@ fn write_glb(root: &gltf::json::Root, mut bin: Vec<u8>) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// The clips-only file `file` (none yet: a new one with `model`'s nodes and no mesh) with `clip` in it: as a new
+/// animation, or in the place of the one of that name; its other animations stay as they are. `clip`'s tracks name
+/// `model`'s nodes, which the file names (as [`Model::add_clips`] finds them again). Rotations are stored as
+/// [`tighten`] stores them, which therefore leaves the file as it is, every key kept. A glTF animation ends with its
+/// last key: a clip that goes on after it gets a still track that keeps its length ([`Model::keeps_length`]).
+pub fn put_clip(file: Option<&[u8]>, model: &Model, clip: &Clip) -> Result<Vec<u8>> {
+    use gltf::json::animation::{Animation, Channel, Interpolation, Property, Sampler, Target};
+    use gltf::json::validation::Checked;
+    use gltf::json::Index;
+    if clip.name.trim().is_empty() {
+        bail!("a clip needs a name");
+    }
+    if !clip.duration.is_finite() || clip.duration <= 0.0 {
+        bail!("the clip {} has no length", clip.name);
+    }
+    let (mut root, mut blob) = match file {
+        Some(b) => {
+            let g = gltf::Gltf::from_slice(b).context("not a glTF binary")?;
+            (g.document.into_json(), g.blob.unwrap_or_default())
+        }
+        None => (skeleton_of(model), Vec::new()),
+    };
+    let named = |n: usize| model.nodes.get(n).map(|m| m.name.as_str()).filter(|name| !name.is_empty() && model.nodes.iter().position(|m| m.name == **name) == Some(n));
+    let mut tracks: Vec<Track> = clip.tracks.iter().filter(|t| !t.times.is_empty()).cloned().collect();
+    for t in &tracks {
+        if t.values.len() != t.times.len() || t.times.windows(2).any(|w| w[0] >= w[1]) || t.times[0] < 0.0 {
+            bail!("the keys of the clip {} are out of order", clip.name);
+        }
+    }
+    let end = tracks.iter().map(|t| t.times[t.times.len() - 1]).fold(0.0, f32::max);
+    if end > clip.duration {
+        bail!("the clip {} has a key at {end} s, after its end", clip.name);
+    }
+    if end < clip.duration {
+        let moved = |n: usize| tracks.iter().any(|t| t.node == n && t.path == Path::Translation);
+        let still = model.joints_at_rest().into_iter().filter(|j| j.3.is_some() && Some(j.0) != model.root_joint()).map(|j| j.0).find(|&n| named(n).is_some() && !moved(n));
+        match (still, tracks.first_mut()) {
+            (Some(node), _) => {
+                let t = model.nodes[node].t;
+                tracks.push(Track { node, path: Path::Translation, step: true, times: vec![0.0, clip.duration], values: vec![[t.x, t.y, t.z, 0.0]; 2] });
+            }
+            // (Every joint is moved by the clip: one of its tracks holds its last key to the end.)
+            (None, Some(t)) => {
+                t.times.push(clip.duration);
+                t.values.push(t.values[t.values.len() - 1]);
+            }
+            (None, None) => bail!("the model has no bones to animate"),
+        }
+    }
+    let (mut channels, mut samplers) = (Vec::new(), Vec::new());
+    for t in &tracks {
+        let name = named(t.node).ok_or_else(|| anyhow!("the clip {} turns a bone without a name of its own", clip.name))?;
+        let node = root.nodes.iter().position(|n| n.name.as_deref() == Some(name)).ok_or_else(|| anyhow!("the clip file has no bone {name}: it was made for another skeleton"))?;
+        let path = match t.path {
+            Path::Translation => Property::Translation,
+            Path::Rotation => Property::Rotation,
+            Path::Scale => Property::Scale,
+        };
+        channels.push(Channel { sampler: Index::new(samplers.len() as u32), target: Target { extensions: None, extras: Default::default(), node: Index::new(node as u32), path: Checked::Valid(path) }, extensions: None, extras: Default::default() });
+        // (Its keys are given below.)
+        samplers.push(Sampler { extensions: None, extras: Default::default(), input: Index::new(0), interpolation: Checked::Valid(if t.step { Interpolation::Step } else { Interpolation::Linear }), output: Index::new(0) });
+    }
+    let made = Animation { extensions: None, extras: Default::default(), channels, name: Some(clip.name.clone()), samplers };
+    let at = match root.animations.iter().position(|a| a.name.as_deref() == Some(clip.name.as_str())) {
+        Some(k) => {
+            root.animations[k] = made;
+            k
+        }
+        None => {
+            root.animations.push(made);
+            root.animations.len() - 1
+        }
+    };
+    let keys: Vec<TightSampler> = tracks.into_iter().enumerate().map(|(k, t)| (at, k, t.times, t.values, t.path == Path::Rotation)).collect();
+    put_samplers(&mut root, &mut blob, &keys, SHORT_TURNS);
+    finish(root, blob, true, false)
+}
+
+/// The clips-only file `file` without its animation `name`; its others stay as they are.
+pub fn remove_clip(file: &[u8], name: &str) -> Result<Vec<u8>> {
+    let g = gltf::Gltf::from_slice(file).context("not a glTF binary")?;
+    let blob = g.blob.unwrap_or_default();
+    let mut root = g.document.into_json();
+    let before = root.animations.len();
+    root.animations.retain(|a| a.name.as_deref() != Some(name));
+    if root.animations.len() == before {
+        bail!("the file has no clip {name}");
+    }
+    finish(root, blob, true, false)
+}
+
+/// `model`'s nodes as a glTF document, no mesh: what a file of clips for it needs.
+fn skeleton_of(model: &Model) -> gltf::json::Root {
+    use gltf::json::Index;
+    let under = |p: Option<usize>| -> Vec<Index<gltf::json::Node>> { model.nodes.iter().enumerate().filter(|(_, n)| n.parent == p).map(|(k, _)| Index::new(k as u32)).collect() };
+    let nodes = model
+        .nodes
+        .iter()
+        .enumerate()
+        .map(|(k, n)| gltf::json::Node {
+            name: Some(n.name.clone()).filter(|s| !s.is_empty()),
+            children: Some(under(Some(k))).filter(|c| !c.is_empty()),
+            translation: Some(n.t.to_array()).filter(|t| *t != [0.0; 3]),
+            rotation: Some(n.r.to_array()).filter(|r| *r != [0.0, 0.0, 0.0, 1.0]).map(gltf::json::scene::UnitQuaternion),
+            scale: Some(n.s.to_array()).filter(|s| *s != [1.0; 3]),
+            ..Default::default()
+        })
+        .collect();
+    let scene = gltf::json::Scene { nodes: under(None), name: None, extensions: Default::default(), extras: Default::default() };
+    gltf::json::Root { nodes, scenes: vec![scene], scene: Some(Index::new(0)), ..Default::default() }
+}
+
 /// A still model (a prop) made to stand where props stand: its lowest point on the ground and
 /// the middle of its footprint at the origin (a new root node moves the scene; nothing else
 /// changes). Returns the file and the model's size (width, height, depth, in its units).
@@ -2555,6 +2680,106 @@ mod tests {
         own.nodes[upper].name = "arm".into();
         let (hit, of) = own.bones_matched(&glb).unwrap();
         assert!(hit < of, "{hit} of {of}");
+    }
+
+    /// A clip of the two-bone model: the upper bone turned to and fro, the root moved; `duration` seconds.
+    fn nod(m: &Model, name: &str, duration: f32) -> Clip {
+        let turn = |deg: f32| Quat::from_rotation_x(deg.to_radians()).to_array();
+        let (root, upper) = (m.node("root").unwrap(), m.node("upper").unwrap());
+        Clip {
+            name: name.into(),
+            duration,
+            tracks: vec![
+                // (The middle key is on the way between the others: what `tighten` would leave out.)
+                Track { node: upper, path: Path::Rotation, step: false, times: vec![0.0, 0.25, 0.5], values: vec![turn(0.0), turn(20.0), turn(40.0)] },
+                Track { node: root, path: Path::Translation, step: false, times: vec![0.0, 0.5], values: vec![[0.0, 0.0, 0.0, 0.0], [0.0, 0.3, 0.0, 0.0]] },
+            ],
+        }
+    }
+
+    /// `a` is `b` within what is stored: the same bones, keys and times, rotations within a ten-thousandth.
+    fn same_clip(a: &Clip, b: &Clip) {
+        assert_eq!((a.name.as_str(), a.duration, a.tracks.len()), (b.name.as_str(), b.duration, b.tracks.len()));
+        for (s, t) in a.tracks.iter().zip(&b.tracks) {
+            assert_eq!((s.node, s.path, s.step, &s.times, s.values.len()), (t.node, t.path, t.step, &t.times, t.values.len()));
+            for (x, y) in s.values.iter().zip(&t.values) {
+                assert!(x.iter().zip(y).all(|(p, q)| (p - q).abs() < 1e-4), "{x:?} is not {y:?}");
+            }
+        }
+    }
+
+    /// Clips written into a file of their own beside a model: read back as they were, one put in another's place, one
+    /// taken away, the others untouched; tightening and compacting keep every key.
+    #[test]
+    fn clips_are_written_replaced_and_removed() {
+        let mut m = Model::load(&fixture()).unwrap();
+        let nodding = nod(&m, "nod", 0.5);
+        let file = put_clip(None, &m, &nodding).unwrap();
+        assert!(Model::load(&file).is_err(), "clips only: no mesh");
+        assert_eq!(clip_names(&file).unwrap(), ["nod"]);
+        assert_eq!(m.add_clips(&file).unwrap(), 1);
+        same_clip(m.clip("nod").unwrap(), &nodding);
+        assert!(m.clip("bend").is_some(), "the model's own clips stay");
+        // Through a file on disk, as the game reads it.
+        let dir = std::env::temp_dir().join(format!("rustpg-put-clip-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("m_made.glb"), &file).unwrap();
+        assert_eq!(clip_names_in_file(&dir.join("m_made.glb")).unwrap(), ["nod"]);
+        let _ = std::fs::remove_dir_all(&dir);
+        // A second one that goes on after its last key: a still track keeps its length.
+        let long = nod(&m, "wait and nod", 1.5);
+        let two = put_clip(Some(&file), &m, &long).unwrap();
+        assert_eq!(clip_names(&two).unwrap(), ["nod", "wait and nod"]);
+        let mut both = Model::load(&fixture()).unwrap();
+        both.add_clips(&two).unwrap();
+        same_clip(both.clip("nod").unwrap(), &nodding);
+        let mut back = both.clip("wait and nod").unwrap().clone();
+        assert_eq!((back.duration, back.tracks.len()), (1.5, 3));
+        assert!(long.tracks.iter().all(|t| !both.keeps_length(t)) && back.tracks.iter().filter(|t| both.keeps_length(t)).count() == 1);
+        for t in [0.0, 0.3, 0.5, 1.2] {
+            for (a, b) in both.pose(Some(&back), t).iter().zip(both.pose(Some(&long), t)) {
+                assert!(a.abs_diff_eq(b, 1e-3), "at {t}");
+            }
+        }
+        back.tracks.retain(|t| !both.keeps_length(t));
+        same_clip(&back, &long);
+        // One in the place of the other of its name; nothing of the old one's data stays.
+        let other = Clip { duration: 0.25, tracks: vec![Track { node: 2, path: Path::Rotation, step: true, times: vec![0.25], values: vec![Quat::from_rotation_z(1.0).to_array()] }], ..nodding.clone() };
+        let replaced = put_clip(Some(&two), &m, &other).unwrap();
+        assert_eq!(clip_names(&replaced).unwrap(), ["nod", "wait and nod"]);
+        assert!(replaced.len() < two.len());
+        both.add_clips(&replaced).unwrap();
+        same_clip(both.clip("nod").unwrap(), &other);
+        // Tightened (what the editor does to a project's files) it stays as it is; compacted every key is there.
+        assert!(tighten(&two).unwrap() == two);
+        let mut small = Model::load(&fixture()).unwrap();
+        small.add_clips(&compact(&two, false).unwrap()).unwrap();
+        same_clip(small.clip("nod").unwrap(), &nodding);
+        // Taken away: the file of the one left is the file it alone would have made, then one without clips.
+        let one = remove_clip(&two, "wait and nod").unwrap();
+        assert!(one == file);
+        assert!(remove_clip(&one, "wait and nod").is_err());
+        let none = remove_clip(&one, "nod").unwrap();
+        assert!(clip_names(&none).unwrap().is_empty());
+        assert_eq!(small.add_clips(&none).unwrap(), 0);
+        assert_eq!(clip_names(&put_clip(Some(&none), &m, &nodding).unwrap()).unwrap(), ["nod"]);
+    }
+
+    /// What can't be written is said: no name, no length, a key after the end, a bone the file lacks.
+    #[test]
+    fn a_clip_that_cannot_be_written_is_refused() {
+        let m = Model::load(&fixture()).unwrap();
+        let ok = nod(&m, "nod", 0.5);
+        let said = |c: Clip, file: Option<&[u8]>, m: &Model| put_clip(file, m, &c).unwrap_err().to_string();
+        assert!(said(Clip { name: " ".into(), ..ok.clone() }, None, &m).contains("needs a name"));
+        assert!(said(Clip { duration: 0.0, ..ok.clone() }, None, &m).contains("no length"));
+        assert!(said(Clip { duration: 0.3, ..ok.clone() }, None, &m).contains("after its end"));
+        let mut other = m.clone();
+        other.nodes[2].name = "wing".into();
+        let file = put_clip(None, &m, &ok).unwrap();
+        assert!(said(ok.clone(), Some(&file), &other).contains("no bone wing"));
+        other.nodes[2].name = String::new();
+        assert!(said(ok, None, &other).contains("without a name"));
     }
 
     /// A clip file whose skeleton hangs under a parent resting another way than this model's

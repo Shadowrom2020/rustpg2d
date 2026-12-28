@@ -88,6 +88,7 @@ mod loading_sign;
 mod locks;
 mod long_fight;
 mod loose_ends;
+mod made_clips;
 mod map_key;
 mod mastery;
 mod max_hp;

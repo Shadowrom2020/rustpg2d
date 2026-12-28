@@ -5,6 +5,7 @@
 use rustpg_engine::defs::{ClipMap, ModelDef};
 use rustpg_engine::refactor::RefKind;
 
+use crate::filestamp::FileStamp;
 use crate::workspace::Workspace;
 
 /// The animations every figure plays.
@@ -69,9 +70,52 @@ pub fn nearest_bone(joints: &[(Option<usize>, [f32; 2])], at: [f32; 2], within: 
     best.map(|b| b.1)
 }
 
+/// The models looked over, by id: what each was looked over as, and what was found.
+#[derive(Default)]
+pub(crate) struct Kept(std::cell::RefCell<std::collections::HashMap<String, (LookedAt, Checked)>>);
+
+/// What a check of a model goes by: its definition and those of the models it wears, fits or has its skeleton from (`None`: not
+/// there), each as the project has it and as it is loaded; its files as they were; how often all art was read again.
+#[derive(PartialEq)]
+struct LookedAt {
+    defs: Vec<(Option<ModelDef>, Option<ModelDef>)>,
+    files: Vec<(std::path::PathBuf, FileStamp, u64)>,
+    generation: u64,
+}
+
+impl LookedAt {
+    fn still(&self) -> bool {
+        self.files.iter().all(|(p, s, said)| s.still(p) && rustpg_engine::sys::changes_of(p).1 == *said)
+    }
+}
+
 impl Workspace {
-    /// Model `id` looked over (it must be loaded: the editor has a graphics adapter).
+    /// Model `id` looked over (it must be loaded: the editor has a graphics adapter). Reading and measuring its file takes
+    /// milliseconds: done again only when its files or the definitions it goes by changed.
     pub fn model_checked(&self, id: &str) -> Checked {
+        let db = &self.project.db;
+        let Some(def) = db.model(id) else { return self.look_model_over(id) };
+        let (part, rig) = (def.part.iter().flat_map(|p| p.fits.iter()), def.rig.iter().map(|r| &r.template));
+        // (One of the others not loaded yet is loaded by the check: it is looked over again then.)
+        let models = &self.assets.models;
+        let loaded = |id: &str| models.is_loaded(id).then(|| models.def(id).cloned()).flatten();
+        let defs: Vec<_> = std::iter::once(&def.id).chain(&def.parts).chain(part).chain(rig).map(|id| (db.model(id).cloned(), loaded(id))).collect();
+        let generation = self.assets.generation;
+        if let Some((as_was, c)) = self.checked.0.borrow().get(id) {
+            if as_was.generation == generation && as_was.defs == defs && as_was.still() {
+                return c.clone();
+            }
+        }
+        let files = def.files().map(|f| self.project.root.join(f)).map(|p| (p.clone(), FileStamp::of(&p), rustpg_engine::sys::changes_of(&p).1)).collect();
+        let found = self.look_model_over(id);
+        // (Why one didn't load isn't kept: it may be loaded the next time.)
+        if found.error.is_none() {
+            self.checked.0.borrow_mut().insert(id.to_string(), (LookedAt { defs, files, generation }, found.clone()));
+        }
+        found
+    }
+
+    fn look_model_over(&self, id: &str) -> Checked {
         let db = &self.project.db;
         let Some(def) = db.model(id) else { return Checked { error: Some(format!("there is no model \"{id}\"")), ..Default::default() } };
         let models = &self.assets.models;

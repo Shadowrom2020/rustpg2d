@@ -163,6 +163,10 @@ pub struct Workspace {
     /// What a command selected on a map (its name), waiting for that map's view to show it
     /// selected (the view takes it; [`Workspace::sel`] is already the first of it).
     pub picked: Option<(String, Vec<Selection>)>,
+    /// The clips being made for the models (`clipedit.rs`).
+    pub made: crate::clipedit::Made,
+    /// The models looked over (`modelcheck.rs`), each until its files or definitions change.
+    pub(crate) checked: crate::modelcheck::Kept,
 }
 
 /// Whether the editor loads every 3D model at once when a project opens, as before 0.42
@@ -213,7 +217,7 @@ impl Workspace {
         let maps = if project_open { project.list_maps() } else { Vec::new() };
         let defs_saved = Box::new((project.db.clone(), project.config.clone()));
         let meta = if project_open { crate::meta::Meta::load(&project.root) } else { Default::default() };
-        Workspace { project, project_open, project_file: None, maps, doc: None, parked: BTreeMap::new(), struct_docs: BTreeMap::new(), assets, gpu, defs_dirty: false, defs_saved, db_hist: DbHistory::default(), meta, notices: Vec::new(), defs_warnings: Vec::new(), status: (String::new(), 0.0), sel: Selection::None, cam: Cam { center: gfx::math::Vec2::ZERO, zoom: 1.0 }, view: ViewOpts::default(), db: ScriptBuffer::default(), looking_at: String::new(), asking: None, refs: Default::default(), map_refs: Default::default(), problems: crate::problems::Problems::new(), search: Default::default(), usages: Default::default(), art: Default::default(), art_settings: { let s = files::load_settings(); crate::art::ArtSettings { model: s.meshy_model, budget: s.meshy_budget, ask: s.meshy_ask } }, lib: Default::default(), timeline: Default::default(), buildings: None, mcp: Default::default(), watch: Default::default(), search_stale: true, scripts_rev: 0, stale: true, gone: Vec::new(), exporting: false, seen: Default::default(), offer: None, clip: None, picked: None }
+        Workspace { project, project_open, project_file: None, maps, doc: None, parked: BTreeMap::new(), struct_docs: BTreeMap::new(), assets, gpu, defs_dirty: false, defs_saved, db_hist: DbHistory::default(), meta, notices: Vec::new(), defs_warnings: Vec::new(), status: (String::new(), 0.0), sel: Selection::None, cam: Cam { center: gfx::math::Vec2::ZERO, zoom: 1.0 }, view: ViewOpts::default(), db: ScriptBuffer::default(), looking_at: String::new(), asking: None, refs: Default::default(), map_refs: Default::default(), problems: crate::problems::Problems::new(), search: Default::default(), usages: Default::default(), art: Default::default(), art_settings: { let s = files::load_settings(); crate::art::ArtSettings { model: s.meshy_model, budget: s.meshy_budget, ask: s.meshy_ask } }, lib: Default::default(), timeline: Default::default(), buildings: None, mcp: Default::default(), watch: Default::default(), search_stale: true, scripts_rev: 0, stale: true, gone: Vec::new(), exporting: false, seen: Default::default(), offer: None, clip: None, picked: None, made: Default::default(), checked: Default::default() }
     }
 
     /// A workspace on the project folder `root` (`file`: the project file it is the working copy

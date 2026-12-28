@@ -416,6 +416,10 @@ impl Workspace {
                 "a change to the definitions".to_string()
             }
         };
+        // (A model's file of made clips written back, once the definitions say again whose it is.)
+        if let Some(Extra::Written(was)) = &step.extra {
+            self.read_models_again(&was.files.iter().map(|f| f.0.clone()).collect::<Vec<_>>());
+        }
         let assets_now = asset_defs(&self.project.db);
         if assets_now != assets_before {
             if assets_now.0 == assets_before.0 && assets_now.2 == assets_before.2 {

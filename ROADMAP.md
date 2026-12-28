@@ -1067,14 +1067,14 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
 
 - [ ] A colour-blind option — `feature/colour-blind` (a study first; wanted before 1.0.0, the maintainer, 2026-12-28)
 
-  **Goal.** Nothing in the game is said by colour alone, and a player picks a palette that suits their eyes.
+  **Goal.** With the option on nothing in the game is said by colour alone, and a player picks a palette that suits their eyes.
 
   **Design.**
   - **The study finds every place** the game speaks by colour alone: sides in a fight, the outlines, movement and range
     tiles, hit point bars, damage kinds, quest markers, the minimap; the editor's own screens the same way.
   - **Shape first, palette second.** Where colour is the only sign a second one is added (a pattern on range tiles, another
-    outline for foes, a small mark on bars): on for everyone where it doesn't clutter, the stronger ones behind the option
-    (proposed 2026-12-28, not yet answered by the maintainer).
+    outline for foes, a small mark on bars): **all of them only behind the option** (the maintainer, 2026-12-28): with it off
+    the game looks as it does today.
   - **One setting** in Options › Accessibility with palettes for what remains: the common red-green forms and the rarer
     blue-yellow one.
 

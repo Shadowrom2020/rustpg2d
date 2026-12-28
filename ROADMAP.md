@@ -1014,19 +1014,49 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
 
 ## 0.50.0 — For every player
 
-- [ ] Difficulty for players — `feature/difficulty` (a plan first; the maintainer, 2026-12-28)
+- [ ] Difficulty for players — `feature/difficulty` (the concept below is agreed, 2026-12-28; a short plan of the code first)
 
-  **Goal.** A player chooses how hard fights are (in Options, changeable in play; a creator can switch the choice off or
-  set its steps): without the creator building every fight again.
+  **Goal.** A player chooses how hard fights are, without the creator building every fight again.
 
-  **Design (to be settled in the plan).** What a step changes, kept honest to the rules where it can: foes' hit points and
-  damage, death saves and falling at 0, how the computer plays; never the dice shown. **Verify.** The same fight on two
-  steps by the seeded AI, the numbers differing as the step says.
+  **The concept (the maintainer agreed, 2026-12-28).** The dice and the rules shown never lie: a step changes the situation
+  the rules run on, not the rolls.
+  - **Four steps,** chosen at a game's start and changed in Options at any time, but not during a fight:
 
-- [ ] A colour-blind option — `feature/colour-blind` (a study first)
+    | Step | Foes' hit points | Foes' damage | How the computer plays |
+    |---|---|---|---|
+    | Story | 60 % | 60 % | spreads its attacks, doesn't finish the fallen |
+    | Easy | 80 % | 80 % | as Normal |
+    | Normal | as written | as written | as today |
+    | Hard | 125 % | as written | goes for the weakest, uses every ability |
 
-  **Goal.** Beside high contrast and text size: what the game says by colour alone (sides in a fight, outlines, ranges,
-  bars, damage kinds) is also said by shape or pattern, and a choice of palettes for the common kinds of colour blindness.
+  - **Only numbers:** Story lowers them and bends no rule (no stabilising by itself; death saves and 0 hit points are the
+    rules' on every step). Armor class, save DCs and attack bonuses stay as written, so every roll line is the SRD's;
+    damage is scaled after the roll and the log says it ("7, eased to 5"). Hard has no more damage (it would kill a level 1
+    party in a round): longer fights and cleverer foes.
+  - **Experience is the same on every step.** Outside fights nothing changes (check DCs, traps, prices, loot are the creator's).
+  - **For creators** (the Rules page): the choice switched off (one fixed step) or limited (no Story); each step's
+    percentages changed; a script function reads the step (an extra potion on Story, an achievement "finished on Hard":
+    nothing more is built for achievements). The balance view (0.47.0) rates each fight for the step chosen there.
+
+  **Engine.** The step in the save and in Options, foes' hit points and damage through it, the computer's two manners of
+  play, the script function, the project's settings. **Verify.** The same fight on the four steps by the seeded AI, the
+  numbers as the table says; a change in Options refused during a fight; a creator's fixed step; nine languages.
+
+- [ ] A colour-blind option — `feature/colour-blind` (a study first; wanted before 1.0.0, the maintainer, 2026-12-28)
+
+  **Goal.** Nothing in the game is said by colour alone, and a player picks a palette that suits their eyes.
+
+  **Design.**
+  - **The study finds every place** the game speaks by colour alone: sides in a fight, the outlines, movement and range
+    tiles, hit point bars, damage kinds, quest markers, the minimap; the editor's own screens the same way.
+  - **Shape first, palette second.** Where colour is the only sign a second one is added (a pattern on range tiles, another
+    outline for foes, a small mark on bars): on for everyone where it doesn't clutter, the stronger ones behind the option
+    (proposed 2026-12-28, not yet answered by the maintainer).
+  - **One setting** in Options › Accessibility with palettes for what remains: the common red-green forms and the rarer
+    blue-yellow one.
+
+  **Engine.** The skin's and the fight's colours through the chosen palette. **Verify.** Pictures of a fight, the map and
+  the HUD under each palette and through a colour-blindness filter; the kept pictures unchanged with the option off.
 
 - [ ] Voiced lines — `feature/voiced-lines` (a plan first; the maintainer, 2026-12-28: built although they can't make voices themselves)
 

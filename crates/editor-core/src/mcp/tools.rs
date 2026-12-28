@@ -257,6 +257,57 @@ pub struct ImportModelParams {
 pub struct ModelInfoParams {
     /// The 3D model's id.
     pub model: String,
+    /// List its bones too: each with its parent, its place at rest (x to the model's left, y up, z to the front, in parts of its height) and where its own X, Y and Z axes point at rest: what clip_key's `turn` turns about (default false).
+    pub bones: Option<bool>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ClipEditParams {
+    /// The 3D model's id: one with a skeleton of its own (no piece, none with a rig template).
+    pub model: String,
+    /// "new" (an empty clip `name`, one second long, starting as the model stands idle), "copy" (clip `from`, any the model has, as `name`), "open" (a clip `name` made before), "save" (into the model's file of made clips), "discard" (drops what isn't saved, closes it), "delete" (clip `name`, made before), "mirror" (left and right changed over in the whole clip), "undo" / "redo" (its last change). Omitted: only what the other fields say, and how the clip is.
+    pub op: Option<String>,
+    /// The clip's name (new, copy, open, delete).
+    pub name: Option<String>,
+    /// The clip copied (copy).
+    pub from: Option<String>,
+    /// Its length in seconds (up to 60, not shorter than its last key).
+    pub length: Option<f32>,
+    /// Frames a second, 1-60: keys lie on them, and the game draws the clip with it.
+    pub fps: Option<f32>,
+    /// Animations (idle, wave, attack…) that play the clip from now on. It must be saved: with `op: "save"` it is, first.
+    pub plays: Option<Vec<String>>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct BonePose {
+    /// The bone's name (model_info with `bones: true` lists them).
+    pub bone: String,
+    /// Degrees round the bone's own X, Y and Z axes from how it is turned at rest (not from the pose before). Omitted: as it is at that moment.
+    pub turn: Option<[f32; 3]>,
+    /// Hips only: its place from the rest place in parts of the model's height (x to the model's left, y up, z to the front). The game shows only the up and down of it.
+    #[serde(rename = "move")]
+    pub place: Option<[f32; 3]>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct ClipKeyParams {
+    /// The 3D model's id; its clip is begun or opened with clip_edit.
+    pub model: String,
+    /// The moment in seconds (the nearest frame of the clip).
+    pub at: f32,
+    /// "set" (default: `bones` posed and keyed), "paste" / "paste_mirrored" (the whole pose of a clip at `from_at` keyed here, mirrored: left and right changed over), "remove" (the keys of `names` here), "move" (the keys of `names` here to `to`).
+    pub op: Option<String>,
+    /// set: the bones and their turns, all keyed as one step. Bones not named go on between their own keys.
+    pub bones: Option<Vec<BonePose>>,
+    /// remove, move: the bones' names; omitted = every bone with a key at `at`.
+    pub names: Option<Vec<String>>,
+    /// paste: the clip the pose is taken from, any the model has; omitted = the edited one.
+    pub from_clip: Option<String>,
+    /// paste: the moment it is taken at, in seconds (default 0).
+    pub from_at: Option<f32>,
+    /// move: where the keys go, in seconds.
+    pub to: Option<f32>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -283,6 +334,12 @@ pub struct ModelSheetParams {
     pub colors: Option<std::collections::BTreeMap<String, String>>,
     /// Enlargement, 1-4 (default 2).
     pub zoom: Option<u32>,
+    /// One clip by its name instead of animations: any the model's files hold, or the one being made with clip_edit, saved or not. Then `at` and `views` count, and anims, facings, moments, worn and held items don't.
+    pub clip: Option<String>,
+    /// With `clip`: the moments in seconds, a column each, at most 8 (default: four, evenly over the clip).
+    pub at: Option<Vec<f32>>,
+    /// With `clip`: from where it is seen, a row each, at most 4: [yaw, elevation] in degrees. Yaw 0 = its front to the viewer, 90 = its front to the right, 180 = from behind; elevation 0 = level, 90 = from straight above (default [[0, 0]]).
+    pub views: Option<Vec<[f32; 2]>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -1028,9 +1085,15 @@ with_params {
     /// A 3D model: triangles, bones, hands, its clips with their length, which clip each animation plays, and its texture's colours (most used first, the shades for colour features: upsert_def model `features: [{name, shades, colors, default}]`; `default` = the colour a look without one gets).
     #[tool(annotations(read_only_hint = true))]
     model_info: ModelInfo(p: ModelInfoParams) => ed.mcp_model_info(p);
-    /// A picture of a 3D model as the game draws it: a contact sheet with a row per animation and the chosen moments of it per facing, with the pieces it wears, what worn items show, what it holds and its colours. Look at it after building or changing a model.
+    /// A picture of a 3D model as the game draws it: a contact sheet with a row per animation and the chosen moments of it per facing, with the pieces it wears, what worn items show, what it holds and its colours. Look at it after building or changing a model. With `clip` one clip instead, also one being made and not saved, at chosen moments from any side.
     #[tool(annotations(read_only_hint = true))]
     model_sheet: ModelSheet(p: ModelSheetParams) => ed.mcp_model_sheet(p);
+    /// Makes an animation clip for a 3D model with a skeleton: begins a new one or a copy, opens one made before, sets its length and speed, saves it (into models/FILE_made.glb beside the model; its own files stay as they are), lets animations play it, undoes, mirrors, discards, deletes. Between begin and save the clip is only in the editor, one a model. Typical: clip_edit new, clip_key for each moment, model_sheet with `clip` to look, clip_edit save with `plays`.
+    #[tool]
+    clip_edit: ClipEditing(p: ClipEditParams) => ed.mcp_clip_edit(p);
+    /// Keys of the clip being made (clip_edit): a pose for several bones at a moment, a whole pose pasted from another moment or clip, also mirrored, keys removed or moved. One call is one step of the clip's own undo. Between two keys a bone turns evenly from one to the other. Look at the result with model_sheet `clip`.
+    #[tool]
+    clip_key: ClipKeys(p: ClipKeyParams) => ed.mcp_clip_key(p);
     /// Checks a 3D model before it is used: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with "!" are problems.
     #[tool(annotations(read_only_hint = true))]
     model_check: ModelCheck(p: ModelCheckParams) => ed.mcp_model_check(p);

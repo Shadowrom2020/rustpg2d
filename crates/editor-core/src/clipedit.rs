@@ -5,6 +5,11 @@
 //! Only clips of that file are opened for editing; any other is copied first. What is posed at the playhead and not keyed yet
 //! (the draft) shows with the clip and is no part of it. The bones' numbers are degrees round X, Y and Z of the bone's own
 //! axes at rest; the hips' moves are parts of the model's height (x right, y up, z front).
+//!
+//! A pose is copied out of any clip ([`Pose`]) and pasted as keys, also mirrored: each bone's turn away from its rest is mirrored
+//! across the plane between left and right and given to its partner by name ([`twins`]), so a rig whose left and right bones have
+//! other axes of their own mirrors as well. What is done to an edited clip is undone in it step by step ([`ClipEdit::steps`]),
+//! apart from the history: the project doesn't change before the clip is saved.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -23,6 +28,8 @@ const SAME: f32 = 1e-3;
 const LONGEST: f32 = 60.0;
 /// A new clip's length and frames a second (a mapped animation's usual ones).
 const NEW: (f32, f32) = (1.0, 12.0);
+/// How many steps back a clip keeps while it is edited.
+const STEPS: usize = 200;
 
 /// The clip of a model being edited.
 #[derive(Clone, Debug)]
@@ -33,6 +40,33 @@ pub struct ClipEdit {
     /// As its file has it (`None`: it was never saved).
     kept: Option<(Clip, f32)>,
     draft: Option<Draft>,
+    /// Which way the clip faced when it was begun or opened (radians about the vertical, as the model's file has it): where left and
+    /// right are in it. (Not asked again as it changes: a pose copied and pasted, or mirrored twice, is the same again.)
+    front: f32,
+    done: Vec<Step>,
+    undone: Vec<Step>,
+    /// The step a change still going on belongs to (a number dragged, the ring): the next of the same name joins it.
+    going: Option<String>,
+}
+
+/// The clip as it was before (or, undone, after) what `what` says.
+#[derive(Clone, Debug)]
+struct Step {
+    what: String,
+    clip: Clip,
+    fps: f32,
+    draft: Option<Draft>,
+}
+
+/// A model's pose copied out of a clip: every bone's place and turn in its parent's frame.
+#[derive(Clone, Debug)]
+pub struct Pose {
+    /// The model it is of.
+    pub model: String,
+    /// The clip and the moment it was taken at (None: the model at rest).
+    pub from: Option<(String, f32)>,
+    front: f32,
+    bones: Vec<(String, Vec3, Quat)>,
 }
 
 /// Bones posed at a moment and not keyed yet: their nodes, the numbers they were turned by, their place and turn.
@@ -146,6 +180,75 @@ fn local(m: &Model, clip: &Clip, node: usize, at: f32) -> (Vec3, Quat) {
     (t, r.normalize())
 }
 
+/// `q` mirrored across the plane between left and right (x = 0).
+fn mirrored(q: Quat) -> Quat {
+    Quat::from_xyzw(q.x, -q.y, -q.z, q.w)
+}
+
+/// A bone and the one that gets its turns when a pose is mirrored: its partner on the other side, or itself.
+struct Twin {
+    from: usize,
+    to: usize,
+    /// How the parents of the two and they themselves are turned at rest, in the model's space.
+    rest: [Quat; 4],
+    /// The parents' frames at rest.
+    frames: [Mat4; 2],
+    /// Which way the clip faces: the plane stands so for a bone nothing else carries (what hangs on it is mirrored with it).
+    front: Quat,
+    places: [Vec3; 2],
+}
+
+impl Twin {
+    /// Turn `r` of `from` (in its parent's frame) as `to`'s.
+    fn turn(&self, r: Quat) -> Quat {
+        let [from_above, to_above, from, to] = self.rest;
+        let away = self.front.inverse() * from_above * r * from.inverse();
+        (to_above.inverse() * self.front * mirrored(away) * to).normalize()
+    }
+
+    /// Place `t` of `from` (in its parent's frame) as `to`'s.
+    fn place(&self, t: Vec3) -> Vec3 {
+        let away = self.front.inverse() * self.frames[0].transform_vector3(t - self.places[0]);
+        self.places[1] + self.frames[1].inverse().transform_vector3(self.front * Vec3::new(-away.x, away.y, away.z))
+    }
+}
+
+/// The partner of each bone, by the names of left and right; a bone in the middle is its own. One on a side without a partner (or
+/// whose partner hangs elsewhere) has none and is left out. `front`: which way the clip faces.
+fn twins(m: &Model, front: f32) -> Vec<Twin> {
+    let joints = m.joints_at_rest();
+    let mut other: BTreeMap<usize, usize> = BTreeMap::new();
+    for (l, name, ..) in &joints {
+        if let Some(r) = crate::modelcheck::right_of(name).and_then(|r| joints.iter().find(|j| j.1 == r)) {
+            other.insert(*l, r.0);
+            other.insert(r.0, *l);
+        }
+    }
+    let world = m.pose(None, 0.0);
+    let turned = |n: Option<usize>| n.map_or(Quat::IDENTITY, |n| world[n].to_scale_rotation_translation().1.normalize());
+    let above = |n: usize| joints.iter().find(|j| j.0 == n).and_then(|j| j.3);
+    let mut to_of: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut out = Vec::new();
+    for from in in_order(m) {
+        let to = other.get(&from).copied().unwrap_or(from);
+        // (Their parents are partners too, or what hangs on one would swing with the wrong side.)
+        if above(from).map(|p| to_of.get(&p).copied().unwrap_or(usize::MAX)) != above(to) {
+            continue;
+        }
+        to_of.insert(from, to);
+        let parent = |n: usize| m.nodes[n].parent;
+        out.push(Twin {
+            from,
+            to,
+            rest: [turned(parent(from)), turned(parent(to)), turned(Some(from)), turned(Some(to))],
+            frames: [frame_of(m, from), frame_of(m, to)],
+            front: if above(from).is_none() { Quat::from_rotation_y(front) } else { Quat::IDENTITY },
+            places: [m.nodes[from].t, m.nodes[to].t],
+        });
+    }
+    out
+}
+
 /// Whether the clips are the same but for what storing rounds.
 fn alike(a: &Clip, b: &Clip) -> bool {
     a.duration == b.duration
@@ -160,8 +263,43 @@ fn fps_of_keys(clip: &Clip) -> f32 {
 }
 
 impl ClipEdit {
-    fn of(clip: Clip, fps: f32, kept: bool) -> ClipEdit {
-        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, draft: None }
+    fn of(m: &Model, clip: Clip, fps: f32, kept: bool) -> ClipEdit {
+        let front = m.facing_of(Some(&clip)).unwrap_or(0.0);
+        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, draft: None, front, done: Vec::new(), undone: Vec::new(), going: None }
+    }
+
+    /// How many steps can be undone and redone in the clip.
+    pub fn steps(&self) -> (usize, usize) {
+        (self.done.len(), self.undone.len())
+    }
+
+    /// The clip as it is now, for the step `what` that is about to change it.
+    fn now(&self, what: impl Into<String>) -> Step {
+        Step { what: what.into(), clip: self.clip.clone(), fps: self.fps, draft: self.draft.clone() }
+    }
+
+    /// The clip was changed: `was` is how it was before. `going`: a change that may go on (a drag) and is one step with what follows it.
+    fn stepped(&mut self, was: Step, going: bool) {
+        if going && self.going.as_ref() == Some(&was.what) {
+            return;
+        }
+        self.going = going.then(|| was.what.clone());
+        self.undone.clear();
+        self.done.push(was);
+        if self.done.len() > STEPS {
+            self.done.remove(0);
+        }
+    }
+
+    /// One step back, or forward again: what it was.
+    fn step(&mut self, forward: bool) -> Option<String> {
+        self.going = None;
+        let to = if forward { self.undone.pop() } else { self.done.pop() }?;
+        let what = to.what.clone();
+        let now = self.now(what.as_str());
+        if forward { &mut self.done } else { &mut self.undone }.push(now);
+        (self.clip, self.fps, self.draft) = (to.clip, to.fps, to.draft);
+        Some(what)
     }
 
     /// Whether its file has it as it is here (a pose not keyed isn't asked about).
@@ -246,11 +384,20 @@ fn put_pose(m: &Model, clip: &mut Clip, p: &Posed, at: f32) {
     }
 }
 
+impl Pose {
+    /// Where it was taken: `of Running at 0.30 s`.
+    pub fn said(&self) -> String {
+        self.from.as_ref().map_or_else(|| "at rest".to_string(), |(c, at)| format!("of {c} at {at:.2} s"))
+    }
+}
+
 /// What the workspace keeps of the clips being made.
 #[derive(Default)]
 pub struct Made {
     /// The clip being edited, by its model's id.
     pub edits: BTreeMap<String, ClipEdit>,
+    /// The pose copied last.
+    pub pose: Option<Pose>,
     /// The clips' names in the files of made clips, read again when a file changed.
     names: std::cell::RefCell<BTreeMap<PathBuf, (FileStamp, Vec<String>)>>,
 }
@@ -380,7 +527,8 @@ impl Workspace {
                 set_key(&mut clip, t.node, t.path, 0.0, v);
             }
         }
-        self.made.edits.insert(id.to_string(), ClipEdit::of(clip, NEW.1, false));
+        let edit = ClipEdit::of(m, clip, NEW.1, false);
+        self.made.edits.insert(id.to_string(), edit);
         Ok(format!("{name}: a new clip of {id}, not saved yet"))
     }
 
@@ -392,7 +540,8 @@ impl Workspace {
         let mut clip = Workspace::clip_from(m, from).ok_or_else(|| format!("{id} has no clip {from}"))?;
         let fps = Workspace::clip_fps_of(def, &clip);
         clip.name = name.to_string();
-        self.made.edits.insert(id.to_string(), ClipEdit::of(clip, fps, false));
+        let edit = ClipEdit::of(m, clip, fps, false);
+        self.made.edits.insert(id.to_string(), edit);
         Ok(format!("{name}: a copy of {from}, not saved yet"))
     }
 
@@ -408,7 +557,8 @@ impl Workspace {
             return Err(format!("{name} wasn't made here and stays as it is: edit a copy of it"));
         }
         let fps = Workspace::clip_fps_of(def, &clip);
-        self.made.edits.insert(id.to_string(), ClipEdit::of(clip, fps, true));
+        let edit = ClipEdit::of(m, clip, fps, true);
+        self.made.edits.insert(id.to_string(), edit);
         Ok(format!("{name} is being edited"))
     }
 
@@ -434,7 +584,7 @@ impl Workspace {
     }
 
     /// The model's standing height in its own units.
-    fn clip_height(&self, id: &str, m: &Model) -> f32 {
+    pub(crate) fn clip_height(&self, id: &str, m: &Model) -> f32 {
         let (lo, hi) = m.bounds();
         self.project.db.model(id).map(|d| d.stand).filter(|s| *s > 0.0).unwrap_or(hi.y - lo.y).max(1e-3)
     }
@@ -447,7 +597,9 @@ impl Workspace {
         let (e, m) = self.clip_edit_mut(id)?;
         let node = Workspace::bone_of(m, bone)?;
         let r = m.nodes[node].r * turn(v);
+        let was = e.now(format!("{bone} turned"));
         e.pose_bone(m, node, at, |p| (p.turned, p.r) = (v, r.normalize()));
+        e.stepped(was, true);
         Ok(format!("{bone} turned to {} {} {}, not keyed yet", v[0], v[1], v[2]))
     }
 
@@ -468,7 +620,9 @@ impl Workspace {
         let above = world * l.inverse();
         let r = (above.inverse() * Quat::from_axis_angle(axis, by.to_radians()) * above * l).normalize();
         let turned = degrees(m.nodes[node].r.inverse() * r);
+        let was = e.now(format!("{bone} turned"));
         e.pose_bone(m, node, at, |p| (p.turned, p.r) = (turned, r));
+        e.stepped(was, true);
         Ok(())
     }
 
@@ -485,7 +639,9 @@ impl Workspace {
         }
         let t = m.nodes[node].t + frame_of(m, node).inverse().transform_vector3(Vec3::from(v) * self.clip_height(id, m));
         let (e, m) = self.clip_edit_mut(id)?;
+        let was = e.now(format!("{bone} moved"));
         e.pose_bone(m, node, at, |p| p.t = t);
+        e.stepped(was, true);
         Ok(format!("{bone} moved to {} {} {}, not keyed yet", v[0], v[1], v[2]))
     }
 
@@ -495,11 +651,13 @@ impl Workspace {
         let (e, m) = self.clip_edit_mut(id)?;
         let node = Workspace::bone_of(m, bone)?;
         let at = e.moment(at);
+        let was = e.now(format!("the key of {bone} at {at:.2} s"));
         e.pose_bone(m, node, at, |_| {});
         let bones = e.draft.take().map(|d| d.bones).unwrap_or_default();
         for p in &bones {
             put_pose(m, &mut e.clip, p, at);
         }
+        e.stepped(was, false);
         let more: Vec<&str> = bones.iter().filter(|p| p.node != node).map(|p| m.nodes[p.node].name.as_str()).collect();
         Ok(format!("a key of {bone} at {at:.2} s{}", if more.is_empty() { String::new() } else { format!(", and of {}", more.join(", ")) }))
     }
@@ -508,6 +666,7 @@ impl Workspace {
     pub fn clip_unkey(&mut self, id: &str, bone: &str, at: f32) -> Result<String, String> {
         let (e, m) = self.clip_edit_mut(id)?;
         let node = Workspace::bone_of(m, bone)?;
+        let was = e.now(format!("the key of {bone} at {at:.2} s removed"));
         let mut gone = false;
         if let Some(d) = e.draft.as_mut().filter(|d| (d.at - at).abs() < SAME) {
             let n = d.bones.len();
@@ -523,7 +682,11 @@ impl Workspace {
             }
         }
         e.clip.tracks.retain(|t| !t.times.is_empty());
-        if gone { Ok(format!("no key of {bone} at {at:.2} s any more")) } else { Err(format!("{bone} has no key at {at:.2} s")) }
+        if !gone {
+            return Err(format!("{bone} has no key at {at:.2} s"));
+        }
+        e.stepped(was, false);
+        Ok(format!("no key of {bone} at {at:.2} s any more"))
     }
 
     /// The key of `bone` at `from` moved to `to` (the nearest frame), refused where the bone has another.
@@ -542,6 +705,8 @@ impl Workspace {
         if e.clip.tracks.iter().filter(mine).any(|t| key_at(&t.times, to).is_some()) {
             return Err(format!("{bone} has a key at {to:.2} s already"));
         }
+        let was = e.now(format!("the key of {bone} moved to {to:.2} s"));
+        e.stepped(was, false);
         for t in e.clip.tracks.iter_mut().filter(|t| t.node == node) {
             let Some(k) = key_at(&t.times, from) else { continue };
             t.times.remove(k);
@@ -563,6 +728,8 @@ impl Workspace {
         if whole < last - SAME {
             return Err(format!("its last key is at {last:.2} s: move or remove the keys after {whole:.2} s first"));
         }
+        let was = e.now("the length");
+        e.stepped(was, true);
         e.clip.duration = whole.max(last);
         e.draft = e.draft.take().filter(|d| d.at <= e.clip.duration);
         Ok(format!("{} lasts {:.2} s", e.clip.name, e.clip.duration))
@@ -575,8 +742,133 @@ impl Workspace {
         if !(1.0..=60.0).contains(&fps) {
             return Err("1 to 60 frames a second".into());
         }
+        let was = e.now("the speed");
+        e.stepped(was, true);
         e.fps = fps;
         Ok(format!("{}: {fps} frames a second", e.clip.name))
+    }
+
+    /// *Copy pose*: how every bone of model `id` is turned (and where the hips are) at `at` of `clip`: the edited one as it is shown, any
+    /// other its files hold, or None = at rest.
+    pub fn clip_copy_pose(&mut self, id: &str, clip: Option<&str>, at: f32) -> Result<String, String> {
+        let (_, m) = self.clip_model(id)?;
+        let none = Clip { name: String::new(), duration: 0.0, tracks: Vec::new() };
+        let edited = self.made.edits.get(id).filter(|e| Some(e.clip.name.as_str()) == clip);
+        let (shown, at, front) = match (edited, clip) {
+            (Some(e), _) => {
+                let at = e.moment(at);
+                (e.shown(m, at), at, e.front)
+            }
+            (None, Some(name)) => {
+                let c = m.clip(name).ok_or_else(|| format!("{id} has no clip {name}"))?;
+                (c.clone(), if at.is_finite() { at.clamp(0.0, c.duration) } else { 0.0 }, m.facing_of(Some(c)).unwrap_or(0.0))
+            }
+            (None, None) => (none, 0.0, 0.0),
+        };
+        let bones = in_order(m).into_iter().map(|n| {
+            let (t, r) = local(m, &shown, n, at);
+            (m.nodes[n].name.clone(), t, r)
+        });
+        let pose = Pose { model: id.to_string(), from: clip.map(|c| (c.to_string(), at)), front, bones: bones.collect() };
+        let said = format!("Copied the pose {}", pose.said());
+        self.made.pose = Some(pose);
+        Ok(said)
+    }
+
+    /// *Paste*, *Paste mirrored*: the copied pose as keys of every bone at `at` of model `id`'s edited clip; `mirror`: left and right
+    /// changed over. A pose out of another clip faces the way this one does, as both are shown.
+    pub fn clip_paste(&mut self, id: &str, mirror: bool, at: f32) -> Result<String, String> {
+        self.clip_edit(id)?;
+        let pose = self.made.pose.clone().ok_or("no pose is copied yet")?;
+        if pose.model != id {
+            return Err(format!("the copied pose is one of {}: copy one of this model", pose.model));
+        }
+        let (e, m) = self.clip_edit_mut(id)?;
+        let at = e.moment(at);
+        let tops: Vec<usize> = m.joints_at_rest().iter().filter(|j| j.3.is_none()).map(|j| j.0).collect();
+        let by = Quat::from_rotation_y(e.front - pose.front);
+        let mut bones: BTreeMap<usize, (Vec3, Quat)> = BTreeMap::new();
+        for (name, t, r) in &pose.bones {
+            let Ok(node) = Workspace::bone_of(m, name) else { continue };
+            let (mut t, mut r) = (*t, *r);
+            if tops.contains(&node) && e.front != pose.front {
+                let (frame, rest) = (frame_of(m, node), m.nodes[node].t);
+                let above = frame.to_scale_rotation_translation().1.normalize();
+                r = (above.inverse() * by * above * r).normalize();
+                t = rest + frame.inverse().transform_vector3(by * frame.transform_vector3(t - rest));
+            }
+            bones.insert(node, (t, r));
+        }
+        if mirror {
+            bones = twins(m, e.front).iter().filter_map(|w| bones.get(&w.from).map(|(t, r)| (w.to, (w.place(*t), w.turn(*r))))).collect();
+        }
+        let how = if mirror { "pasted mirrored" } else { "pasted" };
+        let was = e.now(format!("the pose {how} at {at:.2} s"));
+        for (node, (t, r)) in &bones {
+            put_pose(m, &mut e.clip, &Posed { node: *node, turned: [0.0; 3], r: *r, t: *t }, at);
+        }
+        e.draft = e.draft.take().filter(|d| (d.at - at).abs() >= SAME);
+        e.stepped(was, false);
+        Ok(format!("The pose {} {how} at {at:.2} s: keys of {} bones", pose.said(), bones.len()))
+    }
+
+    /// *Mirror the clip*: left and right changed over in the whole edited clip, its keys where they were.
+    pub fn clip_mirror(&mut self, id: &str) -> Result<String, String> {
+        let (e, m) = self.clip_edit_mut(id)?;
+        let twins = twins(m, e.front);
+        let was = e.now("the clip mirrored");
+        // (A pose not keyed is no part of the clip: it is let go of.)
+        e.draft = None;
+        for t in &mut e.clip.tracks {
+            let Some(w) = twins.iter().find(|w| w.from == t.node) else { continue };
+            t.node = w.to;
+            for v in &mut t.values {
+                match t.path {
+                    Moves::Rotation => *v = w.turn(Quat::from_array(*v)).to_array(),
+                    Moves::Translation => {
+                        let p = w.place(Vec3::new(v[0], v[1], v[2]));
+                        *v = [p.x, p.y, p.z, v[3]];
+                    }
+                    Moves::Scale => {}
+                }
+            }
+        }
+        e.stepped(was, false);
+        Ok(format!("{} mirrored: left and right changed over", e.clip.name))
+    }
+
+    /// The last change of model `id`'s edited clip taken back (`redo`: done again). The project's history has nothing of it.
+    pub fn clip_step(&mut self, id: &str, redo: bool) -> Result<String, String> {
+        let (e, _) = self.clip_edit_mut(id)?;
+        let name = e.clip.name.clone();
+        match e.step(redo) {
+            Some(what) => Ok(format!("{} in {name}: {what}", if redo { "Redone" } else { "Undone" })),
+            None => Err(format!("nothing to {} in {name}", if redo { "redo" } else { "undo" })),
+        }
+    }
+
+    /// Nothing is being dragged in model `id`'s edited clip any more: what changes next is a step of its own.
+    pub fn clip_rest(&mut self, id: &str) {
+        if let Some(e) = self.made.edits.get_mut(id) {
+            e.going = None;
+        }
+    }
+
+    /// Several changes of model `id`'s edited clip as one step `what`; when one is refused, none is made.
+    pub fn clip_at_once<T>(&mut self, id: &str, what: &str, change: impl FnOnce(&mut Workspace) -> Result<T, String>) -> Result<T, String> {
+        self.clip_edit(id)?;
+        let was = self.made.edits.get(id).cloned().ok_or("no clip")?;
+        let r = change(self);
+        match (&r, self.made.edits.get_mut(id)) {
+            (Err(_), Some(e)) => *e = was,
+            (Ok(_), Some(e)) => {
+                let step = was.now(what);
+                (e.done, e.going) = (was.done, None);
+                e.stepped(step, false);
+            }
+            _ => {}
+        }
+        r
     }
 
     /// Whether a clip is being edited that its file hasn't as it is.
@@ -760,7 +1052,9 @@ impl Workspace {
                 // (What the file has now is what is edited: the exact one stays.)
                 (Some(_), Some(e)) if same => e.kept = Some((e.clip.clone(), e.fps)),
                 (Some((c, fps)), Some(_)) if saved => {
-                    self.made.edits.insert(id, ClipEdit::of(c, fps, true));
+                    let Some(m) = self.assets.models.model(&id) else { continue };
+                    let edit = ClipEdit::of(m, c, fps, true);
+                    self.made.edits.insert(id, edit);
                 }
                 (None, Some(_)) if saved => {
                     self.made.edits.remove(&id);
@@ -774,7 +1068,7 @@ impl Workspace {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use rustpg_engine::defs::ClipMap;
     use rustpg_engine::render::model::{ClipOf, Models};
@@ -805,7 +1099,7 @@ mod tests {
         scratch(tag, "bones", &["crates/engine/tests/fixtures/model_two_bones.glb"], "bend")
     }
 
-    fn hero(tag: &str) -> (Workspace, PathBuf) {
+    pub(crate) fn hero(tag: &str) -> (Workspace, PathBuf) {
         scratch(tag, "hero", &["assets/starter_library/models/human_m.glb", "assets/starter_library/models/human_m_clips.glb"], "Idle_3")
     }
 
@@ -985,6 +1279,183 @@ mod tests {
         let facing = m.facing_of(m.clip("salute")).unwrap().to_degrees();
         println!("[clipedit] a clip whose hips turn by 30 degrees is turned back by {facing:.1}");
         assert!(facing.abs() < 40.0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn wolf(tag: &str) -> (Workspace, PathBuf) {
+        scratch(tag, "wolf", &["assets/starter_library/models/wolf.glb", "assets/starter_library/models/wolf_clips.glb"], "wolf_stand")
+    }
+
+    /// The joints of `id`'s edited clip at `at` as the view shows them, by name; `mirror`: seen in a mirror, left and right renamed.
+    fn joints(ws: &Workspace, id: &str, at: f32, mirror: bool) -> BTreeMap<String, Vec3> {
+        let c = ws.clip_shown(id, at).unwrap();
+        let look = rustpg_engine::defs::Appearance { model: id.into(), ..Default::default() };
+        let all: Vec<(String, Vec3)> = ws.assets.models.clip_pose(&ws.project.db, &look, ClipOf::Given(&c), at).unwrap().joints.iter().map(|j| (j.name.clone(), j.at())).collect();
+        let partner = |n: &str| all.iter().find_map(|(o, _)| if crate::modelcheck::right_of(n).as_deref() == Some(o) || crate::modelcheck::right_of(o).as_deref() == Some(n) { Some(o.clone()) } else { None });
+        all.iter().map(|(n, p)| if mirror { (partner(n).unwrap_or(n.clone()), Vec3::new(-p.x, p.y, p.z)) } else { (n.clone(), *p) }).collect()
+    }
+
+    fn farthest(a: &BTreeMap<String, Vec3>, b: &BTreeMap<String, Vec3>) -> (String, f32) {
+        assert_eq!(a.len(), b.len());
+        // (The mark on the hero's crown stands askew at rest, 2 cm to one side; nothing of the mesh hangs on it.)
+        a.iter().filter(|(n, _)| *n != "head_end").map(|(n, p)| (n.clone(), (*p - b[n]).length())).max_by(|a, b| a.1.total_cmp(&b.1)).unwrap()
+    }
+
+    /// A limb of one side raised, the pose pasted mirrored later: every joint is where its partner was, in a mirror; mirrored again
+    /// it is the first pose. On the kit's figure and on the wolf's own skeleton, whose bones' axes are no mirror images.
+    #[test]
+    fn a_pose_pasted_mirrored_changes_the_sides() {
+        for (which, bone, turned, within) in [("hero", "RightArm", [0.0, 0.0, -110.0], 0.02), ("wolf", "frontUpr.R", [-50.0, 10.0, 0.0], 0.02)] {
+            let (mut ws, dir) = if which == "hero" { hero("mirror") } else { wolf("mirror-wolf") };
+            ws.clip_new(which, "lift").unwrap();
+            let rest = joints(&ws, which, 0.25, false);
+            ws.clip_turn(which, bone, turned, 0.25).unwrap();
+            ws.clip_key(which, bone, 0.25).unwrap();
+            ws.clip_copy_pose(which, Some("lift"), 0.25).unwrap();
+            // (Pasted where it is: every bone has a key there, and stays so whatever comes after.)
+            ws.clip_paste(which, false, 0.25).unwrap();
+            let said = ws.clip_paste(which, true, 0.75).unwrap();
+            assert!(said.starts_with("The pose of lift at 0.25 s pasted mirrored at 0.75 s"), "{said}");
+            let height = ws.clip_height(which, ws.assets.models.model(which).unwrap());
+            assert!(farthest(&rest, &joints(&ws, which, 0.25, false)).1 > 0.1 * height, "{which}: the limb is raised");
+            let (joint, off) = farthest(&joints(&ws, which, 0.25, true), &joints(&ws, which, 0.75, false));
+            println!("[clipedit] {which}: mirrored, {joint} is off by {:.4} of the height", off / height);
+            assert!(off < within * height, "{which}: {joint} is {} of the height away from its mirror place", off / height);
+            // Mirrored again: the first pose; pasted as it is: the same one.
+            ws.clip_copy_pose(which, Some("lift"), 0.75).unwrap();
+            ws.clip_paste(which, true, 1.0).unwrap();
+            ws.clip_paste(which, false, 0.5).unwrap();
+            // (The end of a clip shows its start: asked for just before it.)
+            let m = ws.assets.models.model(which).unwrap();
+            let clip = ws.made.edits[which].clip.clone();
+            for n in in_order(m) {
+                for (a, b) in [(0.25, 1.0), (0.75, 0.5)] {
+                    let ((ta, ra), (tb, rb)) = (local(m, &clip, n, a), local(m, &clip, n, b));
+                    assert!(ra.dot(rb).abs() > 0.99999 && (!can_move(m, n) || (ta - tb).length() < 1e-4 * height), "{which}: {} at {b}", m.nodes[n].name);
+                }
+            }
+            // The whole clip mirrored shows every moment in a mirror, and twice it is as it was.
+            let was: Vec<_> = [0.0, 0.25, 0.4].iter().map(|t| joints(&ws, which, *t, true)).collect();
+            ws.clip_mirror(which).unwrap();
+            for (t, was) in [0.0, 0.25, 0.4].into_iter().zip(&was) {
+                let (joint, off) = farthest(was, &joints(&ws, which, t, false));
+                assert!(off < within * height, "{which} at {t}: {joint} is {off} away");
+            }
+            ws.clip_mirror(which).unwrap();
+            let again = &ws.made.edits[which].clip;
+            for n in in_order(m_of(&ws, which)) {
+                for t in [0.0, 0.25, 0.6] {
+                    assert!(local(m_of(&ws, which), &clip, n, t).1.dot(local(m_of(&ws, which), again, n, t).1).abs() > 0.99999);
+                }
+            }
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+
+    fn m_of<'a>(ws: &'a Workspace, id: &str) -> &'a Model {
+        ws.assets.models.model(id).unwrap()
+    }
+
+    /// A pose out of a clip that came with the model is shown in the new one as it was in its own, though the two face otherwise;
+    /// the hips' place comes with it. Of another model there is none to paste.
+    #[test]
+    fn a_pose_is_taken_out_of_a_bought_clip() {
+        let (mut ws, dir) = hero("take");
+        assert!(ws.clip_copy_pose("hero", Some("nothing"), 0.0).is_err());
+        ws.clip_new("hero", "stance").unwrap();
+        assert!(ws.clip_paste("hero", false, 0.0).unwrap_err().contains("no pose is copied"));
+        let m = m_of(&ws, "hero");
+        let turned: Vec<(String, f32)> = m.clips.iter().map(|c| (c.name.clone(), m.facing_of(Some(c)).unwrap_or(0.0).to_degrees())).collect();
+        let most = turned.iter().max_by(|a, b| a.1.abs().total_cmp(&b.1.abs())).unwrap().clone();
+        println!("[clipedit] the hero's clips face {turned:?}");
+        ws.clip_copy_pose("hero", Some(&most.0), 0.2).unwrap();
+        // (Over the whole clip, so that it faces as that one pose does.)
+        ws.clip_paste("hero", false, 0.0).unwrap();
+        let e = &ws.made.edits["hero"];
+        let (m, clip) = (m_of(&ws, "hero"), &e.clip);
+        let src = m.clip(&most.0).unwrap();
+        let back = |f: f32| Quat::from_rotation_y(-f);
+        for bone in ["Hips", "LeftHand", "RightFoot", "Head"] {
+            let n = m.nodes.iter().position(|x| x.name == bone).unwrap();
+            let q = |c: &Clip, at: f32| m.pose(Some(c), at)[n].to_scale_rotation_translation().1;
+            let (a, b) = (back(m.facing_of(Some(src)).unwrap()) * q(src, 0.2), back(e.front) * q(clip, 0.0));
+            assert!(a.angle_between(b).to_degrees() < 0.5, "{bone} of {}: {}", most.0, a.angle_between(b).to_degrees());
+        }
+        let hips = in_order(m)[0];
+        let up = |c: &Clip, at: f32| frame_of(m, hips).transform_vector3(local(m, c, hips, at).0).y;
+        assert!((up(src, 0.2) - up(clip, 0.0)).abs() < 1e-3);
+        // At rest, too.
+        assert!(ws.clip_copy_pose("hero", None, 0.0).unwrap().ends_with("at rest"));
+        ws.clip_paste("hero", false, 0.5).unwrap();
+        assert!(ws.clip_bone("hero", "LeftArm", 0.5).unwrap().turned.iter().all(|v| v.abs() < 0.1));
+        ws.made.pose.as_mut().unwrap().model = "other".into();
+        assert!(ws.clip_paste("hero", false, 0.5).unwrap_err().contains("one of other"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Single changes are taken back and done again inside the clip, a drag as one; the project's history has none of them.
+    #[test]
+    fn changes_of_a_clip_are_undone_one_by_one() {
+        let (mut ws, dir) = bones("steps");
+        ws.clip_new("bones", "wave").unwrap();
+        let steps = |ws: &Workspace| ws.made.edits["bones"].steps();
+        assert!(ws.clip_step("bones", false).unwrap_err().contains("nothing to undo"));
+        // Dragged on and on: one step; let go of and dragged again: another.
+        for v in [10.0, 20.0, 30.0] {
+            ws.clip_turn("bones", "Upper", [0.0, 0.0, v], 0.5).unwrap();
+        }
+        ws.clip_rest("bones");
+        ws.clip_turn("bones", "Upper", [0.0, 0.0, 60.0], 0.5).unwrap();
+        ws.clip_key("bones", "Upper", 0.5).unwrap();
+        assert_eq!(steps(&ws), (3, 0));
+        assert_eq!(ws.clip_step("bones", false).unwrap(), "Undone in wave: the key of Upper at 0.50 s");
+        let now = ws.clip_bone("bones", "Upper", 0.5).unwrap();
+        assert!(!now.key && now.draft && now.turned == [0.0, 0.0, 60.0], "posed as before the key: {now:?}");
+        ws.clip_step("bones", false).unwrap();
+        assert_eq!(ws.clip_bone("bones", "Upper", 0.5).unwrap().turned, [0.0, 0.0, 30.0]);
+        ws.clip_step("bones", false).unwrap();
+        assert!(!ws.clip_bone("bones", "Upper", 0.5).unwrap().draft);
+        for _ in 0..3 {
+            ws.clip_step("bones", true).unwrap();
+        }
+        assert!(ws.clip_step("bones", true).is_err() && steps(&ws) == (3, 0) && times(&ws, "bones", "Upper") == [0.0, 0.5]);
+        // Refused: no step. Moved, removed, longer, faster: a step each.
+        assert!(ws.clip_unkey("bones", "Upper", 0.25).is_err() && ws.clip_length("bones", 0.1).is_err());
+        assert_eq!(steps(&ws), (3, 0));
+        ws.clip_move_key("bones", "Upper", 0.5, 0.75).unwrap();
+        ws.clip_unkey("bones", "Upper", 0.75).unwrap();
+        ws.clip_length("bones", 2.0).unwrap();
+        ws.clip_fps("bones", 24.0).unwrap();
+        assert_eq!(steps(&ws), (7, 0));
+        for _ in 0..3 {
+            ws.clip_step("bones", false).unwrap();
+        }
+        let e = &ws.made.edits["bones"];
+        assert_eq!((times(&ws, "bones", "Upper"), e.clip.duration, e.fps, e.steps()), (vec![0.0, 0.75], 1.0, 12.0, (4, 3)));
+        // Something new: what was undone can't be done again.
+        ws.clip_unkey("bones", "Root", 0.0).unwrap();
+        assert_eq!(steps(&ws), (5, 0));
+        // Several as one; refused, none.
+        ws.clip_at_once("bones", "two keys", |ws| {
+            ws.clip_key("bones", "Root", 0.25)?;
+            ws.clip_key("bones", "Upper", 0.25)
+        })
+        .unwrap();
+        assert_eq!(steps(&ws), (6, 0));
+        let refused = ws.clip_at_once("bones", "no", |ws| {
+            ws.clip_key("bones", "Root", 0.5)?;
+            ws.clip_key("bones", "Nobody", 0.5)
+        });
+        assert!(refused.is_err() && steps(&ws) == (6, 0) && times(&ws, "bones", "Root") == [0.25]);
+        // Saved: the steps stay, the clip is unsaved again one step back. The project's history has only the save.
+        assert!(ws.timeline.done.is_empty());
+        ws.clip_save("bones").unwrap();
+        ws.clip_step("bones", false).unwrap();
+        assert!(ws.clips_unsaved());
+        ws.clip_step("bones", true).unwrap();
+        assert!(!ws.clips_unsaved());
+        ws.history_frame(None);
+        assert_eq!(ws.timeline.done.len(), 1);
         let _ = std::fs::remove_dir_all(dir);
     }
 

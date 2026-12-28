@@ -16,6 +16,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   file beside the model (`models/<file>_made.glb`), a step of the history that *Undo* takes back, and *Plays* gives it to an animation of the
   game. The clips a model came with are never changed. For scripts: `model newclip`, `copyclip`, `editclip`, `deleteclip`, `pose`, `move`,
   `key`, `unkey`, `movekey`, `keyat`, `length`, `clipfps`, `plays`, `saveclip` and `discardclip`.
+  - *Copy pose* takes a pose out of any clip shown, *Paste* sets it as keys, *Paste mirrored* with left and right changed over (a raised right arm
+    is the same raised left arm, on people and animals); *Mirror the clip* does it to the whole clip. Words: `copypose`, `paste`, `pastemirrored`, `mirrorclip`.
+  - *Undo* and *Redo* for single changes of a clip, also Ctrl+Z and Ctrl+Y while the pointer is over the 3D view (`model undo`, `model redo`).
+  - AI agents make clips without a window: `clip_edit` (begin, copy, save, map, undo…) and `clip_key` (a pose for several bones at a moment, pasted, mirrored,
+    moved, removed); `model_sheet` shows one clip at chosen moments from any side, saved or not, and `model_info` lists the bones.
+  - The manual's *Making an animation* (chapter 6) goes through it step by step.
 
 ### Changed
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.

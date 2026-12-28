@@ -1,0 +1,93 @@
+"""Clips made in the model workshop's 3D view: turned, zoomed and panned, a bone picked by a click, a clip begun, posed by the
+ring and by numbers, keyed, a pose copied and pasted mirrored, single changes undone and redone (keys over the view, buttons),
+saved, given to an animation, the save undone and redone in the history; the wolf's foreleg the same way; the files looked at."""
+import json, os, re, struct
+
+
+def clips_of(path):
+    """The names of the animations in a .glb and, for each, the nodes with keys."""
+    with open(path, "rb") as f:
+        b = f.read()
+    g = json.loads(b[20:20 + struct.unpack("<I", b[12:16])[0]])
+    return {a["name"]: {g["nodes"][c["target"]["node"]]["name"] for c in a["channels"]} for a in g.get("animations", [])}
+
+
+def places(output, *names):
+    """Where the bones and the key asked for were said to be (`model boneat`, `model keyat`: the last answer of each)."""
+    found = {n: re.findall(rf"\[model\] {re.escape(n)}@(-?\d+),(-?\d+)", output) for n in names}
+    return {n: tuple(map(int, p[-1])) for n, p in found.items() if p}
+
+
+FRONT = ["model turn 0 0", "model zoom 1", "wait 0.3"]
+
+
+def stage(t):
+    proj = t.example()
+    hero = ["tab def:model:hero", "wait 3"]
+    # Where things are: the window is always as large, so a second start finds them there again.
+    ask = t.editor(proj, "where")
+    ask.do(*hero, *FRONT, "model newclip salute", "model bone RightArm", "wait 0.5", "model boneat RightArm", "model boneat Head", "model boneat Hips")
+    ask.check("a new clip has a key of every bone at its start", "model", has=[" clip=salute at=0.00/1.00 ", " edit=salute ", " undo=0 redo=0 unsaved"])
+    ask.do("model discardclip")
+    ask.run()
+    at = places(ask.output, "RightArm", "Head", "Hips")
+    if not t.expect("the bones say where they are drawn", len(at) == 3, f"{at}"):
+        return
+    (ax, ay), (hx, hy), (px, py) = at["RightArm"], at["Head"], at["Hips"]
+    side = (px + 150, py + 60)
+
+    s = t.editor(proj, "salute")
+    s.do(*hero)
+    s.check("the 3D view opens as the game sees the model", "model", has="seen=-45,30x1 bone=- clip=- ")
+    s.check("a drag turns the view", [f"drag {side[0]} {side[1]} {side[0] - 90} {side[1] + 20}", "wait 0.3", "model"], match=r"seen=(?!-45,30x)-?\d+,\d+x1 bone=-")
+    s.check("the wheel zooms", [f"hover {side[0]} {side[1]}", "wheel 200", "wait 0.4", "model"], match=r"seen=-?\d+,\d+x(1\.[1-9]|[2-9])")
+    s.check("panned", ["model pan 0.3 0.2", "model"], has="pan=0.30,0.20")
+    s.shot("1-turned-zoomed-panned")
+    s.check("As the game sees it goes back", ["clickon As the game sees it", "wait 0.3", "model"], has="seen=-45,30x1 bone=-")
+    s.check("a click picks the bone under it", [*FRONT, f"click {ax} {ay}", "wait 0.3", "model"], has="bone=RightArm")
+    s.do("clickon Its name", "type salute", "clickon New clip", "wait 0.5")
+    s.check("New clip begins one", "model", has=[" clip=salute at=0.00/1.00 ", " edit=salute ", " undo=0 redo=0 unsaved"])
+    # The ring round the shoulder dragged from below it to the side: the arm goes up with it.
+    s.check("a drag on the ring turns the bone, not the view", ["model time 0.25", f"drag {ax} {ay + 46} {ax - 44} {ay - 12}", "wait 0.4", "model"], has=["seen=0,0x1 ", " undo=1 redo=0 ", "posed=RightArm@0.25"])
+    s.check("Key keeps it", ["clickon Key #1", "wait 0.3", "model"], has=" undo=2 redo=0 unsaved", hasnt="posed=")
+    s.shot("2-right-arm-raised-front")
+    s.check("Copy pose", ["clickon Copy pose", "wait 0.3", "model"], has="copied=salute@0.25")
+    s.check("Paste mirrored at a later moment", ["model time 0.75", "clickon Paste mirrored", "wait 0.4", "model"], has=[" at=0.75/1.00", " undo=3 redo=0 "])
+    s.shot("3-pasted-mirrored-left-arm-front")
+    s.check("Ctrl+Z over the view undoes in the clip", [f"hover {hx} {hy}", "wait 0.3", "press ctrl+z", "wait 0.4", "model"], has=" undo=2 redo=1 ")
+    s.shot("4-undone")
+    s.check("Ctrl+Y does it again", ["press ctrl+y", "wait 0.4", "model"], has=" undo=3 redo=0 ")
+    s.check("the buttons do too", ["clickon Undo in the clip", "wait 0.3", "clickon Undo in the clip", "wait 0.3", "model", "clickon Redo in the clip", "wait 0.3", "clickon Redo in the clip", "wait 0.3", "model"], has=[" undo=1 redo=2 ", " undo=3 redo=0 "])
+    s.check("nothing of it is in the project's history", "status", hasnt="salute")
+    s.check("a number typed is one step", ["model bone Head", "model time 0.5", "model pose 0 30 0", "model key", "model"], has=" undo=5 redo=0 ")
+    s.check("a key moved and moved back", ["model movekey 0.5 0.58", "model", "model undo", "model"], has=[" undo=6 redo=0 ", " undo=5 redo=1 "])
+    s.check("Save clip", ["clickon Save clip", "wait 0.6", "model"], has=" redo=1 saved")
+    s.check("an animation plays it", ["model plays wave", "wait 0.3", "model"], has="wave=salute@12")
+    s.shot("5-saved-and-mapped")
+    s.check("the history undoes the mapping, then the clip", ["edit.undo", "wait 0.4", "model", "edit.undo", "wait 0.6", "model"], has=" edit=salute ", hasnt="wave=salute@12\n", match=r"clips=(\d+)")
+    s.check("and redoes both", ["edit.redo", "wait 0.6", "edit.redo", "wait 0.4", "model"], has="wave=salute@12")
+    s.do("file.save_all", "wait 0.5")
+    s.run()
+    made = os.path.join(proj, "models", "human_m_made.glb")
+    if t.expect("the clip lies beside the model", os.path.isfile(made), made):
+        c = clips_of(made)
+        t.expect("its file has the clip with keys of both arms", list(c) == ["salute"] and {"LeftArm", "RightArm", "Head"} <= c["salute"], f"{ {k: len(v) for k, v in c.items()} }")
+    with open(os.path.join(proj, "defs", "models.ron")) as f:
+        defs = f.read()
+    t.expect("the definition lists it and plays it", "models/human_m_made.glb" in defs and 'clip: "salute"' in defs)
+
+    # The wolf's own skeleton: names and axes unlike the kit's.
+    w = t.editor(proj, "wolf")
+    w.do("tab def:model:wolf", "wait 3", "model turn 0 0", "model newclip paw", "model bone frontUpr.R", "model time 0.25", "model pose 0 0 -70", "model bone frontLwr.R", "model pose 0 0 20", "model key")
+    w.check("two bones posed are one key", "model", has=" edit=paw ", hasnt="posed=")
+    w.shot("6-wolf-right-foreleg-front")
+    # (Pasted where it is: every bone has a key there, so nothing after it moves the pose.)
+    w.do("model copypose", "model paste", "model time 0.75", "model pastemirrored", "wait 0.3")
+    w.shot("7-wolf-mirrored-front")
+    w.do("model turn 50 15", "wait 0.3")
+    w.shot("8-wolf-mirrored-side")
+    w.check("a pose out of a clip that came with it", ["model clip wolf_attack", "model time 0.4", "model copypose", "model clip paw", "model time 1", "model paste", "model"], has=[" copied=wolf_attack@0.40 ", " undo=6 redo=0 "])
+    w.check("the whole clip mirrored", ["model mirrorclip", "model"], has=["mirrored: left and right changed over", " undo=7 "])
+    w.do("model saveclip", "wait 0.5")
+    w.run()
+    t.expect("the wolf's clip lies beside the wolf", os.path.isfile(os.path.join(proj, "models", "wolf_made.glb")))

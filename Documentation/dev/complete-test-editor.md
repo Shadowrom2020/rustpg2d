@@ -200,7 +200,7 @@ uses (the clean-up offers them).
 ## Coverage
 
 "Stage" is the file of `scripts/editor-walk/stages/`: 01 shell, 02 kinds, 03 pages, 04 map,
-05 events, 06 play, 07 library, 08 commands, 09 agents, 10 exports, 11 findings, 12 words.
+05 events, 06 play, 07 library, 08 commands, 09 agents, 10 exports, 11 findings, 12 words, 13 clips.
 
 ### Pages and tabs
 

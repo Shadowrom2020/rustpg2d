@@ -559,6 +559,9 @@ impl Workspace {
         self.mcp_need_project()?;
         let db = &self.project.db;
         let d = db.model(&p.model).ok_or_else(|| format!("no model \"{}\"{}", p.model, suggestions(&p.model, db.models.iter().map(|m| m.id.as_str()))))?;
+        if p.clip.is_none() && (p.at.is_some() || p.views.is_some()) {
+            return Err("at and views are for one clip: name it with clip (animations take moments and facings)".into());
+        }
         let mut look = rustpg_engine::defs::Appearance::default();
         // A piece: on the first figure it fits, in its own slot.
         match &d.part {
@@ -572,6 +575,9 @@ impl Workspace {
         for (name, hex) in p.colors.clone().unwrap_or_default() {
             let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).map_err(|_| format!("colour \"{hex}\": RRGGBB expected"))?;
             look.colors.insert(name, [(v >> 16) as u8, (v >> 8) as u8, v as u8]);
+        }
+        if let Some(clip) = &p.clip {
+            return self.clip_sheet(&look, clip, p.at.as_deref(), p.views.as_deref(), p.zoom.unwrap_or(2).clamp(1, 4));
         }
         for item in p.worn.iter().flatten().chain(&p.weapon).chain(&p.offhand).chain(&p.back) {
             if db.item(item).is_none() {
@@ -667,6 +673,10 @@ impl Workspace {
             .collect();
         if !more.is_empty() {
             out.push(format!("sneaking and weapon animations: {}", more.join(", ")));
+        }
+        out.extend(self.clip_lines(&d.id));
+        if p.bones.unwrap_or(false) {
+            out.extend(self.bone_lines(&d.id));
         }
         match &d.rig {
             Some(r) => out.push(format!("rig template: {} (turned {} deg, {} joint(s) moved: fit_rig)", r.template, r.turn, r.joints.len())),

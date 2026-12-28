@@ -98,8 +98,22 @@ fn pick_tool(tool: &mut PxTool, doc: Option<&mut PixelDoc>, t: PxTool) {
     *tool = t;
 }
 
-/// Whether the pointer was over a pixel canvas in the last frame: Ctrl+Z and Ctrl+Y are the
-/// picture's then, not the project's.
+/// The pointer is over something with an undo of its own (a pixel canvas, the clip edited in the 3D view).
+pub fn take_undo(ctx: &egui::Context) {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(hovered_id(), now));
+}
+
+/// Whether Undo (Some(false)) or Redo (Some(true)) was pressed: Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z.
+pub fn undo_keys(ui: &egui::Ui) -> Option<bool> {
+    ui.input(|i| {
+        let (z, y, shift) = (i.key_pressed(egui::Key::Z), i.key_pressed(egui::Key::Y), i.modifiers.shift);
+        (i.modifiers.command && (z || y)).then_some(y || shift)
+    })
+}
+
+/// Whether the pointer was over a pixel canvas (or another place of [`take_undo`]) in the last frame: Ctrl+Z and
+/// Ctrl+Y are the picture's then, not the project's.
 pub fn has_pointer(ctx: &egui::Context) -> bool {
     let now = ctx.cumulative_frame_nr();
     ctx.data(|d| d.get_temp::<u64>(hovered_id())).is_some_and(|f| now.saturating_sub(f) <= 1)
@@ -566,19 +580,19 @@ impl PixelEdit {
         let at = pos.map(|p| (((p.x - rect.min.x) / k).floor() as i32, ((p.y - rect.min.y) / k).floor() as i32));
         let over = resp.hovered() || resp.is_pointer_button_down_on();
         if over {
-            let now = ui.ctx().cumulative_frame_nr();
-            ui.ctx().data_mut(|d| d.insert_temp(hovered_id(), now));
+            take_undo(ui.ctx());
             // Keys while the pointer is over the picture: the tools, the colours swapped, undo.
             if !ui.ctx().text_edit_focused() {
-                let (undo, redo, swap, tool) = ui.input(|i| {
+                let keys = undo_keys(ui);
+                let (swap, tool) = ui.input(|i| {
                     let c = i.modifiers.command;
                     let tool = PxTool::ALL.iter().find(|t| !c && egui::Key::from_name(t.2).is_some_and(|key| i.key_pressed(key))).map(|t| t.0);
-                    (c && !i.modifiers.shift && i.key_pressed(egui::Key::Z), c && (i.key_pressed(egui::Key::Y) || (i.modifiers.shift && i.key_pressed(egui::Key::Z))), !c && i.key_pressed(egui::Key::X), tool)
+                    (!c && i.key_pressed(egui::Key::X), tool)
                 });
-                if undo {
-                    doc.undo();
-                } else if redo {
-                    doc.redo();
+                match keys {
+                    Some(false) => _ = doc.undo(),
+                    Some(true) => _ = doc.redo(),
+                    None => {}
                 }
                 if swap {
                     self.colors.swap(0, 1);

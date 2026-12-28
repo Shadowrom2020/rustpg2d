@@ -3,7 +3,7 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## Unreleased
+## 0.46.0-alpha.1 — 2026-12-28
 
 ### Added
 - **The example's elder can't die:** a hit that would drop Elder Rowan to 0 hit points leaves him alive; he is carried home,
@@ -679,6 +679,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   lost or never came is said and not measured, and the stress project's hero outlasts its thirty rats.
 
 ### Changed
+- **A drow always has the drow's dark skin:** the elf's lineage choice colours the skin when *Drow* is picked (`colors` of the choice in `races.ron`,
+  as a dragonborn's ancestry), and the creator hides only the colour rows the picked option sets: a high elf or wood elf still chooses a skin.
+  The lineage is therefore picked on the creator's first step now (the *Ancestry* row, beside the figure it colours), no longer with the background.
 - **The example holds no unused music any more:** `music_battle`, `music_forest` and `music_travel`, which nothing played since the new tracks came,
   left it (the starter library keeps them).
 - **Alchemist's fire is thrown, and a Dexterity save halves it:** the thrower rolls to hit; a creature that is hit makes a Dexterity saving throw (DC 8 + the

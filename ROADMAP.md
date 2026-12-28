@@ -151,12 +151,15 @@ SRD 5.2.1 in ten parts, icons on definitions and textures instead of sprites; `v
 2026-12-21, *More depth to the world*: chasms and ravines, cliffs and mountain borders, the
 ship's deck, water with a set way and the sea; `v0.44.0-beta.1`, 2026-12-23, *A party*: a party of
 full characters the player plays, its leader and formations, death and revival, the party builder,
-fights for the party's size). Their record is [CHANGELOG.md](CHANGELOG.md); how
+fights for the party's size; `v0.46.0-alpha.1`, 2026-12-28, which carried *A firm base* (0.45.0: the engine's and
+the editor's parts put in order, everything before 0.45.0 refused plainly, the tests widened to a played-through game and a
+walked-through editor) and *More beautiful* (0.46.0: cloth that moves well, buildings in two styles with natural walls,
+the rest of the SRD's spells and rules in fifteen batches, burning things, the thrown vials). Their record is [CHANGELOG.md](CHANGELOG.md); how
 the result works and why, with what is still open (*Known gaps*), is
 [Documentation/architecture.md](Documentation/architecture.md); the notes written while they were
 built are in git history (`ROADMAP.md` before its clean-ups of 2026-11-30, 2026-12-05, 2026-12-06,
 2026-12-14 and 2026-12-21; ideas and rough spots they left are in the *Backlog* below). Next:
-*A firm base* (0.45.0).
+*Creators' tools* (0.47.0).
 
 Each version has a theme, and items may move between versions.
 
@@ -912,8 +915,7 @@ then the ruins, so their pieces are built to fit the new walls.
     own map) is made from the same outline, so inside and outside agree.
   - **Ruined** as a setting of a building: its walls broken down to a height, no roof, rubble at its foot, so a ruin of
     any outline and in every style is a house with that setting (the ruin props below are for what this can't do).
-  - **Interiors with levels:** an upper floor or a cellar reached by stairs, if the plan shows it fits; else it becomes
-    an item of its own.
+  - Interiors with levels (an upper floor, a cellar) are an item of their own: *Stacked interiors* in 0.49.0.
   - **The example** gets a few such houses where they make the village and the port more believable.
 
   **Engine.** To be named in the plan: the building's shape as an outline instead of a width and a depth, roofs over it,
@@ -921,6 +923,27 @@ then the ruins, so their pieces are built to fit the new walls.
 
   **Verify.** An L-shaped and a U-shaped house built in the window, entered, seen from all sides in pictures; the houses of
   the example unchanged where they were not touched; UI tests; the editor walk's stage.
+
+- [ ] Balance view — `feature/balance-view` (a plan first; the maintainer, 2026-12-28)
+
+  **Goal.** One page of the editor that shows every fight of a game against the party it is for: the placed foes and
+  encounter zones of each map, their XP and difficulty for the expected level and party size (and for a lone hero), so a
+  fight that is Deadly where it should be Low is seen without playing there (the cutpurse at the flour cart was one).
+
+  **Design.** On the encounter difficulty the editor has (`srd::encounter`): a table by map and place, the level a creator
+  expects the party to have there (a number per map, or per zone), a mark where a fight is above what they chose, a click
+  goes to the place. **Engine.** None expected (a field for the expected level). **Verify.** The example's fights listed,
+  one made too hard and marked; UI tests; the editor walk's stage.
+
+- [ ] Debug overlay in the Play tab — `feature/play-debug` (a plan first; the maintainer, 2026-12-28)
+
+  **Goal.** While a game plays in the editor, flags, variables, quest steps and running events are seen changing live,
+  and the last event can be looked at step by step.
+
+  **Design.** Beside the Play tab's panels: what changed in the last seconds, marked; the event that changed it, with a
+  click to its place in the editor; a list of the last events with their actions and what each did. Stepping *back*
+  through an event is only looking at what was recorded, not undoing the game. **Engine.** A record of what events did
+  (kept only in editor play). **Verify.** A quest step seen changing in the Play tab; UI tests; the editor walk's stage.
 
 - [ ] New building props — `feature/building-props` (a look study first)
 
@@ -934,6 +957,144 @@ then the ruins, so their pieces are built to fit the new walls.
   **Engine.** None expected.
 
   **Verify.** Pictures of each piece and of a ruin put together; walked through in the game (collision, what hides).
+
+## 0.48.0 — The rules completed
+
+What the SRD still asks for and the engine lacks, as far as it can be built without making the engine much more
+complicated (the maintainer, 2026-12-28: "I'd like to implement as much as possible without driving complexity too much").
+Each item starts with a list: what is missing, what one piece each needs, and what is left out with its reason.
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+- [ ] Waiting wards — `feature/waiting-wards` (a plan first; its first design is in the backlog entry of 2026-12-27, which this item takes over)
+
+  **Goal.** Something the hero lays on a place, a thing or a creature, which waits and acts when its condition is met:
+  *Alarm*, *Magic Mouth*, *Glyph of Warding* first (they show whether the design holds), then *Symbol*, *Programmed Illusion*,
+  *Contingency*, *Private Sanctum*, *Forbiddance*, *Hallow*, *Guards and Wards*, *Antipathy/Sympathy*.
+
+- [ ] The spells left out — `feature/remaining-spells` (a list first)
+
+  **Goal.** Of the spells the manual's `19-srd-rules.md` lists as left out, every one that needs only a small piece gets
+  it; the others stay out with their reason. The list sorts them by the piece they need, so one piece brings several spells.
+
+- [ ] Swallowing and possession — `feature/swallow-possess` (a look first: is it easily doable?)
+
+  **Goal.** A monster that swallows a creature (it is inside: restrained, blinded, hurt each turn, out when the monster has
+  taken enough damage or dies) and one that possesses (a ghost: the body acts for it until it is driven out). The look
+  says what each needs on top of what is there (*Apart* for someone out of the world, charm and control for a body that
+  acts for another) and whether it is small; built only if it is.
+
+- [ ] Doors in a monster's way — `feature/monsters-and-doors` (a plan first)
+
+  **Goal.** A monster that knows an enemy is behind a door attacks the door (the maintainer, 2026-12-28: "Monsters shouldn't
+  target chests, but doors if they realize there's an enemy behind it"). Never chests or other things. *Knows* is what the
+  engine already has for a monster noticing someone (seen before the door shut, heard in a fight); which monsters do it
+  (not beasts without the wits or the strength) is the plan's question.
+
+## 0.49.0 — Places with depth
+
+- [ ] Stacked interiors — `feature/stacked-interiors` (a plan first; the maintainer, 2026-12-28: "a real alternative to multiple maps per place, we should do that")
+
+  **Goal.** A place has levels: an upper floor, a cellar, a tower's storeys, reached by stairs and ladders without a
+  map change, one level shown at a time with the others hidden or faint. A creator makes them as floors of one map in the
+  editor.
+
+  **Design (to be settled in the plan).** Levels as layers of a map (ground, things, zones and light per level); stairs
+  that move a creature between levels; what a fight does across levels (who sees and reaches whom); the map screen and
+  the minimap per level; how the houses of 0.47.0 give their interior its floors. **Engine.** The map's format and what
+  draws, collides and finds ways on it: the plan names the parts. **Verify.** A house with a cellar and an upper floor in
+  the example, a fight that goes up the stairs, saved and loaded on a level.
+
+- [ ] Dungeons put together — `feature/assembled-dungeons` (a plan first; the maintainer, 2026-12-28)
+
+  **Goal.** A dungeon made from rooms by rules: a creator makes rooms and corridors as structures with marked doorways,
+  says how many, which must come (an entrance, a boss room, a treasure), and the engine joins them, the same for a seed, new
+  for a new game if the creator wants.
+
+  **Design (to be settled in the plan).** Made when the place is first entered and kept in the save; foes and loot by the
+  party's level from tables the creator fills; with *Stacked interiors*, levels going down. **Verify.** A small dungeon in
+  the example made twice from two seeds, each walked through by the playthrough.
+
+## 0.50.0 — For every player
+
+- [ ] Difficulty for players — `feature/difficulty` (the concept below is agreed, 2026-12-28; a short plan of the code first)
+
+  **Goal.** A player chooses how hard fights are, without the creator building every fight again.
+
+  **The concept (the maintainer agreed, 2026-12-28).** The dice and the rules shown never lie: a step changes the situation
+  the rules run on, not the rolls.
+  - **Four steps,** chosen at a game's start and changed in Options at any time, but not during a fight:
+
+    | Step | Foes' hit points | Foes' damage | How the computer plays |
+    |---|---|---|---|
+    | Story | 60 % | 60 % | spreads its attacks, doesn't finish the fallen |
+    | Easy | 80 % | 80 % | as Normal |
+    | Normal | as written | as written | as today |
+    | Hard | 125 % | as written | goes for the weakest, uses every ability |
+
+  - **Only numbers:** Story lowers them and bends no rule (no stabilising by itself; death saves and 0 hit points are the
+    rules' on every step). Armor class, save DCs and attack bonuses stay as written, so every roll line is the SRD's;
+    damage is scaled after the roll and the log says it ("7, eased to 5"). Hard has no more damage (it would kill a level 1
+    party in a round): longer fights and cleverer foes.
+  - **Experience is the same on every step.** Outside fights nothing changes (check DCs, traps, prices, loot are the creator's).
+  - **For creators** (the Rules page): the choice switched off (one fixed step) or limited (no Story); each step's
+    percentages changed; a script function reads the step (an extra potion on Story, an achievement "finished on Hard":
+    nothing more is built for achievements). The balance view (0.47.0) rates each fight for the step chosen there.
+
+  **Engine.** The step in the save and in Options, foes' hit points and damage through it, the computer's two manners of
+  play, the script function, the project's settings. **Verify.** The same fight on the four steps by the seeded AI, the
+  numbers as the table says; a change in Options refused during a fight; a creator's fixed step; nine languages.
+
+- [ ] A colour-blind option — `feature/colour-blind` (a study first; wanted before 1.0.0, the maintainer, 2026-12-28)
+
+  **Goal.** Nothing in the game is said by colour alone, and a player picks a palette that suits their eyes.
+
+  **Design.**
+  - **The study finds every place** the game speaks by colour alone: sides in a fight, the outlines, movement and range
+    tiles, hit point bars, damage kinds, quest markers, the minimap; the editor's own screens the same way.
+  - **Shape first, palette second.** Where colour is the only sign a second one is added (a pattern on range tiles, another
+    outline for foes, a small mark on bars): on for everyone where it doesn't clutter, the stronger ones behind the option
+    (proposed 2026-12-28, not yet answered by the maintainer).
+  - **One setting** in Options › Accessibility with palettes for what remains: the common red-green forms and the rarer
+    blue-yellow one.
+
+  **Engine.** The skin's and the fight's colours through the chosen palette. **Verify.** Pictures of a fight, the map and
+  the HUD under each palette and through a colour-blindness filter; the kept pictures unchanged with the option off.
+
+- [ ] Voiced lines — `feature/voiced-lines` (a plan first; the maintainer, 2026-12-28: built although they can't make voices themselves)
+
+  **Goal.** A sound for a dialog line, played with its text: per language, stopped when the player goes on, with its
+  own volume in Options and captions as today.
+
+  **Design (to be settled in the plan).** Files found by the line (a folder per language, named by the line's key, so
+  nothing has to be linked by hand), a column in the translation table showing which lines have a voice, a line played
+  from the conversation editor; the example ships a handful of lines as a sample only if the maintainer provides them.
+
+- [ ] A wider bestiary — `feature/wider-bestiary` (a plan first; the maintainer, 2026-12-28)
+
+  **Goal.** The journal's bestiary keeps what the party has learned, not only whom it has defeated: what a fight showed of
+  a creature (a resistance or an immunity seen, a save it failed or passed, an attack it used), filled in as it happens,
+  and pages for the places and the people the party has met.
+
+  **Design (to be settled in the plan).** What counts as learned (seen in a fight, told in a dialog, read: a creator can
+  give knowledge by an action or a script function); an entry shows only what is known, the rest as blanks; places and
+  people from what the game already keeps (the maps entered, the friends page), with a text a creator writes. **Engine.**
+  What was learned kept in the save; the journal's pages. **Verify.** A creature's entry growing over two fights; a person
+  and a place appearing when met; saved and loaded.
+
+## 0.51.0 — Mounts and scenes
+
+Later, before *Learning* (the maintainer, 2026-12-28).
+
+- [ ] Mounts and mounted combat — `feature/mounts` (a plan first)
+
+  **Goal.** The SRD's rules: a creature ridden (mounting and dismounting, a controlled mount and one that acts by itself,
+  falling off), in fights and on the way; riding on the world map beside the vehicles there are.
+
+- [ ] Cut-scenes directed — `feature/directed-scenes` (a plan first; late on purpose)
+
+  **Goal.** The timeline as a directing tool: the camera moved and zoomed along it, bars above and below, a figure's
+  look and animation on a mark, a scene tried from any moment.
 
 ## 0.98.0 — Learning
 
@@ -1117,10 +1278,15 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
 
 ## Backlog (unscheduled ideas)
 
+- **Decided on 2026-12-28 (the maintainer), so nobody plans them by mistake:** *Hirelings* (below) come after 1.0.0. Water stays as it
+  is until 1.0.0 (no swimming, no underwater places; the water creatures stay switched off). Fires don't spread by themselves ("too much
+  problems with that for now"). *New Game Plus* is not for 1.0.0.
+- **A party carried over** into another game (the maintainer, 2026-12-28: "could be interesting"): the party of a finished game written to a
+  file another game's start can take (levels, things, what a creator lets through), for sequels and campaigns in parts.
 - **New music** (the maintainer, 2026-12-26; moved here on 2026-12-28): the maintainer makes new music for the game later. **When the tracks are there:**
   convert them, put them on the places and fights they are for, and send them to the starter library. The example holds no unused track any more
   (`music_battle`, `music_forest` and `music_travel`, which nothing played, left it on 2026-12-28; the starter library keeps them).
-- **Waiting wards** (the maintainer, 2026-12-27): eleven of the 50 spells the starter library lacks need one thing the engine has not: something the hero lays on
+- **Waiting wards** (the maintainer, 2026-12-27; planned for 0.48.0 on 2026-12-28, this is its first design): eleven of the 50 spells the starter library lacks need one thing the engine has not: something the hero lays on
   a place, a thing or a creature, which waits and acts when its condition is met. *Alarm*, *Magic Mouth*, *Glyph of Warding*, *Symbol*, *Programmed
   Illusion*, *Contingency*, *Private Sanctum*, *Forbiddance*, *Hallow*, *Guards and Wards*, *Antipathy/Sympathy*. Its design as a first sketch:
   - **A ward** is kept in the saved world: its map and tiles (or the thing or creature it hangs on), who laid it, until when (or until dispelled), its condition

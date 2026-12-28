@@ -114,6 +114,9 @@ fn an_elf_wizard_bought_by_points_is_what_the_pages_showed() {
     // Who: an elf.
     press(g, "down");
     turn_to(g, "|elf|");
+    // The lineage colours the figure (a drow's skin), so it is a row of this page: after Sex and Body.
+    presses(g, "down", 3);
+    turn_to(g, "elven-lineage=high-elf");
     on_to(g, "class");
     turn_to(g, "class:wizard(");
     // Two of the class's skills, never the same twice.
@@ -147,15 +150,13 @@ fn an_elf_wizard_bought_by_points_is_what_the_pages_showed() {
     presses(g, "down", 3);
     turn_to(g, "background-abilities=int+int+con");
     totals_are_the_truth(&creator(g), [0; 6]);
-    // Its money instead of its things; two languages; the lineage, what it casts with, the senses' skill.
+    // Its money instead of its things; two languages; what the lineage casts with, the senses' skill.
     press(g, "down");
     turn_to(g, "bg:sage(gold)");
     press(g, "down");
     assert_eq!(changes(g, "languages="), "dwarvish+draconic");
     press(g, "down");
     assert_eq!(changes(g, "languages="), "dwarvish+elvish");
-    press(g, "down");
-    turn_to(g, "elven-lineage=high-elf");
     press(g, "down");
     turn_to(g, "elven-spellcasting=cha");
     press(g, "down");

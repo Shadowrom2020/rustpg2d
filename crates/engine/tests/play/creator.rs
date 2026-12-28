@@ -309,3 +309,48 @@ fn a_class_suggests_a_build_until_one_is_chosen_by_hand() {
     assert!(c.contains("class:fighter("), "{c}");
     assert_eq!(figure(&c), "hero_heavy", "the player's choice is kept: {c}");
 }
+
+/// An elf of the drow lineage always has the drow's skin: the lineage's option colours it (as a
+/// dragonborn's ancestry does) and the *Skin* row is gone; a high elf chooses a skin again.
+#[test]
+fn a_drow_has_the_drows_skin() {
+    if !crate::common::start("creator::a_drow_has_the_drows_skin", 1280, 720, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("creator-drow");
+    example_copy(&tmp.join("proj"));
+    let project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    let mut game = Game::new(project, StartOptions { title: true, ..Default::default() }).expect("the game starts");
+    frames(&mut game, 60);
+    press(&mut game, "e");
+    frames(&mut game, 30);
+    for _ in 0..5 {
+        if !creator(&game).is_empty() {
+            break;
+        }
+        press(&mut game, "enter");
+        frames(&mut game, 30);
+    }
+    let rows = |c: &str| c.split(" rows ").nth(1).and_then(|r| r.split('|').next()).unwrap_or_default().to_string();
+    let c = creator(&game);
+    assert!(rows(&c).contains("/Skin/"), "a human chooses a skin: {c}");
+    press(&mut game, "down");
+    for _ in 0..12 {
+        if creator(&game).contains("|elf|") {
+            break;
+        }
+        press(&mut game, "right");
+    }
+    let c = creator(&game);
+    assert!(c.contains("|elf|"), "the Race row reaches the elf: {c}");
+    assert!(c.contains("colors{skin:2e2a36}"), "the first lineage, the drow, colours the skin: {c}");
+    assert!(rows(&c).contains("/Ancestry/") && !rows(&c).contains("Skin"), "no Skin row for a drow: {c}");
+    let at = rows(&c).split('/').position(|r| r == "Ancestry").expect("the Ancestry row");
+    presses(&mut game, "down", at - 1);
+    press(&mut game, "right");
+    let c = creator(&game);
+    assert!(c.contains("colors{}") && rows(&c).contains("/Skin/"), "a high elf chooses a skin: {c}");
+    press(&mut game, "left");
+    let c = creator(&game);
+    assert!(c.contains("colors{skin:2e2a36}") && !rows(&c).contains("Skin"), "and a drow again has none to choose: {c}");
+}

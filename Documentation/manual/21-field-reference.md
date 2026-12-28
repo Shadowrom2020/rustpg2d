@@ -633,7 +633,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **The game's name** `name` | Game | a text |  |
-| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). Default: "0.44.0-beta.1". |
+| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). Default: "0.46.0-alpha.1". |
 | **Format** `format` | Game *(advanced)* | a whole number | The number of the project's format (written by the editor whenever it saves the settings). A project with a lower one, or without it, was made before 0.45.0 and is refused. Default: 2. |
 | **Id** `id` | Game *(advanced)* | a text | What tells this project from every other, whatever its file is called and wherever it lies (made by the editor): the folder its play-tests' save games are kept in is named after it. Empty in a project kept as a folder. |
 | **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Default: 32. |

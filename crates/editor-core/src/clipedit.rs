@@ -14,6 +14,9 @@
 //! The end of a limb (a hand, a foot, a paw) can also be brought to a place: the two bones above it follow (`limbs.rs`). That is a
 //! draft of those bones like any other.
 //!
+//! What is posed can also be laid over the whole clip ([`Workspace::clip_key_all`]): the difference it makes at the playhead is given to
+//! every key those bones have, their number as it was. A clip carried over has a key in every frame: one pose corrects them all.
+//!
 //! A clip made here is shown as it is, and an animation keeps it so (`ClipMap::as_made`); one out of the model's other files the
 //! game turns as a whole to face the front ([`Workspace::clip_turned`]). What is taken from such a one (a copy, the idle pose of a
 //! new clip, a pose) takes that turn into its own keys and looks as it did there.
@@ -130,6 +133,17 @@ pub struct BoneNow {
     pub draft: bool,
 }
 
+/// The numbers a bone is posed by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Numbers {
+    /// Degrees round its own X, Y and Z.
+    Turn,
+    /// The hips' place ([`Workspace::clip_move`]).
+    Move,
+    /// A limb's end's place ([`Workspace::clip_reach`]).
+    Reach,
+}
+
 /// `q` as degrees round X, Y and Z: of the two ways to say it the one with the smaller numbers.
 fn degrees(q: Quat) -> [f32; 3] {
     let wrap = |v: f32| (v + 180.0).rem_euclid(360.0) - 180.0;
@@ -183,6 +197,61 @@ fn frame_of(m: &Model, node: usize) -> Mat4 {
     m.nodes[node].parent.map_or(Mat4::IDENTITY, |p| m.pose(None, 0.0)[p])
 }
 
+/// A clip's name, the moment read and every bone there, by name ([`Workspace::clip_numbers`]).
+pub type ClipNumbers = (String, f32, Vec<(String, BoneNow)>);
+
+/// How `m` stands in `clip` at `at`: at its very end as it ends, not as it begins again.
+fn world_at(m: &Model, clip: &Clip, at: f32) -> Vec<Mat4> {
+    m.pose(Some(clip), at.min(clip.duration.next_down()))
+}
+
+/// Bone `node` of `m` in `clip` at `at`, in numbers; `height`: the model's.
+fn numbers(m: &Model, height: f32, clip: &Clip, node: usize, at: f32) -> BoneNow {
+    let (t, r) = local(m, clip, node, at);
+    let round = |v: Vec3, by: f32| (v / height).to_array().map(|v| (v * by).round() / by + 0.0);
+    BoneNow {
+        turned: degrees(m.nodes[node].r.inverse() * r),
+        moved: can_move(m, node).then(|| round(frame_of(m, node).transform_vector3(t - m.nodes[node].t), 10_000.0)),
+        place: limb_of(m, node).map(|_| round(world_at(m, clip, at)[node].w_axis.truncate(), 1000.0)),
+        key: clip.tracks.iter().any(|t| t.node == node && key_at(&t.times, at).is_some()),
+        draft: false,
+    }
+}
+
+/// A limb brought to a place: the new turns of its upper bone, its lower one and the knuckle in their parents' frames, the axis it was
+/// bent about, how it swung, how far short of the place it stays.
+struct Brought {
+    turns: [Quat; 3],
+    hinge: Vec3,
+    bent: limbs::Bent,
+    short: f32,
+}
+
+/// `limb` in `clip` at `at` turned so that its end comes to `to` (the model's space and units); `hinge`: what it is bent about, else as it
+/// is bent there.
+fn bring(m: &Model, clip: &Clip, limb: &Limb, at: f32, to: Vec3, hinge: Option<Vec3>) -> Brought {
+    let bones = [limb.upper, limb.lower, limb.knuckle];
+    let from = bones.map(|n| local(m, clip, n, at).1);
+    let world = world_at(m, clip, at);
+    let place = |n: usize| world[n].w_axis.truncate();
+    let turned = |n: usize| world[n].to_scale_rotation_translation().1.normalize();
+    let joints = bones.map(place);
+    let hinge = hinge.or_else(|| limbs::hinge(joints)).unwrap_or_else(|| turned(limb.upper) * limbs::hinge_at_rest(m, limb));
+    // (A paw is brought there by its hock.)
+    let goal = to - (place(limb.end) - place(limb.knuckle));
+    let bent = limbs::solve(joints, hinge, goal);
+    // Each bone's new turn in the model's space, said in its parent's frame, which has turned too.
+    let own = |k: usize, above: Quat, turn: Quat| {
+        let over = turned(bones[k]) * from[k].inverse();
+        ((above * over).inverse() * turn * over * from[k]).normalize()
+    };
+    let mut turns = [own(0, Quat::IDENTITY, bent.upper), own(1, bent.upper, bent.lower), from[2]];
+    if limb.level {
+        turns[2] = own(2, bent.lower, Quat::IDENTITY);
+    }
+    Brought { turns, hinge, short: (goal - bent.at).length(), bent }
+}
+
 fn key_at(times: &[f32], at: f32) -> Option<usize> {
     times.iter().position(|t| (t - at).abs() < SAME)
 }
@@ -231,7 +300,7 @@ fn turned_whole(m: &Model, node: usize, by: Quat, t: Vec3, r: Quat) -> (Vec3, Qu
 }
 
 /// `clip` turned as a whole by `by` radians about the vertical, in its own keys.
-fn turn_clip(m: &Model, clip: &mut Clip, by: f32) {
+pub(crate) fn turn_clip(m: &Model, clip: &mut Clip, by: f32) {
     if by == 0.0 {
         return;
     }
@@ -323,7 +392,7 @@ fn twins(m: &Model) -> Vec<Twin> {
 }
 
 /// Whether the clips are the same but for what storing rounds.
-fn alike(a: &Clip, b: &Clip) -> bool {
+pub(crate) fn alike(a: &Clip, b: &Clip) -> bool {
     a.duration == b.duration
         && a.tracks.len() == b.tracks.len()
         && a.tracks.iter().zip(&b.tracks).all(|(s, t)| (s.node, s.path, s.step, &s.times) == (t.node, t.path, t.step, &t.times) && s.values.iter().zip(&t.values).all(|(x, y)| x.iter().zip(y).all(|(p, q)| (p - q).abs() < 1e-4)))
@@ -700,19 +769,65 @@ impl Workspace {
         let (e, m) = self.clip_edit(id)?;
         let node = Workspace::bone_of(m, bone)?;
         let draft = e.draft_at(at).iter().find(|p| p.node == node);
-        let (t, r) = local(m, &e.shown(m, at), node, at);
-        let moved = can_move(m, node).then(|| (frame_of(m, node).transform_vector3(t - m.nodes[node].t) / self.clip_height(id, m)).to_array().map(|v| (v * 10_000.0).round() / 10_000.0 + 0.0));
+        let now = numbers(m, self.clip_height(id, m), &e.shown(m, at), node, at);
         Ok(BoneNow {
-            turned: draft.map_or_else(|| degrees(m.nodes[node].r.inverse() * r), |p| p.turned),
-            moved,
-            place: limb_of(m, node).map(|_| {
-                let shown = e.shown(m, at);
-                let p = m.pose(Some(&shown), at.min(shown.duration.next_down()))[node].w_axis.truncate() / self.clip_height(id, m);
-                p.to_array().map(|v| (v * 1000.0).round() / 1000.0 + 0.0)
-            }),
+            turned: draft.map_or(now.turned, |p| p.turned),
             key: e.clip.tracks.iter().any(|t| t.node == node && key_at(&t.times, at).is_some()),
             draft: draft.is_some(),
+            ..now
         })
+    }
+
+    /// Every bone of model `id` in numbers at `at` of clip `clip` (None: the edited one), each with its name; the clip's name and the moment
+    /// that is. A clip that isn't edited is read as a copy of it would be (the turn it is shown with in its keys), so that the numbers
+    /// are those to pose a bone by.
+    pub fn clip_numbers(&self, id: &str, clip: Option<&str>, at: f32) -> Result<ClipNumbers, String> {
+        let (_, m) = self.clip_model(id)?;
+        let edited = self.made.edits.get(id).filter(|e| clip.is_none_or(|c| c == e.clip.name));
+        let (shown, at) = match (edited, clip) {
+            (Some(e), _) => {
+                let at = e.moment(at);
+                (e.shown(m, at), at)
+            }
+            (None, Some(name)) => {
+                let mut c = Workspace::clip_from(m, name).ok_or_else(|| format!("{id} has no clip {name}"))?;
+                turn_clip(m, &mut c, self.clip_turned(id, name));
+                let at = if at.is_finite() { at.clamp(0.0, c.duration) } else { 0.0 };
+                (c, at)
+            }
+            (None, None) => return Err("name the clip: none is being made".into()),
+        };
+        let height = self.clip_height(id, m);
+        let bones = in_order(m).into_iter().map(|n| {
+            let now = numbers(m, height, &shown, n, at);
+            let draft = edited.is_some_and(|e| e.draft_at(at).iter().any(|p| p.node == n));
+            (m.nodes[n].name.clone(), BoneNow { draft, key: now.key && !draft, ..now })
+        });
+        Ok((shown.name.clone(), at, bones.collect()))
+    }
+
+    /// Bone `bone` posed from how it is at `at`: `by` more degrees round its own axes as they lie there, or its place moved on by `by`.
+    pub fn clip_by(&mut self, id: &str, bone: &str, what: Numbers, by: [f32; 3], at: f32) -> Result<String, String> {
+        if by.iter().any(|n| !n.is_finite()) {
+            return Err("three plain numbers".into());
+        }
+        let now = self.clip_bone(id, bone, at)?;
+        let on = |v: [f32; 3]| [v[0] + by[0], v[1] + by[1], v[2] + by[2]];
+        match what {
+            Numbers::Turn => {
+                let (e, m) = self.clip_edit_mut(id)?;
+                let node = Workspace::bone_of(m, bone)?;
+                let at = e.moment(at);
+                let r = (local(m, &e.shown(m, at), node, at).1 * turn(by)).normalize();
+                let v = degrees(m.nodes[node].r.inverse() * r);
+                let was = e.now(format!("{bone} turned"));
+                e.pose_bone(m, node, at, |p| (p.turned, p.r) = (v, r));
+                e.stepped(was, true);
+                Ok(format!("{bone} turned to {} {} {}, not keyed yet", v[0], v[1], v[2]))
+            }
+            Numbers::Move => self.clip_move(id, bone, on(now.moved.ok_or_else(|| format!("{bone} can only be turned: the hips move"))?), at),
+            Numbers::Reach => self.clip_reach(id, bone, on(now.place.ok_or_else(|| format!("{bone} is no end of a limb: hands, feet and paws can be put in a place"))?), at),
+        }
     }
 
     /// The model's standing height in its own units.
@@ -795,36 +910,21 @@ impl Workspace {
         let was = e.now(format!("{bone} put in its place"));
         let shown = e.shown(m, at);
         let bones = [limb.upper, limb.lower, limb.knuckle];
+        // (One put on from where the drag began.)
         let held = e.reach.take().filter(|r| r.end == node && r.at == at && e.going.as_ref() == Some(&was.what));
         let from = held.as_ref().map_or_else(|| bones.map(|n| local(m, &shown, n, at).1), |r| r.from);
         let mut start = shown.clone();
         for (n, r) in bones.into_iter().zip(from) {
             set_key(&mut start, n, Moves::Rotation, at, r.to_array());
         }
-        let world = m.pose(Some(&start), at.min(start.duration.next_down()));
-        let place = |n: usize| world[n].w_axis.truncate();
-        let turned = |n: usize| world[n].to_scale_rotation_translation().1.normalize();
-        let joints = bones.map(place);
-        let hinge = held.map(|r| r.hinge).or_else(|| limbs::hinge(joints)).unwrap_or_else(|| turned(limb.upper) * limbs::hinge_at_rest(m, &limb));
-        // (A paw is brought there by its hock.)
-        let goal = to - (place(node) - place(limb.knuckle));
-        let bent = limbs::solve(joints, hinge, goal);
-        // Each bone's new turn in the model's space, said in its parent's frame, which has turned too.
-        let own = |k: usize, above: Quat, turn: Quat| {
-            let over = turned(bones[k]) * from[k].inverse();
-            ((above * over).inverse() * turn * over * from[k]).normalize()
-        };
-        let mut to = [own(0, Quat::IDENTITY, bent.upper), own(1, bent.upper, bent.lower), from[2]];
-        if limb.level {
-            to[2] = own(2, bent.lower, Quat::IDENTITY);
-        }
+        let Brought { turns: to, hinge, bent, short } = bring(m, &start, &limb, at, to, held.map(|r| r.hinge));
         for (n, r) in bones.into_iter().zip(to).take(if limb.level { 3 } else { 2 }) {
             e.pose_bone(m, n, at, |p| (p.turned, p.r) = (degrees(m.nodes[n].r.inverse() * r), r));
         }
         let far = bent.swung > std::f32::consts::FRAC_PI_2;
         e.stepped(was, true);
         e.reach = Some(if far { Reach { end: node, at, from: to, hinge: bent.upper * hinge } } else { Reach { end: node, at, from, hinge } });
-        Ok((goal - bent.at).length())
+        Ok(short)
     }
 
     /// As [`Workspace::clip_drag`], the place in numbers: parts of the model's height from the floor between its feet (x right, y up, z
@@ -855,6 +955,88 @@ impl Workspace {
         e.stepped(was, false);
         let more: Vec<&str> = bones.iter().filter(|p| p.node != node).map(|p| m.nodes[p.node].name.as_str()).collect();
         Ok(format!("a key of {bone} at {at:.2} s{}", if more.is_empty() { String::new() } else { format!(", and of {}", more.join(", ")) }))
+    }
+
+    /// *Apply to all keys*: the difference that what is posed at `at` and not keyed makes there, given to every key of the bones posed, as
+    /// one step: a turn round the bone's own axes, the hips' move, and for a hand, foot or paw `bone` brought to a place that offset
+    /// for the limb, solved anew at each of its keys. No key is added or lost.
+    pub fn clip_key_all(&mut self, id: &str, bone: &str, at: f32) -> Result<String, String> {
+        let (e, m) = self.clip_edit(id)?;
+        let height = self.clip_height(id, m);
+        let node = Workspace::bone_of(m, bone)?;
+        let at = e.moment(at);
+        let posed = e.draft_at(at).to_vec();
+        if posed.is_empty() {
+            return Err(format!("nothing is posed at {at:.2} s: turn {bone} the way it is to be in the whole clip first"));
+        }
+        let name = |n: usize| m.nodes[n].name.clone();
+        let has = |n: usize, path: Moves| e.clip.tracks.iter().any(|t| t.node == n && t.path == path && !t.times.is_empty());
+        let limb = limb_of(m, node).filter(|l| [l.upper, l.lower].iter().all(|n| posed.iter().any(|p| p.node == *n)));
+        let of_limb = |n: usize| limb.is_some_and(|l| n == l.upper || n == l.lower || (l.level && n == l.knuckle));
+        // What is turned and moved by itself; `base`: the clip with only that posed at this moment, where the limb goes out from.
+        let (mut clip, mut base, mut done) = (e.clip.clone(), e.clip.clone(), Vec::new());
+        for p in posed.iter().filter(|p| !of_limb(p.node)) {
+            let (t, r) = local(m, &e.clip, p.node, at);
+            let (by, on) = ((r.inverse() * p.r).normalize(), p.t - t);
+            let (turned, moved) = (by.angle_between(Quat::IDENTITY) > 1e-4, can_move(m, p.node) && on.length() > 1e-5 * height);
+            if (turned && !has(p.node, Moves::Rotation)) || (moved && !has(p.node, Moves::Translation)) {
+                return Err(format!("{} has no key in {} to change: key it", name(p.node), e.clip.name));
+            }
+            for t in clip.tracks.iter_mut().filter(|t| t.node == p.node) {
+                for v in &mut t.values {
+                    match t.path {
+                        Moves::Rotation if turned => *v = (Quat::from_array(*v) * by).normalize().to_array(),
+                        Moves::Translation if moved => *v = [v[0] + on.x, v[1] + on.y, v[2] + on.z, v[3]],
+                        _ => {}
+                    }
+                }
+            }
+            put_pose(m, &mut base, p, at);
+            if turned || moved {
+                done.push(name(p.node));
+            }
+        }
+        let mut off = 0.0f32;
+        if let Some(l) = &limb {
+            let end = |c: &Clip, t: f32| world_at(m, c, t)[l.end].w_axis.truncate();
+            let by = end(&e.shown(m, at), at) - end(&base, at);
+            let bones = [l.upper, l.lower, l.knuckle];
+            let bones = &bones[..if l.level { 3 } else { 2 }];
+            if let Some(n) = bones[..2].iter().find(|n| !has(**n, Moves::Rotation)) {
+                return Err(format!("{} has no key in {} to change: key it", name(*n), e.clip.name));
+            }
+            let mut times: Vec<f32> = clip.tracks.iter().filter(|t| bones.contains(&t.node) && t.path == Moves::Rotation).flat_map(|t| t.times.iter().copied()).collect();
+            times.sort_by(f32::total_cmp);
+            times.dedup_by(|b, a| *b - *a < SAME);
+            // (Solved from the clip as it was at every moment, or one key would move the next.)
+            let was = clip.clone();
+            for t in &times {
+                let to = bring(m, &was, l, *t, end(&was, *t) + by, None);
+                for (n, r) in bones.iter().zip(to.turns) {
+                    for track in clip.tracks.iter_mut().filter(|k| k.node == *n && k.path == Moves::Rotation) {
+                        if let Some(k) = key_at(&track.times, *t) {
+                            track.values[k] = r.to_array();
+                        }
+                    }
+                }
+            }
+            // (A bone without a key where the other has one can't follow it there; nor does a limb reach everywhere.)
+            off = times.iter().map(|t| (end(&clip, *t) - end(&was, *t) - by).length()).fold(0.0, f32::max) / height;
+            if by.length() > 1e-5 * height {
+                done.push(name(l.end));
+            }
+        }
+        if done.is_empty() {
+            return Err(format!("what is posed at {at:.2} s is as the clip has it: nothing to change"));
+        }
+        let keys: usize = clip.tracks.iter().filter(|t| posed.iter().any(|p| p.node == t.node)).map(|t| t.times.len()).max().unwrap_or(0);
+        let (e, _) = self.clip_edit_mut(id)?;
+        let done = done.join(", ");
+        let was = e.now(format!("{done} through the whole clip"));
+        (e.clip, e.draft) = (clip, None);
+        e.stepped(was, false);
+        let short = if off > 0.005 { format!("; at some of them it stays up to {off:.3} of the model's height short of its place") } else { String::new() };
+        Ok(format!("{done} changed through the whole clip, at {} of each bone{short}", if keys == 1 { "the one key".to_string() } else { format!("up to {keys} keys") }))
     }
 
     /// *Remove key*: that of bone `bone` at `at`, and what is posed there and not keyed.
@@ -1095,11 +1277,14 @@ impl Workspace {
         let has = |a: &str| self.project.db.model(id).and_then(|d| d.clip_of(a)).is_some_and(|c| m.clip(&c.clip).is_some());
         let plays = e.for_anim.clone().filter(|a| !e.in_file() && !has(a));
         let map = plays.as_ref().map(|a| ClipMap { anim: a.clone(), clip: name.clone(), fps, hit: None, as_made: true });
-        self.write_made(id, &rel, was, Some(bytes), &format!("Save the clip {name}"), |d| {
+        self.write_made(&rel, was, Some(bytes), &format!("Save the clip {name}"), |d| {
+            if d.id != id {
+                return;
+            }
             if !d.clip_files.contains(&rel) {
                 d.clip_files.push(rel.clone());
             }
-            if let Some(map) = map {
+            if let Some(map) = map.clone() {
                 d.clips.retain(|c| c.anim != map.anim);
                 d.clips.push(map);
             }
@@ -1138,12 +1323,12 @@ impl Workspace {
         }
         let was = self.read_made(&rel)?.ok_or_else(|| format!("{rel} is gone"))?;
         let left = rustpg_engine::model::remove_clip(&was, name).map_err(|e| format!("{name} can't be deleted: {e:#}"))?;
-        // (The file goes with its last clip, unless another model lists it.)
-        let last = users.len() == 1 && self.made_clips(id).len() == 1;
+        // (The file goes with its last clip, out of the list of every model that has it: nobody plays it.)
+        let last = self.made_clips(id).len() == 1;
         if self.made.edits.get(id).is_some_and(|e| e.clip.name == name) {
             self.made.edits.remove(id);
         }
-        self.write_made(id, &rel, Some(was), (!last).then_some(left), &format!("Delete the clip {name}"), |d| {
+        self.write_made(&rel, Some(was), (!last).then_some(left), &format!("Delete the clip {name}"), |d| {
             if last {
                 d.clip_files.retain(|f| *f != rel);
             }
@@ -1189,28 +1374,36 @@ impl Workspace {
         std::fs::read(&path).map(Some).map_err(|e| format!("{rel} can't be read: {e}"))
     }
 
-    /// Writes the file of made clips `rel` (`now`: None takes it away), changes model `id`'s definition with it and reads the
-    /// models that play it again: one step of the history. The definitions are saved with it when this one changed: the file
-    /// and what lists it belong together.
-    pub(crate) fn write_made(&mut self, id: &str, rel: &str, was: Option<Vec<u8>>, now: Option<Vec<u8>>, label: &str, change: impl FnOnce(&mut ModelDef)) -> Result<(), String> {
+    /// Writes the file of made clips `rel` (`now`: None takes it away; as it was: it isn't touched), changes the models' definitions with
+    /// it (`change` is asked for each) and reads the models that play it again: one step of the history, none when nothing changed.
+    /// The definitions are saved with it when one changed: the file and what lists it belong together.
+    pub(crate) fn write_made(&mut self, rel: &str, was: Option<Vec<u8>>, now: Option<Vec<u8>>, label: &str, mut change: impl FnMut(&mut ModelDef)) -> Result<(), String> {
         // (What was changed just before, another clip saved too, is a step of its own.)
         self.history_frame(None);
         let path = self.project.root.join(rel);
-        match &now {
-            Some(b) => crate::files::write_file(&path, b),
-            None => std::fs::remove_file(&path),
+        let written = was != now;
+        if written {
+            match &now {
+                Some(b) => crate::files::write_file(&path, b),
+                None => std::fs::remove_file(&path),
+            }
+            .map_err(|e| format!("{rel} can't be written: {e}"))?;
+            rustpg_engine::sys::file_changed(&path);
         }
-        .map_err(|e| format!("{rel} can't be written: {e}"))?;
-        rustpg_engine::sys::file_changed(&path);
         let mut changed = false;
-        if let Some(d) = self.project.db.models.iter_mut().find(|d| d.id == id) {
+        for d in &mut self.project.db.models {
             let before = d.clone();
             change(d);
-            changed = *d != before;
+            changed |= *d != before;
+        }
+        if !written && !changed {
+            return Ok(());
         }
         self.begin(label);
-        self.db_hist.record(Extra::Written(Box::new(Written { files: vec![(path.clone(), was)], docs: Vec::new() })));
-        self.watch_note(&path);
+        if written {
+            self.db_hist.record(Extra::Written(Box::new(Written { files: vec![(path.clone(), was)], docs: Vec::new() })));
+            self.watch_note(&path);
+        }
         self.read_models_again(&[path]);
         self.search_stale = true;
         self.stale = true;
@@ -1788,6 +1981,62 @@ pub(crate) mod tests {
     }
 
     /// Why a model can't have clips of its own is said: a piece, one with another's skeleton, one without any.
+    /// What is posed at one moment changes every key alike: the pose between the keys too, no key more, one step. A hand brought elsewhere
+    /// is as far from where it was at every key. A pose goes on from the one before with `clip_by`, and the numbers read are those set.
+    #[test]
+    fn a_pose_is_given_to_every_key() {
+        let (mut ws, dir) = hero("whole");
+        ws.clip_copy("hero", "Walking", "stroll").unwrap();
+        let keys = |ws: &Workspace| ws.made.edits["hero"].clip.tracks.iter().map(|t| (t.node, t.times.len())).collect::<Vec<_>>();
+        let (had, secs) = (keys(&ws), ws.made.edits["hero"].clip.duration);
+        let moments: Vec<f32> = (0..8).map(|k| k as f32 * secs / 8.0).collect();
+        let read = |ws: &Workspace, bone: &str, at: f32| {
+            let m = m_of(ws, "hero");
+            let node = Workspace::bone_of(m, bone).unwrap();
+            local(m, &ws.made.edits["hero"].clip, node, at)
+        };
+        assert!(ws.clip_key_all("hero", "Head", 0.0).unwrap_err().contains("nothing is posed"));
+        // Turned on by 20 degrees at one moment.
+        let was: Vec<Quat> = moments.iter().map(|t| read(&ws, "Head", *t).1).collect();
+        ws.clip_by("hero", "Head", Numbers::Turn, [0.0, 20.0, 0.0], 0.3).unwrap();
+        let said = ws.clip_key_all("hero", "Head", 0.3).unwrap();
+        assert!(said.starts_with("Head changed through the whole clip, at up to "), "{said}");
+        for (t, was) in moments.iter().zip(&was) {
+            let by = was.inverse() * read(&ws, "Head", *t).1;
+            assert!(by.angle_between(turn([0.0, 20.0, 0.0])) < 0.01, "at {t}: {by}");
+        }
+        assert!(keys(&ws) == had && ws.made.edits["hero"].draft_at(0.3).is_empty());
+        assert_eq!(ws.made.edits["hero"].steps().0, 2, "the pose, and what it was given to");
+        ws.clip_step("hero", false).unwrap();
+        ws.clip_step("hero", false).unwrap();
+        assert!(moments.iter().zip(&was).all(|(t, was)| was.angle_between(read(&ws, "Head", *t).1) < 1e-3));
+        // The hips lowered, a hand lifted.
+        let up = |ws: &Workspace, bone: &str, t: f32| ws.clip_bone("hero", bone, t).unwrap();
+        let hips: Vec<f32> = moments.iter().map(|t| up(&ws, "Hips", *t).moved.unwrap()[1]).collect();
+        ws.clip_by("hero", "Hips", Numbers::Move, [0.0, -0.05, 0.0], 0.3).unwrap();
+        ws.clip_key_all("hero", "Hips", 0.3).unwrap();
+        assert!(moments.iter().zip(&hips).all(|(t, y)| (up(&ws, "Hips", *t).moved.unwrap()[1] - y + 0.05).abs() < 1e-3));
+        let frames: Vec<f32> = (0..6).map(|k| ws.made.edits["hero"].moment(k as f32 * secs / 6.0)).collect();
+        let hand: Vec<[f32; 3]> = frames.iter().map(|t| up(&ws, "RightHand", *t).place.unwrap()).collect();
+        ws.clip_by("hero", "RightHand", Numbers::Reach, [0.0, 0.05, 0.04], 0.3).unwrap();
+        let said = ws.clip_key_all("hero", "RightHand", 0.3).unwrap();
+        assert!(said.starts_with("RightHand changed through the whole clip") && keys(&ws) == had, "{said}");
+        for (t, h) in frames.iter().zip(&hand) {
+            let now = up(&ws, "RightHand", *t).place.unwrap();
+            let off = Vec3::from(now) - Vec3::from(*h) - Vec3::new(0.0, 0.05, 0.04);
+            assert!(off.length() < 0.012, "at {t}: {h:?} became {now:?}");
+        }
+        // Every bone in numbers: those of the bone picked, a clip that isn't edited too.
+        let (name, at, all) = ws.clip_numbers("hero", None, 0.3).unwrap();
+        assert_eq!((name.as_str(), all.len()), ("stroll", m_of(&ws, "hero").joints.len()));
+        let find = |all: &[(String, BoneNow)], bone: &str| all.iter().find(|b| b.0 == bone).unwrap().1.clone();
+        assert_eq!((find(&all, "RightHand").place, find(&all, "Head").turned), (up(&ws, "RightHand", at).place, up(&ws, "Head", at).turned));
+        let (_, _, walk) = ws.clip_numbers("hero", Some("Walking"), 0.0).unwrap();
+        assert!((Vec3::from(find(&walk, "RightHand").place.unwrap()) - Vec3::from(hand[0])).length() < 0.06 && ws.clip_numbers("hero", Some("Flying"), 0.0).is_err());
+        assert!(ws.clip_by("hero", "Head", Numbers::Reach, [0.0; 3], 0.3).unwrap_err().contains("no end of a limb"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_model_that_cannot_have_clips_says_why() {
         let (mut ws, dir) = bones("refused");

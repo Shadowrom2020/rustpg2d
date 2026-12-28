@@ -399,7 +399,7 @@ pub(crate) fn facing_yaw(f: Facing) -> f32 {
 pub(super) struct Posed {
     vertices: Vec<Vertex>,
     pieces: Vec<Mesh>,
-    held: Vec<(Mesh, String, Vec3)>,
+    pub(super) held: Vec<(Mesh, String, Vec3)>,
     /// The hands (right, left) and the chest in the pose's space ([`Cell::hands`], [`Cell::chest`]).
     hands: [Vec3; 2],
     chest: Vec3,

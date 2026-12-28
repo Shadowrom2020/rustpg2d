@@ -127,8 +127,15 @@ impl Models {
             for y in 0..cell.rect.h as i32 {
                 for x in 0..cell.rect.w as i32 {
                     let (ox, oy) = (top_left.x + x, top_left.y + y);
-                    let px = all.get_pixel(x as u32, y as u32);
-                    if px.a > 0.5 && ox >= 0 && oy >= 0 && (ox as u32) < cols * cw && (oy as u32) < rows * ch {
+                    let mut px = all.get_pixel(x as u32, y as u32);
+                    let inside = ox >= 0 && oy >= 0 && (ox as u32) < cols * cw && (oy as u32) < rows * ch;
+                    // (Premultiplied: laid over the ground by how much of the pixel it covers, or a shaft thinner than a pixel is cut to
+                    // pieces where it goes over from one column of pixels to the next. Without a ground each is all or nothing.)
+                    if ground.a >= 1.0 && px.a > 0.0 && inside {
+                        let (under, left) = (out.get_pixel(ox as u32, oy as u32), 1.0 - px.a);
+                        px = Color::new(px.r + under.r * left, px.g + under.g * left, px.b + under.b * left, 1.0);
+                    }
+                    if px.a > 0.5 && inside {
                         out.set_pixel(ox as u32, oy as u32, px);
                     }
                 }

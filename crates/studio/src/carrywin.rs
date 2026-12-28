@@ -164,7 +164,10 @@ impl CarryWindow {
         let mut open = true;
         let mut done = None;
         let title = format!("Carry clips over to {}", ws.project.db.model(id).map_or(id, |m| m.label()));
-        egui::Window::new(title).id(egui::Id::unique(("carry clips over", id))).open(&mut open).collapsible(false).resizable(true).default_size([1010.0, 640.0]).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).order(egui::Order::Foreground).show(ctx, |ui| {
+        // (In the middle to begin with, then where it is moved to.)
+        let size = egui::vec2(1010.0, 640.0);
+        let at = (ctx.content_rect().center() - size / 2.0).max(ctx.content_rect().min);
+        egui::Window::new(title).id(egui::Id::unique(("carry clips over", id))).open(&mut open).collapsible(false).resizable(true).default_size(size).default_pos(at).order(egui::Order::Foreground).show(ctx, |ui| {
             self.from(ui, ws, id, &mut done);
             if self.source.is_empty() {
                 ui.weak("Pick the model whose clips this one is to get. Their skeletons may differ: which bone is which is guessed, and corrected here by hand.");

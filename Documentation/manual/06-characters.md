@@ -271,10 +271,16 @@ a skeleton of its own, people and animals alike; a piece uses the clips of the f
    is stretched towards the pointer. *Place* X, Y and Z are the same in numbers: parts of the model's height from the floor between its feet, right, up and to the front.
 4. **Key.** A pose is shown at once and kept only with *Key*, which sets a key for every bone posed at this moment. Moving the
    playhead and posing there before that leaves the pose behind. *Remove key* takes the picked bone's key away.
+   ***Apply to all keys*** is for a pose that is wrong all the way through: what you changed at this moment is changed as much at every key the bone has
+   (a bone turned, the hips moved, a hand or paw put elsewhere with the limb after it), in one step and without a key more. A clip carried over from another model has a key in
+   every frame, so this is how to lift its arm or lower its head.
 5. **Go on** at the next moment, and look at it with *Play*. The strip has a row for each bone with keys: a click on a key goes there and picks its
    bone, a key dragged moves to another frame. For a clip that repeats, paste the pose of its start at its end.
 6. **Save clip** writes it into a file of its own beside the model, and ***Plays*** gives it to an animation (idle, wave, attack…): from then
    on the game plays it there.
+
+**With something in its hand.** *Holds*, above the picture, lists the project's items that have a 3D model: the one picked is in the figure's hand (a shield on its
+arm, a backpack on its back) as the game puts it, at every moment of the clip, so the hands of a bowman can be posed on the bow. It changes only the picture.
 
 **Poses copied and mirrored.** *Copy pose* takes how every bone is turned at this moment, and where the hips are, out of whatever clip is shown:
 the one you make or any other of the model, so a stance can come out of a clip you bought. *Paste* puts it at the playhead of the clip you make, with a
@@ -314,9 +320,10 @@ another whose bones have other names and rest another way. The workshop's *Carry
 4. **Clips to carry over**: tick them, and choose the animation each will play.
 5. **Carry over** writes them into this model's own file of made clips (`models/<file>_made.glb`), with *Keep as made* on. From then on they are clips
    like those [made here](#making-an-animation): *Edit clip* changes them, *Undo* takes the whole step back. A name the model has already gets a number, unless
-   *Replace clips made here* is ticked, which is what you want after correcting a pair.
+   *Replace clips made here* is ticked, which is what you want after correcting a pair. Models drawn from the same file (a guard and a farmer of one body) share these clips: what
+   one of them got is in the others' lists too, and carrying it to them again only maps it. The line at the end says what was written and what was there already.
 
-The table is kept with the project (not in the game), so the next clip from the same model needs no new guessing. Between two models with the same bones the window
+A table you corrected is kept with the project (not in the game), so the next clip from the same model needs no correcting again. Between two models with the same bones the window
 offers *Share them instead*: nothing is copied, the animations play the other model's file.
 
 What to expect:
@@ -324,7 +331,7 @@ What to expect:
 - Every bone turns away from its rest pose as its partner does. So the nearer two bodies are in build and in how they stand at rest, the better it looks:
   animal to animal and person to person go well, a person's clip on an animal is a joke at best.
 - **Nothing plants the feet.** The hips' movement is scaled to the model's height, but legs of other proportions make feet slide, hang above the ground or sink into it.
-  Mend it in the clip editor: drag the paw or the foot back at the keys where it shows.
+  Mend it in the clip editor: drag the paw or the foot back at the keys where it shows, or for the whole clip with *Apply to all keys*.
 - **Other numbers of joints.** A wolf's leg has a bone more than the four-legs rig (its `Horselink`): the paws go together and the bone between has no
   partner. A back of five bones on one of two bends in fewer places.
 - Limbs one of the two lacks (wings, a tail) keep their rest pose. Both models must face the front at rest.

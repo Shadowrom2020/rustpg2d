@@ -576,15 +576,15 @@ impl Workspace {
             let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).map_err(|_| format!("colour \"{hex}\": RRGGBB expected"))?;
             look.colors.insert(name, [(v >> 16) as u8, (v >> 8) as u8, v as u8]);
         }
-        if let Some(clip) = &p.clip {
-            return self.clip_sheet(&look, clip, p.at.as_deref(), p.views.as_deref(), p.zoom.unwrap_or(2).clamp(1, 4));
-        }
         for item in p.worn.iter().flatten().chain(&p.weapon).chain(&p.offhand).chain(&p.back) {
             if db.item(item).is_none() {
                 return Err(format!("no item \"{item}\"{}", suggestions(item, db.items.iter().map(|i| i.id.as_str()))));
             }
         }
         let gear = rustpg_engine::render::model::Gear { weapon: p.weapon.clone(), offhand: p.offhand.clone(), back: p.back.clone(), worn: p.worn.clone().unwrap_or_default(), ready: true, ..Default::default() };
+        if let Some(clip) = &p.clip {
+            return self.clip_sheet(&look, &gear, clip, p.at.as_deref(), p.views.as_deref(), p.zoom.unwrap_or(2).clamp(1, 4));
+        }
         let anims = p.anims.clone().unwrap_or_else(|| vec!["idle".into(), "walk".into(), "attack".into()]);
         let facings: Vec<Facing> = match &p.facings {
             None => vec![Facing::Down, Facing::Left, Facing::Right, Facing::Up],
@@ -634,7 +634,7 @@ impl Workspace {
         self.mcp_need_project()?;
         let db = &self.project.db;
         let d = db.model(&p.model).ok_or_else(|| format!("no model \"{}\"{}", p.model, suggestions(&p.model, db.models.iter().map(|m| m.id.as_str()))))?;
-        let Some(lines) = self.assets.models.check(db, &d.id) else {
+        let Some(lines) = self.assets.models.check(db, &d.id, self.is_figure(&d.id).unwrap_or(true)) else {
             let err = self.assets.models.error_of(&d.id);
             return Err(err.unwrap_or_else(|| format!("{} isn't loaded (its file {})", d.id, d.file)));
         };
@@ -675,8 +675,9 @@ impl Workspace {
             out.push(format!("sneaking and weapon animations: {}", more.join(", ")));
         }
         out.extend(self.clip_lines(&d.id));
-        if p.bones.unwrap_or(false) {
-            out.extend(self.bone_lines(&d.id));
+        let at = (p.clip.is_some() || p.at.is_some()).then(|| (p.clip.as_deref(), p.at.unwrap_or(0.0)));
+        if p.bones.unwrap_or(false) || at.is_some() {
+            out.extend(self.bone_lines(&d.id, at)?);
         }
         match &d.rig {
             Some(r) => out.push(format!("rig template: {} (turned {} deg, {} joint(s) moved: fit_rig)", r.template, r.turn, r.joints.len())),

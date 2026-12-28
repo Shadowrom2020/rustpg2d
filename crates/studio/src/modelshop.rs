@@ -1503,6 +1503,53 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// *Holds* lists the items with a model and puts one in its hand; *Apply to all keys* gives a pose to every key the bone has.
+    #[test]
+    fn an_item_is_held_and_a_pose_given_to_every_key() {
+        let (mut h, dir) = harness("holds", "hero", &["hero"]);
+        h.run();
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            let r = s.stage.word(&mut s.ws, "hero", &args);
+            h.run();
+            r
+        };
+        let name = h.state().ws.project.db.item("crossbow").unwrap().name.clone();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Holds").click();
+        h.run();
+        h.query_all_by_label(name.as_str()).last().expect("listed by its name").click_accesskit();
+        h.run();
+        assert!(status(&h).contains(" holds=crossbow"), "{}", status(&h));
+        let none = h.state().ws.project.db.items.iter().find(|i| i.model.is_none()).map(|i| i.id.clone());
+        assert!(word(&mut h, "holds nothing_like_it").unwrap_err().contains("no item"));
+        if let Some(none) = none {
+            assert!(word(&mut h, &format!("holds {none}")).unwrap_err().contains("no 3D model"));
+        }
+        // A pose laid over a clip of many keys.
+        for line in ["clip Walking", "copyclip stroll", "time 0.3", "bone Head"] {
+            word(&mut h, line).unwrap_or_else(|e| panic!("{line}: {e}"));
+        }
+        let keys = |h: &Harness<'static, State>| h.state().ws.made.edits["hero"].clip.tracks.iter().map(|t| t.times.len()).sum::<usize>();
+        let turned = |h: &Harness<'static, State>, at: f32| h.state().ws.clip_bone("hero", "Head", at).unwrap().turned;
+        let (had, before) = (keys(&h), turned(&h, 0.7));
+        h.get_by_label("Apply to all keys").click();
+        h.run();
+        assert!(h.state().ws.made.edits["hero"].steps().0 == 0, "nothing is posed yet");
+        word(&mut h, "pose 0 35 0").unwrap();
+        h.get_by_label("Apply to all keys").click();
+        h.run();
+        assert!(h.state().stage.round.said.starts_with("Head changed through the whole clip"), "{}", h.state().stage.round.said);
+        assert!(keys(&h) == had && turned(&h, 0.7) != before && (turned(&h, 0.3)[1] - 35.0).abs() < 0.5, "{:?}", turned(&h, 0.3));
+        word(&mut h, "undo").unwrap();
+        word(&mut h, "keyall").unwrap();
+        assert!(word(&mut h, "keyall").unwrap_err().contains("nothing is posed"));
+        word(&mut h, "holds -").unwrap();
+        assert!(!status(&h).contains("holds="));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// The square on a picked hand: dragged, the hand goes with the pointer and the arm follows, one step of the clip; the same by its three
     /// numbers. A bone that ends no limb has neither.
     #[test]
@@ -1701,6 +1748,24 @@ mod ui_tests {
         h.run();
         h.run();
         assert!(status(&h).contains(" carry=- for=attack "), "{}", status(&h));
+        // The window is moved by its title, and stays there.
+        // (The window has that name too: its top is where the title is.)
+        let place = |h: &Harness<'static, State>| h.query_all_by_label("Carry clips over to Cow").next().unwrap().rect().center_top() + egui::vec2(0.0, 14.0);
+        let title = place(&h);
+        // (egui draws again for as long as a window is dragged: single steps.)
+        for (k, down) in [(0.0, false), (0.0, true), (0.5, true), (1.0, true), (1.0, false)] {
+            let at = title + egui::vec2(-30.0, 90.0) * k;
+            h.hover_at(at);
+            match (down, k) {
+                (true, 0.0) => h.drag_at(at),
+                (false, 1.0) => h.drop_at(at),
+                _ => {}
+            }
+            h.run_steps(2);
+        }
+        h.run();
+        let now = place(&h);
+        assert!((now - title - egui::vec2(-30.0, 90.0)).length() < 2.0, "{title} became {now}");
         h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Clips of").click();
         h.run();
         h.query_all_by_label("Wolf").last().unwrap().click_accesskit();
@@ -1747,6 +1812,8 @@ mod ui_tests {
             assert!(h.query_by_label_contains("What this model still lacks").is_none(), "{id}");
             let s = h.state().stage.status(&h.state().ws, &id);
             assert!(s.contains(" lacks=- "), "{s}");
+            // Nor does the check ask them for a walk or a blow.
+            assert!(h.query_by_label_contains("no clip for the animation").is_none() && h.state().ws.model_checked(&id).missing.is_empty(), "{id}");
             let _ = std::fs::remove_dir_all(dir);
         }
     }

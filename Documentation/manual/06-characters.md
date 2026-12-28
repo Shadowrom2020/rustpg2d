@@ -187,26 +187,7 @@ imported in the model workshop.
   click picks the nearest bone and says its name. The list under it shows the model at rest or in **any clip its files
   hold**, also one no animation plays yet: *Play* / *Pause*, *Loop*, and a strip of the clip's time, dragged to look
   at a moment. A piece is shown on a figure it fits. Looking at it changes nothing.
-- **Making a clip** (since 0.47), under the list of clips: *New clip* starts one second long from the standing pose under
-  the name you type; *Copy of …* starts from the clip shown. A clip that came with the model is never changed: copy it and
-  change the copy. While a clip is edited:
-  - **Pose a bone:** pick it (a click on the model or on its row), then drag the ring round it, or type *Turn* X, Y and Z:
-    degrees from how the bone rests. The hips can also be moved (*Move*); the game keeps a figure on its place, so only their up and
-    down shows. A pose is shown at once and kept only with **Key**, which sets a key for every bone posed at this moment.
-    Moving the playhead before that leaves the pose behind. *Remove key* takes the picked bone's key away. Between two keys the
-    bone moves evenly from one to the other.
-  - **The strip of time** has a row for each bone with keys. A click on a key goes there and picks its bone; a key dragged moves to
-    another frame. *Length* is the clip's seconds (not shorter than its last key), *Speed* its frames a second: the steps the keys keep to and
-    the speed the game draws it with.
-  - ***Save clip*** writes it into a file of its own beside the model, `models/<model's file>_made.glb`, which the model lists among its
-    clip files. The model's own files stay as they are. Saving is one step of the history: *Undo* puts the file back as it was.
-    Single keys can't be undone; *Discard* goes back to what was saved. Until it is saved a clip counts as unsaved work, and
-    *Save all* saves it too.
-  - ***Plays*** gives the saved clip to an animation (idle, wave, attack…): from then on the game plays it there.
-  - The game turns every clip of a person as a whole so that its hips and shoulders face the front on average. A clip whose hips
-    turn to one side is therefore turned back by the average of that turn, and the view shows it that way too, with the degrees said.
-    A figure lying on its side has no such front: there a few degrees more of roll can turn the whole clip far round.
-  - *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it).
+- **Making a clip** (since 0.47) happens there too, under the list of clips: [Making an animation](#making-an-animation) below.
 - Its form sets the **height** (standing, in world pixels: a person is about 40) and *Playable* /
   *Female* for the character creator.
 - **Where the blow lands** (since 0.36): for each attack and block animation a strip of its clip
@@ -268,6 +249,47 @@ imported in the model workshop.
   Generate art](10-art-and-sound.md#generate-art-with-meshy)), and adds clips to a model.
 
 ![The model workshop: the wolf walking on the four-legs rig template, the clip of each animation, the skeleton's picture with its joints](../images/editor-model.webp)
+
+### Making an animation
+
+An animation of a model is a **clip**: poses set at moments of a strip of time, between which every bone turns evenly from one
+to the next. Since 0.47 you make clips in the model workshop, in the 3D view at its top (*From every side*). It works for every model with
+a skeleton of its own, people and animals alike; a piece uses the clips of the figure that wears it, and a model animated by a rig template has the template's.
+
+![Making a clip: the hero's right arm was raised at a quarter second, and pasted mirrored at three quarters the left one is; under the buttons the strip of time with a row of keys for each bone](../images/editor-clip.webp)
+
+1. **Start.** Type a name under *Make a clip*. *New clip* starts one second long from the standing pose, with a key of every bone at its
+   start; *Copy of …* starts from the clip shown. A clip that came with the model is never changed: copy it and change the copy.
+2. **Go to a moment.** Drag along the strip, or click it. It keeps to the clip's frames. *Length* is the clip's seconds (not shorter than its last
+   key), *Speed* its frames a second: the steps the keys keep to and the speed the game draws it with.
+3. **Pose.** Pick a bone (a click on the model, or on its row under the strip), then drag the ring round it: the bone turns as you see it, so
+   look from the side the limb should move in. Or type *Turned* X, Y and Z: degrees from how the bone rests. The hips can also be moved (*Moved*); the game keeps a figure
+   on its place, so only their up and down shows. Pose the bones from the body outwards: the forearm goes with the arm.
+4. **Key.** A pose is shown at once and kept only with *Key*, which sets a key for every bone posed at this moment. Moving the
+   playhead and posing there before that leaves the pose behind. *Remove key* takes the picked bone's key away.
+5. **Go on** at the next moment, and look at it with *Play*. The strip has a row for each bone with keys: a click on a key goes there and picks its
+   bone, a key dragged moves to another frame. For a clip that repeats, paste the pose of its start at its end.
+6. **Save clip** writes it into a file of its own beside the model, and ***Plays*** gives it to an animation (idle, wave, attack…): from then
+   on the game plays it there.
+
+**Poses copied and mirrored.** *Copy pose* takes how every bone is turned at this moment, and where the hips are, out of whatever clip is shown:
+the one you make or any other of the model, so a stance can come out of a clip you bought. *Paste* puts it at the playhead of the clip you make, with a
+key of every bone. *Paste mirrored* changes left and right over: a raised right arm becomes the same raised left arm, so half a walk is
+enough. *Mirror the clip* does that to the whole clip. Left and right are found by the bones' names (*LeftArm* and *RightArm*, *paw.L* and *paw.R*,
+*Hand_L* and *Hand_R*); bones in the middle (hips, back, head) are mirrored in themselves, and a bone whose name has no partner is left as it is.
+
+- A key holds only its own bone: a bone without a key at a moment goes on between the keys it has. When a pose should stand whatever comes
+  later, copy it and *Paste* it where it is: then every bone has a key there.
+- **Undo and Redo** beside *Mirror the clip* take back single changes of the clip, one by one (Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z, while the pointer is over
+  the view or its strip; elsewhere these keys are the project's history as always). *Discard* goes back to what was saved.
+- **The file** is `models/<model's file>_made.glb`: all clips made for that model lie in it, and the model lists it among its clip files. The
+  model's own files stay as they are, so when a model is built or bought anew (the figure kit's too) your clips are still there. Saving is one step of
+  the project's history: undoing it puts the file back as it was. Until it is saved a clip counts as unsaved work, and *Save all* saves it too.
+- **The facing turn.** The game turns every clip of a person as a whole so that its hips and shoulders face the front on average. A clip whose hips
+  turn to one side is therefore turned back by the average of that turn, and the view shows it that way too, with the degrees said. A pose
+  pasted from another clip faces as it did there. A figure lying on its side has no such front: there a few degrees more of roll can turn the whole clip far round.
+- *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it).
+- AI agents make clips with `clip_edit` and `clip_key` and look at them with `model_sheet` ([AI agents](13-ai-agents.md)).
 
 ### Pieces: hair, outfits and shown equipment
 

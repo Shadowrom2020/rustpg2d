@@ -1378,4 +1378,81 @@ mod ui_tests {
         assert!(!file.exists() && h.state().stage.round.clip.is_none(), "the clip is gone with its file: at rest");
         let _ = std::fs::remove_dir_all(dir);
     }
+
+    /// A pose copied out of a clip that came with the model and pasted mirrored into a new one by the buttons; single changes undone
+    /// with the keys while the pointer is over the view and by the buttons; the whole clip mirrored.
+    #[test]
+    fn a_pose_is_pasted_mirrored_and_undone_in_the_clip() {
+        let (mut h, dir) = harness("poses", "hero", &["hero"]);
+        h.run();
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            let r = s.stage.word(&mut s.ws, "hero", &args);
+            h.run();
+            r
+        };
+        // Any clip shown is copied from, while none is edited too.
+        for line in ["clip Running", "time 0.2"] {
+            word(&mut h, line).unwrap();
+        }
+        assert!(h.query_by_label("Paste").is_none());
+        h.get_by_label("Copy pose").click();
+        h.run();
+        h.get_by_label("Copied: of Running at 0.20 s");
+        assert!(word(&mut h, "paste").unwrap_err().contains("isn't being edited"));
+        word(&mut h, "newclip leap").unwrap();
+        word(&mut h, "time 0.5").unwrap();
+        assert!(status(&h).contains(" copied=Running@0.20 edit=leap ") && status(&h).contains(" undo=0 redo=0 unsaved"), "{}", status(&h));
+        h.get_by_label("Paste").click();
+        h.run();
+        let bones = h.state().ws.assets.models.info("hero").unwrap().bones.len();
+        assert!(status(&h).contains(&format!(" keys={} ", bones * 2)) && status(&h).contains(" undo=1 redo=0"), "{}", status(&h));
+        let turned = |h: &Harness<'static, State>, bone: &str| h.state().ws.clip_bone("hero", bone, 0.5).unwrap().turned;
+        let straight = turned(&h, "LeftLeg");
+        h.get_by_label("Paste mirrored").click();
+        h.run();
+        assert_ne!(turned(&h, "LeftLeg"), straight);
+        // The keys, over the view and elsewhere.
+        let over = h.get_by_label("The model in 3D").rect().center();
+        let press = |h: &mut Harness<'static, State>, modifiers: egui::Modifiers, key: egui::Key| {
+            h.key_press_modifiers(modifiers, key);
+            h.run();
+        };
+        h.hover_at(over);
+        h.run();
+        press(&mut h, egui::Modifiers::COMMAND, egui::Key::Z);
+        assert!(turned(&h, "LeftLeg") == straight && status(&h).contains(" undo=1 redo=1 "), "{}", status(&h));
+        assert!(crate::pixeledit::has_pointer(&h.ctx), "the window leaves Ctrl+Z to it");
+        press(&mut h, egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);
+        assert!(status(&h).contains(" undo=2 redo=0 "), "{}", status(&h));
+        press(&mut h, egui::Modifiers::COMMAND, egui::Key::Z);
+        press(&mut h, egui::Modifiers::COMMAND, egui::Key::Y);
+        assert!(status(&h).contains(" undo=2 redo=0 "), "{}", status(&h));
+        h.hover_at(egui::pos2(-10.0, -10.0));
+        h.run();
+        h.run();
+        press(&mut h, egui::Modifiers::COMMAND, egui::Key::Z);
+        assert!(status(&h).contains(" undo=2 redo=0 ") && !crate::pixeledit::has_pointer(&h.ctx), "elsewhere they are the project's");
+        // The buttons; the whole clip mirrored is the pose as it was taken again.
+        h.get_by_label("Mirror the clip").click();
+        h.run();
+        assert!(turned(&h, "LeftLeg").iter().zip(straight).all(|(a, b)| (a - b).abs() < 0.1), "{:?} {straight:?}", turned(&h, "LeftLeg"));
+        for _ in 0..3 {
+            h.get_by_label("Undo in the clip").click();
+            h.run();
+        }
+        assert!(status(&h).contains(&format!(" keys={bones} ")) && status(&h).contains(" undo=0 redo=3 "), "{}", status(&h));
+        h.get_by_label("Redo in the clip").click();
+        h.run();
+        assert!(status(&h).contains(" undo=1 redo=2 ") && word(&mut h, "undo").is_ok() && word(&mut h, "undo").is_err());
+        // A number dragged is one step.
+        h.get_by_label("Row of LeftArm").click();
+        h.run();
+        drag(&mut h, "Turn Z", egui::vec2(40.0, 0.0));
+        assert!(status(&h).contains(" undo=1 redo=0 ") && status(&h).contains(" posed=LeftArm@0.50"), "{}", status(&h));
+        assert!(h.state().ws.timeline.done.is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

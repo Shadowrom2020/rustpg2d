@@ -4,7 +4,8 @@
 //!
 //! A clip is made here too: a new one or a copy, its bones turned by numbers or by the ring round the picked one, keyed, the
 //! keys on a strip of time under it, saved into the model's file of made clips and given to an animation. All of that is
-//! `editor_core::clipedit`; the clip edited is shown by value, as the game will draw it once it is saved.
+//! `editor_core::clipedit`; the clip edited is shown by value, as the game will draw it once it is saved. A pose is copied out of
+//! any clip shown and pasted, also mirrored. While the pointer is over the view, Ctrl+Z and Ctrl+Y are the edited clip's own.
 //!
 //! The pose, its joints' places and the camera are the engine's (`Models::clip_pose`, `Orbit`): the
 //! picture and what is drawn over it go through the same matrix.
@@ -31,8 +32,9 @@ const NAMES: f32 = 130.0;
 const ROW: f32 = 18.0;
 const ROWS: f32 = 198.0;
 /// The script's words that are this view's (`ModelStage::word` hands them on).
-pub const WORDS: [&str; 27] = [
-    "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "key", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip",
+pub const WORDS: [&str; 33] = [
+    "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "key", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip", "copypose", "paste", "pastemirrored",
+    "mirrorclip", "undo", "redo",
 ];
 
 pub struct ModelView {
@@ -118,8 +120,9 @@ impl ModelView {
     }
 
     /// `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]` for scripts; while a clip is
-    /// edited ` edit=NAME keys=N rows=N fps=N facing=DEGREES saved|unsaved [posed=BONE,…@S]` after it
-    /// (`facing`: how far the game turns the whole clip to face the front, as last drawn; `posed`: not keyed yet).
+    /// edited ` edit=NAME keys=N rows=N fps=N facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` after it
+    /// (`facing`: how far the game turns the whole clip to face the front, as last drawn; `undo`, `redo`: the steps in the clip;
+    /// `posed`: not keyed yet). With a pose copied ` copied=CLIP@S` (`copied=rest`) before that.
     pub fn status(&self, ws: &Workspace, id: &str, look: &Appearance) -> String {
         let o = &self.orbit;
         let zoom = (o.zoom * 100.0).round() / 100.0;
@@ -130,12 +133,14 @@ impl ModelView {
             (Some(e), Some(m)) => {
                 let rows = e.rows(m);
                 let posed = e.not_keyed(m).map_or(String::new(), |(at, b)| format!(" posed={}@{at:.2}", b.join(",")));
-                format!(" edit={} keys={} rows={} fps={} facing={:.0} {}{posed}", e.clip.name, rows.iter().map(|r| r.times.len()).sum::<usize>(), rows.len(), e.fps, self.facing + 0.0, if e.saved() { "saved" } else { "unsaved" })
+                let (undo, redo) = e.steps();
+                format!(" edit={} keys={} rows={} fps={} facing={:.0} undo={undo} redo={redo} {}{posed}", e.clip.name, rows.iter().map(|r| r.times.len()).sum::<usize>(), rows.len(), e.fps, self.facing + 0.0, if e.saved() { "saved" } else { "unsaved" })
             }
             _ => String::new(),
         };
+        let copied = ws.made.pose.as_ref().filter(|p| p.model == id).map_or(String::new(), |p| p.from.as_ref().map_or(" copied=rest".into(), |(c, at)| format!(" copied={c}@{at:.2}")));
         format!(
-            "seen={:.0},{:.0}x{zoom}{pan} bone={} clip={} at={:.2}/{:.2} {}{}{}{edit}",
+            "seen={:.0},{:.0}x{zoom}{pan} bone={} clip={} at={:.2}/{:.2} {}{}{}{copied}{edit}",
             o.yaw,
             o.elevation,
             name(&self.bone),
@@ -152,7 +157,8 @@ impl ModelView {
     /// `boneat NAME` (where it is in the window), `bones on|off`, `clip NAME|-`, `time SECONDS`, `play`, `pause`,
     /// `loop on|off`; making clips: `newclip NAME`, `copyclip NAME` (of the clip shown), `editclip NAME`, `deleteclip NAME`,
     /// `pose X Y Z` / `move X Y Z` (the picked bone, at the playhead), `key`, `unkey`, `movekey FROM TO`, `keyat SECONDS` (where
-    /// the picked bone's key is in the window), `length S`, `clipfps N`, `plays ANIM`, `saveclip`, `discardclip`.
+    /// the picked bone's key is in the window), `length S`, `clipfps N`, `plays ANIM`, `saveclip`, `discardclip`,
+    /// `copypose` (of the clip shown, at the playhead), `paste`, `pastemirrored`, `mirrorclip`, `undo`, `redo`.
     pub fn word(&mut self, ws: &mut Workspace, id: &str, look: &Appearance, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
         let number = |i: usize, help: &str| arg(i).parse::<f32>().ok().filter(|v| v.is_finite()).ok_or(help.to_string());
@@ -208,16 +214,21 @@ impl ModelView {
             "saveclip" => self.says(ws.clip_save(id))?,
             "discardclip" => self.says(ws.clip_discard(id))?,
             "plays" => self.says(ws.clip_plays(id, &rest))?,
+            "copypose" => self.says(ws.clip_copy_pose(id, self.clip.as_deref(), at))?,
             "keyat" => {
                 let t = number(1, "keyat SECONDS")?;
                 let p = self.marks.iter().find(|m| m.0 == bone && (m.1 - t).abs() < 0.006).ok_or_else(|| format!("no key of {bone} at {t} s is shown"))?.2;
                 println!("[model] key@{:.0},{:.0}", p.x, p.y);
             }
-            w @ ("pose" | "move" | "key" | "unkey" | "movekey" | "length" | "clipfps") => {
+            w @ ("pose" | "move" | "key" | "unkey" | "movekey" | "length" | "clipfps" | "paste" | "pastemirrored" | "mirrorclip" | "undo" | "redo") => {
                 if !self.editing(ws, id) {
                     return Err("the clip shown isn't being edited (newclip, copyclip or editclip NAME)".into());
                 }
+                ws.clip_rest(id);
                 let r = match w {
+                    "paste" | "pastemirrored" => ws.clip_paste(id, w == "pastemirrored", at),
+                    "mirrorclip" => ws.clip_mirror(id),
+                    "undo" | "redo" => ws.clip_step(id, w == "redo"),
                     "pose" => ws.clip_turn(id, &bone, three("pose X Y Z")?, at),
                     "move" => ws.clip_move(id, &bone, three("move X Y Z")?, at),
                     "key" => ws.clip_key(id, &bone, at),
@@ -301,6 +312,11 @@ impl ModelView {
         let seconds = self.seconds(&clips);
         self.run(ui, seconds);
         let editing = self.editing(ws, id);
+        // (What is dragged or typed is one step of the clip until it is let go of.)
+        if !ui.input(|i| i.pointer.any_down()) && !ui.ctx().text_edit_focused() {
+            ws.clip_rest(id);
+        }
+        let from = ui.cursor().min;
         ui.horizontal_top(|ui| {
             self.canvas(ui, ws, rs, id, look);
             ui.vertical(|ui| {
@@ -337,7 +353,44 @@ impl ModelView {
         if self.editing(ws, id) {
             let seconds = ws.made.edits[id].clip.duration;
             self.strip(ui, ws, id, seconds);
+            self.keys(ui, ws, id, Rect::from_min_max(from, ui.min_rect().max));
         }
+    }
+
+    /// Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z over the view (`rect`): the edited clip's own steps, not the project's history. In a field
+    /// being typed into they are the field's.
+    fn keys(&mut self, ui: &egui::Ui, ws: &mut Workspace, id: &str, rect: Rect) {
+        if !ui.rect_contains_pointer(rect) {
+            return;
+        }
+        crate::pixeledit::take_undo(ui.ctx());
+        if let Some(redo) = crate::pixeledit::undo_keys(ui).filter(|_| !ui.ctx().text_edit_focused()) {
+            self.said = ws.clip_step(id, redo).unwrap_or_else(|e| e);
+        }
+    }
+
+    /// *Copy pose* of whatever is shown; with the clip edited shown, *Paste* and *Paste mirrored*.
+    fn pose_row(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str) -> Option<Result<String, String>> {
+        let mut done = None;
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Copy pose").on_hover_text("How every bone is turned at this moment, and where the hips are: of the clip shown, whichever it is").clicked() {
+                self.stop(ws, id);
+                done = Some(ws.clip_copy_pose(id, self.clip.as_deref(), self.time));
+            }
+            let copied = ws.made.pose.as_ref().filter(|p| p.model == id).map(|p| p.said());
+            if self.editing(ws, id) {
+                for (label, mirror, help) in [("Paste", false, "The copied pose at this moment, with a key of every bone"), ("Paste mirrored", true, "The same with left and right changed over: a raised right arm is a raised left one")] {
+                    if ui.add_enabled(copied.is_some(), egui::Button::new(label)).on_hover_text(help).on_disabled_hover_text("Copy a pose first: of this clip or of any other").clicked() {
+                        self.stop(ws, id);
+                        done = Some(ws.clip_paste(id, mirror, self.time));
+                    }
+                }
+            }
+            if let Some(c) = copied {
+                ui.weak(format!("Copied: {c}"));
+            }
+        });
+        done
     }
 
     /// Making clips: a new one, a copy of the one shown, one made before opened; the one edited with the picked bone's numbers,
@@ -349,7 +402,7 @@ impl ModelView {
             ui.weak(format!("No clips are made here: {why}."));
             return;
         }
-        let mut done: Option<Result<String, String>> = None;
+        let mut done = self.pose_row(ui, ws, id);
         match ws.made.edits.get(id).map(|e| e.clip.name.clone()) {
             None => {
                 ui.label(egui::RichText::new("Make a clip").strong());
@@ -384,7 +437,7 @@ impl ModelView {
                     }
                 });
             }
-            Some(name) => done = self.edited(ui, ws, id, &name),
+            Some(name) => done = self.edited(ui, ws, id, &name).or(done),
         }
         if let Some(r) = done {
             self.said = r.unwrap_or_else(|e| e);
@@ -397,9 +450,9 @@ impl ModelView {
     /// The clip being edited: the picked bone, then the clip itself. What was asked of it said.
     fn edited(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, name: &str) -> Option<Result<String, String>> {
         let mut done = None;
-        let (saved, in_file, mut length, mut fps) = {
+        let (saved, in_file, mut length, mut fps, (undo, redo)) = {
             let e = &ws.made.edits[id];
-            (e.saved(), e.in_file(), e.clip.duration, e.fps)
+            (e.saved(), e.in_file(), e.clip.duration, e.fps, e.steps())
         };
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new(format!("Editing {name}")).strong());
@@ -477,6 +530,19 @@ impl ModelView {
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Frames a second of the clip"));
             if r.changed() {
                 done = Some(ws.clip_fps(id, fps.round()));
+            }
+        });
+        ui.horizontal(|ui| {
+            // (Named apart from the project's Undo and Redo.)
+            for (text, name, steps, again) in [("Undo", "Undo in the clip", undo, false), ("Redo", "Redo in the clip", redo, true)] {
+                let r = ui.add_enabled(steps > 0, egui::Button::new(text)).on_hover_text(format!("{} ({}, with the pointer over the view). The project's history has the clip once it is saved", if again { "What was taken back of this clip, again" } else { "This clip's last change taken back" }, if again { "Ctrl+Y" } else { "Ctrl+Z" }));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, steps > 0, name));
+                if r.clicked() {
+                    done = Some(ws.clip_step(id, again));
+                }
+            }
+            if ui.button("Mirror the clip").on_hover_text("Left and right changed over in the whole clip, its keys where they are").clicked() {
+                done = Some(ws.clip_mirror(id));
             }
         });
         ui.horizontal(|ui| {

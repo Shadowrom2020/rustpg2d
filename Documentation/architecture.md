@@ -786,7 +786,9 @@ within 1.5 seconds is one step, and so is a drag.
 - A script's text and a painted picture have an undo of their own.
 - A **clip made in the model workshop** (`clipedit.rs`) is edited in memory and written with *Save clip* into a clips-only file beside its
   model, `models/<file>_made.glb`, listed in `ModelDef::clip_files` (`model::put_clip`). File and definition are saved together as one
-  step, and undoing it writes the file back. A model's other files are never written. Single keys are no steps.
+  step, and undoing it writes the file back. A model's other files are never written. Single keys are no steps of
+  the history: the edited clip has its own (`clipedit.rs` `clip_step`), and Ctrl+Z is the clip's while the pointer is over its view, as over a painted
+  picture (`pixeledit.rs` `take_undo`). A pose is mirrored by each bone's turn away from its rest, so left and right bones need no mirrored axes.
 - The creator's notes, tags and folders (`meta.rs`) are written at once and are steps. What the Outliner hides and where the
   World view's cards lie is kept with them but is no step.
 

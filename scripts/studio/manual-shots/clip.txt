@@ -1,0 +1,23 @@
+#head headc.txt
+tab def:model:hero
+wait 3
+model turn 0 0
+model newclip cheer
+model length 1.5
+model time 0.25
+model bone RightArm
+model pose 0 0 -110
+model bone RightForeArm
+model pose 0 0 -15
+model key
+model copypose
+model time 0.75
+model pastemirrored
+model bone LeftArm
+model time 0.75
+wait 1
+model
+hover 1000 960
+wait 0.5
+shot $S/out/clip.png
+quit

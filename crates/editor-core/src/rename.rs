@@ -140,6 +140,9 @@ impl Workspace {
         if let Some(e) = (kind == RefKind::Model).then_some(old).and_then(|old| self.made.edits.remove(old)) {
             self.made.edits.insert(new.to_string(), e);
         }
+        if let Some(p) = self.made.pose.as_mut().filter(|p| kind == RefKind::Model && p.model == old) {
+            p.model = new.to_string();
+        }
         // (Its icon at the default place moves with it: `icons/items/old.png` to `new.png`.)
         let icons = self.icon_follows_rename(kind, old, new);
         let (refs, maps_changed, scripts, errors, _) = self.rename_references(kind, old, new);

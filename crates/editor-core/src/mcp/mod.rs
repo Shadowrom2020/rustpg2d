@@ -14,6 +14,7 @@
 
 pub mod coverage;
 pub mod exec;
+pub mod exec_clips;
 pub mod exec_defs;
 pub mod exec_maps;
 pub mod exec_packs;

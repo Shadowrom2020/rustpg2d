@@ -249,6 +249,34 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
         let r = call(client, "library_add", json!({"kind": "spell", "filters": {"level": "3"}})).await?;
         c.check("library_add with filters, nothing there", r.is_error.unwrap_or(false), text(&r));
     }
+    // A clip made for the hero: begun, a raised arm keyed, mirrored later, looked at, saved and played as an animation.
+    let r = call(client, "model_info", json!({"model": "hero", "bones": true})).await?;
+    c.check("model_info with the bones", text(&r).contains("RightArm < RightShoulder at ") && text(&r).contains("clips: "), text(&r));
+    let r = call(client, "clip_edit", json!({"model": "hero", "op": "new", "name": "smoke_wave", "length": 1.0, "fps": 12})).await?;
+    c.check("clip_edit new", !is_error(&r) && text(&r).contains("being made: smoke_wave, 1 s at 12 frames a second, NOT SAVED"), text(&r));
+    let r = call(client, "clip_key", json!({"model": "hero", "at": 0.25, "bones": [{"bone": "RightArm", "turn": [0, 0, -110]}, {"bone": "RightForeArm", "turn": [0, 0, -15]}]})).await?;
+    c.check("clip_key of two bones", text(&r).starts_with("Keyed at 0.25 s: RightArm, RightForeArm"), text(&r));
+    let r = call(client, "clip_key", json!({"model": "hero", "at": 0.75, "op": "paste_mirrored", "from_at": 0.25})).await?;
+    c.check("clip_key paste_mirrored", text(&r).starts_with("The pose of smoke_wave at 0.25 s pasted mirrored at 0.75 s"), text(&r));
+    let r = call(client, "clip_key", json!({"model": "hero", "at": 0.25, "bones": [{"bone": "Tail", "turn": [0, 0, 0]}]})).await?;
+    c.check("clip_key of a bone that isn't there is refused", is_error(&r) && text(&r).contains("no bone Tail"), text(&r));
+    let r = call(client, "model_sheet", json!({"model": "hero", "clip": "smoke_wave", "at": [0.0, 0.25, 0.75], "views": [[0, 0], [60, 30]]})).await?;
+    if pictures {
+        let png = pngs(&r).into_iter().next().unwrap_or_default();
+        c.check("model_sheet of a clip not saved", colours(&png) > 50 && text(&r).contains("not saved yet"), text(&r));
+        // (`RUSTPG_SMOKE_CLIP=PATH`: the clip's picture kept, to look at.)
+        if let Some(path) = std::env::var_os("RUSTPG_SMOKE_CLIP") {
+            std::fs::write(path, png)?;
+        }
+    } else {
+        c.check("model_sheet says there is no graphics device", is_error(&r) && text(&r).contains("graphics"), text(&r));
+    }
+    let r = call(client, "clip_edit", json!({"model": "hero", "op": "save", "plays": ["wave"]})).await?;
+    c.check("clip_edit save, played by an animation", !is_error(&r) && text(&r).contains("Saved the clip smoke_wave in models/") && text(&r).contains("wave plays smoke_wave"), text(&r));
+    let r = call(client, "clip_edit", json!({"model": "hero", "op": "delete", "name": "smoke_wave"})).await?;
+    c.check("clip_edit delete of a clip that plays is refused", is_error(&r) && text(&r).contains("played by wave"), text(&r));
+    let r = call(client, "clip_edit", json!({"model": "hero", "op": "discard"})).await?;
+    c.check("clip_edit discard closes a saved clip", text(&r).contains("smoke_wave is no longer edited") && text(&r).contains("made here (clip_edit open): smoke_wave (played by wave)"), text(&r));
     if on.play {
         let r = call(client, "play_test", json!({"map": on.map, "script": "wait 1; status; shot a", "timeout_secs": 30})).await?;
         c.check("play_test", text(&r).contains("[autoplay]") && images(&r) == 1, text(&r));

@@ -844,12 +844,12 @@ impl Studio {
     }
 }
 
-#[cfg(test)]
+// (Its one test starts `sleep` and `sh`: on Windows the module would hold nothing but an unused import.)
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
     /// `windowshot` stood still for ever when `import` waited for a click: what takes too long is stopped.
-    #[cfg(unix)]
     #[test]
     fn a_program_that_waits_for_ever_is_stopped() {
         use std::time::{Duration, Instant};

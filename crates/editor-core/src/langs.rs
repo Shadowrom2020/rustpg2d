@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use rustpg_content::library;
 use rustpg_engine::lang::{self, LangFile};
-use rustpg_engine::library;
 
 use crate::workspace::Workspace;
 
@@ -332,7 +332,7 @@ mod tests {
         assert_eq!(read.texts.get("Golden key").map(String::as_str), Some("Goldener Schlüssel"));
         // A text the game no longer has: its translation is kept until it is taken out.
         ws.run_line("defs.delete item golden_key").unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         let mut table = ws.lang_table("de").unwrap();
         assert_eq!(table.unused, ["Golden key"]);
         assert_eq!(table.drop_unused(), 1);
@@ -356,7 +356,7 @@ mod tests {
             let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
             lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
             lib.make_def(RefKind::Prop, "Barrel", None).unwrap();
-            lib.save_defs();
+            lib.save_defs().unwrap();
             let texts = [("Lantern", "Laterne"), ("Barrel", "Fass"), ("Lamp", "Lampe")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
             rustpg_engine::project::write_ron(&dir.join("library/lang/de.ron"), &LangFile { name: "Deutsch".into(), texts, ..Default::default() }).unwrap();
         }
@@ -365,7 +365,7 @@ mod tests {
         // The lantern taken while the game had no German: no translation came with it.
         ws.library_add_many(&[(RefKind::Prop, "lantern".into())]).unwrap();
         ws.make_def(RefKind::Item, "Lamp", None).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         assert!(!dir.join("game/lang/de.ron").exists());
         // German added: the lantern's text is translated, the game's own lamp is not (the
         // library's "Lamp" is no asset the game took), the barrel isn't in the game at all.

@@ -68,7 +68,7 @@ fn a_save_during_the_fade_after_loading_waits_for_the_map() {
     assert_eq!(game.save_waiting(), None, "the waiting save was written");
     let text = std::fs::read_to_string(saves.join("during.ron")).expect("the save taken during the fade is written");
     let world = WorldState::from_ron(&text).expect("it reads");
-    assert_eq!(format!("map={}", world.current_map), map, "the save names the loaded map");
+    assert_eq!(format!("map={}", world.place.map), map, "the save names the loaded map");
 
     // And it loads: the same map, the same tile.
     game.load_game("during").expect("the save taken during the fade loads");

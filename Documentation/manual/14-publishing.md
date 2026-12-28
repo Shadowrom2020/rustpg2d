@@ -20,8 +20,10 @@ how big, which the export leaves out: *Clean up unused files*), and what will be
 the whole project check. **Export** saves everything, then writes the game while you go on
 working: the page says what is being written (*Writing Linux (1 of 3)*) with a bar, and the status
 bar says when it is done or what went wrong. Under the button each line of the result says what was
-written (green), what is worth knowing and what failed (red); when a later part fails, what was
-written before it is listed as written. **Cancel** stops it once the part being written is
+written (green), what is worth knowing and what failed (red); when a part fails, what was
+written is listed as written. An AppImage or a Flatpak that can't be made (no network for the runtime,
+no `flatpak` command) makes the export a failed one: the first line says which package and why, and
+the page scrolls to it; the game's folders beside it are whole. **Cancel** stops it once the part being written is
 finished: what was written is whole, the rest isn't started. While the game is written, saving
 waits (the export reads the project's files); save once it is done. An earlier export in the same
 place is replaced; other folders are never touched. Each part is written into a hidden folder

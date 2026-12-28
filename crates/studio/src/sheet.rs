@@ -5,7 +5,7 @@
 //! grouped as the manual groups them.
 //!
 //! The sheet is how the forms show lists of triggers, conditions and actions wherever they
-//! are (a placed character, a zone, a definition, the branches of an *If*): `form.rs` hands
+//! are (a placed character, a zone, a definition, the branches of an *If*): `form/rows.rs` hands
 //! such a list here. The values stay the files' own (JSON); nothing is stored differently.
 
 use eframe::egui;

@@ -19,7 +19,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Entities and the world",
-        "SetActive SetState SetLocked Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick SetTime SetWeather SetWind SetSpawners DefeatEnemies PlayerLight LightAt",
+        "SetActive SetState SetLocked Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick PickPocket UseThing TurnHostile SendHome SetTime PassTime SetWeather SetWind SetSpawners DefeatEnemies PlayerLight LightAt",
     ),
     (
         "Cut-scenes and effects",
@@ -27,7 +27,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Rules (SRD 5.2.1)",
-        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison LiftCurse ClimbOut ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
+        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison LiftCurse ClimbOut ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea Douse",
     ),
     ("Magic", "LearnSpell TeachSpell CastSpell"),
 ];
@@ -331,6 +331,10 @@ pub fn trigger_summary(on: &Value, names: Names) -> String {
         "JoinedParty" => "it joins the hero's party".into(),
         "LeftParty" => "it leaves the hero's party".into(),
         "Fell" => "someone falls into a chasm".into(),
+        "PocketPicked" => "its pocket is picked".into(),
+        "PocketNoticed" => "it catches a hand in its pocket".into(),
+        "TurnsHostile" => "it turns hostile to the party".into(),
+        "WouldHaveDied" => "it would have died, but can't".into(),
         other => {
             static LABELS: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> = std::sync::OnceLock::new();
             LABELS.get_or_init(|| labels(TriggerOn::templates(), |t| t.label())).get(other).map_or_else(|| crate::schema::variant_label(other), |l| l.to_string())
@@ -371,6 +375,7 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
                 "Active" => format!("the quest {quest} is under way"),
                 "Completed" => format!("the quest {quest} is done"),
                 "Failed" => format!("the quest {quest} has failed"),
+                "Cancelled" => format!("the quest {quest} was cancelled"),
                 "AtStage" => format!("the quest {quest} is at stage {}", f.num("stage")),
                 "StageAtLeast" => format!("the quest {quest} has reached stage {}", f.num("stage")),
                 other => format!("the quest {quest}: {other}"),
@@ -386,6 +391,7 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
         "KnockedOut" => format!("{} was knocked out", f.text("name")),
         "HasDisease" if f.text("disease").is_empty() => "the hero has a magical contagion".into(),
         "HasFeat" => format!("the speaker has the feat {}", f.def(RefKind::Feat, "feat")),
+        "HasFeature" => return said(format!("the speaker has the feature {}", quote(f.text("feature"), 40)), format!("the speaker lacks the feature {}", quote(f.text("feature"), 40))),
         "Alignment" => {
             let (law, morality) = alignment_test(data);
             let test = rustpg_engine::alignment::test_text(&law, &morality);
@@ -478,6 +484,7 @@ fn action_line(a: &Value, names: Names) -> String {
         "SetActive" => format!("{} {}", f.who("target"), if f.yes("active") { "appears" } else { "disappears" }),
         "SetState" => format!("{} changes to the state {}", f.who("target"), if f.text("state").is_empty() { "?" } else { f.text("state") }),
         "SetLocked" => format!("{} is {}", f.who("target"), if f.yes("locked") { "locked" } else { "unlocked" }),
+        "UseThing" => format!("Use {} from afar", f.who("target")),
         "Move" => format!("{} moves by {}, {}", f.who("target"), f.num("dx"), f.num("dy")),
         "Face" => format!("{} faces {}", f.who("target"), f.text("facing").to_lowercase()),
         "WalkTo" => format!("{} walks to {}, {}", f.who("target"), f.num("x"), f.num("y")),
@@ -536,6 +543,10 @@ fn action_line(a: &Value, names: Names) -> String {
         "TeachSpell" => format!("{} learns {}", f.who("target"), f.def(RefKind::Spell, "spell")),
         "CastSpell" => format!("The speaker casts {}", f.def(RefKind::Spell, "spell")),
         "SetTime" => format!("Set the time to {}", clock(f.num("hour"))),
+        "PassTime" => format!("{} hours go by", f.num("hours")),
+        "PickPocket" => format!("a try at the pocket of {}", f.who("target")),
+        "TurnHostile" => format!("{} {}", f.who("target"), if f.yes("hostile") { "turns hostile" } else { "calms down" }),
+        "SendHome" => format!("{} is sent home{}{}", f.who("target"), if f.text("map").is_empty() { String::new() } else { format!(" to {}", f.def(RefKind::Map, "map")) }, if f.text("spot").is_empty() { String::new() } else { format!(" ({})", f.text("spot")) }),
         "Sleep" => format!("Sleep {} hours", f.num("hours")),
         "Roll" => format!("Roll {} into {}", f.text("dice"), if f.text("var").is_empty() { "?" } else { f.text("var") }),
         "Check" => format!("{} {}, DC {}: {} if it succeeds, {} if not", f.text("what"), if f.yes("save") { "saving throw" } else { "check" }, f.num("dc"), f.len("then"), f.len("otherwise")),
@@ -677,7 +688,7 @@ mod tests {
         let elder = json!({"uid": 1, "kind": "Character", "def": "elder", "x": 0.0, "y": 0.0});
         assert_eq!(
             offered(TriggerPlace::of_value("EntityInstance", &elder, None)),
-            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted", "Joined the party", "Left the party", "Fell into a chasm"]
+            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted", "Joined the party", "Left the party", "Fell into a chasm", "Pocket picked", "Pocket: caught", "Turns hostile", "Would have died"]
         );
         assert_eq!(offered(TriggerPlace::of_value("CharacterDef", &json!({}), None)), offered(TriggerPlace::of_value("EntityInstance", &elder, None)));
         // A plain prop: no lock, no bed, no trap, nothing that breaks.
@@ -797,6 +808,7 @@ mod tests {
         assert_eq!(line(json!({"GiveMoney": {"cp": 250}})), "Give 2 gp 5 sp");
         assert_eq!(line(json!("EndCutscene")), "End the cut-scene");
         assert_eq!(line(json!({"SetTime": {"hour": 7.5}})), "Set the time to 07:30");
+        assert_eq!(line(json!({"PassTime": {"hours": 1.5}})), "1.5 hours go by");
         // Equip: its own slot, or the one asked for.
         let equip = |slot| serde_json::to_value(rustpg_engine::events::Action::Equip { target: "player".into(), item: "potion".into(), slot }).unwrap();
         assert_eq!(line(equip(None)), "The hero puts on Healing Potion");

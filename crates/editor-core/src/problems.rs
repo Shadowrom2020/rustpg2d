@@ -14,6 +14,7 @@ use rustpg_engine::events::Trigger;
 use rustpg_engine::map::{Map, ZoneKind};
 use rustpg_engine::refactor::RefKind;
 
+use crate::filestamp::FileStamp;
 use crate::workspace::Workspace;
 use crate::search::Target;
 
@@ -140,6 +141,8 @@ pub enum QuickFix {
 
 /// The problem of a character that fights without a stat block ([`QuickFix::CommonerBlock`]).
 pub const NO_STAT_BLOCK: &str = "takes part in fights but has no stat block: it fights as the SRD's commoner";
+/// The same said of a character that keeps out of fights.
+pub const NO_BYSTANDERS_BLOCK: &str = "has no stat block: every character has one, the SRD's commoner's unless it is somebody else (it takes no part in fights now, so nothing can harm it)";
 
 impl QuickFix {
     /// The button's words.
@@ -195,7 +198,7 @@ impl Problem {
                 return vec![QuickFix::WayBack(map.clone(), *uid)];
             }
         }
-        if self.text == NO_STAT_BLOCK {
+        if self.text == NO_STAT_BLOCK || self.text == NO_BYSTANDERS_BLOCK {
             if let Target::Def(RefKind::Character, id) = &self.target {
                 return vec![QuickFix::CommonerBlock(id.clone())];
             }
@@ -259,10 +262,12 @@ fn own_text(kind: RefKind, id: &str) -> String {
 
 /// A map as read from its file (cached until the file changes).
 struct MapFile {
-    stamp: (u64, u64),
+    stamp: FileStamp,
     map: Option<Map>,
     /// What loading left out, or why it failed.
     warnings: Vec<String>,
+    /// Fields the game doesn't know (`unknownfields.rs`).
+    unknown: Vec<crate::unknownfields::InFile>,
 }
 
 /// The *Problems* panel.
@@ -288,13 +293,15 @@ pub struct Problems {
     pub unfolded: BTreeSet<String>,
     /// The export's project check, asked again only when what it reads changed (`projectcheck.rs`).
     pub check_memo: crate::projectcheck::CheckMemo,
+    /// The fields the game doesn't know in `project.ron` and the definitions' files, as they were read (`unknownfields.rs`).
+    pub(crate) unknown_fields: crate::unknownfields::FilesRead,
     /// The clips in each model's files, for the models not loaded (`Workspace::problem_clips`).
     clips: HashMap<String, ClipsRead>,
 }
 
 /// A model's files as they were read for their clips (their modified times and lengths), and the
 /// clips' names (None: a file couldn't be read).
-type ClipsRead = (Vec<(u128, u64)>, Option<Vec<String>>);
+type ClipsRead = (Vec<(String, FileStamp)>, Option<Vec<String>>);
 
 /// A group of the Problems panel: (severity, area, the entries shown, the kinds folded with how
 /// many of each are hidden).
@@ -306,6 +313,13 @@ pub const FOLD_AFTER: usize = 20;
 impl Problems {
     pub fn new() -> Self {
         Problems { show_errors: true, show_warnings: true, ..Default::default() }
+    }
+
+    /// The fields the game doesn't know in the maps' files, by map.
+    pub(crate) fn unknown_map_fields(&self) -> impl Iterator<Item = &crate::unknownfields::InFile> {
+        let mut maps: Vec<_> = self.maps.iter().collect();
+        maps.sort_by_key(|(name, _)| *name);
+        maps.into_iter().flat_map(|(_, f)| &f.unknown)
     }
 
     pub fn counts(&self) -> (usize, usize) {
@@ -685,13 +699,14 @@ impl Workspace {
     fn problem_clips(&mut self) {
         let mut kept = std::mem::take(&mut self.problems.clips);
         let root = &self.project.root;
-        let stamp = |f: &str| std::fs::metadata(root.join(f)).ok().map_or((0, 0), |m| (m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos()), m.len()));
         for m in self.project.db.models.iter().filter(|m| m.rig.is_none() && !m.clips.is_empty() && !self.assets.models.is_loaded(&m.id)) {
             let files: Vec<&String> = std::iter::once(&m.file).chain(&m.clip_files).chain(&m.shared_clips).collect();
-            let stamps: Vec<(u128, u64)> = files.iter().map(|f| stamp(f)).collect();
-            let read = match kept.remove(&m.id) {
-                Some(r) if r.0 == stamps => r,
-                _ => {
+            // (Kept by the files it was read from: another file in the model's list is another key.)
+            let still = |r: &mut ClipsRead| r.0.len() == files.len() && r.0.iter_mut().zip(&files).all(|((name, s), f)| name == *f && s.still_kept(&root.join(f)));
+            let read = match kept.remove(&m.id).and_then(|mut r| still(&mut r).then_some(r)) {
+                Some(r) => r,
+                None => {
+                    let stamps = files.iter().map(|f| ((*f).clone(), FileStamp::of(&root.join(f)))).collect();
                     let names: Option<Vec<String>> = files.iter().map(|f| rustpg_engine::model::clip_names_in_file(&root.join(f)).ok()).collect::<Option<Vec<_>>>().map(|n| n.concat());
                     (stamps, names)
                 }
@@ -715,19 +730,23 @@ impl Workspace {
         self.problems.maps.retain(|n, _| names.contains(n));
         for name in names {
             let path = self.project.map_path(&name);
-            let stamp = crate::refs::file_stamp(&path);
-            if self.problems.maps.get(&name).is_some_and(|f| f.stamp == stamp && stamp != (0, 0)) {
+            if self.problems.maps.get_mut(&name).is_some_and(|f| f.stamp.there() && f.stamp.still_kept(&path)) {
                 continue;
             }
+            let stamp = FileStamp::of(&path);
             let mut warnings = Vec::new();
-            let map = match rustpg_engine::map::io::load_with(&path, &mut |w| warnings.push(w)) {
-                Ok(m) => Some(m),
+            let mut unknown = Vec::new();
+            let map = match rustpg_engine::map::io::load_with_meta(&path, &mut |w| warnings.push(w)) {
+                Ok((m, meta)) => {
+                    unknown = crate::unknownfields::in_map(&name, &meta);
+                    Some(m)
+                }
                 Err(e) => {
                     warnings.push(crate::project_file::creator_words(&format!("{e:#}")));
                     None
                 }
             };
-            self.problems.maps.insert(name, MapFile { stamp, map, warnings });
+            self.problems.maps.insert(name, MapFile { stamp, map, warnings, unknown });
         }
     }
 
@@ -746,6 +765,7 @@ impl Workspace {
         self.interior_problems(&mut out);
         self.world_map_problems(&mut out);
         self.vehicle_problems(&mut out);
+        self.unknown_field_problems(&mut out);
         // Icons: none, a file missing, not a picture or too large (the game shows a stand-in).
         for (kind, id, text) in self.icon_problems() {
             out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: format!("{} {id}", kind.name()), text, target: Target::Def(kind, id) });
@@ -909,10 +929,11 @@ impl Workspace {
                 if let Some(f) = faction.filter(|f| !f.is_empty() && !factions.is_empty() && factions.get(f).is_none()) {
                     out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("belongs to the faction \"{f}\", which isn't among the factions of the World page (it has no faction until it is added there)"), target: target.clone() });
                 }
-                // Every character that fights has a stat block (the game fights one without it as the SRD's commoner);
+                // Every character has a stat block (the game fights one without it as the SRD's commoner);
                 // the player's character is the hero, whose numbers come from the creator or its class.
-                if db.character(&id).is_some_and(|c| k == RefKind::Character && c.combatant && c.stats.is_none() && self.project.config.player != id) {
-                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: NO_STAT_BLOCK.into(), target: target.clone() });
+                if let Some(c) = db.character(&id).filter(|c| k == RefKind::Character && c.stats.is_none() && self.project.config.player != id) {
+                    let text = if c.combatant { NO_STAT_BLOCK } else { NO_BYSTANDERS_BLOCK };
+                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: text.into(), target: target.clone() });
                 }
                 // Without the character creator the player character makes the hero: one without a
                 // class or a stat block is a plain hero (said, not an error: it may be meant).
@@ -1239,8 +1260,6 @@ impl Workspace {
         }
     }
 
-    /// The characters' days walked (`schedulecheck`): stops nothing leads to, furniture or a thing
-    /// to work at that isn't there, work at nothing.
     /// The ready-made characters of *Building the party* (`PartyBuilding::ready_made`): each must be a character
     /// definition placed exactly once in the game (on any map), so that picking it has one character to join.
     fn party_problems(&self, out: &mut Vec<Problem>) {
@@ -1262,6 +1281,8 @@ impl Workspace {
         }
     }
 
+    /// The characters' days walked (`schedulecheck`): stops nothing leads to, furniture or a thing
+    /// to work at that isn't there, work at nothing.
     fn schedule_problems(&self, out: &mut Vec<Problem>) {
         let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
         for i in crate::schedulecheck::check(&self.project.db, &maps) {
@@ -1487,6 +1508,7 @@ impl Workspace {
 
     fn script_problems(&self, out: &mut Vec<Problem>) {
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
+        let known = self.known_functions();
         for f in self.project.script_files() {
             let Ok(src) = std::fs::read_to_string(&f) else { continue };
             let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
@@ -1503,7 +1525,7 @@ impl Workspace {
                     out.push(Problem { severity: Severity::Error, area: Area::Scripts, place: format!("{file}:{}", a.line), text: format!("{}(): there is no script function {}()", a.func, a.value), target: Target::Script(f.clone(), at) });
                 }
             }
-            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns) {
+            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns).into_iter().chain(rustpg_engine::script_refs::unknown_calls(&src, &known)) {
                 let at = src[..issue.span.0.min(src.len())].chars().count();
                 let severity = if issue.warning { Severity::Warning } else { Severity::Error };
                 out.push(Problem { severity, area: Area::Scripts, place: format!("{file}:{}", issue.line), text: issue.message, target: Target::Script(f.clone(), at) });
@@ -1654,7 +1676,7 @@ impl Workspace {
         }
     }
 
-    fn project_problems(&self, out: &mut Vec<Problem>, check: rustpg_engine::release::Check) {
+    fn project_problems(&self, out: &mut Vec<Problem>, check: rustpg_content::release::Check) {
         // SRD content wants its attribution in the credits (the licence, CC BY 4.0).
         if !self.project.config.srd {
             let srd = rustpg_engine::srd::rules::srd_content(&self.project.db);
@@ -1781,18 +1803,21 @@ mod tests {
         ws.start_with_basics("First").unwrap();
         ws.refresh_refs();
         ws.refresh_problems();
-        // (Made without the character creator: the hero it takes from the player character, which
-        // has no class here, is said once as a warning.)
-        let hero: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
-        assert_eq!(ws.problems.counts(), (0, 1), "{hero:?}");
-        assert!(hero[0].contains("the character creator is off") && hero[0].contains("plain level 1 character"), "{hero:?}");
+        // (Made without the character creator, as the home screen offers it: its hero has a class
+        // and a stat block of his own.)
+        assert!(!ws.project.config.creation.enabled);
+        assert_eq!(ws.problems.counts(), (0, 0), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        // With the creator on neither.
+        ws.project.config.creation.enabled = true;
+        ws.refresh_problems();
+        assert_eq!(ws.problems.counts(), (0, 0), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
         // A piece of its own for a body it doesn't have: that one can't be worn.
         let mut value = ws.def_value(RefKind::Model, "kit_hair_short_10").or_else(|| ws.project.db.models.iter().find(|m| m.part.as_ref().is_some_and(|p| p.slot == "hair")).and_then(|m| ws.def_value(RefKind::Model, &m.id))).expect("a hair piece");
         let id = value["id"].as_str().unwrap().to_string();
         value["part"]["fits"] = serde_json::json!(["elf", "tiefling"]);
         ws.set_def_value(RefKind::Model, &id, value).unwrap();
         ws.refresh_problems();
-        let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).filter(|l| *l != hero[0]).collect();
+        let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
         assert_eq!(lines, [format!("warning [definitions] model {id}: fits elf, tiefling, none of which is a figure of this project (nobody can wear it)")]);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1970,7 +1995,7 @@ mod tests {
                 doc.mark_changed();
             }
         }
-        ws.save_all();
+        ws.save_all().unwrap();
         std::fs::create_dir_all(ws.project.scripts_dir()).unwrap();
         std::fs::write(ws.project.scripts_dir().join("main.rhai"), "fn feast() {\n    give_item(\"moon_stew\", 1);\n}\n").unwrap();
         ws.refresh_refs();
@@ -2034,7 +2059,7 @@ mod tests {
     }
 
     #[test]
-    fn a_character_that_fights_without_a_stat_block_is_said_and_given_the_commoners() {
+    fn a_character_without_a_stat_block_is_said_and_given_the_commoners() {
         let dir = std::env::temp_dir().join(format!("rustpg-problem-commoner-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -2046,14 +2071,18 @@ mod tests {
         ws.project.db.reindex();
         ws.refresh_problems();
         let said: Vec<String> = ws.problems.list.iter().filter(|p| p.text == NO_STAT_BLOCK).map(|p| p.line()).collect();
-        assert_eq!(said.len(), 1, "only the one that fights: {said:?}");
+        assert_eq!(said.len(), 1, "the one that fights: {said:?}");
+        let said_too: Vec<String> = ws.problems.list.iter().filter(|p| p.text == NO_BYSTANDERS_BLOCK).map(|p| p.line()).collect();
+        assert!(said_too.len() == 1 && said_too[0].contains("onlooker"), "and the one that keeps out of fights: {said_too:?}");
         assert!(said[0].contains("brawler"), "{said:?}");
         let fixes: Vec<QuickFix> = ws.problems.list.iter().flat_map(|p| p.quick_fixes(&[])).collect();
-        assert_eq!(fixes, vec![QuickFix::CommonerBlock("brawler".into())]);
-        ws.quick_fix(&fixes[0]).unwrap();
+        assert_eq!(fixes, vec![QuickFix::CommonerBlock("brawler".into()), QuickFix::CommonerBlock("onlooker".into())]);
+        for f in &fixes {
+            ws.quick_fix(f).unwrap();
+        }
         let block = ws.project.db.characters.iter().find(|c| c.id == "brawler").and_then(|c| c.stats.clone()).expect("a stat block");
         assert_eq!(block.hp, rustpg_engine::srd::commoner().hp);
-        assert!(ws.problems.list.iter().all(|p| p.text != NO_STAT_BLOCK));
+        assert!(ws.problems.list.iter().all(|p| p.text != NO_STAT_BLOCK && p.text != NO_BYSTANDERS_BLOCK));
         assert!(ws.give_commoner_block("brawler").is_err(), "not twice");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2119,7 +2148,7 @@ mod tests {
         let map = &mut ws.doc.as_mut().unwrap().map;
         let exit = map.alloc_uid();
         map.zones.push(rustpg_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "atlas".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_problems();
         assert!(says(&ws, "opens world map \"atlas\", which doesn't exist"), "{:?}", lines(&ws));
         for z in &mut ws.doc.as_mut().unwrap().map.zones {
@@ -2127,7 +2156,7 @@ mod tests {
                 z.kind = ZoneKind::WorldExit { world: "region".into(), place: "nowhere".into() };
             }
         }
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_problems();
         assert!(says(&ws, "puts the party at place \"nowhere\", which world map region doesn't have"), "{:?}", lines(&ws));
         assert!(!says(&ws, "nothing opens it") && !says(&ws, "map harbour: can't be reached"), "{:?}", lines(&ws));
@@ -2161,7 +2190,7 @@ mod tests {
         map.entities.push(rustpg_engine::entity::EntityInstance::new(uid, EntityKind::Prop, "plank_bridge", 11.5 * 32.0, 9.0 * 32.0));
         map.set_collision(11, 6, rustpg_engine::map::CollisionOverride::Walkable);
         map.set_collision(3, 6, rustpg_engine::map::CollisionOverride::Walkable);
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_refs();
         ws.refresh_problems();
         let lines = |ws: &Workspace| ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>();
@@ -2171,7 +2200,7 @@ mod tests {
         assert!(!says(&ws, "is walked on, but"), "the bridge carries walkers over the chasm: {:?}", lines(&ws));
         let map = &mut ws.doc.as_mut().unwrap().map;
         map.set_collision(3, 6, rustpg_engine::map::CollisionOverride::Auto);
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_problems();
         assert!(!says(&ws, "painted Walkable, but no bridge"), "{:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
@@ -2254,7 +2283,7 @@ mod tests {
         let map = &mut ws.doc.as_mut().unwrap().map;
         let exit = map.alloc_uid();
         map.zones.push(rustpg_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "region".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.history_frame(None);
         ws.refresh_refs();
         ws.refresh_problems();
@@ -2281,7 +2310,7 @@ mod tests {
             let uid = map.alloc_uid();
             map.zones.push(rustpg_engine::map::Zone { uid, name: name.into(), x, y: 5, w, h: w, kind, triggers: vec![], loot: None, shape: Default::default() });
         }
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_problems();
         assert!(!says(&ws, "battle map ambush has no") && !says(&ws, "\"foes\" for the monsters") && !says(&ws, "zone road_on"), "{:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
@@ -2336,5 +2365,40 @@ mod tests {
         }
         assert!(!says(&ws, "route \"sea\""), "a sea route is no problem: {:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A map and a model's file, each written twice within a step of the clock and as long the second time: the list goes
+    /// by what they hold now.
+    #[test]
+    fn files_written_again_at_once_are_checked_again() {
+        use crate::filestamp::tests::{coarse_clock, rename_zone_at_once, rewrite_at_once};
+        coarse_clock();
+        let dir = std::env::temp_dir().join(format!("rustpg_problems_again_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.problem_maps();
+        let first = |ws: &Workspace| ws.problems.maps["start"].map.as_ref().unwrap().zones[0].name.clone();
+        let old = first(&ws);
+        let new = rename_zone_at_once(&ws, "start");
+        assert_ne!(old, new);
+        ws.problem_maps();
+        assert_eq!(first(&ws), new);
+        // The clips of a model that isn't loaded.
+        let glb = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/fixtures/model_two_bones.glb")).unwrap();
+        let file = dir.join("models/bones.glb");
+        std::fs::create_dir_all(dir.join("models")).unwrap();
+        std::fs::write(&file, &glb).unwrap();
+        let clip = |clip: &str| rustpg_engine::defs::ClipMap { anim: "idle".into(), clip: clip.into(), fps: 12.0, hit: None };
+        ws.project.db.models.push(rustpg_engine::defs::ModelDef { clips: vec![clip("bend")], ..rustpg_engine::defs::ModelDef::new("bones", "models/bones.glb") });
+        ws.problem_clips();
+        assert_eq!(ws.clips_of("bones"), Some(vec!["bend".to_string()]));
+        let at = glb.windows(6).position(|w| w == b"\"bend\"").unwrap();
+        let mut other = glb.clone();
+        other[at..at + 6].copy_from_slice(b"\"sway\"");
+        rewrite_at_once(&file, &other);
+        ws.problem_clips();
+        assert_eq!(ws.clips_of("bones"), Some(vec!["sway".to_string()]));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

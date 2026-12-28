@@ -114,10 +114,15 @@ fn captain_work_answer() {
     travel_by("emberbrook_region", "harbour", "ship");
 }
 
-// Hask behind the Drowned Anchor's bar: an ale, a rumour, or nothing.
+// Hask behind the Drowned Anchor's bar: an ale, a rumour, or nothing; and a word in Thieves' Cant for whoever knows it (a
+// rogue's class feature: the hero's, or that of the party member who talks to him).
 fn hask_talk() {
     set_text("ale_price", format_money(3));
-    choice("What'll it be?", ["A mug of ale ({ale_price})", "Heard anything?", "Nothing"], "hask_ask");
+    if has_feature("thieves-cant") {
+        choice("What'll it be?", ["A mug of ale ({ale_price})", "Heard anything?", "Nothing", "Tap the bar twice, then once (Thieves' Cant)"], "hask_ask");
+    } else {
+        choice("What'll it be?", ["A mug of ale ({ale_price})", "Heard anything?", "Nothing"], "hask_ask");
+    }
     then_call("hask_answer");
 }
 
@@ -139,6 +144,8 @@ fn hask_answer() {
         } else {
             say("Hask", "Old woman on Gull Isle reads the gulls. Half the quay won't sail without asking her.");
         }
+    } else if ask == 3 {
+        say("Hask", "Didn't know you were kin. Then hear it in our tongue: the Council bars the Hill Gate so nobody asks what comes in over the sea wall on moonless nights.");
     }
 }
 

@@ -1,8 +1,8 @@
 # The travel screen of the Emberbrook region, Saltmere harbour picked (the road out of the village)
 #args --no-title
 #save fighter.ron
-#set player_pos (80.0, 976.0)
-#set hour 10.25
+#set place.pos (80.0, 976.0)
+#set clock.hour 10.25
 wait 1
 press f9
 wait 4

@@ -95,6 +95,7 @@ def prepare(proj, hero_def):
     """A fresh scratch copy of the example (without saves) with the hero made from `hero_def`."""
     if os.path.isdir(proj):
         shutil.rmtree(proj)
+    subprocess.run([os.path.join(ROOT, "scripts/fill-example.sh")], check=True)
     shutil.copytree(os.path.join(ROOT, "example_project"), proj, ignore=shutil.ignore_patterns("saves"))
     path = os.path.join(proj, "project.ron")
     text = open(path, encoding="utf-8").read()

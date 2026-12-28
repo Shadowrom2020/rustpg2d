@@ -8,6 +8,7 @@ description = "The R(ust)PG editor: egui on wgpu over editor-core, with the game
 
 [dependencies]
 rustpg-engine.workspace = true
+rustpg-content.workspace = true
 editor-core.workspace = true
 gfx.workspace = true
 anyhow.workspace = true
@@ -31,6 +32,8 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 egui-wgpu = { version = "0.38", default-features = false, features = ["macos-window-resize-jitter-fix"] }
 
 [dev-dependencies]
+# The tests read example_project: filled from the starter library before they are built.
+rustpg-checkout-filled.workspace = true
 # examples/mcp_smoke.rs: an MCP client driving the agent server.
 rmcp = { version = "3", features = ["client", "transport-streamable-http-client-reqwest"] }
 tokio = { version = "1", features = ["rt", "macros", "time"] }

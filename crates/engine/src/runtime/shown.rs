@@ -16,7 +16,7 @@ use gfx::prelude::*;
 
 use super::combat::{Aloft, ShotLook};
 use super::juice::NumberKind;
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 /// While an attack is made: seconds from now to its release (a shot leaves the hand, the blow comes down) and to
@@ -26,6 +26,8 @@ pub(super) struct Hold {
     pub release: f32,
     pub land: f32,
     pub from: usize,
+    /// A spell's shot from another it hit (Chromatic Orb's leap): no clip of the attacker's to stop or start.
+    pub leap: bool,
 }
 
 /// Something seen or heard of an attack's result.
@@ -42,6 +44,8 @@ pub(super) enum Show {
     HeroHurt,
     /// A defeated figure without a `die` clip: its white burst.
     Burst(Vec2),
+    /// The tiles something has just covered (a death burst): tinted for a moment, in a fight.
+    Covered(Vec<crate::path::TilePos>),
     /// A shot or a thrown weapon in flight (from, to, hit, the target's size, its look): at the release.
     Shot(Aloft, Aloft, bool, f32, ShotLook),
     /// The hit's animation on the target.
@@ -86,7 +90,7 @@ impl Game {
     /// Parry): its clip stops before the swing and what the attack shows is set aside until the answer
     /// ([`Self::after_blow`] starts the clip again). Nothing to do when nothing waits for its blow (`turn fast`).
     pub(super) fn ask_before_blow(&mut self, who: Who) {
-        let Some(h) = self.shown.hold else { return };
+        let Some(h) = self.shown.hold.filter(|h| !h.leap) else { return };
         let from = h.from.min(self.shown.list.len());
         self.shown.asked = self.shown.list.split_off(from);
         self.shown.asked_by = Some(who);
@@ -104,7 +108,7 @@ impl Game {
             let asked = std::mem::take(&mut self.shown.asked);
             self.shown.list.extend(asked);
         }
-        self.shown.hold = self.blow_left(who).map(|t| Hold { release: t, land: t, from });
+        self.shown.hold = self.blow_left(who).map(|t| Hold { release: t, land: t, from, leap: false });
         if self.holding() {
             let hp = self.who_hp(target).0;
             self.show(Show::Target(target, hp));
@@ -129,22 +133,27 @@ impl Game {
             Show::SoundAt(id, at) => self.sound_from(&id, at),
             Show::Hurt(who, before) => {
                 if let Some(e) = self.who_index(who).map(|i| &mut self.loaded.entities[i]).filter(|e| e.active) {
-                    e.flash = super::juice::HIT_FLASH;
-                    e.hurt = 0.25;
+                    e.fighter.flash = super::juice::HIT_FLASH;
+                    e.fighter.hurt = 0.25;
                     // (The health bar shows again; what the hit took drains away from where the bar stood.)
-                    if e.bar <= 0.0 && e.max_hp > 0 {
-                        e.bar_lag = before.max(0) as f32 / e.max_hp as f32;
+                    if e.fighter.bar <= 0.0 && e.max_hp > 0 {
+                        e.fighter.bar_lag = before.max(0) as f32 / e.max_hp as f32;
                     }
-                    e.bar = super::juice::BAR_TIME;
+                    e.fighter.bar = super::juice::BAR_TIME;
                 }
             }
             Show::HeroHurt => {
                 self.hurt_feedback();
-                (self.combat.hurt, self.combat.flash) = (0.25, super::juice::HIT_FLASH);
+                (self.loaded.entities.hero.fighter.hurt, self.loaded.entities.hero.fighter.flash) = (0.25, super::juice::HIT_FLASH);
             }
-            Show::Burst(at) => self.effects.push((at, 0.0)),
+            Show::Covered(tiles) => {
+                if let Some(c) = &mut self.fight {
+                    c.covered = (tiles, super::turns::COVERED);
+                }
+            }
+            Show::Burst(at) => self.effects.puffs.push((at, 0.0)),
             Show::Shot(from, to, hit, size, look) => self.fly_visual(from, to, hit, size, look),
-            Show::Anim(id, who) => self.animate_on(&id, self.anim_target(who)),
+            Show::Anim(id, who) => self.animate_on(&id, who),
             Show::Release(who, _, item) => self.shown.swung = Some((who, item)),
             Show::Pile(_) => {}
             Show::Ask(kind, rows) => {
@@ -221,7 +230,7 @@ impl Game {
     /// `gear` of `who` with the weapon it threw back in its hand until the release ([`Self::thrown_in_hand`]).
     pub(super) fn thrown_back(&self, who: Who, mut gear: super::paperdoll::Gear) -> super::paperdoll::Gear {
         // (A character's melee attack made with a bow in hand: a swing, `Gear::melee`.)
-        gear.melee = self.who_index(who).is_some_and(|i| self.loaded.entities[i].strike > 0.0 && self.loaded.entities[i].strike_melee);
+        gear.melee = self.who_index(who).is_some_and(|i| self.loaded.entities[i].fighter.strike > 0.0 && self.loaded.entities[i].fighter.strike_melee);
         if let Some((offhand, item)) = self.thrown_in_hand(who) {
             let hand = if offhand { &mut gear.offhand } else { &mut gear.weapon };
             if hand.is_none() {
@@ -257,7 +266,7 @@ impl Game {
 
     /// Whether character `e` (or the one a corpse was) is held ([`Self::held`]).
     pub(super) fn held_figure(&self, e: &super::RtEntity) -> bool {
-        (!self.shown.list.is_empty() || !self.shown.asked.is_empty()) && (self.held(Who::Npc(e.uid)) || e.corpse.is_some_and(|of| self.held(Who::Npc(of))))
+        (!self.shown.list.is_empty() || !self.shown.asked.is_empty()) && (self.held(e.who()) || e.lying.corpse.is_some_and(|of| self.held(Who::of(of))))
     }
 
     /// `who`'s hit points and their most as shown: those the first attack still to land found.

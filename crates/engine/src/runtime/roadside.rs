@@ -10,6 +10,7 @@
 //! place (`journey_delay`, `journey_turn_back`, `journey_detour`). A journey made with a vehicle
 //! rolls the vehicle's own table too, beside the route's or instead of it (`encounters_of`).
 
+use super::screens::Rule;
 use super::{Arrival, Game};
 use crate::entity::{EntityKind, Facing};
 use crate::events::runner::ActionCtx;
@@ -88,7 +89,7 @@ impl Game {
 
     /// Whether the event on the way still runs: its actions, a dialog, a shop, a window it opened.
     pub(super) fn road_event_busy(&self) -> bool {
-        self.runner.busy() || self.modal() || self.shop_open() || self.crafting_open() || self.image_waiting() || self.minigame_open()
+        self.events.runner.busy() || self.modal() || self.screen_says(Rule::RoadWaits)
     }
 
     /// The event on the way ended: the journey goes on.
@@ -99,7 +100,7 @@ impl Game {
     /// The hour of the journey under way the next thing on the way may happen at (a point event,
     /// a stretch to roll, something rolled): the journey's steps end there.
     pub(super) fn road_next_point(&self) -> Option<f32> {
-        let j = self.world.journey.as_ref().filter(|j| !j.back && j.fight.is_none())?;
+        let j = self.world.travel.journey.as_ref().filter(|j| !j.back && j.fight.is_none())?;
         let route = self.project.db.world_map(&j.world)?.route(&j.route)?;
         let ahead = |h: f32| (h > j.done + 1e-4).then_some(h);
         let points = route.events.iter().filter(|e| !j.ran.contains(&e.id)).filter_map(|e| match e.when {
@@ -114,7 +115,7 @@ impl Game {
     /// Rolls what is due at this point of the journey and starts what came up (an encounter, an
     /// event). True when the journey stops for it.
     pub(super) fn road_points(&mut self) -> bool {
-        let Some(mut j) = self.world.journey.clone().filter(|j| !j.back && j.fight.is_none()) else { return false };
+        let Some(mut j) = self.world.travel.journey.clone().filter(|j| !j.back && j.fight.is_none()) else { return false };
         let Some(route) = self.project.db.world_map(&j.world).and_then(|w| w.route(&j.route)).cloned() else { return false };
         let vehicle = self.journey_vehicle_def();
         let tables: Vec<(String, crate::worldmaps::Encounters)> = self.project.db.world_map(&j.world).map(|w| w.encounters_of(&route, vehicle).into_iter().map(|(k, t)| (k.to_string(), t.clone())).collect()).unwrap_or_default();
@@ -176,7 +177,7 @@ impl Game {
             // (Rolled once a journey.)
             j.rolls.retain(|r| r.what != e.id);
         }
-        self.world.journey = Some(j);
+        self.world.travel.journey = Some(j);
         match found {
             Some(Due::Encounter(what)) => self.road_encounter(&what),
             Some(Due::Event(e)) => self.road_event(&route.id, &e),
@@ -187,9 +188,9 @@ impl Game {
     /// Runs event `e` of route `route` when its conditions hold (and, once only, it hasn't run in
     /// this game): its common event, then its script function. True when it runs.
     fn road_event(&mut self, route: &str, e: &RouteEvent) -> bool {
-        let world = self.world.journey.as_ref().map(|j| j.world.clone()).unwrap_or_default();
+        let world = self.world.travel.journey.as_ref().map(|j| j.world.clone()).unwrap_or_default();
         let key = format!("world:{world}/{route}/{}", e.id);
-        if e.once && self.world.fired.contains(&key) {
+        if e.once && self.world.story.fired.contains(&key) {
             return false;
         }
         let ctx = ActionCtx::default();
@@ -207,9 +208,9 @@ impl Game {
             return false;
         }
         if e.once {
-            self.world.fired.insert(key);
+            self.world.story.fired.insert(key);
         }
-        self.runner.push(&actions, &ctx);
+        self.events.runner.push(&actions, &ctx);
         self.roadside.event = Some(e.id.clone());
         true
     }
@@ -218,25 +219,25 @@ impl Game {
     /// monsters are picked, the journey stops and the party goes to the terrain's battle map. False
     /// when there is nothing to fight (no battle map, no monsters).
     fn road_encounter(&mut self, what: &str) -> bool {
-        let Some(j) = self.world.journey.clone() else { return false };
+        let Some(j) = self.world.travel.journey.clone() else { return false };
         let Some(w) = self.project.db.world_map(&j.world) else { return false };
         let Some(route) = w.route(&j.route) else { return false };
         let Some(table) = w.encounter_table(route, self.journey_vehicle_def(), what).cloned() else { return false };
         let Some(terrain) = w.terrain(&route.terrain).filter(|t| !t.battle_map.is_empty()).cloned() else {
-            eprintln!("[travel] an encounter on route '{}' of world map '{}', but no battle map for its terrain '{}': none happens", route.id, w.id, route.terrain);
+            crate::say!(Travel, "an encounter on route '{}' of world map '{}', but no battle map for its terrain '{}': none happens", route.id, w.id, route.terrain);
             return false;
         };
         let seed = (crate::srd::dice::below(u32::MAX) as u64) << 32 | crate::srd::dice::below(u32::MAX) as u64;
         let (group, budget) = self.encounter_group_seeded(&table.monsters, table.difficulty, seed);
         if group.is_empty() {
-            eprintln!("[travel] an encounter on route '{}', but none of its monsters exists: none happens", route.id);
+            crate::say!(Travel, "an encounter on route '{}', but none of its monsters exists: none happens", route.id);
             return false;
         }
         let fight = RoadFight { map: terrain.battle_map.clone(), spawn: terrain.spawn.clone(), foes: terrain.foes_zone().to_string(), group, difficulty: table.difficulty, budget, clear: false };
-        if let Some(jj) = &mut self.world.journey {
+        if let Some(jj) = &mut self.world.travel.journey {
             jj.fight = Some(fight);
         }
-        self.travel = None;
+        self.windows.travel = None;
         self.ui.toast(crate::lang::tr_ui("An encounter on the way!").into_owned());
         self.transition(&terrain.battle_map, Arrival::Spawn(terrain.spawn));
         true
@@ -244,7 +245,7 @@ impl Game {
 
     /// The journey's encounter on this map (entered: by the journey, or a save loaded there).
     fn road_fight_here(&self) -> Option<&RoadFight> {
-        self.world.journey.as_ref()?.fight.as_ref().filter(|f| f.map == self.loaded.map.name && !self.loaded.map.name.is_empty())
+        self.world.travel.journey.as_ref()?.fight.as_ref().filter(|f| f.map == self.loaded.map.name && !self.loaded.map.name.is_empty())
     }
 
     /// A map was entered: on the encounter's battle map its monsters still standing take their
@@ -252,13 +253,13 @@ impl Game {
     /// ship's hold, a cabin: the party comes back and leaves by the battle map's way out); with monsters
     /// still standing the stopped journey is over (the party left the battle map some other way).
     pub(super) fn road_map_entered(&mut self) {
-        let Some(f) = self.world.journey.as_ref().and_then(|j| j.fight.clone()) else { return };
+        let Some(f) = self.world.travel.journey.as_ref().and_then(|j| j.fight.clone()) else { return };
         if f.map != self.loaded.map.name {
             if f.clear {
                 return;
             }
-            eprintln!("[travel] the party left the battle map {} by another way: the journey ends", f.map);
-            self.world.journey = None;
+            crate::say!(Travel, "the party left the battle map {} by another way: the journey ends", f.map);
+            self.world.travel.journey = None;
             return;
         }
         self.place_road_foes(&f.group, &f.foes);
@@ -269,11 +270,11 @@ impl Game {
     /// map has no such zone), facing the party.
     fn place_road_foes(&mut self, group: &[String], zone: &str) {
         let ts = self.ts();
-        let hero = crate::grid::feet_tile(self.player.pos, ts);
+        let hero = crate::grid::feet_tile(self.player().pos, ts);
         let mut tiles: Vec<(i32, i32)> = match self.loaded.map.zones.iter().find(|z| z.name == zone) {
             Some(z) => (z.y..z.y + z.h).flat_map(|y| (z.x..z.x + z.w).map(move |x| (x as i32, y as i32))).filter(|&(x, y)| z.has_tile(x, y)).collect(),
             None => {
-                eprintln!("[travel] battle map {} has no zone '{zone}' for the monsters: they stand around the party", self.loaded.map.name);
+                crate::say!(Travel, "battle map {} has no zone '{zone}' for the monsters: they stand around the party", self.loaded.map.name);
                 (-5..=5).flat_map(|dy| (-5..=5).map(move |dx| (dx, dy))).filter(|&(dx, dy): &(i32, i32)| dx.abs().max(dy.abs()) >= 4).map(|(dx, dy)| (hero.0 + dx, hero.1 + dy)).collect()
             }
         };
@@ -288,13 +289,13 @@ impl Game {
             tiles.swap(k, crate::srd::dice::below(k as u32 + 1) as usize);
         }
         if tiles.len() < group.len() {
-            eprintln!("[travel] battle map {}: room for {} of the {} monsters", self.loaded.map.name, tiles.len(), group.len());
+            crate::say!(Travel, "battle map {}: room for {} of the {} monsters", self.loaded.map.name, tiles.len(), group.len());
         }
         for (def, t) in group.iter().zip(tiles) {
             let pos = self.tile_spot(t);
             let facing = Facing::from_vec((hero.0 - t.0) as f32, (hero.1 - t.1) as f32).unwrap_or(Facing::Down);
-            let uid = self.next_spawn_uid;
-            self.next_spawn_uid += 1;
+            let uid = self.spawning.next_uid;
+            self.spawning.next_uid += 1;
             let mut e = self.new_rt_entity(EntityKind::Character, def, uid, "", pos, facing, true);
             e.spawned_by = Some(ROAD_FOES);
             e.hostile = true;
@@ -303,9 +304,16 @@ impl Game {
         }
     }
 
+    /// `who`, one of the encounter's monsters, got away from the fight: it isn't in the way any more.
+    pub(super) fn road_foe_gone(&mut self, who: super::who::Who) {
+        if let Some(i) = self.who_index(who).filter(|i| self.loaded.entities[*i].spawned_by == Some(ROAD_FOES)) {
+            self.loaded.entities[i].active = false;
+        }
+    }
+
     /// The encounter's monsters still standing here.
     fn road_foes_left(&self) -> Vec<String> {
-        self.loaded.entities.iter().filter(|e| e.spawned_by == Some(ROAD_FOES) && e.active && !e.knocked_out && e.hp > 0).map(|e| e.def.clone()).collect()
+        self.loaded.entities.iter().filter(|e| e.spawned_by == Some(ROAD_FOES) && e.active && !e.lying.knocked_out && self.hp_of(e) > 0).map(|e| e.def.clone()).collect()
     }
 
     /// A fight on the way won, not yet marked clear ([`Self::update_roadside`] marks it and asks for
@@ -320,7 +328,7 @@ impl Game {
             return;
         }
         let left = self.road_foes_left();
-        if let Some(f) = self.world.journey.as_mut().and_then(|j| j.fight.as_mut()) {
+        if let Some(f) = self.world.travel.journey.as_mut().and_then(|j| j.fight.as_mut()) {
             f.group = left;
         }
     }
@@ -333,7 +341,7 @@ impl Game {
             self.roadside.start_fight = false;
             return;
         }
-        if !matches!(self.fade, super::Fade::None) {
+        if !matches!(self.map_change.fade, super::Fade::None) {
             return;
         }
         if std::mem::take(&mut self.roadside.start_fight) && self.fight.is_none() {
@@ -348,13 +356,13 @@ impl Game {
         if self.fight.is_some() || !left.is_empty() || self.game_over.is_some() {
             return;
         }
-        let Some(f) = self.world.journey.as_mut().and_then(|j| j.fight.as_mut()) else { return };
+        let Some(f) = self.world.travel.journey.as_mut().and_then(|j| j.fight.as_mut()) else { return };
         if f.clear {
             return;
         }
         f.clear = true;
         f.group.clear();
-        self.autosave_pending = true;
+        self.saving.autosave_pending = true;
         if self.road_way_out().is_some() {
             self.ui.toast(crate::lang::tr_ui("The way is clear: leave the battlefield to travel on.").into_owned());
         } else {
@@ -389,7 +397,7 @@ impl Game {
     /// The way is clear and the party leaves the battle map: the journey goes on from where it
     /// stopped (the travel screen opens again by itself).
     fn road_travel_on(&mut self) {
-        if let Some(j) = &mut self.world.journey {
+        if let Some(j) = &mut self.world.travel.journey {
             j.fight = None;
         }
     }
@@ -404,12 +412,12 @@ impl Game {
         for e in self.loaded.entities.iter_mut().filter(|e| e.spawned_by == Some(ROAD_FOES)) {
             e.active = false;
         }
-        let Some(mut j) = self.world.journey.clone() else { return };
+        let Some(mut j) = self.world.travel.journey.clone() else { return };
         j.fight = None;
         if let Some(w) = self.project.db.world_map(&j.world) {
             j.turn_back(w);
         }
-        self.world.journey = Some(j);
+        self.world.travel.journey = Some(j);
         self.ui.toast(crate::lang::tr_ui("You flee back the way you came.").into_owned());
     }
 

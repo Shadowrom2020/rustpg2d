@@ -35,7 +35,7 @@ fn room(tmp: &Scratch, class: &str, spells: &[&str]) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/spellroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"spellroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"spellroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -48,20 +48,22 @@ fn room(tmp: &Scratch, class: &str, spells: &[&str]) -> Game {
         s.abilities = Abilities([1; 6]);
         s.ac = 1;
         s.hp = 300;
+        // (Hold Person takes Humanoids alone, and the SRD's goblins are Fey.)
+        s.creature_type = "humanoid".into();
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "spellroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: class.into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 5;
+    game.world.hero.class = Some(HeroClass { class: class.into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 5;
     // (INT and CHA 20: a spell save DC of 16, which a foe's WIS 1 never meets; CON 30 keeps
     // concentration through the foes' bites.)
-    game.world.abilities = Abilities([16, 12, 30, 20, 10, 20]);
-    game.world.slots_spent = [0; 9];
-    game.world.spells = spells.iter().map(|s| s.to_string()).collect();
-    game.world.prepared = spells.iter().map(|s| s.to_string()).collect();
-    game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.person.abilities = Abilities([16, 12, 30, 20, 10, 20]);
+    game.world.hero.slots_spent = [0; 9];
+    game.world.hero.spells = spells.iter().map(|s| s.to_string()).collect();
+    game.world.hero.prepared = spells.iter().map(|s| s.to_string()).collect();
+    game.world.person.own.max_hp = 1000;
+    game.world.hero.hp = Some(1000);
     // (A focus for the spells with a material component.)
     game.console_command(r#"give_item("component-pouch", 1)"#);
     frames(&mut game, 3);
@@ -149,20 +151,20 @@ fn a_wizard_casts_by_the_srd_5_2_rules() {
     assert!(effects_of(&game, "RatA").contains("unconscious"), "the second save failed: {} | {l}", npc_effects(&game));
 
     // Vampiric Touch: half the necrotic damage heals the caster; again on a later turn, no slot.
-    game.world.player_hp = Some(900);
-    let spent = game.world.slots_spent;
+    game.world.hero.hp = Some(900);
+    let spent = game.world.hero.slots_spent;
     assert_eq!(game.turn_command("cast vampiric-touch Gob"), "ok");
     frames(&mut game, 4);
     let l = log(&mut game);
-    assert!(game.world.player_hp.unwrap_or(0) > 900, "the caster healed: {:?} | {l}", game.world.player_hp);
-    assert_eq!(game.world.slots_spent[2], spent[2] + 1, "a 3rd-level slot");
+    assert!(game.world.hero.hp.unwrap_or(0) > 900, "the caster healed: {:?} | {l}", game.world.hero.hp);
+    assert_eq!(game.world.hero.slots_spent[2], spent[2] + 1, "a 3rd-level slot");
     next_turn(&mut game);
-    let spent = game.world.slots_spent;
+    let spent = game.world.hero.slots_spent;
     assert_eq!(game.turn_command("cast vampiric-touch Gob slot 0"), "ok");
     frames(&mut game, 4);
     let l = log(&mut game);
     assert!(l.contains("Vampiric Touch (again)"), "{l}");
-    assert_eq!(game.world.slots_spent, spent, "used again: no slot");
+    assert_eq!(game.world.hero.slots_spent, spent, "used again: no slot");
     next_turn(&mut game);
 
     // True Strike: an attack with the hero's own weapon (or fists), the spell's name on it.
@@ -182,7 +184,7 @@ fn a_paladin_smites_with_shining_smite_after_a_hit() {
     my_turn(&mut game);
     // (Not on its own: right after a melee hit.)
     assert_eq!(game.turn_command("cast shining-smite Gob"), "Cast it right after a melee hit");
-    let spent = game.world.slots_spent;
+    let spent = game.world.hero.slots_spent;
     assert_eq!(game.turn_command("attack Gob strike"), "ok");
     assert!(until(&mut game, 200, |g| field(g, "react").contains("smite_spell")), "the smite asked after the hit: react={} | {}", field(&game, "react"), game.turn_command("log 6"));
     let menu = game.turn_command("menu");
@@ -191,7 +193,7 @@ fn a_paladin_smites_with_shining_smite_after_a_hit() {
     frames(&mut game, 4);
     let l = game.turn_command("log 10");
     assert!(l.contains("Shining Smite (slot 2) +"), "{l}");
-    assert_eq!(game.world.slots_spent[1], spent[1] + 1, "a 2nd-level slot");
+    assert_eq!(game.world.hero.slots_spent[1], spent[1] + 1, "a 2nd-level slot");
     assert!(effects_of(&game, "Gob").contains("buff:shining-smite"), "attacks against the goblin have Advantage: {}", npc_effects(&game));
 }
 
@@ -229,7 +231,7 @@ fn paladins_smite_casts_divine_smite_once_a_long_rest_without_a_slot() {
     let resources = |g: &Game| field(g, "resources");
     assert!(resources(&game).contains("player:paladins-smite:1/1"), "{}", resources(&game));
     // After a hit: one Divine Smite, cast without a slot.
-    let spent = game.world.slots_spent;
+    let spent = game.world.hero.slots_spent;
     let rows = hit_until_asked(&mut game);
     let smites: Vec<&String> = rows.iter().filter(|r| r.contains("Divine Smite")).collect();
     assert_eq!(smites.len(), 1, "Divine Smite once: {rows:?}");
@@ -239,7 +241,7 @@ fn paladins_smite_casts_divine_smite_once_a_long_rest_without_a_slot() {
     frames(&mut game, 4);
     let l = game.turn_command("log 10");
     assert!(l.contains("Divine Smite (no slot) +"), "{l}");
-    assert_eq!(game.world.slots_spent, spent, "no slot spent");
+    assert_eq!(game.world.hero.slots_spent, spent, "no slot spent");
     assert!(resources(&game).contains("player:paladins-smite:0/1"), "the free casting used: {}", resources(&game));
     // The next hit: Divine Smite with a slot.
     next_turn(&mut game);
@@ -250,7 +252,7 @@ fn paladins_smite_casts_divine_smite_once_a_long_rest_without_a_slot() {
     let k = smites[0].split(':').next().and_then(|n| n.parse::<usize>().ok()).unwrap();
     assert_eq!(game.turn_command(&format!("pick {k}")), "ok");
     frames(&mut game, 4);
-    assert_eq!(game.world.slots_spent[0], spent[0] + 1, "a 1st-level slot");
+    assert_eq!(game.world.hero.slots_spent[0], spent[0] + 1, "a 1st-level slot");
     // A long rest gives the free casting back.
     game.console_command("defeat_enemies()");
     assert!(until(&mut game, 2000, |g| field(g, "combat") == "off"), "the fight ends: {}", field(&game, "combat"));

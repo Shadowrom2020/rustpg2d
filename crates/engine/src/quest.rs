@@ -50,6 +50,10 @@ pub struct QuestDef {
     /// it is started, then shown once while it is active (taken items stay taken).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub objects: Vec<QuestTarget>,
+    /// The quest goes on when its giver dies (0.46): somebody else, or nobody, is needed to finish it. Off: a giver's
+    /// death cancels it, and one that wasn't begun yet can't be begun any more.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub goes_on_without_giver: bool,
 }
 
 /// What the giver says when offering a quest: `lines` (one dialog box each), then `question`
@@ -292,6 +296,8 @@ pub enum QuestStatus {
     Active,
     Completed,
     Failed,
+    /// Nobody can finish it any more (0.46): its giver died, or an event cancelled it.
+    Cancelled,
 }
 
 /// The player's progress in one quest (only quests that were started have one).
@@ -304,6 +310,9 @@ pub struct QuestProgress {
     /// Order in which quests were started / last changed (newest first in the journal).
     #[serde(default)]
     pub order: u64,
+    /// A cancelled quest: the name of the giver whose death cancelled it ("" = an event did). The journal says it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub died: String,
 }
 
 /// What a "Quest" action does.
@@ -318,10 +327,13 @@ pub enum QuestOp {
     SetStage,
     Complete,
     Fail,
+    /// Cancels the quest (0.46), as its giver's death does: the journal keeps it as cancelled. One not started yet can't
+    /// be started any more.
+    Cancel,
 }
 
 impl QuestOp {
-    pub const ALL: [QuestOp; 5] = [QuestOp::Start, QuestOp::Advance, QuestOp::SetStage, QuestOp::Complete, QuestOp::Fail];
+    pub const ALL: [QuestOp; 6] = [QuestOp::Start, QuestOp::Advance, QuestOp::SetStage, QuestOp::Complete, QuestOp::Fail, QuestOp::Cancel];
     pub fn label(self) -> &'static str {
         match self {
             QuestOp::Start => "start",
@@ -329,6 +341,7 @@ impl QuestOp {
             QuestOp::SetStage => "set stage",
             QuestOp::Complete => "complete",
             QuestOp::Fail => "fail",
+            QuestOp::Cancel => "cancel",
         }
     }
 }
@@ -337,8 +350,9 @@ impl QuestOp {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum QuestCheck {
+    /// Not started, and it still can be (not cancelled).
     NotStarted,
-    /// Started and neither completed nor failed.
+    /// Started and neither completed, failed nor cancelled.
     Active,
     Completed,
     Failed,
@@ -346,10 +360,12 @@ pub enum QuestCheck {
     AtStage,
     /// Started and at stage `stage` or later (completed counts as past every stage).
     StageAtLeast,
+    /// Cancelled (0.46): its giver died or an event cancelled it, whether it had been started or not.
+    Cancelled,
 }
 
 impl QuestCheck {
-    pub const ALL: [QuestCheck; 6] = [QuestCheck::NotStarted, QuestCheck::Active, QuestCheck::Completed, QuestCheck::Failed, QuestCheck::AtStage, QuestCheck::StageAtLeast];
+    pub const ALL: [QuestCheck; 7] = [QuestCheck::NotStarted, QuestCheck::Active, QuestCheck::Completed, QuestCheck::Failed, QuestCheck::AtStage, QuestCheck::StageAtLeast, QuestCheck::Cancelled];
     pub fn label(self) -> &'static str {
         match self {
             QuestCheck::NotStarted => "not started",
@@ -358,6 +374,7 @@ impl QuestCheck {
             QuestCheck::Failed => "failed",
             QuestCheck::AtStage => "active at stage",
             QuestCheck::StageAtLeast => "at stage or later",
+            QuestCheck::Cancelled => "cancelled",
         }
     }
     pub fn uses_stage(self) -> bool {
@@ -372,11 +389,12 @@ pub enum QuestChange {
     Updated,
     Completed,
     Failed,
+    Cancelled,
 }
 
 impl WorldState {
     pub fn quest(&self, id: &str) -> Option<&QuestProgress> {
-        self.quests.get(id)
+        self.story.quests.get(id)
     }
 
     /// Applies a quest operation. Returns what changed (None = nothing).
@@ -384,9 +402,14 @@ impl WorldState {
         if id.is_empty() {
             return None;
         }
-        let order = self.quests.values().map(|q| q.order).max().map_or(1, |m| m + 1);
-        let started = self.quests.contains_key(id);
-        let q = self.quests.entry(id.to_string()).or_insert(QuestProgress { stage: 0, status: QuestStatus::Active, order });
+        // (Cancelled before it was begun: nothing starts it any more.)
+        if !self.story.quests.contains_key(id) && (op == QuestOp::Cancel || self.story.quests_closed.contains(id)) {
+            self.story.quests_closed.insert(id.to_string());
+            return None;
+        }
+        let order = self.story.quests.values().map(|q| q.order).max().map_or(1, |m| m + 1);
+        let started = self.story.quests.contains_key(id);
+        let q = self.story.quests.entry(id.to_string()).or_insert(QuestProgress { stage: 0, status: QuestStatus::Active, order, died: String::new() });
         let before = q.clone();
         match op {
             QuestOp::Start => {}
@@ -395,6 +418,7 @@ impl WorldState {
             QuestOp::SetStage => q.stage = stage,
             QuestOp::Complete => q.status = QuestStatus::Completed,
             QuestOp::Fail => q.status = QuestStatus::Failed,
+            QuestOp::Cancel => q.status = QuestStatus::Cancelled,
         }
         // Finished quests don't change stage or come back.
         if before.status != QuestStatus::Active && started {
@@ -408,20 +432,22 @@ impl WorldState {
         Some(match (started, q.status) {
             (_, QuestStatus::Completed) => QuestChange::Completed,
             (_, QuestStatus::Failed) => QuestChange::Failed,
+            (_, QuestStatus::Cancelled) => QuestChange::Cancelled,
             (false, _) => QuestChange::Started,
             (true, _) => QuestChange::Updated,
         })
     }
 
     pub fn check_quest(&self, id: &str, check: QuestCheck, stage: u32) -> bool {
-        let q = self.quests.get(id);
+        let q = self.story.quests.get(id);
         match check {
-            QuestCheck::NotStarted => q.is_none(),
+            QuestCheck::NotStarted => q.is_none() && !self.story.quests_closed.contains(id),
             QuestCheck::Active => q.is_some_and(|q| q.status == QuestStatus::Active),
             QuestCheck::Completed => q.is_some_and(|q| q.status == QuestStatus::Completed),
             QuestCheck::Failed => q.is_some_and(|q| q.status == QuestStatus::Failed),
             QuestCheck::AtStage => q.is_some_and(|q| q.status == QuestStatus::Active && q.stage == stage),
             QuestCheck::StageAtLeast => q.is_some_and(|q| q.status == QuestStatus::Completed || q.stage >= stage),
+            QuestCheck::Cancelled => q.map_or(self.story.quests_closed.contains(id), |q| q.status == QuestStatus::Cancelled),
         }
     }
 
@@ -430,6 +456,21 @@ impl WorldState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A cancelled quest stays in the journal and is over; one cancelled before it was begun can't be begun, and both
+    /// say *cancelled* to conditions.
+    #[test]
+    fn a_cancelled_quest_is_over() {
+        let mut w = WorldState::default();
+        assert_eq!(w.apply_quest("a", QuestOp::Start, 0), Some(QuestChange::Started));
+        assert_eq!(w.apply_quest("a", QuestOp::Cancel, 0), Some(QuestChange::Cancelled));
+        assert_eq!(w.apply_quest("a", QuestOp::Advance, 0), None);
+        assert!(w.check_quest("a", QuestCheck::Cancelled, 0) && !w.check_quest("a", QuestCheck::Active, 0) && !w.check_quest("a", QuestCheck::Failed, 0));
+        assert!(w.check_quest("b", QuestCheck::NotStarted, 0));
+        assert_eq!(w.apply_quest("b", QuestOp::Cancel, 0), None);
+        assert_eq!(w.apply_quest("b", QuestOp::Start, 0), None);
+        assert!(w.quest("b").is_none() && w.check_quest("b", QuestCheck::Cancelled, 0) && !w.check_quest("b", QuestCheck::NotStarted, 0));
+    }
 
     /// A quest as the quest editor describes it: the elder offers it after another quest, a
     /// Conditions step, a Talk step back to him, rewards.
@@ -503,7 +544,7 @@ mod tests {
     fn steps_run_their_actions_and_completion_gives_the_rewards() {
         let d = designed();
         let texts = |acts: Vec<Action>| acts.iter().map(|a| match a { Action::Dialog { text, .. } => text.clone(), other => other.label().to_string() }).collect::<Vec<_>>();
-        let p = |stage, status| QuestProgress { stage, status, order: 0 };
+        let p = |stage, status| QuestProgress { stage, status, order: 0, died: String::new() };
         // Started: the first step's start actions.
         assert_eq!(texts(d.follow_up(None, &p(0, QuestStatus::Active))), ["start 0"]);
         // On to stage 1: the first step's done actions.
@@ -536,11 +577,11 @@ mod tests {
 
     #[test]
     fn expands_text() {
-        let mut w = WorldState { player_name: "Ada".into(), ..Default::default() };
+        let mut w = WorldState { person: crate::state::HeroPerson { name: "Ada".into(), ..Default::default() }, ..Default::default() };
         w.set_var("slimes", 3);
         assert_eq!(w.expand_text("Slimes ({slimes}/5) {} {a b} {"), "Slimes (3/5) {} {a b} {");
         assert_eq!(w.expand_text("Thank you, {sir|madam} {player}! {He|She} said."), "Thank you, sir Ada! He said.");
-        w.player_sex = crate::state::Sex::Female;
+        w.person.sex = crate::state::Sex::Female;
         assert_eq!(w.expand_text("{sir|madam} {player}, {|ms. }x"), "madam Ada, ms. x");
         // An action's key; unknown actions stay as written.
         assert_eq!(w.expand_text("Press {key:interact} to talk, {key:journal} for the journal. {key:nope}"), "Press E to talk, J for the journal. {key:nope}");

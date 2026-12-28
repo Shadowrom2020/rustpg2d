@@ -1,0 +1,167 @@
+"""A map: every tool, the Outliner, the Inspector with Try it, new / resize / delete with undo, a
+structure captured and placed, the World view and a world map's tab."""
+
+
+def step(f, name, words, history=1, extra=None):
+    """One change that must count `history` in the history (2: it writes a definition too), then
+    taken back by one Undo."""
+    words = [words] if isinstance(words, str) else list(words)
+    f.check(name, words + ["wait 0.5", "status"], match=rf"history={history}/\d" + (f"[\\s\\S]*{extra}" if extra else ""))
+    f.check(f"{name}: undone", ["edit.undo", "wait 0.5", "status"], has="history=0/")
+
+
+def stage(t):
+    project = t.example()
+
+    # ---- a new map of its own, then the tools on it
+    s = t.editor(project, "new-map")
+    s.check("new map walk 30 x 20", ["map.new walk 30 20 grass", "wait 1", "status"], has=["Made the map walk", "map=walk size=30x20"])
+    s.shot("new-map")
+    s.check("a map of that name is refused", "map.new walk 10 10 grass", match=r"(?i)exists")
+    s.check("a map of size 0 is refused", "map.new tiny 0 0", match=r"(?i)tiles|size|small|at least")
+    s.run()
+
+    f = t.editor(project, "terrain")
+    f.do("map.open walk", "wait 1", "maptool terrain", "wait 0.5")
+    for mode in ("brush", "line", "rect", "circle", "ellipse", "smooth", "fill", "water"):
+        if mode in ("smooth", "water"):
+            continue
+        step(f, f"terrain {mode}", [f"mapground dirt {mode}", "mapdrag 4 4 9 8"])
+    f.check("the picker of the right button", ["mapground dirt rect", "mapdrag 3 3 6 6", "mapground grass brush", "mapclick 4 4 right", "status"], has="ground=dirt")
+    f.check("erase", ["mapground erase rect", "mapdrag 4 4 5 5", "wait 0.5", "status"], has="ground=erase:rect")
+    f.check("smooth over what is painted", ["mapground dirt smooth", "mapdrag 3 3 7 7", "wait 0.5", "status"], has="ground=dirt:smooth")
+    f.check("water's way needs water", ["mapground dirt water", "mapdrag 15 4 18 4", "wait 0.5", "status"], has="ground=dirt:water")
+    f.check("square brush, on tiles, ring", ["mapground dirt circle 2 square snap ring", "status"], has="ground=dirt:circle:2:square:snap:ring")
+    f.shot("terrain")
+    f.run()
+
+    p = t.editor(project, "place")
+    p.do("map.open walk", "wait 1", "maptool place", "wait 0.5")
+    for kind, id, at, extra in (("character", "villager", "5 5", "entities=1"), ("prop", "chest", "8 5", "entities=1"),
+                                ("item", "potion", "11 5", "entities=1"), ("structure", "cottage", "16 8", "entities=0"),
+                                ("scatter", "forest", "5 14", "decor=[1-9]")):
+        step(p, f"place {kind} {id}", [f"mapplace {kind} {id}", f"mapclick {at}"], extra=extra)
+    p.check("place along a line, two corners and a double click", ["mapplace prop chest", "mapalong on 2", "mapclick 3 17", "mapclick 9 17 double", "wait 0.5", "status"], match=r"history=1/\d[\s\S]*entities=[2-9]")
+    p.shot("place-along")
+    p.check("along: undone in one", ["edit.undo", "wait 0.5", "status"], has=["history=0/", "entities=0"])
+    p.check("along: corners, back, cancel", ["mapclick 3 17", "status", "mapalong back", "mapclick 3 17", "mapalong cancel", "wait 0.5", "status"], has=["corners1", "history=0/"])
+    p.check("along: Enter's done", ["mapclick 3 18", "mapclick 9 18", "mapalong done", "wait 0.5", "status"], has="history=1/")
+    p.do("edit.undo", "mapalong off")
+    p.check("the Place tool's search box", ["clickon Search what to place", "type che", "wait 0.5", "labels Chest"], has="Chest")
+    p.shot("place")
+    p.run()
+
+    b = t.editor(project, "build")
+    b.do("map.open walk", "wait 1", "maptool build", "wait 0.5")
+    step(b, "walls", ["mapbuild walls stone_wall", "mapdrag 3 3 8 3"])
+    step(b, "walls with a door", ["mapbuild walls stone_wall door=room_door", "mapdrag 3 5 8 5"])
+    step(b, "room", ["mapbuild room stone_wall -", "mapdrag 2 8 6 12"])
+    step(b, "round room with a floor", ["mapbuild room stone_wall dirt round", "mapdrag 9 8 14 13"], history=2)
+    step(b, "house of two storeys", ["mapbuild house - 2", "mapdrag 16 3 21 7"], history=2)
+    step(b, "round house with a dome", ["mapbuild house - 1 round dome", "mapdrag 23 3 27 7"], history=2)
+    b.check("roof: tiles marked, then built", ["mapbuild roof - hip paint", "wait 0.5", "mapdrag 16 11 20 14", "mapbuild make", "wait 1", "status"], match=r"history=[12]/0")
+    b.check("roof: undone", ["edit.undo", "mapbuild clear", "wait 0.5", "status"], has="history=0/")
+    b.check("save house: none on the map", ["mapbuild save No such house", "wait 1", "status"], has="[mapview]", hasnt="Saved as the structure")
+    b.check("a house to save", ["mapbuild house - 1", "mapdrag 16 11 21 15", "wait 0.5", "status"], has="history=2/")
+    b.check("doors: a window into its wall", ["mapbuild doors window", "mapclick 18 15", "wait 0.5", "status"], has="[mapview]")
+    b.shot("build")
+    b.check("save the house as a structure", ["mapbuild save My walk house", "wait 1", "status"], has=["Saved as the structure my_walk_house", "map=@structure:my_walk_house"])
+    b.shot("structure-saved")
+    b.check("the structure's map takes the tools", ["maptool place", "wait 0.5", "mapplace prop chest", "mapclick 2 2", "wait 0.5", "status"], has="entities=1")
+    b.check("the structure's map resized", ["map.resize 12 10", "wait 0.5", "status"], has="became 12 x 10")
+    b.check("back on the map, the new structure placed", ["map.open walk", "wait 1", "maptool place", "wait 0.5", "mapplace structure my_walk_house", "mapclick 9 15", "wait 0.5", "status"], has="Placed My walk house")
+    b.shot("structure-placed")
+    b.check("E17 a level's name of several words", ["maptool build", "wait 0.5", "mapbuild level up Walk attic", "wait 0.5", "status"], has=":up:Walk attic:")
+    b.check("levels need a room", ["maptool build", "wait 0.5", "mapbuild level up Walk attic", "mapclick 25 15", "wait 1", "status"], has="map=walk ")
+    b.check("a level over a room", ["mapbuild room stone_wall -", "wait 0.5", "mapdrag 22 9 26 13", "wait 0.5", "mapbuild level up attic", "wait 1", "mapclick 24 11", "wait 3", "status"], match=r"map=attic|walk_attic|Added|level")
+    b.shot("level")
+    b.run()
+
+    z = t.editor(project, "zones")
+    z.do("map.open walk", "wait 1", "maptool zones", "wait 0.5")
+    for kind in ("Trigger", "Ambience", "Spawn", "Transition", "Portal", "Encounter", "Trap", "Spawner", "Drop"):
+        step(z, f"zone {kind}", [f"mapzone {kind}", "mapdrag 4 4 8 7"], extra="zones=1")
+    z.check("E2 mapzone names a kind of two words", ["mapzone Fishing spot", "mapdrag 4 4 8 7", "wait 0.5", "status"], has=["zonekind=FishingSpot", "zones=1"], hasnt="not a kind of zone")
+    z.check("E2 and one of two words that is round", ["edit.undo", "mapzone World exit round", "mapdrag 4 4 8 7", "wait 0.5", "status"], has=["zonekind=WorldExit:round", "zones=1"])
+    z.do("edit.undo", "wait 0.5")
+    for kind in ("Fishing spot", "World exit"):
+        step(z, f"zone {kind}", [f"clickon {kind}", "wait 0.5", "mapdrag 4 4 8 7"], extra="zones=1")
+    z.check("a round zone", ["mapzone Trigger round", "mapdrag 10 4 14 7", "wait 0.5", "status"], has=["zonekind=Trigger:round", "zones=1"])
+    z.shot("zone")
+    z.check("select, move and size the zone", ["maptool select", "wait 0.5", "mapclick 12 5", "mapdrag 12 5 13 6", "wait 0.5", "status"], has="history=2/")
+    z.check("the collision tool", ["maptool collision", "wait 0.5", "mapdrag 20 4 22 6", "wait 0.5", "status"], has="history=3/")
+    z.check("collision: Shift and right button", ["mapdrag 20 4 20 5 shift", "mapclick 25 5 right", "wait 0.5", "status"], has="tool=collision")
+    z.shot("collision")
+    z.check("what is shown, off and on", ["mapopt grid on", "mapopt zones off", "mapopt collision on", "mapopt light on 22", "mapopt weather off", "mapopt parallax off", "mapopt walls on",
+                                          "mapopt ground off", "mapopt scenery off", "mapopt things off", "wait 1", "status"], has=["parallax=off", "walls=whole"])
+    z.shot("shown-off")
+    z.do("mapopt ground on", "mapopt scenery on", "mapopt things on", "mapopt light off", "mapopt zones on", "mapopt walls off")
+    z.check("the view moved and zoomed", ["mapview 10 10 2", "wait 0.5", "status"], has="zoom=2.00")
+    z.run()
+
+    # ---- a transition whose first side was undone (E1)
+    e = t.editor(t.example("link"), "link")
+    e.do("map.new walk 30 20 grass", "wait 1", "maptool zones", "wait 0.5", "mapzone Transition", "mapdrag 4 4 8 7", "wait 0.5", "edit.undo", "wait 0.5")
+    e.check("the undone side waits no more", "labels waits", hasnt="waits for its other side")
+    e.shot("link-waits")
+    e.do("map.open village", "wait 1", "maptool zones", "wait 0.5", "mapzone Transition", "mapdrag 30 20 33 23", "wait 1")
+    e.check("after it the map in front is the map edited", ["map.place prop chest 10 10", "wait 1", "status"], has="map=village size=80x60")
+    e.shot("link-wrong-map")
+    e.run()
+
+    # ---- selecting and what is done with a selection (village: has people)
+    sel = t.editor(project, "select")
+    sel.do("map.open village", "wait 2", "maptool select")
+    sel.check("select by name", ["mapselect elder", "wait 0.5", "status"], has="sel=[e118]")
+    sel.shot("inspector")
+    step(sel, "move by dragging", "mapdrag 34 22 36 22")
+    for act in ("duplicate", "delete", "turn", "turnback", "hide", "lock"):
+        if act in ("hide", "lock"):
+            sel.check(f"mapact {act}", ["mapselect elder", f"mapact {act}", "wait 0.5", "status"], match=r"(hidden|locked)=1")
+            sel.check(f"mapact un{act}", ["mapact " + ("show" if act == "hide" else "unlock"), "wait 0.5", "status"], has=["hidden=0", "locked=0"])
+        else:
+            step(sel, f"mapact {act}", ["mapselect elder", f"mapact {act}"])
+    step(sel, "copy and paste", ["mapselect elder", "mapact copy", "maphover 40 25", "mapact paste"])
+    step(sel, "cut", ["mapselect elder", "mapact cut"])
+    step(sel, "turn a degree with the key", ["mapselect elder", "press alt+r"])
+    sel.check("route: clicks add waypoints", ["mapselect elder", "mapact route", "mapclick 36 23", "wait 0.5", "status"], has=["route=e118", "history=1/"])
+    sel.do("mapact route", "edit.undo")
+    sel.check("stops: clicks add stops", ["mapselect elder", "mapact stops", "mapclick 36 23", "wait 0.5", "status"], has=["stops=e118", "history=1/"])
+    sel.do("mapact stops", "edit.undo")
+    sel.check("row of the selection", ["mapselect elder", "mapclick 38 22 shift", "mapclick 40 24 shift", "mapact row", "wait 0.5", "status"], has="[mapview]")
+    sel.check("column of the selection", ["mapact column", "wait 0.5", "status"], has="[mapview]")
+    sel.check("a region by Alt-drag", ["mapdrag 30 20 33 23 alt", "wait 0.5", "status"], match=r"sel=\[r")
+    sel.check("the Outliner's search", ["clickon Search", "type elder", "wait 0.5", "labels elder"], has="elder")
+    sel.shot("outliner-search")
+    sel.check("the Outliner picks", ["clickon elder #1", "wait 0.5", "status"], has="sel=[e118]")
+    sel.check("Try it of the definition", ["mapselect elder", "wait 0.5", "labels Try it"], has="[labels]")
+    sel.check("try Interact", ["mapact try Interact", "wait 3", "status"], has="[try]")
+    sel.shot("try-it", 1.5)
+    sel.check("the map shot without the window", f"mapshot 1 1 40 30 {t.pictures}/mapshot.png", has="mapshot.png")
+    sel.check("the events graph", ["map.graph", "wait 1.5", "graph"], match=r"village nodes=\d+")
+    sel.check("graph: find and next", ["graph find elder", "wait 0.5", "graph next", "graph"], match=r"hit=\d+/\d+")
+    sel.check("graph: functions", ["graph functions all", "wait 0.5", "graph"], has="functions=")
+    sel.shot("graph")
+    sel.run()
+
+    # ---- resize, delete, World view, a world map
+    m = t.editor(project, "maps")
+    m.do("map.open walk", "wait 1")
+    m.check("resize", ["map.resize 40 24", "wait 0.5", "status"], has=["size=40x24", "history=1/"])
+    m.check("resize: undone", ["edit.undo", "wait 0.5", "status"], has="size=30x20")
+    m.check("the start map is not deleted", "map.delete_map village", match=r"(?i)start map")
+    m.check("a map led to is not deleted without force", "map.delete_map forest", match=r"(?i)force|lead|named")
+    m.check("delete the map", ["map.delete_map walk", "wait 0.5", "status"], match=r"history=1/\d")
+    m.check("delete: undone", ["edit.undo", "wait 0.5", "map.open walk", "wait 1", "status"], has="map=walk size=30x20")
+    m.check("World view", ["tab world", "wait 2", "status"], match=r"maps=3\d links=\d+")
+    m.shot("world-view", 1.0)
+    m.check("World view: a place picked", ["worldplace emberbrook_region village", "wait 0.5", "status"], has="place=emberbrook_region:village")
+    m.check("World view: a place opened", ["worldplace emberbrook_region village double", "wait 1", "status"], has="focus=map:village")
+    m.check("a world map's tab", ["tab def:world_map:emberbrook_region", "wait 1", "worldmap"], match=r"\[worldmap\] worldmap=emberbrook_region tool=select.*places=\d+ routes=\d+")
+    m.shot("world-map", 1.0)
+    m.check("add a place by click", ["worldmap tool place", "worldclick 200 200", "wait 0.5", "status"], has="history=1/")
+    m.check("add a place: undone", ["edit.undo", "wait 0.5", "status"], has="history=0/")
+    m.check("world.place_add / move / rename / remove", ["world.place_add emberbrook_region 100 100 Walk place", "worldmap select place:walk_place", "wait 0.3", "worlddrag 100 100 140 120", "world.place_rename emberbrook_region walk_place Other", "world.place_remove emberbrook_region walk_place", "wait 0.5", "status"], has="[worldmap]")
+    m.check("draw a route", ["worldmap tool route", "worldmap zoom 1", "worldmap fit", "worldmap", "worldmap cancel", "worldmap tool select"], has="drawing=")
+    m.check("select, delete, cancel", ["worldmap select place:village", "worldmap delete", "wait 0.5", "status", "edit.undo", "worldmap cancel"], has="[worldmap]")
+    m.run()

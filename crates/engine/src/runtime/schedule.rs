@@ -15,6 +15,34 @@ use super::{Game, RtEntity};
 use crate::entity::{current_stop, EntityInstance, ScheduleStop};
 use crate::map::ZoneKind;
 
+/// What only a character with a day of its own has: a schedule, a route, work, a seat, a stroll (`RtEntity::routine`).
+#[derive(Default)]
+pub(super) struct Routine {
+    /// Daily routine (placed characters with a schedule).
+    pub(super) schedule: Option<Schedule>,
+    /// Patrol route and progress (characters with a route).
+    pub(super) patrol: Option<super::patrol::Patrol>,
+    /// What it does all day where it stands (`EntityInstance::activity`), the way it faces
+    /// while doing it, seconds a talk still pauses it, the last work stroke (its sound).
+    pub(super) activity: Option<crate::entity::Activity>,
+    pub(super) act_pause: f32,
+    pub(super) act_cycle: u32,
+    /// Where it stood before it stepped to the work spot of what it works at (`activities.rs`):
+    /// it goes on from there when the work ends.
+    pub(super) work_from: Option<Vec2>,
+    /// Where its last work stroke landed, from its feet (the tool's head in the pose of that
+    /// moment): its sparks, chips or dust fly from there (`activities.rs`).
+    pub(super) act_land: Option<Vec2>,
+    /// Using furniture (a schedule stop with a prop; a member walked alone on a chair or in a bed).
+    pub(super) npc_seat: Option<super::furniture::NpcSeat>,
+    /// A visitor from another map (its schedule brought it here).
+    pub(super) visitor: Option<Box<Visitor>>,
+    pub(super) wander_timer: f32,
+    pub(super) wander_dir: Vec2,
+}
+
+super::entity::rare!(Routine);
+
 /// Runtime uids of visitors (`VISITOR_UID_BASE + index`), apart from placed entities,
 /// companions and dropped items.
 pub(super) const VISITOR_UID_BASE: u32 = 0x5800_0000;
@@ -69,7 +97,7 @@ pub(super) struct Visitor {
 impl Game {
     /// The scheduled characters of all maps whose stops reach other maps (loaded once).
     fn visitor_defs(&mut self) -> &[VisitorDef] {
-        if self.visitor_defs.is_none() {
+        if self.other_maps.visitors.is_none() {
             let mut out = Vec::new();
             for name in self.project.list_maps() {
                 let map = if self.loaded.map.name == name { Ok(self.loaded.map.clone()) } else { self.project.load_map(&name) };
@@ -80,9 +108,9 @@ impl Game {
                     }
                 }
             }
-            self.visitor_defs = Some(out);
+            self.other_maps.visitors = Some(out);
         }
-        self.visitor_defs.as_deref().unwrap_or_default()
+        self.other_maps.visitors.as_deref().unwrap_or_default()
     }
 
     /// Runtime entities of the characters from other maps whose schedule brings them to `map`
@@ -99,8 +127,8 @@ impl Game {
             }
             let mut rt = self.build_placed(&v.home, &v.inst);
             rt.uid = VISITOR_UID_BASE + k as u32;
-            rt.patrol = None;
-            rt.visitor = Some(Box::new(Visitor { map: v.home.clone(), uid: v.inst.uid, triggers: v.inst.triggers.clone() }));
+            rt.routine.patrol = None;
+            rt.routine.visitor = Some(Box::new(Visitor { map: v.home.clone(), uid: v.inst.uid, triggers: v.inst.triggers.clone() }));
             out.push(rt);
         }
         out
@@ -119,10 +147,10 @@ impl Game {
         let mut rt = self.build_placed(home, &v.inst);
         // (A uid of its own among the visitors here: those of the next visit are counted again when the map is entered.)
         rt.uid = self.loaded.entities.iter().filter(|e| (VISITOR_UID_BASE..crate::state::FURNITURE_UID_BASE).contains(&e.uid)).map(|e| e.uid + 1).max().unwrap_or(VISITOR_UID_BASE);
-        rt.patrol = None;
-        rt.visitor = Some(Box::new(Visitor { map: home.to_string(), uid, triggers: v.inst.triggers.clone() }));
+        rt.routine.patrol = None;
+        rt.routine.visitor = Some(Box::new(Visitor { map: home.to_string(), uid, triggers: v.inst.triggers.clone() }));
         (rt.body.pos, rt.body.facing, rt.home, rt.active, rt.away) = (pos, facing, pos, !rt.hidden, false);
-        if let Some(s) = &mut rt.schedule {
+        if let Some(s) = &mut rt.routine.schedule {
             (s.current, s.arrived, s.elsewhere) = (None, false, false);
         }
         self.loaded.entities[i] = rt;
@@ -133,14 +161,15 @@ impl Game {
     /// Puts character `i` at its current stop right away (entering a map), or out of sight
     /// when that stop is on another map.
     pub(super) fn place_on_schedule(&mut self, i: usize) {
-        let (hour, here) = (self.world.hour, self.loaded.map.name.clone());
+        let (hour, here) = (self.world.clock.hour, self.loaded.map.name.clone());
         let e = &mut self.loaded.entities[i];
-        let Some(s) = e.schedule.as_mut().filter(|s| s.on) else { return };
+        let Some(r) = e.routine.get_mut() else { return };
+        let Some(s) = r.schedule.as_mut().filter(|s| s.on) else { return };
         let Some(k) = current_stop(&s.stops, hour) else { return };
         s.current = Some(k);
         s.walker = Walker::default();
-        e.npc_seat = None;
-        e.work_from = None;
+        r.npc_seat = None;
+        r.work_from = None;
         if s.map_of(k) != here {
             s.elsewhere = true;
             s.arrived = true;
@@ -160,7 +189,7 @@ impl Game {
     /// Reached the current stop: face its way, settle there, use its furniture, go inside.
     fn arrive(&mut self, i: usize) {
         let e = &mut self.loaded.entities[i];
-        let Some(s) = e.schedule.as_mut() else { return };
+        let Some(s) = e.routine.schedule.as_mut() else { return };
         s.arrived = true;
         let Some(stop) = s.current.and_then(|k| s.stops.get(k)).cloned() else { return };
         if let Some(f) = stop.facing {
@@ -190,9 +219,9 @@ impl Game {
     /// behaviours apply; Some(true): walking (or inside, elsewhere, on furniture), nothing else
     /// to do; Some(false): at its stop, where its definition's behaviour applies.
     pub(super) fn schedule_step(&mut self, i: usize, dt: f32) -> Option<bool> {
-        let (hour, here) = (self.world.hour, self.loaded.map.name.clone());
+        let (hour, here) = (self.world.clock.hour, self.loaded.map.name.clone());
         let e = &self.loaded.entities[i];
-        let s = e.schedule.as_ref().filter(|s| s.on)?;
+        let s = e.routine.schedule.as_ref().filter(|s| s.on)?;
         let now = current_stop(&s.stops, hour)?;
         if s.current != Some(now) {
             // A new stop: get up, come out, and set off (from the door if it comes from
@@ -202,12 +231,12 @@ impl Game {
             let elsewhere = s.elsewhere;
             self.npc_stand_up(i);
             self.leave_work(i);
-            let entry = (elsewhere && target == here).then(|| self.exit_to(&prev).or_else(|| self.exit_to(&self.loaded.entities[i].schedule.as_ref().map_or(String::new(), |s| s.home.clone())))).flatten();
-            let stop_tile = self.loaded.entities[i].schedule.as_ref().map(|s| (s.stops[now].x, s.stops[now].y)).unwrap_or_default();
+            let entry = (elsewhere && target == here).then(|| self.exit_to(&prev).or_else(|| self.exit_to(&self.loaded.entities[i].routine.schedule.as_ref().map_or(String::new(), |s| s.home.clone())))).flatten();
+            let stop_tile = self.loaded.entities[i].routine.schedule.as_ref().map(|s| (s.stops[now].x, s.stops[now].y)).unwrap_or_default();
             let entry_pos = entry.map(|t| self.tile_spot(t));
             let stop_pos = self.tile_spot(stop_tile);
             let e = &mut self.loaded.entities[i];
-            let s = e.schedule.as_mut()?;
+            let s = e.routine.schedule.as_mut()?;
             s.current = Some(now);
             s.arrived = false;
             s.walker = Walker::default();
@@ -227,10 +256,10 @@ impl Game {
         if e.away {
             return Some(true);
         }
-        if e.npc_seat.is_some() {
+        if e.routine.npc_seat.is_some() {
             return Some(true);
         }
-        let s = e.schedule.as_ref()?;
+        let s = e.routine.schedule.as_ref()?;
         if s.arrived {
             return Some(false);
         }
@@ -249,21 +278,21 @@ impl Game {
             ((s.stops[now].x, s.stops[now].y), false)
         };
         let e = &mut self.loaded.entities[i];
-        let s = e.schedule.as_mut()?;
+        let s = e.routine.schedule.as_mut()?;
         let mut walker = std::mem::take(&mut s.walker);
-        let walked = self.walk_to_tile(i, goal, &mut walker, 0.0, dt);
-        if let Some(s) = &mut self.loaded.entities[i].schedule {
+        let walked = self.walk_to_tile(self.loaded.entities[i].who(), goal, &mut walker, None, dt);
+        if let Some(s) = &mut self.loaded.entities[i].routine.schedule {
             s.walker = walker;
         }
         // Furniture blocks the last steps (a bed's foot): close enough, it just uses it.
-        let near_prop = !leaving && self.loaded.entities[i].schedule.as_ref().is_some_and(|s| !s.stops[now].prop.is_empty()) && self.loaded.entities[i].body.pos.distance(self.tile_spot(goal)) < self.ts() * 1.5;
+        let near_prop = !leaving && self.loaded.entities[i].routine.schedule.as_ref().is_some_and(|s| !s.stops[now].prop.is_empty()) && self.loaded.entities[i].body.pos.distance(self.tile_spot(goal)) < self.ts() * 1.5;
         match (walked, leaving) {
             (Walk::GaveUp, false) if near_prop => self.arrive(i),
             (Walk::Walking | Walk::GaveUp, _) => {}
             (Walk::Arrived, true) => self.leave_map(i),
             (Walk::Arrived, false) => self.arrive(i),
             (Walk::Unreachable, _) => {
-                eprintln!("[game] {} can't reach its schedule stop {goal:?}; staying here", self.loaded.entities[i].def);
+                crate::say!(Game, at self.loaded.entities[i].said_as(), "{} can't reach its schedule stop {goal:?}; staying here", self.loaded.entities[i].def);
                 if leaving {
                     self.leave_map(i);
                 } else {
@@ -280,7 +309,7 @@ impl Game {
         e.active = false;
         e.away = true;
         e.body.moving = false;
-        if let Some(s) = &mut e.schedule {
+        if let Some(s) = &mut e.routine.schedule {
             s.elsewhere = true;
             s.arrived = true;
         }
@@ -292,8 +321,8 @@ impl Game {
         self.npc_stand_up(i);
         self.leave_work(i);
         let e = &mut self.loaded.entities[i];
-        let Some(s) = &mut e.schedule else {
-            eprintln!("[game] {} has no schedule", e.def);
+        let Some(s) = &mut e.routine.schedule else {
+            crate::say!(Game, at e.said_as(), "{} has no schedule", e.def);
             return;
         };
         s.on = on;
@@ -315,7 +344,7 @@ impl Game {
         (0..self.loaded.entities.len())
             .filter_map(|i| {
                 let e = &self.loaded.entities[i];
-                let s = e.schedule.as_ref()?;
+                let s = e.routine.schedule.as_ref()?;
                 let t = self.tile_of(e.body.pos);
                 let name = if e.name.is_empty() { e.def.as_str() } else { e.name.as_str() };
                 let stop = s.current.and_then(|k| s.stops.get(k)).map_or("-".to_string(), |st| if st.map.is_empty() { st.time_text() } else { format!("{}>{}", st.time_text(), st.map) });

@@ -310,7 +310,8 @@ fn param_ui(ui: &mut egui::Ui, param: &ParamDef, now: &ParamValue, by: egui::Id,
         }
         (ParamKind::Number, ParamValue::Number(n)) => {
             let mut n = *n;
-            let mut drag = egui::DragValue::new(&mut n).speed(0.1).max_decimals(3);
+            // (A whole number is written as one: 28, not 28.0.)
+            let mut drag = egui::DragValue::new(&mut n).speed(0.1).max_decimals(3).custom_formatter(|n, _| format!("{}", (n * 1000.0).round() / 1000.0));
             if param.min != 0.0 || param.max != 0.0 {
                 drag = drag.range(param.min..=param.max);
             }
@@ -391,6 +392,8 @@ mod ui_tests {
         assert!(h.query_all_by_label("Add calendar").next().is_none(), "what the project has isn't offered again");
         // Its parameters by their labels: a switch flipped, and back to its default.
         h.get_by_label("Days per season");
+        // (A whole number is written as one, not 28.0.)
+        assert_eq!(h.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Days per season").accesskit_node().value().as_deref(), Some("28"));
         h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Show the year").click();
         h.run_steps(3);
         assert_eq!(h.state().ws.plugins()[0].values.get("show_year"), Some(&ParamValue::Flag(true)));

@@ -1,6 +1,7 @@
 (
     name: "R(ust)PG starter assets",
     engine_version: "0.44.0-beta.1",
+    format: 2,
     tile_size: 32,
     start_map: "start",
     start_spawn: "start",
@@ -38,6 +39,8 @@
     ),
     day_minutes: 24.0,
     start_hour: 8.0,
+    kill_standing: 1,
+    kill_standing_seen: 5,
     skills: (
         magic: false,
     ),

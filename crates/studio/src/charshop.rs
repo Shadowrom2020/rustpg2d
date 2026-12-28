@@ -618,7 +618,7 @@ impl CharStage {
                 ui.horizontal_wrapped(|ui| {
                     for c in db.characters.iter().filter(|c| c.id != id && (f.is_empty() || c.id.to_lowercase().contains(&f) || c.name.to_lowercase().contains(&f))) {
                         let name = if c.name.is_empty() { c.id.as_str() } else { c.name.as_str() };
-                        let r = crate::thumbs::card(ui, name, &c.id, false, None, || rs.and_then(|rs| thumbs.figure(ws, rs, &c.appearance)));
+                        let r = crate::thumbs::card_with_id(ui, name, &c.id, name != c.id, false, None, || rs.and_then(|rs| thumbs.figure(ws, rs, &c.appearance)));
                         if r.on_hover_text(format!("Looks like {name}: its model, pieces and colours")).clicked() {
                             *a = c.appearance.clone();
                             self.starting = false;
@@ -637,7 +637,7 @@ impl CharStage {
                             for (lid, lname) in &list {
                                 let name = if lname.is_empty() { lid.as_str() } else { lname.as_str() };
                                 let pics = &mut self.lib_pictures;
-                                let r = crate::thumbs::card(ui, name, lid, false, None, || rs.and_then(|rs| pics.of(ws, rs, RefKind::Character, lid)));
+                                let r = crate::thumbs::card_with_id(ui, name, lid, name != lid, false, None, || rs.and_then(|rs| pics.of(ws, rs, RefKind::Character, lid)));
                                 if r.on_hover_text(format!("Looks like the library's {name}, wearing what it wears")).clicked() {
                                     self.from_library = Some(lid.clone());
                                     self.starting = false;
@@ -681,7 +681,7 @@ impl CharStage {
                 ui.horizontal_wrapped(|ui| {
                     for (id, name, look) in &offered {
                         let on = if self.build.is_some() { look.model == a.model && look.parts == a.parts } else { *id == a.model };
-                        let r = crate::thumbs::card(ui, name, id, on, None, || rs.and_then(|rs| thumbs.figure(ws, rs, look)));
+                        let r = crate::thumbs::card_with_id(ui, name, id, name != id, on, None, || rs.and_then(|rs| thumbs.figure(ws, rs, look)));
                         if r.clicked() {
                             if self.build.is_some() {
                                 *a = Appearance { size: a.size, ..look.clone() };
@@ -822,7 +822,7 @@ mod ui_tests {
         search.type_text("owlbear");
         h.run();
         h.get_by_label_contains("From the asset library (");
-        h.get_by_label("Owlbear").click();
+        h.get_by_label("Owlbear  (owlbear)").click();
         h.run();
         h.run();
         let s = h.state();
@@ -888,6 +888,43 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// The figures of the races' bodies are all called *Slim*, *Strong* or *Heavy*: the id under the name tells them apart.
+    #[test]
+    fn the_figures_cards_say_their_ids() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg-charshop-ids-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.lib.error = Some("no library in tests".into());
+        ws.history_frame(None);
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1000.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(ui.ctx().memory(|m| m.focused()).map(|id| id.value()));
+                s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "guard");
+            },
+            State { ws, stage: CharStage::default(), thumbs: Default::default(), dir },
+        );
+        h.run();
+        h.get_by_label("Change…").click();
+        h.run();
+        let offered = h.state().stage.offered(&h.state().ws.project.db, "");
+        let strong = offered.iter().filter(|(_, name, _)| name == "Strong").count();
+        assert!(strong > 1, "several figures have one name: {strong}");
+        // Every figure has a card of its own, found by its name and id (a card without a name of its own says it once).
+        for (id, name, _) in &offered {
+            let label = if name == id { name.clone() } else { format!("{name}  ({id})") };
+            assert_eq!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, &label).count(), 1, "{label}");
+        }
+        // The same on *Start from…*, where the cards are characters.
+        h.get_by_label("Start from…").click();
+        h.run();
+        let elder = h.state().ws.project.db.character("elder").unwrap().name.clone();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &format!("{elder}  (elder)"));
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn the_figures_come_in_each_build_of_their_race() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -908,7 +945,7 @@ mod ui_tests {
         h.get_by_label("Change…").click();
         h.run();
         // As made: every figure, the wizard on his slim body.
-        assert!(h.query_all_by_label("Wizard").next().is_some() && h.query_all_by_label("Troll").next().is_some());
+        assert!(h.query_all_by_label("Wizard  (wizard)").next().is_some() && h.query_all_by_label("Troll  (troll)").next().is_some());
         // The heavy build: the wizard on the heavy body in his robe and hat; the troll (no race's
         // body) and the goliath's strong (its race has none) are left out.
         // (Searched first: the race's own bodies are cards named "Heavy" too.)
@@ -923,7 +960,7 @@ mod ui_tests {
         assert_eq!(h.state().stage.build.as_deref(), Some("heavy"));
         let offered: Vec<String> = h.state().stage.offered(&h.state().ws.project.db, "").into_iter().map(|o| o.0).collect();
         assert!(!offered.iter().any(|id| id == "troll" || id == "hero" || id == "hero_strong") && offered.iter().any(|id| id == "hero_heavy" || id == "goliath_heavy"), "{offered:?}");
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Wizard").click();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Wizard  (wizard)").click();
         h.run();
         h.run();
         let s = h.state();
@@ -1018,14 +1055,15 @@ mod ui_tests {
         h.run();
         assert_eq!(h.state().ws.project.db.character("guard").unwrap().equipment.item(EquipSlot::Weapon), Some(had.as_str()));
         // Another model from the cards: what was chosen for the old one goes.
-        assert!(h.query_all_by_label(other.1.as_str()).next().is_none(), "the cards are shown on request");
+        let other_card = format!("{}  ({})", other.1, other.0);
+        assert!(h.query_all_by_label(&other_card).next().is_none(), "the cards are shown on request");
         h.get_by_label("Change…").click();
         h.run();
         let search = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search the figures");
         search.focus();
         search.type_text(&other.0);
         h.run();
-        h.get_by_role_and_label(egui::accesskit::Role::Button, other.1.as_str()).click();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &other_card).click();
         h.run();
         h.run();
         let s = h.state();
@@ -1039,8 +1077,8 @@ mod ui_tests {
         search.focus();
         search.type_text("elder");
         h.run();
-        assert!(h.query_all_by_label("Town Guard").next().is_none(), "not itself, and searched");
-        h.get_by_role_and_label(egui::accesskit::Role::Button, elder.name.as_str()).click();
+        assert!(h.query_all_by_label_contains("(guard)").next().is_none(), "not itself, and searched");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, &format!("{}  (elder)", elder.name)).click();
         h.run();
         h.run();
         let s = h.state();

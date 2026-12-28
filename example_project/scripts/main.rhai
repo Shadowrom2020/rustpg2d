@@ -357,12 +357,12 @@ fn signpost_travel() {
     let list = signposts();
     let from = list[get_var("signpost_from")];
     let to = list[get_var("signpost_option_" + k)];
-    let arrive = hour() + signpost_hours(from, to);
-    if arrive >= 24.0 {
+    let hours = signpost_hours(from, to);
+    if hour() + hours >= 24.0 {
         say(from.name, "You wouldn't get there before midnight. Better rest first.");
         return;
     }
-    set_hour(arrive);
+    pass_time(hours);
     teleport(to.map, to.arrive_at);
 }
 
@@ -399,7 +399,8 @@ fn friend_add(name, points) {
     if v < 0 { v = 0; }
     if v > 100 { v = 100; }
     set_var(key, v);
-    if v >= 50 && !flag("friend_reward_" + name) {
+    // (Only a gain reaches five hearts: a friendship that falls, from a gift disliked, earns no reward.)
+    if points > 0 && v >= 50 && !flag("friend_reward_" + name) {
         set_flag("friend_reward_" + name, true);
         return true;
     }
@@ -498,6 +499,32 @@ fn give_gift() {
         say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
+}
+
+// A character definition's 'Pocket: caught' trigger: who feels a hand in their pocket likes the player less, as much as a
+// gift they love is worth, not under 0. Who looks on doesn't count; somebody outside friend_tastes() only says the
+// game's own line.
+fn pocket_caught() {
+    let name = self_name();
+    if !(name in friend_tastes()) { return; }
+    // (Not by friend_add(): that would count a first friendship at five hearts, without its reward.)
+    let left = get_var("friend_" + name) - 15;
+    set_var("friend_" + name, if left < 0 { 0 } else { left });
+    // (The third time is once too often: hostile for a day, they run or fight as their definition says.)
+    let times = get_var("caught_" + name) + 1;
+    set_var("caught_" + name, if times < 3 { times } else { 0 });
+    if times >= 3 {
+        say(friend_speaker(), "Again! That is enough. Thief! Help, a thief!");
+        turn_hostile("self");
+        // (Their people hear of it: as much standing lost as for a killing that is seen.)
+        let people = faction_of("self");
+        if people != "" {
+            change_standing(people, -5);
+            say("", "Word of it goes round: your standing with their people falls.");
+        }
+        return;
+    }
+    say(friend_speaker(), "Your hand in my pocket, {speaker}? And I thought better of you!");
 }
 
 // "A Home in Emberbrook": Halvar's old stone house becomes the player's home (furniture can be
@@ -661,4 +688,15 @@ fn town_music() {
     let h = hour();
     let night = h >= 21.0 || h < 5.5;
     play_music(if night { "music_night" } else { "music_elden_meadow" }, 4.0);
+}
+
+// The elder can't die (the maintainer's rule; *Cannot die* on his definition): whatever would kill him leaves him on 1 hit
+// point, and his *Would have died* event has him carried home, healed and calm, until 7:00.
+fn elder_falls() {
+    if current_map() == "house" {
+        say("", "Elder Rowan comes round, none the worse for it.");
+    } else {
+        say("", "Elder Rowan falls! Neighbours carry him home to recover.");
+    }
+    send_home("self", "house", "2,4", #{ hour: 7.0 });
 }

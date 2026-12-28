@@ -1,5 +1,5 @@
 //! The starter asset library: not built into the editor, but a pack of its own
-//! (`rustpg2d.starter`, the release's `rustpg-starter-library-X.Y.Z.rpgpack`).
+//! (`rustpg.starter`, the release's `rustpg-starter-library-X.Y.Z.rpgpack`).
 //!
 //! Where it comes from, in this order:
 //! 1. `RUSTPG_STARTER_PACK=<file>` (tests; `installed` = only the installed pack, to test
@@ -9,7 +9,8 @@
 //! 4. a development build: the folder in the source tree it was built from, when it is there.
 //!
 //! A new asset library is filled with it once, as an install of the pack ([`open_library`]);
-//! a library an editor before 0.41.0 filled is offered it whole, as a pack not installed. From then on
+//! a library an editor before 0.41.0 filled is offered it whole, as a pack not installed; one of 0.41.0 to
+//! 0.44.0 keeps its record, under the pack's present id. From then on
 //! its new and changed assets come only as the pack's update, which the creator sees first:
 //! the Library tab's packs (`crates/studio/src/packspage.rs`) offer it, and the editor says
 //! once when it has a newer one ([`news`]). Without one installed the Library tab offers *Take
@@ -23,8 +24,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{bail, Context, Result};
-use rustpg_engine::library;
-use rustpg_engine::packs::{self, Pack, PackManifest};
+use rustpg_content::library;
+use rustpg_content::packs::{self, Pack, PackManifest};
 use rustpg_engine::project::Project;
 
 /// The folder the starter library is made from, in the source tree.
@@ -114,10 +115,12 @@ fn read_manifest(path: &Path) -> Result<PackManifest> {
 }
 
 fn is_starter(m: &PackManifest) -> Result<()> {
+    // (An older one first: it says so, whatever its id was.)
+    m.fits()?;
     if m.id != packs::STARTER_ID {
         bail!("{} is no starter library (it is the pack {})", m.title, m.id);
     }
-    m.fits()
+    Ok(())
 }
 
 /// A development build's version of its source folder.
@@ -137,7 +140,7 @@ fn locate() -> Option<(Source, String)> {
         return match read_manifest(&p) {
             Ok(m) => Some((Source::Env(p), m.version)),
             Err(e) => {
-                eprintln!("[starter] RUSTPG_STARTER_PACK: {e:#}");
+                rustpg_engine::say!(Starter, "RUSTPG_STARTER_PACK: {e:#}");
                 None
             }
         };
@@ -153,7 +156,7 @@ fn locate() -> Option<(Source, String)> {
     if let Some(installed) = installed_path() {
         match read_manifest(&installed) {
             Ok(m) => return Some((Source::Installed(installed), m.version)),
-            Err(e) => eprintln!("[starter] the installed starter library can't be used: {e:#}"),
+            Err(e) => rustpg_engine::say!(Starter, "the installed starter library can't be used: {e:#}"),
         }
     }
     let dir = Path::new(SOURCE_DIR);
@@ -182,7 +185,7 @@ fn load() -> Option<Starter> {
     match pack {
         Ok(pack) => Some(Starter { pack: Arc::new(pack), source }),
         Err(e) => {
-            eprintln!("[starter] {e:#}");
+            rustpg_engine::say!(Starter, "{e:#}");
             None
         }
     }
@@ -207,7 +210,9 @@ pub fn status() -> String {
 /// installed into it, as any pack is (listed, *came with the editor*, updated like the others).
 /// A library an editor before 0.41.0 filled (no engine version in its `project.ron`) is offered
 /// the starter library whole: its record of the starter is taken out (its assets stay), so the
-/// Library tab offers the pack as not installed, and that is said once ([`news`]). Nothing else
+/// Library tab offers the pack as not installed, and that is said once ([`news`]). One of 0.41.0
+/// to 0.44.0 recorded the starter under its old id: it is taken over under the present one
+/// (`packs::take_over_starter`), so its update is offered. Nothing else
 /// comes into a library by itself. (The starter's own source folder, opened as the library in
 /// repository mode, is left alone.)
 pub fn open_library(dir: &Path) -> Result<Project> {
@@ -218,22 +223,29 @@ pub fn open_library(dir: &Path) -> Result<Project> {
 /// [`open_library`] with the starter library `starter` gives (asked only when it is needed).
 pub(crate) fn open_library_with(dir: &Path, starter: &dyn Fn() -> Option<Arc<Starter>>) -> Result<Project> {
     let new = !dir.join("project.ron").exists();
-    let older = !new && rustpg_engine::project::made_before_041(dir);
+    let older = !new && rustpg_engine::project::made_before_045(dir);
+    let whole = older && rustpg_engine::project::library_before_041(dir);
     let mut lib = library::open_library(dir)?;
     if new {
         if let Some(s) = starter() {
             match crate::packs::install_into(&mut lib, &s.pack, crate::packs::SameId::Keep, crate::packs::CAME_WITH_EDITOR, &|_| Ok(())) {
-                Ok(said) => eprintln!("[starter] a new asset library at {}: {said}", dir.display()),
-                Err(e) => eprintln!("[starter] filling the new asset library with the starter library: {e}"),
+                Ok(said) => rustpg_engine::say!(Starter, "a new asset library at {}: {said}", dir.display()),
+                Err(e) => rustpg_engine::say!(Starter, "filling the new asset library with the starter library: {e}"),
             }
         }
-    } else if older {
+    } else if whole {
         match crate::packs::forget_starter(dir) {
-            Ok(had) => eprintln!("[starter] the asset library {} was filled by a version before 0.41.0{}: the starter library is offered whole", dir.display(), if had { " (its starter record taken out)" } else { "" }),
-            Err(e) => eprintln!("[starter] {e}"),
+            Ok(had) => rustpg_engine::say!(Starter, "the asset library {} was filled by a version before 0.41.0{}: the starter library is offered whole", dir.display(), if had { " (its starter record taken out)" } else { "" }),
+            Err(e) => rustpg_engine::say!(Starter, "{e}"),
         }
         lib.save_config()?;
         OLDER.lock().unwrap_or_else(|e| e.into_inner()).insert(dir.to_path_buf());
+    } else if older {
+        match crate::packs::take_over_starter(dir) {
+            Ok(had) => rustpg_engine::say!(Starter, "the asset library {} was written by a version before 0.45.0{}", dir.display(), if had { ": its starter library is known under its present id" } else { "" }),
+            Err(e) => rustpg_engine::say!(Starter, "{e}"),
+        }
+        lib.save_config()?;
     }
     Ok(lib)
 }
@@ -304,7 +316,7 @@ fn download(version: &str, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>> {
         }
     };
     let sums = get(&format!("{base}/SHA256SUMS"))?.body_mut().with_config().limit(1 << 20).read_to_string().context("reading SHA256SUMS")?;
-    let Some(want) = rustpg_engine::starter_pack::sum_for(&sums, &name) else { bail!("SHA256SUMS of R(ust)PG {version} lists no {name}") };
+    let Some(want) = rustpg_content::starter_pack::sum_for(&sums, &name) else { bail!("SHA256SUMS of R(ust)PG {version} lists no {name}") };
     let mut resp = get(&format!("{base}/{name}"))?;
     let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).unwrap_or(0u64);
     let mut reader = resp.body_mut().with_config().limit(1 << 30).reader();
@@ -341,7 +353,7 @@ mod tests {
 
     #[test]
     fn starter_history_covers_the_starter() {
-        use rustpg_engine::starter_update::StarterHistory;
+        use rustpg_content::starter_update::StarterHistory;
         let s = current().expect("the starter library (the source folder)");
         let h = StarterHistory::parse(s.pack.history.as_deref().unwrap_or_default()).unwrap();
         let missing = h.missing(&s.pack.assets);
@@ -352,8 +364,8 @@ mod tests {
     fn every_file_of_the_starter_belongs_to_an_asset() {
         // An update writes an asset's own files: a file an asset uses without owning it
         // would never reach a library that takes the starter as a pack.
-        use rustpg_engine::library::{all_assets, asset_files};
-        use rustpg_engine::starter_update::own_files;
+        use rustpg_content::library::{all_assets, asset_files};
+        use rustpg_content::starter_update::own_files;
         let s = current().expect("the starter library (the source folder)");
         let b = &s.pack.assets;
         let owned: std::collections::BTreeSet<String> = all_assets(&b.db).iter().flat_map(|a| own_files(&b.db, a)).collect();

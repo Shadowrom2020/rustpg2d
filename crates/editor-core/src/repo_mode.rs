@@ -8,10 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The example project, relative to the repository's root.
-pub const EXAMPLE: &str = "example_project";
-/// The starter library, relative to the repository's root.
-pub const STARTER: &str = "assets/starter_library";
+pub use rustpg_checkout::{EXAMPLE, STARTER};
 
 /// The repository's root when the editor runs in repository mode.
 pub fn root() -> Option<&'static Path> {
@@ -69,7 +66,7 @@ pub fn is_example(path: &Path) -> bool {
 
 /// Whether the asset library in use is the repository's starter library.
 pub fn library_is_starter() -> bool {
-    root().is_some_and(|r| same(&rustpg_engine::library::library_dir(), &r.join(STARTER)))
+    root().is_some_and(|r| same(&rustpg_content::library::library_dir(), &r.join(STARTER)))
 }
 
 /// Whether `dir` is the editor's own starter library source: the folder the starter set is

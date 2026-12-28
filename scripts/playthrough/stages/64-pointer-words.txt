@@ -1,0 +1,26 @@
+# The pointer's own ways, by the words no other stage uses: a vein mined with the right button held (rhold, the option Hold to
+# repeat), an item handed on by dragging it between two members' bags (bagtab, slotdrag), a description scrolled (desc), the
+# map screen's buttons (mapbtn), a foe marked under the pointer (hoverpx) and struck by a click (clickenemy), every hit critical (crit).
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@settings fresh
+@timeout 280
+@expect 2 "copper_ore": 
+@expect 4 compwin=edda:NG[amuletx1,priests-packx1]>fenwick
+@expect 5 compwin=edda:NG[priests-packx1]>fenwick[component-pouchx1,daggerx1,daggerx1,spellbookx1,scholars-packx1,amuletx1]
+@expect 6 desc_scroll=item:0/1
+@expect 7 desc_scroll=item:1/1
+@expect 8 desc_scroll=item:0/1
+@expect 9 worldmap={open zoom=27.25
+@expect 10 worldmap={open zoom=32
+@expect 11 worldmap={open zoom=24
+@expect 12 worldmap={closed}
+@expect 14 0/30:AB@18,31[
+@expect 15 menu=finish:0/2@18,31[
+seed 9; wait 1; press f9; wait 4; press escape; wait 1; press down; press down; press down; press down; wait 0.3; press e; wait 1; wintab accessibility; wait 0.5; opt 3 next; wait 0.3; shot {shots}/repeat.png; press escape; wait 0.5; press escape; wait 1; status
+console give_item("pickaxe", 1); console teleport("mine", "entrance"); waitmap mine; wait 3; console defeat_enemies(); wait 1; select player; console place("player", 4, 5); wait 2; rhold 4 4 8; wait 2; status; shot {shots}/held.png
+select party; wait 1; partyrow edda right; wait 2; status; bagtab fenwick; wait 1; status; slotdrag bag 0 player 11; wait 1; status; shot {shots}/handed.png; press escape; wait 1
+press c; wait 2; slot player 2; wait 1; status; desc wheel -2; wait 1; status; desc drag 0; wait 1; status; shot {shots}/scrolled.png; press escape; wait 1
+press m; wait 2; status; mapbtn zoomin; wait 1; status; mapbtn center; wait 1; mapbtn zoomout; wait 1; status; shot {shots}/map.png; mapbtn close; wait 1; status
+select party; console teleport("forest", "west"); waitmap forest; wait 4; answer; wait 1; answer; wait 1; console place("player", 18, 27); wait 2; press space; wait 2; press space; wait 2; press space; wait 2; status; hoverpx 440 430; wait 1; status; shot {shots}/near.png; crit always; clickenemy; wait 6; status; shot {shots}/struck.png
+crit chance; quit

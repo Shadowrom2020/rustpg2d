@@ -43,6 +43,11 @@ impl Material {
         }
     }
 
+    /// Whether fire takes hold of it: cloth, paper, rope and wood.
+    pub fn burns(self) -> bool {
+        matches!(self, Material::Cloth | Material::Wood)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Material::Cloth => "Cloth, paper, rope",
@@ -152,6 +157,18 @@ impl ObjectStats {
         }
     }
 
+    /// Whether it can be set on fire: of a material that burns, and not so thick (its damage threshold) that a fire's 1d4 could never
+    /// harm it.
+    pub fn burns(&self) -> bool {
+        self.material.burns() && self.threshold <= 4
+    }
+
+    /// The damage a hit of several types does to it: nothing of poison or psychic, nothing when the rest is below its threshold.
+    pub fn taken(&self, parts: &[(i32, Option<DamageType>)]) -> i32 {
+        let n = parts.iter().filter(|(_, t)| !matches!(t, Some(DamageType::Poison | DamageType::Psychic))).map(|p| p.0.max(0)).sum();
+        self.damage_taken(n, None)
+    }
+
     /// The damage a hit of `amount` (of `kind`) does to it: nothing of poison or psychic,
     /// nothing below its threshold.
     pub fn damage_taken(&self, amount: i32, kind: Option<DamageType>) -> i32 {
@@ -166,6 +183,16 @@ impl ObjectStats {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cloth_and_wood_burn() {
+        assert_eq!(Material::ALL.map(Material::burns), [true, false, true, false, false, false, false]);
+        let of = |material, threshold| ObjectStats { material, threshold, ..Default::default() }.burns();
+        assert_eq!((of(Material::Wood, 0), of(Material::Wood, 4), of(Material::Wood, 5), of(Material::Stone, 0)), (true, true, false, false));
+        let o = ObjectStats { threshold: 5, ..Default::default() };
+        let (fire, poison) = (Some(DamageType::Fire), Some(DamageType::Poison));
+        assert_eq!((o.taken(&[(3, fire), (2, None)]), o.taken(&[(3, fire), (9, poison)])), (5, 0));
+    }
 
     #[test]
     fn objects_by_the_srd() {

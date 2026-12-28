@@ -9,6 +9,7 @@
 
 use eframe::egui;
 use editor_core::schema;
+use editor_core::filestamp::FileStamp;
 use editor_core::Workspace;
 use egui::{pos2, Pos2};
 use rustpg_engine::refactor::RefKind;
@@ -132,7 +133,7 @@ pub struct WorldDoc {
     /// A route being drawn: the place it starts at and its points so far.
     drawing: Option<(String, Vec<Point>)>,
     /// The picture, and what it was made of (its file and when that was written).
-    picture: Option<(String, egui::TextureHandle)>,
+    picture: Option<(String, FileStamp, egui::TextureHandle)>,
     /// The last click on the picture's lines: where (picture coordinates), to pick the next
     /// of the routes there when the same spot is clicked again.
     last_click: Option<Pos2>,
@@ -287,19 +288,18 @@ impl WorldDoc {
             return None;
         }
         let path = ws.project.root.join(&w.picture);
-        let stamp = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-        let key = format!("{}|{stamp:?}", w.picture);
-        if self.picture.as_ref().is_some_and(|(k, _)| *k == key) {
-            return self.picture.as_ref().map(|(_, t)| t.clone());
+        if let Some((_, _, t)) = self.picture.as_mut().and_then(|x| (x.0 == w.picture && x.1.still_kept(&path)).then_some(x)) {
+            return Some(t.clone());
         }
+        let stamp = FileStamp::of(&path);
         let img = std::fs::read(&path).ok().and_then(|bytes| rustpg_engine::imageio::Rgba::decode(&bytes).ok());
         self.picture = img.map(|img| {
             let k = (PICTURE_SIDE as f32 / img.w.max(img.h).max(1) as f32).min(1.0);
             let img = if k < 1.0 { img.resized(((img.w as f32 * k).round() as u32).max(1), ((img.h as f32 * k).round() as u32).max(1)) } else { img };
             let image = egui::ColorImage::from_rgba_unmultiplied([img.w as usize, img.h as usize], &img.px);
-            (key, ctx.load_texture(format!("world map picture {}", w.id), image, egui::TextureOptions::LINEAR))
+            (w.picture.clone(), stamp, ctx.load_texture(format!("world map picture {}", w.id), image, egui::TextureOptions::LINEAR))
         });
-        self.picture.as_ref().map(|(_, t)| t.clone())
+        self.picture.as_ref().map(|(_, _, t)| t.clone())
     }
 
     /// The canvas with its toolbar, filling the space left.
@@ -531,7 +531,7 @@ impl WorldDoc {
         let at = |x: f32, y: f32| self.canvas.to_screen(rect, pos2(x, y));
         let picture = egui::Rect::from_min_max(at(0.0, 0.0), at(w.width, w.height));
         match &self.picture {
-            Some((_, tex)) => {
+            Some((_, _, tex)) => {
                 painter.image(tex.id(), picture, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
             }
             None => {
@@ -856,6 +856,28 @@ mod ui_tests {
         h.event(egui::Event::PointerButton { pos: b, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
         h.run();
         h.run();
+    }
+
+    #[test]
+    fn a_world_picture_written_again_at_once_is_read_again() {
+        editor_core::filestamp::coarse_clock_here(true);
+        let mut h = region("again");
+        let file = h.state().ws.project.root.join(&world(&h).picture);
+        let (one, other) = crate::thumbs::tests::two_pictures();
+        // (Beside it and renamed: the copy's file may be a link.)
+        let write = |bytes: &[u8]| {
+            std::fs::write(file.with_extension("new"), bytes).unwrap();
+            std::fs::rename(file.with_extension("new"), &file).unwrap();
+        };
+        write(&one);
+        h.run();
+        let id = |h: &Harness<State>| h.state().doc.picture.as_ref().map(|p| p.2.id()).unwrap();
+        let first = id(&h);
+        h.run();
+        assert_eq!(id(&h), first, "read once");
+        crate::thumbs::tests::rewrite_at_once(&file, &other);
+        h.run();
+        assert_ne!(id(&h), first, "the new one");
     }
 
     /// *Add place* and a click on the picture: a new place there, selected, its form beside.

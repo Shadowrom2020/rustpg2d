@@ -2,11 +2,12 @@
 //! (`parchment.rs`) with the player and the ways to other maps. It pauses the game while open.
 //! Scroll with the arrow keys or WASD, by dragging the map or the scrollbars, or with the mouse
 //! (the wheel zooms at the pointer); the + and - keys zoom, Space centers on the player, M or Esc close.
-//! On maps with fog of war only the explored tiles (`WorldState::explored`) are shown. The HUD's
+//! On maps with fog of war only the explored tiles (`WorldState.maps.explored`) are shown. The HUD's
 //! minimaps are drawn the same way (the minimap plugin's key, N, hides and shows them).
 
 use gfx::prelude::*;
 
+use super::screens::Rule;
 use super::skin;
 
 use super::input::{self, Act};
@@ -157,7 +158,7 @@ impl Game {
         // through the zoom levels; the cartouche and the compass may lie over blank corners).
         let zoom = crate::mapdraw::opening_zoom(mw, mh, v.w, v.h, INK_MARGIN, MIN_OPEN_ZOOM, MAX_OPEN_ZOOM);
         self.reveal_fog();
-        let center = self.player.pos / self.ts();
+        let center = self.player().pos / self.ts();
         let wm = &mut self.worldmap;
         wm.open = true;
         wm.redraw = true;
@@ -177,7 +178,7 @@ impl Game {
         let (w, h) = (m.width, m.height);
         // (What the one walked sees: a member walked alone explores too, `walking.rs`.)
         let p = self.walked_body().pos / self.ts();
-        let e = self.world.explored.entry(m.name.clone()).or_insert_with(|| crate::fog::Explored::new(w, h));
+        let e = self.world.maps.explored.entry(m.name.clone()).or_insert_with(|| crate::fog::Explored::new(w, h));
         if e.size() != (w, h) {
             *e = e.resized(w, h);
         }
@@ -190,7 +191,7 @@ impl Game {
         if !self.loaded.map.fog {
             return Some(r.center());
         }
-        let e = self.world.explored.get(&self.loaded.map.name)?;
+        let e = self.world.maps.explored.get(&self.loaded.map.name)?;
         let (x0, y0) = (r.x.floor() as i32, r.y.floor() as i32);
         let (x1, y1) = ((r.x + r.w).ceil() as i32, (r.y + r.h).ceil() as i32);
         let (mut sum, mut n) = (Vec2::ZERO, 0.0);
@@ -214,7 +215,7 @@ impl Game {
             (self.worldmap.fog, self.worldmap.fog_of) = (None, None);
             return;
         }
-        let explored = self.world.explored.get(&m.name);
+        let explored = self.world.maps.explored.get(&m.name);
         let same = self.worldmap.fog.is_some() && self.worldmap.fog_of.as_ref().is_some_and(|(name, w, h, e)| *name == m.name && (*w, *h) == (m.width, m.height) && e.as_ref() == explored);
         if same {
             return;
@@ -290,13 +291,11 @@ impl Game {
     pub(super) fn update_world_map(&mut self, dt: f32) -> bool {
         if !self.worldmap.open {
             let can_open = !self.on_title()
-                && !self.runner.busy()
-                && matches!(self.fade, super::Fade::None)
-                && !self.ui.dialog_open()
-                && !self.inventory_open()
+                && !self.events.runner.busy()
+                && matches!(self.map_change.fade, super::Fade::None)
+                && !self.screen_says(Rule::KeepsKeys)
                 && self.game_over.is_none()
-                && !self.aiming()
-                && !self.travel_open();
+                && !self.aiming();
             if can_open && input::act_pressed(Act::Map) {
                 if self.menu_allowed("map") {
                     self.open_world_map();
@@ -320,7 +319,7 @@ impl Game {
             self.zoom_map(-1);
         }
         if input::act_pressed(Act::MapCenter) || (click && button_rect(Button::Center).contains(m)) {
-            self.worldmap.center = self.player.pos / self.ts();
+            self.worldmap.center = self.player().pos / self.ts();
         }
         // Keyboard scrolling.
         let mut dir = Vec2::ZERO;
@@ -544,6 +543,7 @@ impl Game {
     /// Screen position of a map screen button ("close", "zoomin", "zoomout", "center") for
     /// automated play-throughs; `None` while the map screen is closed.
     pub fn world_map_button_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let b = match name {
             "close" => Button::Close,
             "zoomin" => Button::ZoomIn,
@@ -560,7 +560,7 @@ impl Game {
         if !wm.open {
             return "closed".into();
         }
-        let explored = self.world.explored.get(&self.loaded.map.name).map_or(0, |e| e.count());
+        let explored = self.world.maps.explored.get(&self.loaded.map.name).map_or(0, |e| e.count());
         let key = wm.key_drawn.borrow();
         format!("open zoom={} center={:.1},{:.1} fog={} explored={explored} key={}", wm.zoom, wm.center.x, wm.center.y, self.loaded.map.fog, if key.is_empty() { "-".to_string() } else { key.join(",") })
     }

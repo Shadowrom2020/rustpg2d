@@ -317,6 +317,7 @@ impl Workspace {
             RefKind::Texture,
             RefKind::Material,
             RefKind::Scatter,
+            RefKind::BuildingStyle,
             RefKind::Sound,
             RefKind::Font,
             RefKind::Skin,
@@ -386,7 +387,7 @@ impl Workspace {
         let mut out = Vec::new();
         let db = &self.project.db;
         if kind != RefKind::Map {
-            for (k, dep) in rustpg_engine::library::dependents(db, &(kind, id.to_string())) {
+            for (k, dep) in rustpg_content::library::dependents(db, &(kind, id.to_string())) {
                 out.push(Entry::new(What::Def(k), dep.clone(), format!("{} uses it", k.label()), Target::Def(k, dep)));
             }
             // Quests and achievements aren't library assets: their triggers / texts can still name it.

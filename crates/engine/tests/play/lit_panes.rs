@@ -43,7 +43,7 @@ fn a_lit_pane_is_as_see_through_as_its_house() {
         pane.draw_marked(fade);
         // A night without light: everything goes black but the lit pane.
         light.draw_with_panes(&cam, Color::new(0.0, 0.0, 0.0, 1.0), &[], std::slice::from_ref(&pane), 32.0, 0.0);
-        let shot = gfx::texture::get_screen_data();
+        let shot = crate::common::picture();
         gfx::end_frame();
         let at = |x: usize, y: usize| {
             // (The screen comes bottom row first.)
@@ -83,7 +83,7 @@ fn a_lit_pane_is_drawn_once_at_its_strength() {
         draw_rectangle(100.0, 50.0, 120.0, 80.0, Color::new(0.25, 0.22, 0.2, fade));
         pane.draw_marked(strength);
         light.draw_with_panes(&cam, dusk, &[], std::slice::from_ref(&pane), 32.0, 0.0);
-        let shot = gfx::texture::get_screen_data();
+        let shot = crate::common::picture();
         gfx::end_frame();
         let at = |x: usize, y: usize| {
             let i = ((shot.height as usize - 1 - y) * shot.width as usize + x) * 4;

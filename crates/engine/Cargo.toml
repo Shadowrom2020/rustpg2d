@@ -30,13 +30,13 @@ ttf-parser = { version = "0.25", default-features = false, features = ["no-std-f
 # The shapes of definitions for the editor's forms (schema.rs), only with the feature `schema`.
 schemars = { version = "1", optional = true, features = ["preserve_order"] }
 serde_json = { version = "1", optional = true, features = ["preserve_order"] }
-# Zip files: asset packages (library.rs) and exported games (release.rs).
-zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [[example]]
 name = "schema"
 required-features = ["schema"]
 
 [dev-dependencies]
+# The tests read example_project: filled from the starter library before they are built.
+rustpg-checkout-filled.workspace = true
 # The script API table's return types are checked against Rhai's own signatures (tests only).
 rhai = { workspace = true, features = ["metadata"] }

@@ -24,7 +24,7 @@ fn test_room() -> Map {
 /// A save with the hero on tile (x, y) of the test room.
 fn save_at(root: &std::path::Path, slot: &str, x: i32, y: i32) {
     let (hx, hy) = (x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"traptest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"traptest\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (hour: 12.0))");
     std::fs::write(root.join(format!("saves/{slot}.ron")), text).unwrap();
 }
 

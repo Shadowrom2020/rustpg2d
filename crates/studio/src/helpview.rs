@@ -49,7 +49,7 @@ impl Pictures {
             .or_insert_with(|| match manual::decode_picture(file) {
                 Ok((w, h, px)) => Some(ctx.load_texture(format!("manual {file}"), egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &px), egui::TextureOptions::LINEAR)),
                 Err(e) => {
-                    eprintln!("[help] {e}");
+                    rustpg_engine::say!(Help, "{e}");
                     None
                 }
             })

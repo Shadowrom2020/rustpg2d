@@ -56,18 +56,18 @@ impl Workspace {
         for (_, _, rel, bytes) in &list {
             let path = self.project.root.join(rel);
             let was = std::fs::read(&path).ok();
-            if let Err(e) = std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| std::fs::write(&path, bytes)) {
+            if let Err(e) = std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| crate::files::write_file(&path, bytes)) {
                 failed = Some(format!("writing {rel}: {e}"));
                 break;
             }
-            rustpg_engine::render::shared::forget(&path);
+            rustpg_engine::sys::file_changed(&path);
             files.push((path, was));
         }
         if let Some(e) = failed {
             // (What was written goes back as it was.)
             for (path, was) in files {
                 let _ = match was {
-                    Some(b) => std::fs::write(&path, b),
+                    Some(b) => crate::files::write_file(&path, b),
                     None => std::fs::remove_file(&path),
                 };
             }
@@ -175,8 +175,8 @@ impl Workspace {
             if !named || !a.is_file() || b.exists() || std::fs::create_dir_all(b.parent().expect("a folder")).and_then(|_| std::fs::rename(&a, &b)).is_err() {
                 continue;
             }
-            rustpg_engine::render::shared::forget(&a);
-            rustpg_engine::render::shared::forget(&b);
+            rustpg_engine::sys::file_changed(&a);
+            rustpg_engine::sys::file_changed(&b);
             // (The definition and the settings name the new place.)
             rustpg_engine::icons::for_each_mut(&mut self.project.db, &mut |f| {
                 if *f == from {

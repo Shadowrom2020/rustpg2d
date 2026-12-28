@@ -9,7 +9,8 @@ project with the basics, every asset of the starter library added, then
   wandering), ~2,000 props (some with lights, some gatherable, soil plots), ~500 items on the
   ground and two spawners (wolves);
 - `outskirts`: a small second map, the map change's target (`teleport outskirts start`);
-- `arena`: 29 giant rats around the spawn `start`: a fight of 30 with the hero (`turn start`).
+- `arena`: 29 giant rats around the spawn `start`: a fight of 30 with the hero (`turn start`), who has 5000 hit points and an
+  Armor Class of 25: he has to stand when his turn comes.
 
 Deterministic (`--seed`, default 1). The 200 x 200 map is filled in 25 blocks of 40 x 40: each block
 is placed one entity at a time on a 40 x 40 staging map, captured as a structure and stamped onto
@@ -303,6 +304,11 @@ def build(a, work, rng, say):
     rng.shuffle(ring)
     for x, y in ring[:29]:
         srv.call("place_entity", {"map": "arena", "kind": "character", "def": rat, "x": x, "y": y})
+    # A hero who stands through a round of them all (a level 1 hero was dead before his first turn: the Defeated screen was measured).
+    # (No character creator: a new game makes the hero from his definition.)
+    player = re.search(r'\bplayer: "([^"]+)"', open(os.path.join(game, "project.ron")).read()).group(1)
+    srv.call("set_project_config", {"patch": {"creation": {"enabled": False}}})
+    srv.call("upsert_def", {"kind": "characters", "merge": True, "def": {"id": player, "stats": {"abilities": [18, 14, 18, 10, 12, 10], "hp": 5000, "ac": 25, "speed_ft": 30}}})
     srv.call("delete_map", {"map": "staging", "force": True})
     srv.call("save", {})
     phase("maps")

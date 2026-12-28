@@ -92,7 +92,7 @@ pub fn rules() -> &'static RulesText {
     static R: OnceLock<RulesText> = OnceLock::new();
     R.get_or_init(|| {
         ron::from_str(RULES).unwrap_or_else(|e| {
-            eprintln!("[rules] rules.ron: {e}");
+            crate::say!(Rules, "rules.ron: {e}");
             RulesText::default()
         })
     })

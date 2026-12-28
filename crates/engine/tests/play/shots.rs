@@ -51,7 +51,7 @@ fn harbour_with(scratch: &str, hero: (i32, i32), foe: (i32, i32), mage: bool) ->
     rustpg_engine::map::io::save(&m, &path).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (hero.0 as f32 * 32.0 + 16.0, hero.1 as f32 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"harbour\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Left, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"harbour\", pos: ({hx:.1}, {hy:.1}), facing: Left), clock: (hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     // (The example's guard as a foe that stays where it is.)
@@ -93,6 +93,8 @@ fn an_arrow_from_the_pier_flies_from_the_hand_to_the_chest_of_a_foe_on_the_quay(
     }
     // A foe on the Long Quay north of the fishing pier (its deck: columns 26 and 27, rows 59..65), the hero out on the deck.
     let (_tmp, mut game) = harbour_with_a_foe("shots", (26, 62), (26, 54));
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     assert_eq!(field(&game, "deck").split('/').next(), Some("12.0"), "the hero stands on the deck");
     frames(&mut game, 5);
     // The foe's shots at the hero (its turns first, as the dice fall) end at the hero's chest over the deck, or past.
@@ -156,6 +158,8 @@ fn a_bow_walks_round_the_stall_not_up_to_the_foe() {
         return;
     }
     let (_tmp, mut game) = harbour_with_a_foe("shots_stall", (88, 47), (94, 47));
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     frames(&mut game, 5);
     rustpg_engine::srd::dice::seed(3);
     assert!(until_the_heros_turn(&mut game), "the hero's turn: {}", field(&game, "combat"));
@@ -178,6 +182,8 @@ fn a_shot_turned_by_shield_flies_past() {
         return;
     }
     let (_tmp, mut game) = harbour_with("shots_shield", (12, 55), (18, 52), true);
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     frames(&mut game, 5);
     // (The fight's start, its initiative and the mage's first turns, from fixed dice too: a test thread's dice start
     // from the clock, and a start where the mage's Fire Bolts felled the hero first ended the fight before the hero's turn.)
@@ -212,6 +218,8 @@ fn a_bolts_impact_waits_for_the_bolt() {
         return;
     }
     let (_tmp, mut game) = harbour_with("shots_bolt", (12, 55), (18, 52), true);
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     frames(&mut game, 5);
     rustpg_engine::srd::dice::seed(1);
     assert!(until_the_heros_turn(&mut game), "the hero's turn: {}", field(&game, "combat"));

@@ -227,7 +227,7 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                 ui.add_space(6.0);
                 ui.label("It starts");
                 if !state.in_library.as_ref().is_some_and(|(k, _)| *k == kind) {
-                    state.in_library = Some((kind, if rustpg_engine::library::KINDS.contains(&kind) { library(kind) } else { Vec::new() }));
+                    state.in_library = Some((kind, if rustpg_content::library::KINDS.contains(&kind) { library(kind) } else { Vec::new() }));
                 }
                 let offered: Vec<(String, String)> = state.in_library.as_ref().map(|(_, l)| l.clone()).unwrap_or_default();
                 let takes_files = [RefKind::Prop, RefKind::Texture, RefKind::Sound, RefKind::Model, RefKind::Material, RefKind::Font].contains(&kind);

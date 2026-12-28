@@ -1,0 +1,17 @@
+# The title, the inventory, a shop, a dialog box and a fight's HUD in de.
+@args --dev --lang de
+@from 17-leveled
+@settings fresh
+@timeout 200
+seed 9; wait 3; status; shot {shots}/title.png; press e; wait 6; status
+press c; wait 2; status; shot {shots}/inventory.png; press escape; wait 1
+settime 11; console teleport("shop", "entrance"); waitmap shop; wait 3; talkto tilda; wait 6; status; shot {shots}/shop.png; press escape; wait 1
+settime 11; console teleport("chapel", "entrance"); waitmap chapel; wait 3; talkto ansel; wait 8; status; shot {shots}/dialog.png
+press e; wait 2; press e; wait 2; status; shot {shots}/choice.png; press f9; wait 6; status
+encounters always; console travel_to("emberbrook_region", "harbour"); wait 8; status; shot {shots}/fight.png
+quit
+@expect * lang=de
+@expect * missing_glyphs=0
+@reject * missing_glyphs=1
+@expect * window=character
+@expect * combat=1

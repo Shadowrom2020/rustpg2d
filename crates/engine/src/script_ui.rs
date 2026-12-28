@@ -1,5 +1,5 @@
 //! Script UI: HUD elements scripts set once (`hud_text`, `hud_image`, `hud_bar`; kept in
-//! `WorldState::hud`, so saved with the game) and simple windows scripts open (`window_open`:
+//! `WorldState.on_screen.hud`, so saved with the game) and simple windows scripts open (`window_open`:
 //! text, pictures and buttons that run a function; not saved). `runtime/script_hud.rs` draws
 //! them in the skin's look.
 
@@ -118,7 +118,7 @@ pub enum HudKind {
     },
 }
 
-/// A HUD element set by a script (`WorldState::hud`, by id).
+/// A HUD element set by a script (`WorldState.on_screen.hud`, by id).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct HudElement {
@@ -176,7 +176,7 @@ pub struct ScriptWindow {
     pub rows: Vec<WindowRow>,
 }
 
-/// What a script asked of the window (`WorldState::window_request`, not saved).
+/// What a script asked of the window (`WorldState.asks.window`, not saved).
 #[derive(Clone, Debug, PartialEq)]
 pub enum WindowRequest {
     Open(ScriptWindow),

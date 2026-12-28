@@ -146,6 +146,19 @@ pub fn lacks(adapter: &wgpu::Adapter) -> Option<String> {
     (!missing.is_empty()).then(|| format!("the graphics driver ({}, {:?}) can't draw this: it lacks {}; {}", i.name, i.backend, missing.join(", "), driver_needed()))
 }
 
+/// What was last drawn with ([`note_adapter`]).
+static ADAPTER: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// Notes the card a device was made on, for [`adapter_said`].
+pub(crate) fn note_adapter(i: &wgpu::AdapterInfo) {
+    *ADAPTER.lock().unwrap_or_else(|e| e.into_inner()) = format!("{} ({:?}, {:?}, driver {} {})", i.name, i.backend, i.device_type, i.driver, i.driver_info);
+}
+
+/// The graphics card, its backend and its driver, in a line (a game's log): "" before there is a device.
+pub fn adapter_said() -> String {
+    ADAPTER.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// The device's limits that the engine leans on, in a line (`RUSTPG_GFX_INFO=1`).
 pub fn limits_said(device: &wgpu::Device) -> String {
     let l = device.limits();
@@ -230,10 +243,11 @@ pub fn headless_parts() -> Result<(wgpu::Instance, wgpu::Adapter, wgpu::Device, 
     pollster::block_on(async {
         let adapter = adapter(&instance, None).await?;
         let (device, queue) = adapter.request_device(&device_descriptor(&adapter)).await.map_err(|e| Error::Gpu(e.to_string()))?;
+        note_adapter(&adapter.get_info());
         if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
             let i = adapter.get_info();
-            eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); off screen", i.name, i.backend, i.device_type, i.driver, i.driver_info);
-            eprintln!("[gfx] {}", limits_said(&device));
+            crate::logging::warn!("[gfx] {} ({:?}, {:?}, driver {} {}); off screen", i.name, i.backend, i.device_type, i.driver, i.driver_info);
+            crate::logging::warn!("[gfx] {}", limits_said(&device));
         }
         Ok((instance, adapter, device, queue))
     })

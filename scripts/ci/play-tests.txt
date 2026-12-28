@@ -1,11 +1,13 @@
 # The play tests CI runs (scripts/ci/engine-tests.sh): a name a line, as `cargo test -p rustpg-engine
-# --test play -- --list` prints them. The others, 97 in all on 2026-12-16, run where there is a graphics card: the
+# --test play -- --list` prints them. The others run where there is a graphics card: the
 # checks before merging (AGENTS.md) run every one of them.
 #
 # Why only these: on CI's software renderer the 77 there were then took 75 of the job's 107 minutes (2026-12-14). Kept
 # are the ones that show what only CI's machine does: the engine drawing on a software renderer against
 # a kept picture, and one test of each part of a game's life that draws or loads differently there.
-# A test added here costs CI one to three minutes; say in a word why it must run there.
+# A test's price there is its frames, not its loading (since 2026-12-24 a test's game loads only what it asks for): in a small
+# room of its own a few seconds, a walk through the village one to three minutes. `[play] NAME: N s` is printed for each;
+# say in a word why a test added here must run there.
 
 # The kept picture of the example's house, drawn off screen on the software renderer.
 headless::the_example_draws_without_a_window
@@ -15,6 +17,14 @@ first_frame::first_frames_find_their_pipelines_ground_and_models_made
 save_round_trip::a_save_loaded_and_saved_again_is_the_same
 # What is under the pointer on the drawn scene.
 doors::a_door_drawn_under_the_pointer_is_the_door
+# Attacking a friend by choice, who flees and who fights, a giver's death (0.46): small rooms, its own rules everywhere.
+friends::a_click_never_attacks_a_friend_and_the_key_asks_first
+friends::a_villager_turned_hostile_runs_off_the_map_and_comes_back
+friends::a_villager_attacked_flees_from_the_fight_and_a_fighter_strikes_back
+friends::one_who_flees_when_hurt_fights_until_then
+friends::an_area_over_a_friend_asks_and_no_spares_them
+friends::a_fallen_standing_has_them_begin_the_fight_themselves
+friends::a_givers_death_cancels_its_quests
 # A journey with an encounter: a fight fled, then won.
 roadside::an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on
 # A map change with its black and the HUD.
@@ -23,3 +33,245 @@ loading_sign::the_hud_goes_with_the_black_of_a_map_change
 bad_data::spoiled_projects_start_and_play_without_panicking
 # The light map: a house's windows follow its lamps.
 lit_windows::a_house_follows_its_lamps_on_every_floor_and_by_the_clock
+# The party (0.44), whose rules nothing else here touches: somebody joins, is told so once, levels with the hero and leaves.
+party_join::joining_and_leaving_fire_once_each_and_give_xp_levels_the_member
+# A member in a fight: her place in the turns, her saving throw and her wounds.
+party_fights::a_companion_goes_by_her_name_and_the_heros_area_spell_hurts_her
+# A party saved and loaded in a new game: the member and the spell he holds are there again.
+party_concentration::a_member_still_concentrates_after_saving_and_loading
+# The rules, each in a small room, two to seventeen seconds a test on four cores of a software renderer (2026-12-24).
+# The switch the line above speaks of: nothing is loaded that nobody asked for, and a texture's size is right undecoded.
+asked_only::a_tests_game_loads_only_what_it_asks_for
+# What a hero is made of: a second class, feats at level-ups, the maximum of hit points, what the hands hold.
+multiclass::a_fighter_takes_wizard_levels
+feats::feats_are_taken_at_level_ups_and_given
+hp_max::hit_points_come_down_to_a_lowered_maximum
+equip_slot::equip_puts_a_light_weapon_into_the_left_hand
+# Fights: who begins, a script's area damage, spells and their slots, a smite after the hit.
+initiative::a_monster_rolls_initiative_with_its_stat_blocks_bonus
+script_targets::damage_area_hits_in_a_fight_on_the_heros_turn
+spells::a_wizard_casts_by_the_srd_5_2_rules
+spells::a_paladin_smites_with_shining_smite_after_a_hit
+# Around fights: the hero's first blow starts one, a trap is noticed, death at the third failed save.
+outside_fights::the_heros_opener_starts_a_fight_and_its_hit_is_not_doubled
+outside_fights::the_third_failed_death_save_outside_a_fight_ends_the_game
+traps::a_round_trap_zone_is_noticed_by_its_round_edge
+# A save asked for during a load's fade.
+save_while_loading::a_save_during_the_fade_after_loading_waits_for_the_map
+# The party: a member's own bag, the leader's checks, a dead member called back.
+party_state::a_member_eats_and_drinks_from_its_own_bag
+party_lead::the_leader_makes_the_partys_checks
+party_death::revivify_in_a_fight_at_the_square_of_the_body
+# Every action, every script function and the status fields (2026-12-25): what an event does, what a script reads and what every
+# other scripted check looks at, each in small rooms of its own; nothing else here names most of them.
+every_action::the_actions_on_the_hero_change_the_sheet
+every_action::the_actions_on_characters_and_things_move_heal_and_break_them
+every_action::the_actions_on_the_screen_show_move_and_take_away
+every_function::the_functions_on_the_heros_sheet_answer_and_change_it
+every_function::the_functions_of_magic_rolls_and_rests_answer_and_do_as_they_say
+every_function::the_functions_on_characters_and_things_answer_and_move_them
+every_function::a_chief_calls_a_fighter_who_runs_to_him
+every_function::the_functions_of_the_screen_the_weather_and_the_story_show_what_they_say
+every_field::the_people_and_the_place_are_told
+every_field::the_story_is_told
+every_field::what_the_hero_carries_and_is_under_is_told
+every_field::the_settings_the_sound_and_the_screen_are_told
+every_field::the_console_and_the_scripts_read_again_are_told
+
+# The rules' play tests of 0.45.0's SRD batches (the maintainer, 2026-12-26): fights in small rooms of their own, a few
+# seconds each; here so the rules are played on CI's machine too.
+faction_kills::a_kill_costs_one_and_five_when_one_of_the_faction_sees_it
+faction_kills::who_cannot_see_the_killer_is_no_witness
+faction_kills::a_blow_from_hiding_has_no_witness
+faction_kills::a_members_kill_counts_and_a_monsters_does_not
+faction_kills::a_burn_the_hero_gave_counts_as_the_heros_kill_and_a_scripts_damage_does_not
+faction_kills::settings_a_knock_out_hostility_and_no_faction
+faction_kills::hostile_factions_lose_down_to_the_lowest_and_one_whose_kills_dont_matter_nothing
+bites::a_vampire_bites_only_whom_something_holds_and_drinks
+bites::it_takes_hold_first_to_bite_after
+bites::a_succubus_kisses_only_whom_she_charmed
+bites::uncanny_dodge_halves_the_whole_hit
+bites::a_hit_without_damage_is_no_failed_death_save
+multiattack::a_turn_holds_what_the_multiattack_names
+multiattack::an_action_the_multiattack_does_not_name_takes_the_whole_of_it
+multiattack::a_dragon_with_a_spell_in_an_attacks_place_still_comes_near
+multiattack::a_vampires_charm_makes_its_target_willing
+multiattack::a_strike_of_the_charmers_ends_the_charm
+multiattack::a_bat_without_an_attack_flies_to_whom_it_can_bite
+multiattack::a_spell_of_two_damage_types_is_one_hit
+multiattack::a_dominated_target_saves_again_when_hurt
+multiattack::superior_hunters_defense_resists_a_type_until_the_turn_ends
+multiattack::a_poisoned_arrow_is_one_hit
+monster_tricks::concentration_ends_with_the_last_one_held
+monster_tricks::damage_temporary_hit_points_take_is_damage_taken
+monster_tricks::a_tarrasque_strikes_with_claw_and_tail
+monster_tricks::a_higher_slot_takes_more_creatures
+monster_tricks::a_roper_seizes_reels_in_and_bites
+monster_tricks::a_slowing_breath_leaves_one_thing_a_turn_and_no_reaction
+monster_tricks::a_weakening_breath_is_not_breathed_on_the_weakened
+monster_tricks::a_hastened_golem_strikes_three_times
+monster_tricks::a_vampire_beguiles_once_a_round
+max_hp::a_drained_life_stays_in_a_save_until_a_long_rest
+max_hp::only_a_failed_save_against_a_wight_lowers_it_but_a_kiss_always_does
+max_hp::harm_lowers_a_foes_maximum_never_below_one
+max_hp::a_mummys_curse_keeps_healing_and_the_maximum_away
+max_hp::a_maximum_of_nothing_is_death
+max_hp::an_aura_of_life_keeps_the_maximum
+max_hp::the_log_says_what_was_taken
+max_hp::a_party_members_maximum_drops_and_comes_back_too
+charges_and_rages::a_charge_counts_only_after_a_straight_run
+charges_and_rages::a_rage_allows_no_spell_no_concentration_and_no_fear
+charges_and_rages::a_persistent_rage_comes_back_at_initiative_once_a_long_rest
+charges_and_rages::heat_metal_asks_for_a_save_and_a_burnt_hand_lets_go
+charges_and_rages::a_cloaker_halves_its_damage_and_its_victim_takes_as_much
+charges_and_rages::a_poison_takes_hit_points_off_the_maximum_at_each_long_rest
+charges_and_rages::flesh_to_stone_kept_for_its_minute_stays
+charges_and_rages::turned_and_abjured_foes_say_their_saves
+charges_and_rages::a_second_attack_is_refused_with_its_reason
+charges_and_rages::a_lone_hero_dropped_but_stable_is_defeated
+follow_ups::a_blinding_hold_lasts_until_it_is_torn_off_or_its_owner_dies
+follow_ups::a_poison_stays_until_a_save_after_a_long_rest
+follow_ups::a_venom_paralyzes_only_whom_it_drops
+follow_ups::a_sleeper_and_a_spellbound_one_come_to_when_hurt_or_shaken
+follow_ups::a_flaming_sphere_burns_at_a_turns_end_and_rolls_into_a_foe
+follow_ups::stone_takes_three_failed_saves_and_no_construct
+follow_ups::a_rage_ends_with_ones_wits_and_in_heavy_armor_and_pays_for_a_presence
+follow_ups::a_gaze_takes_the_bonus_action_and_turns_to_stone
+follow_ups::a_hold_hurts_as_the_monsters_turn_begins
+follow_ups::one_thing_a_turn_is_a_move_or_an_action_or_a_bonus_action
+follow_ups::an_action_takes_only_whom_it_holds_and_who_is_small_enough
+areas_and_counts::a_dragons_line_takes_all_who_stand_in_it
+areas_and_counts::a_humanoid_alone_is_held_and_the_grappled_alone_flung
+areas_and_counts::slow_halves_and_hinders_six_of_the_casters_choice
+areas_and_counts::healing_takes_the_friends_it_may_and_divides_what_it_has
+areas_and_counts::what_stays_at_a_place_is_cast_where_nobody_stands
+enemies_and_slots::a_roar_its_enemies_alone_hear
+enemies_and_slots::a_breath_pushes_and_a_kraken_throws
+enemies_and_slots::three_actions_that_were_missing_are_used
+enemies_and_slots::a_higher_slot_makes_it_larger
+enemies_and_slots::vines_hold_until_they_are_broken
+enemies_and_slots::a_mind_and_what_it_sees
+enemies_and_slots::damage_by_kind_distance_and_turn
+enemies_and_slots::nobody_sees_through_a_wall_of_fire
+enemies_and_slots::a_higher_maximum_and_a_prayers_short_rest
+enemies_and_slots::a_prayer_gives_a_short_rest_once
+slots_and_sight::nobody_is_taken_whom_the_caster_cannot_see
+slots_and_sight::whoever_is_pushed_into_an_area_enters_it
+slots_and_sight::a_higher_slot_lasts_longer_and_gives_more
+slots_and_sight::aid_goes_to_those_who_lack_it
+slots_and_sight::the_computers_healer_walks_to_an_ally_that_is_down
+slots_and_sight::a_devils_chain_and_a_bulettes_leap_move_whom_they_say
+slots_and_sight::few_hit_points_are_the_end_before_a_bow_and_a_glare
+words_and_leaps::a_command_is_followed_to_the_word
+words_and_leaps::a_chromatic_orb_leaps_when_two_dice_match
+words_and_leaps::acid_goes_on_at_the_end_of_the_next_turn
+words_and_leaps::an_arcane_hand_grasps_crushes_pushes_and_shields
+words_and_leaps::a_curse_is_the_one_that_was_chosen
+words_and_leaps::the_calmed_take_no_part_until_somebody_is_hurt
+words_and_leaps::a_breached_wall_of_ice_leaves_frigid_air
+words_and_leaps::hellish_rebuke_answers_a_spell_too
+words_and_leaps::only_one_strikes_at_a_leaving_that_falls
+# The thirteenth batch's rules (0.46): curses and Remove Curse, chosen ways, walls of ice broken, the AI's Bless, Sanctuary and
+# Invisibility, who cannot die, send home, a night that is no long rest: small rooms.
+curses_and_ways::castings_of_animate_dead_add_up_and_one_keeps_hold
+curses_and_ways::remove_curse_ends_a_curse_that_is_a_spell
+curses_and_ways::a_lamias_touch_is_a_curse_of_an_hour
+curses_and_ways::a_readied_spell_and_a_wands_keep_the_way_chosen
+curses_and_ways::hex_spoils_the_checks_of_the_ability_chosen
+curses_and_ways::a_wall_of_ice_breaks_under_spells
+curses_and_ways::the_ai_breaks_through_a_wall_that_shuts_it_off
+curses_and_ways::commands_window_says_what_each_word_does
+curses_and_ways::the_ai_blesses_its_side_as_a_fight_begins
+curses_and_ways::the_ai_shelters_an_ally_that_is_going_down
+curses_and_ways::the_ai_hides_one_nearly_beaten_and_its_blow_shows_it_again
+curses_and_ways::the_ai_lays_its_hex_on_another
+curses_and_ways::an_orbs_leap_is_seen_flying
+curses_and_ways::a_cursed_touch_spoils_the_rest
+undying_and_rest::nothing_kills_one_who_cannot_die
+undying_and_rest::a_blow_and_a_power_word_leave_it_on_one_hit_point
+undying_and_rest::one_sent_home_leaves_the_fight_and_is_back_at_its_hour
+undying_and_rest::a_night_that_is_no_long_rest_is_said_before
+# The fourteenth batch's (0.46): Sanctuary against spells, Hex laid on another, what readying costs, a potion's invisibility, an orb's
+# number, a bed declined: small rooms.
+wards_and_marks::sanctuary_asks_a_save_of_a_damaging_spell
+wards_and_marks::sanctuary_holds_a_monsters_spell_back
+wards_and_marks::hex_is_laid_on_a_new_creature_once_the_first_is_down
+wards_and_marks::a_readied_spell_is_paid_for_when_it_is_readied
+wards_and_marks::a_potions_invisibility_ends_with_an_attack_or_a_spell
+wards_and_marks::a_leaps_damage_is_shown_when_the_orb_lands
+furniture::a_bed_declined_is_not_the_next_sleeps
+monster_spells::a_dragons_legendary_actions_cast_its_spells
+monster_spells::divine_aid_is_a_bonus_action_and_shares_its_uses
+monster_spells::antennae_rust_armor_and_blade
+monster_spells::years_weigh_and_ink_wants_water
+monster_spells::a_whirlwind_wanders_and_holds_whom_it_takes
+monster_spells::spirit_guardians_come_over_a_foe
+monster_spells::the_cheaper_slot_brings_up_who_is_down
+roadside::a_foe_that_got_away_leaves_the_way_clear
+
+# The second ten of the coverage map (small rooms of their own, seconds each) and foes with a class: nothing else that CI runs
+# reaches a sprung trap's events, a bought home, a search, the performance report or a class played by the AI for a foe.
+conditions::every_condition_says_no_then_yes
+trap_events::a_trap_springs_or_is_disarmed_and_its_events_run
+trap_events::a_fall_into_a_chasm_runs_the_maps_and_the_characters_events
+own_home::a_home_is_bought_named_furnished_and_there_again
+perf_report::the_perf_report_tells_loading_frames_and_fights
+searching::a_search_finds_a_secret_where_it_is_and_when_it_rolls_enough
+searching::detection_spells_mark_what_they_sense_within_thirty_feet
+things_used::a_lever_a_sign_and_a_crate_do_what_they_are_for
+things_used::a_played_animation_runs_its_length_where_it_was_played
+fight_by_ai::a_bandit_rogue_dashes_strikes_from_behind_and_runs_by_its_class
+fight_by_ai::a_hostile_cleric_turns_the_dead_heals_and_casts_by_its_class
+# What happens around a creature: death bursts, auras, stenches.
+bursts_and_auras::a_burst_hurts_those_near_and_a_save_halves_it
+bursts_and_auras::a_burst_sets_off_another_and_nobody_dies_twice
+bursts_and_auras::who_strikes_down_what_bursts_may_fall_with_it
+bursts_and_auras::a_burst_outside_a_fight_spares_the_villager_beside_it
+bursts_and_auras::heat_burns_at_the_end_of_its_own_turn_and_ends_with_it
+bursts_and_auras::a_stench_sickens_at_the_start_of_a_turn_until_it_is_withstood
+bursts_and_auras::an_aura_takes_whoever_comes_in_or_ends_a_turn_there_once_a_turn
+bursts_and_auras::a_gaze_takes_the_reaction_and_lasts_the_turn
+bursts_and_auras::a_mouthers_babble_and_its_ground
+bursts_and_auras::a_captain_gives_its_side_heart
+bursts_and_auras::mucus_keeps_wounds_open_out_of_the_water
+bursts_and_auras::darkness_goes_with_a_darkmantle_and_a_tarrasque_shakes_the_ground
+bursts_and_auras::the_computer_keeps_its_own_out_of_the_fire
+# The spells the library lacked (0.46): their scripts run on the example's own data, in a small room.
+missing_spells::cantrips_light_and_snuff_what_burns_and_shut_what_is_open
+missing_spells::the_mind_gives_way_in_a_fight
+missing_spells::every_mode_and_every_answer_runs_without_an_error
+# The old mine's chest (0.46): who falls outside a fight, a member's own loot window, the way back over a pit.
+outside_fights::a_companion_beside_the_fallen_hero_gives_first_aid
+party_walk::one_member_walks_alone
+drops::a_pit_is_jumped_back_from_a_narrow_ledge
+drops::the_old_mines_shaft_has_a_way_back
+# The fifteenth SRD batch: banishment, a quarry, worn invisibility, burning, a bolt's landing, the wall of ice.
+fires_and_quarries::banishment_takes_its_target_out_of_the_world
+fires_and_quarries::a_banished_fiend_does_not_come_back
+fires_and_quarries::hunters_mark_finds_a_new_quarry
+fires_and_quarries::a_marked_foe_is_found_with_advantage
+fires_and_quarries::a_ring_and_a_cloak_of_invisibility_hold_through_a_blow
+fires_and_quarries::dust_of_disappearance_hides_everyone_near
+fires_and_quarries::a_spell_is_readied_as_it_is_cast
+fires_and_quarries::a_foe_with_a_class_gives_what_it_counts
+fires_and_quarries::a_summoned_creatures_aura_spares_whom_its_text_spares
+fires_and_quarries::a_creature_set_alight_burns_until_it_rolls
+fires_and_quarries::a_fire_goes_out_by_itself_and_the_ai_rolls_too
+fires_and_quarries::a_fire_elementals_aura_sets_alight
+fires_and_quarries::a_bolts_number_comes_when_it_lands
+fires_and_quarries::a_wall_of_ice_stands_and_its_broken_sections_are_gone
+fires_and_quarries::the_examples_new_foes_are_fair
+# Alchemist's fire's save, things on fire, a readied spell countered
+burning_things::a_flask_hits_and_a_dexterity_save_halves_it
+burning_things::a_vial_of_acid_hits_and_a_dexterity_save_halves_it
+burning_things::rain_puts_out_what_burns_after_a_round
+burning_things::rain_puts_out_fires_outside_a_fight_but_not_indoors
+burning_things::a_crate_burns_down_in_a_fight
+burning_things::a_crate_burns_down_outside_a_fight_and_is_saved_burning
+burning_things::spells_light_what_can_burn_and_water_puts_it_out
+burning_things::a_spell_being_readied_can_be_countered
+# Holy water: the undead and fiends, anyone and anything else, the spell that uses it
+holy_water::it_harms_the_undead_and_fiends_and_a_save_halves_it
+holy_water::it_does_nothing_to_anyone_else_or_to_things
+holy_water::a_spell_still_uses_a_flask_up
+holy_water::the_computer_throws_it_only_at_whom_it_harms

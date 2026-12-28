@@ -300,11 +300,11 @@ impl Workspace {
             }
         }
         self.load_doc(map);
-        self.save_map();
+        let saved = self.save_map();
         if !self.maps.iter().any(|m| m == name) {
             // (Its file couldn't be written: the status says why.)
             self.close_map(name);
-            return Err(self.status.0.clone());
+            return Err(saved.err().unwrap_or_else(|| self.status.0.clone()));
         }
         self.search_stale = true;
         Ok(format!("Made the map {name} ({width} x {height} tiles{})", fill.map_or(String::new(), |f| format!(", its ground {f}"))))
@@ -345,12 +345,12 @@ impl Workspace {
             Workspace::save_doc(project, doc).map_err(|e| format!("{name} can't be written before it goes: {e:#}"))?;
         }
         let bytes = std::fs::read(&path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
-        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_content::starter_update::utc_now();
         let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join("maps").join(format!("{name}.map"));
-        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| std::fs::write(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
+        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
         std::fs::remove_file(&path).map_err(|e| format!("{} can't be deleted: {e}", path.display()))?;
-        rustpg_engine::render::shared::forget(&path);
+        rustpg_engine::sys::file_changed(&path);
         self.close_map(name);
         self.maps.retain(|m| m != name);
         // (Its tabs close in the window.)
@@ -653,16 +653,11 @@ impl Workspace {
     pub fn scatter(&mut self, set: &str, at: Vec2, radius: f32, seed: u64) -> usize {
         let Some(set) = self.project.db.scatter_set(set).cloned() else { return 0 };
         let Some(doc) = &mut self.doc else { return 0 };
-        let near: Vec<(f32, f32)> = doc.map.decor.iter().filter(|d| vec2(d.x as f32, d.y as f32).distance(at) <= radius + set.spacing).map(|d| (d.x as f32, d.y as f32)).collect();
-        let (w, h) = (doc.map.width as f32 * self.assets.tile_size, doc.map.height as f32 * self.assets.tile_size);
-        let mut n = 0;
-        for (prop, x, y, flip) in set.scatter((at.x, at.y), radius, &near, seed) {
-            if x < 0.0 || y < 0.0 || x >= w || y > h {
-                continue;
-            }
-            let slot = doc.map.decor_slot(&prop);
-            doc.map.decor.push(Decor { def: slot, x: x as i32, y: y as i32, flip, state: 0, layer: set.layer, angle: 0 });
-            n += 1;
+        let put = rustpg_engine::decor::dab(&set, &doc.map, &self.project.db, at, radius, seed);
+        let n = put.len();
+        for (prop, d) in put {
+            let def = doc.map.decor_slot(&prop);
+            doc.map.decor.push(Decor { def, ..d });
         }
         n
     }
@@ -1189,7 +1184,8 @@ impl Workspace {
             e.facing = f;
         }
         doc.map.entities.push(e);
-        doc.record_objects(before, "place");
+        // (Each click a step of its own, however quickly the next one follows.)
+        doc.record_objects_alone(before, "place");
         self.begin_unnamed(&format!("Place {label}"));
         self.stale = true;
         self.set_status(format!("Placed {label} at {}, {}", (feet.x / ts).floor(), ((feet.y - 0.5) / ts).floor()));
@@ -1215,7 +1211,7 @@ impl Workspace {
         let (prefix, step) = (zone_prefix(&kind), zone_step_name(&kind));
         let name = crate::mapops::unique_zone_name(&doc.map, &format!("{prefix}_{uid}"));
         doc.map.zones.push(Zone { uid, name, x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32, kind, triggers: Vec::new(), loot: None, shape });
-        doc.record_objects(before, "zone");
+        doc.record_objects_alone(before, "zone");
         self.begin_unnamed(&step);
         self.stale = true;
         Ok(uid)
@@ -1973,7 +1969,7 @@ mod map_tests {
         ws.create_map("yard", 12, 10, None).unwrap();
         let ts = ws.ts();
         let uid = ws.place_entity(EntityKind::Character, &id, gfx::math::vec2(5.5 * ts, 4.0 * ts)).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         let (map, at, tile) = ws.placed_one(EntityKind::Character, &id).expect("placed on yard");
         assert_eq!((map.as_str(), at), ("yard", uid));
         assert_eq!(tile, (5, 4), "south of it, where nothing stands: {tile:?}");
@@ -1998,7 +1994,7 @@ mod map_tests {
         ws.add_zone(ZoneKind::Transition { target_map: "cave".into(), target_zone: "in".into() }, (1, 1, 1, 2)).unwrap();
         ws.open_map("cave");
         ws.add_zone(ZoneKind::Transition { target_map: "cave".into(), target_zone: "back".into() }, (2, 2, 1, 1)).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.history_frame(None);
         assert!(ws.run_line("map.delete_map start force").unwrap_err().contains("start map"));
         assert!(ws.delete_map("nowhere", false).unwrap_err().contains("not a map"));

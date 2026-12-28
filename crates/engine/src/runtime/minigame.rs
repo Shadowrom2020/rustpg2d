@@ -82,7 +82,7 @@ fn seed() -> u32 {
 
 impl Game {
     pub(super) fn minigame_open(&self) -> bool {
-        self.minigame.is_some()
+        self.windows.minigame.is_some()
     }
 
     /// Casts the line at fishing spot `zone`.
@@ -94,13 +94,13 @@ impl Game {
         let Kind::Fishing(f) = &mut m.game;
         f.phase = FishPhase::Wait(wait);
         f.pull = pull;
-        self.minigame = Some(m);
+        self.windows.minigame = Some(m);
         self.walked_body_mut().moving = false;
     }
 
     /// Runs the open minigame. Returns true while one is open (the world is paused).
     pub(super) fn update_minigame(&mut self, dt: f32) -> bool {
-        let Some(mut m) = self.minigame.take() else { return false };
+        let Some(mut m) = self.windows.minigame.take() else { return false };
         if let Some((won, t, msg)) = &mut m.done {
             *t += dt;
             if *t >= RESULT_TIME {
@@ -108,7 +108,7 @@ impl Game {
                 self.finish_minigame(m.game, won, msg);
                 return true;
             }
-            self.minigame = Some(m);
+            self.windows.minigame = Some(m);
             return true;
         }
         let press = input::any_act_pressed(&[Act::Confirm, Act::Attack]);
@@ -118,7 +118,7 @@ impl Game {
                 Kind::Fishing(_) => "You reel in the line.",
             };
             m.done = Some((false, RESULT_TIME, msg.into()));
-            self.minigame = Some(m);
+            self.windows.minigame = Some(m);
             return true;
         }
         let mut sound: Option<String> = None;
@@ -175,7 +175,7 @@ impl Game {
         if let Some(s) = sound {
             self.audio.play(&s);
         }
-        self.minigame = Some(m);
+        self.windows.minigame = Some(m);
         true
     }
 
@@ -218,7 +218,7 @@ impl Game {
     /// For `status()`: "fishing:wait|bite|reel(t=,p=)" /
     /// "...:done(won)", "-" without one.
     pub(super) fn minigame_status(&self) -> String {
-        let Some(m) = &self.minigame else { return "-".into() };
+        let Some(m) = &self.windows.minigame else { return "-".into() };
         let what = match &m.game {
             Kind::Fishing(f) => match f.phase {
                 FishPhase::Wait(_) => "fishing:wait".into(),
@@ -235,7 +235,8 @@ impl Game {
     /// For automated play-throughs: is the minigame in state `what` right now? "bite" (fishing),
     /// "reel_low" (tension below 0.6).
     pub fn minigame_probe(&self, what: &str) -> bool {
-        let Some(m) = self.minigame.as_ref().filter(|m| m.done.is_none()) else { return false };
+        let _in = self.put_in_place();
+        let Some(m) = self.windows.minigame.as_ref().filter(|m| m.done.is_none()) else { return false };
         match (&m.game, what) {
             (Kind::Fishing(f), "bite") => matches!(f.phase, FishPhase::Bite(_)),
             (Kind::Fishing(f), "reel_low") => f.phase == FishPhase::Reel && f.tension < 0.6,
@@ -244,21 +245,21 @@ impl Game {
     }
 
     pub(super) fn draw_minigame(&self) {
-        let Some(m) = &self.minigame else { return };
+        let Some(m) = &self.windows.minigame else { return };
         let (sw, sh) = (screen_width(), screen_height());
         match &m.game {
             Kind::Fishing(f) => {
                 // The line and the bobber in front of the player.
                 let cam = self.camera();
                 let ts = self.ts();
-                let me = f.by.and_then(|uid| self.loaded.entities.iter().find(|e| e.uid == uid)).map_or(&self.player, |e| &e.body);
+                let me = f.by.and_then(|uid| self.loaded.entities.iter().find(|e| e.uid == uid)).map_or(self.player(), |e| &e.body);
                 let dir = Vec2::from(me.facing.dir());
                 // From the rod's tip (or the hand when no rod is held; a member's hand).
                 // (The rod's tip and the hand stand with the player: their offsets as the upright
                 // drawing shows them.)
                 let v = self.view();
                 let (feet, u) = (me.pos, v.upright_scale());
-                let hand = if f.by.is_none() && self.world.equipment.tool.is_some() {
+                let hand = if f.by.is_none() && self.world.hero.equipment.tool.is_some() {
                     self.seen_on_screen(feet) + (self.rod_tip() - feet) * u
                 } else {
                     self.above(feet, ts * 0.8) + crate::render::iso::lay(dir * ts * 0.3) * u
@@ -318,14 +319,14 @@ impl Game {
     /// walked alone) has the rod it needs.
     pub(super) fn try_fish(&mut self) {
         let Some((zone, rod, bobber)) = self.fishing_target() else { return };
-        if self.ui.dialog_open() || self.runner.busy() {
+        if self.ui.dialog_open() || self.events.runner.busy() {
             return; // a zone trigger had something to say first
         }
         // (A member walked alone: its own rod, in its hand's Tool slot or put there from its bag.)
         if let Some(i) = self.walked() {
-            if !rod.is_empty() && self.loaded.entities[i].equipment.item(EquipSlot::Tool) != Some(rod.as_str()) {
+            if !rod.is_empty() && self.gear_of(&self.loaded.entities[i]).item(EquipSlot::Tool) != Some(rod.as_str()) {
                 let name = self.item_name(&rod);
-                if self.bag_count(super::turns::Who::Npc(self.loaded.entities[i].uid), &rod) == 0 {
+                if self.bag_count(self.loaded.entities[i].who(), &rod) == 0 {
                     self.ui.toast(format!("You need a {name} to fish here."));
                     return;
                 }
@@ -337,14 +338,14 @@ impl Game {
             self.start_fishing(zone, bobber);
             return;
         }
-        if !rod.is_empty() && self.world.equipment.item(EquipSlot::Tool) != Some(rod.as_str()) {
+        if !rod.is_empty() && self.world.hero.equipment.item(EquipSlot::Tool) != Some(rod.as_str()) {
             let name = self.item_name(&rod);
             // In the bag: it goes into the Tool slot (what was there goes into the bag).
-            if self.world.inventory.count(&rod) == 0 {
+            if self.world.hero.inventory.count(&rod) == 0 {
                 self.ui.toast(format!("You need a {name} to fish here."));
                 return;
             }
-            if self.project.db.item(&rod).and_then(|d| d.equip_slot()) != Some(EquipSlot::Tool) || !self.equip_item(&rod) {
+            if self.project.db.item(&rod).and_then(|d| d.equip_slot()) != Some(EquipSlot::Tool) || !self.equip_item(super::who::Who::HERO, &rod) {
                 self.ui.toast(format!("Put the {name} into the Tool slot to fish here."));
                 return;
             }
@@ -382,11 +383,11 @@ impl Game {
     /// gathering stroke.
     pub(super) fn player_tool_in_use(&self) -> Option<String> {
         // (A gathering stroke: the axe or the pick it strikes with.)
-        if let Some(s) = self.stroke.as_ref().filter(|s| !s.item.is_empty() && s.by.is_none()) {
+        if let Some(s) = self.gathering.stroke.as_ref().filter(|s| !s.item.is_empty() && s.by.is_none()) {
             return Some(s.item.clone());
         }
-        let fishing = matches!(self.minigame.as_ref().map(|m| &m.game), Some(Kind::Fishing(_)));
-        fishing.then(|| self.world.equipment.tool.as_ref().map(|t| t.item.clone())).flatten()
+        let fishing = matches!(self.windows.minigame.as_ref().map(|m| &m.game), Some(Kind::Fishing(_)));
+        fishing.then(|| self.world.hero.equipment.tool.as_ref().map(|t| t.item.clone())).flatten()
     }
 
     /// Where the fishing line leaves the rod (world pixels): about the tip of a rod held in the
@@ -394,10 +395,10 @@ impl Game {
     fn rod_tip(&self) -> Vec2 {
         // The tip of the rod in the hand, else about where a held rod's tip is.
         let tool = self.player_tool_in_use();
-        let pose = (self.player.facing, self.player_anim());
+        let pose = (self.player().facing, self.player_anim());
         let gear = self.player_gear();
-        let tip = self.player_appearance().zip(tool.as_deref()).and_then(|(a, t)| self.held_tip(&a, self.player.pos, &gear, (pose, gfx::time::get_time() as f32), t));
-        tip.unwrap_or_else(|| super::activities::rod_tip(self.player.pos, self.player.facing, self.ts() / 32.0))
+        let tip = self.player_appearance().zip(tool.as_deref()).and_then(|(a, t)| self.held_tip(&a, self.player().pos, &gear, (pose, gfx::time::get_time() as f32), t));
+        tip.unwrap_or_else(|| super::activities::rod_tip(self.player().pos, self.player().facing, self.ts() / 32.0))
     }
 }
 

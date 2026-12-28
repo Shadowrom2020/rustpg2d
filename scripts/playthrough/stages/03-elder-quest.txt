@@ -1,0 +1,19 @@
+# Elder Rowan offers The Strange Lights; accept; the key from his chest; save.
+@args --dev --no-title --map house --spawn entrance
+@from 02-start
+@save 03-key
+seed 7; wait 1; press f9; waitmap village 60; wait 1
+talkto elder; wait 9; status; shot {shots}/elder.png
+answer; wait 3; answer; wait 3; status; shot {shots}/elder-question.png
+press e; wait 3; answer; wait 3; answer; wait 2; status; shot {shots}/after-accept.png
+console teleport("house", "entrance"); waitmap house; wait 1; status; shot {shots}/house.png
+talkto gate_key_chest; wait 1; rclick 10 2; wait 5; status; shot {shots}/chest.png
+press e; wait 2; status; shot {shots}/chest2.png
+press escape; wait 1; status
+press f5; wait 1; quit
+@expect 1 map=village
+@expect 1 dialog=true
+@expect 3 quests=["strange_lights:0:Active"
+@expect 4 map=house
+@expect 7 quests=["strange_lights:1:Active"]
+@expect 7 "key": 1

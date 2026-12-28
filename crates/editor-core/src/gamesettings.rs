@@ -130,7 +130,7 @@ impl Workspace {
             id = format!("{base}_{k}");
             k += 1;
         }
-        let f = Faction { id: id.clone(), name: name.to_string() };
+        let f = Faction { id: id.clone(), name: name.to_string(), ..Default::default() };
         self.change_config(&format!("Add the faction {name}"), |c| {
             c.factions.list.push(f);
             Ok(())
@@ -147,6 +147,15 @@ impl Workspace {
         self.change_config(&format!("Rename the faction {id}"), |c| {
             let f = c.factions.list.iter_mut().find(|f| f.id == id).ok_or_else(|| format!("there is no faction \"{id}\""))?;
             f.name = name;
+            Ok(())
+        })
+    }
+
+    /// Whether killing one of a faction's characters costs the player nothing (*Kills don't matter*).
+    pub fn faction_set_kills_dont_matter(&mut self, id: &str, on: bool) -> Result<(), String> {
+        self.change_config(&format!("Kills of the faction {id} {}", if on { "don't matter" } else { "matter" }), |c| {
+            let f = c.factions.list.iter_mut().find(|f| f.id == id).ok_or_else(|| format!("there is no faction \"{id}\""))?;
+            f.kills_dont_matter = on;
             Ok(())
         })
     }
@@ -192,12 +201,13 @@ impl Workspace {
         })
     }
 
-    /// `factions=id:name… player=ID table=a/b:attitude…` for scripts.
+    /// `factions=id:name… player=ID table=a/b:attitude… kills_dont_matter=id…` for scripts.
     pub fn factions_status(&self) -> String {
         let f = &self.project.config.factions;
         let list: Vec<String> = f.list.iter().map(|x| format!("{}:{}", x.id, x.name.replace(' ', "_"))).collect();
         let rel: Vec<String> = f.relations.iter().map(|r| format!("{}/{}:{}", r.a, r.b, r.attitude.label())).collect();
-        format!("factions=[{}] player={} table=[{}]", list.join(" "), if self.player_faction().is_empty() { "-".into() } else { self.player_faction() }, rel.join(" "))
+        let free: Vec<&str> = f.list.iter().filter(|x| x.kills_dont_matter).map(|x| x.id.as_str()).collect();
+        format!("factions=[{}] player={} table=[{}] kills_dont_matter=[{}]", list.join(" "), if self.player_faction().is_empty() { "-".into() } else { self.player_faction() }, rel.join(" "), free.join(" "))
     }
 
     // ------------------------------------------------------------ hooks
@@ -302,7 +312,7 @@ impl Workspace {
             text.push_str(&format!("fn {name}(m) {{\n    // Queue what should happen here (give_item, set_flag...).\n}}\n"));
         }
         std::fs::create_dir_all(self.project.scripts_dir()).map_err(|e| e.to_string())?;
-        std::fs::write(&path, &text).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        crate::files::write_file(&path, &text).map_err(|e| format!("writing {}: {e}", path.display()))?;
         if self.db.script_file.as_ref() == Some(&path) {
             self.db.script_text = text.clone();
             self.db.script_saved = text;
@@ -496,7 +506,7 @@ mod tests {
         ws.project.config.player = player.clone();
         ws.project.db.reindex();
         ws.defs_dirty = true;
-        ws.save_defs();
+        ws.save_defs().unwrap();
         std::fs::write(dir.join("scripts").join("deal.rhai"), "fn deal() { change_standing(\"bandits\", 10); }\n").unwrap();
         assert_eq!(ws.player_faction(), "bandits");
         assert!(ws.factions_status().contains("player=bandits"), "{}", ws.factions_status());
@@ -543,7 +553,7 @@ mod tests {
         ws.hook_remove(2).unwrap();
         assert_eq!(ws.project.config.hooks.len(), 2);
         // Saved and read back: off stays off.
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let back = rustpg_engine::project::Project::load(&dir).unwrap();
         assert!(!back.config.hooks[0].enabled && back.config.hooks[1].enabled);
         let _ = std::fs::remove_dir_all(&dir);

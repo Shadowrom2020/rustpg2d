@@ -82,7 +82,7 @@ fn a_change_undone_and_saved_leaves_the_files_as_they_were() {
     assert!(ws.undo().is_some_and(|m| m.contains("Paint collision") && m.contains("map ")));
     assert!(!ws.is_dirty());
 
-    ws.save_all();
+    ws.save_all().unwrap();
     assert_eq!(snapshot(&dir), before, "nothing was written differently");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -100,7 +100,7 @@ fn two_maps_stay_open_with_their_changes() {
     assert!(ws.open_maps().len() >= 2);
     ws.open_map("house");
     assert!(ws.doc.as_ref().unwrap().can_undo(), "and its history");
-    ws.save_all();
+    ws.save_all().unwrap();
     assert!(!ws.is_dirty());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -276,7 +276,7 @@ fn settings_change_as_data_are_saved_and_undone() {
     assert!(e.contains("inventory_size") || e.contains("invalid type"), "{e}");
     assert_eq!(ws.project.config.inventory_size, 31);
     // Saved, a second workspace reads the same.
-    ws.save_all();
+    ws.save_all().unwrap();
     let again = Workspace::new(dir.clone(), Gpu::No).unwrap();
     assert_eq!(again.project.config, ws.project.config);
     assert_eq!((again.project.config.name.as_str(), again.project.config.day_minutes, again.project.config.languages.len()), ("Another Game", 30.0, 2));
@@ -458,6 +458,16 @@ fn the_world_is_surveyed_and_two_maps_are_linked() {
     assert_eq!(pair.len(), 2);
     assert!(pair.iter().all(|(_, l)| l.problem.is_empty() && l.to.is_some()), "{pair:?}");
     assert_eq!(ws.timeline.done.iter().rev().take(2).map(|c| c.label.as_str()).collect::<Vec<_>>(), ["Link house and village"; 2]);
+    // A side that isn't there (its zone undone while the other map was drawn on): said, nothing changed, and the
+    // map being worked on is still the one in front.
+    let steps = ws.timeline.done.len();
+    assert_eq!(ws.link_transitions(("house", "undone_zone"), ("village", &b)).unwrap_err(), "house has no zone \"undone_zone\"");
+    assert_eq!(ws.link_transitions(("village", &b), ("house", "undone_zone")).unwrap_err(), "house has no zone \"undone_zone\"");
+    assert!(ws.link_transitions(("no_such_map", &a), ("village", &b)).is_err());
+    ws.history_frame(None);
+    assert_eq!(ws.doc.as_ref().unwrap().map.name, "village");
+    assert_eq!(ws.timeline.done.len(), steps);
+    assert!(ws.transition_waits("house", &a) && !ws.transition_waits("house", "undone_zone") && !ws.transition_waits("no_such_map", &a));
     // A map nothing leads to is told.
     while ws.undo().is_some() {}
     assert!(!ws.is_dirty());
@@ -874,8 +884,8 @@ fn flags_and_variables_are_surveyed_and_renamed_everywhere() {
 
 #[test]
 fn the_preflight_says_what_stands_in_the_way_of_an_export() {
+    use rustpg_content::release::Platform;
     use rustpg_editor_core::export::{game_binary, ExportOpts};
-    use rustpg_engine::release::Platform;
     let dir = example_copy("export");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
@@ -936,7 +946,7 @@ fn every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes() {
         picked.push((kind, id, node));
     }
     ws.history_frame(None);
-    ws.save_all();
+    ws.save_all().unwrap();
     let all = |ws: &Workspace| -> std::collections::BTreeMap<(String, String), Value> {
         RefKind::DEFS.iter().flat_map(|k| ws.project.db.ids_of(*k).into_iter().map(move |id| (*k, id))).map(|(k, id)| ((k.name().to_string(), id.clone()), ws.def_value(k, &id).unwrap())).collect()
     };
@@ -973,7 +983,7 @@ fn every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes() {
         expected.insert((kind.name().to_string(), id.clone()), taken);
     }
     ws.history_frame(None);
-    ws.save_all();
+    ws.save_all().unwrap();
     assert!(!ws.is_dirty());
     // Read again from the files: every definition as expected, the changed field and nothing else.
     let again = Workspace::new(dir.clone(), Gpu::No).unwrap();
@@ -1046,7 +1056,7 @@ fn rooms_with_doors_windows_and_levels_are_built_on_an_interior() {
     assert_eq!((portal.x, portal.y), (7, 6));
     assert!(matches!(&portal.kind, ZoneKind::Portal { target_map, target_spawn, .. } if target_map == "cottage_upper" && target_spawn == "from_cottage"));
     assert!(here.zones.iter().any(|z| z.name == "from_cottage_upper" && z.kind == ZoneKind::Spawn && (z.x, z.y) == (7, 7)));
-    ws.save_map();
+    ws.save_map().unwrap();
     let upper = rustpg_engine::map::io::load(&ws.project.map_path("cottage_upper")).unwrap();
     assert_eq!((upper.width, upper.height, upper.lighting.mode), (12, 10, LightMode::Indoors));
     let up_rooms = Rooms::of(&upper, &ws.project.db);
@@ -1072,7 +1082,7 @@ fn rooms_with_doors_windows_and_levels_are_built_on_an_interior() {
     doc.map.decor.push(d);
     let uid = doc.map.alloc_uid();
     doc.map.zones.push(rustpg_engine::map::Zone { uid, name: "down".into(), x: 2, y: 6, w: 1, h: 1, kind: ZoneKind::Portal { target_map: "cottage_upper".into(), target_spawn: "from_cottage".into(), by_door: false }, triggers: vec![], loot: None, shape: Default::default() });
-    ws.save_map();
+    ws.save_map().unwrap();
     // (The level's way back taken away: its portal leads elsewhere.)
     ws.open_map("cottage_upper");
     for z in ws.doc.as_mut().unwrap().map.zones.iter_mut() {
@@ -1080,7 +1090,7 @@ fn rooms_with_doors_windows_and_levels_are_built_on_an_interior() {
             *target_map = "village".into();
         }
     }
-    ws.save_map();
+    ws.save_map().unwrap();
     ws.open_map("cottage");
     ws.refresh_problems();
     let ours: Vec<_> = ws.problems.list.iter().filter(|p| p.place.starts_with("map cottage")).cloned().collect();

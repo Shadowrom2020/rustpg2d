@@ -102,23 +102,44 @@ the item's own length (items are sized for a grown human): the starter library's
 hold theirs at 0.72, the dwarves at 0.85, everyone else at 1. A weapon at the hip and a backpack
 follow it too.
 
-**Cloth that swings** (since 0.41): a piece's model may have bones named `Sway…` (in its file:
-chains of bones hanging from a bone of the body, e.g. `SwayCloak00_0` … `SwayCloak00_3` from the
-spine). The clips don't pose them: in the game each figure's chains swing on their own, frame by
-frame, as it walks, runs, stops, turns, strikes and sits: they trail behind a walker, swing forward
-when it stops and come round late when it turns, fall with gravity and are kept out of the body by
-**colliders**, rounded rods along named bones (thighs, shins, arms, the torso) and the ground, so a
-sitter's lap carries a skirt and legs walk inside it. A model's **Cloth that swings** (*Pieces* in
-its form) holds the numbers: **stiffness** (how strongly the cloth keeps the shape it was built in),
-**damping** (how soon a swing dies down), **gravity**, the cloth's **radius** (how far it stays off
-a collider, in parts of the standing height), **held to the chains beside** (how much chains side by
-side keep their distance) and **chains close round** (a skirt's ring: on a figure on its feet the legs are always
-inside it, so a leg striding out past the hem takes the cloth along instead of coming through it), with its **colliders**
-(a bone, the bone its rod runs to: empty = its first child, and a radius in parts of the height). The
-starter library's cloak (five chains of four bones from the shoulders) and the long skirts of the
-robe and the dress (eight chains of four bones round the hips) swing this way. Pictures of a pose
-(thumbnails, the editor's previews, contact sheets) show the cloth settled as it hangs at rest; a
-chair's back is no collider (a cloak on a seated figure passes through it); nothing of it is saved.
+**Cloth that swings** (since 0.41; skirts and cloaks as sheets of cloth since 0.46): long clothes, hair, beards and tails are not posed
+by the clips. In the game each figure's own swing on, frame by frame, as it walks, runs, stops, turns, strikes, sits and
+falls: they trail behind a walker, go on after a stop, come round late in a turn, fly in a wide blow, stir in the map's wind
+(indoors there is none) and are kept out of the body and the ground. There are two kinds:
+
+- **A sheet** (skirts and cloaks): when the model is loaded, a grid of points is laid over the cloth and its mesh follows
+  them. Each point falls, keeps its distance from its neighbours and stays off the legs, the arms and the trunk; a sitter's lap
+  carries a skirt. Nothing in the model's file has to be made for it but to say what is cloth.
+- **Chains** (hair, beards, tails): bones named `Sway…` that hang from a bone of the body, one below the other
+  (`SwayTail_0`, `SwayTail_1` …).
+
+**A piece of your own takes part** when its model's **Cloth that swings** (*Pieces* in its form) is set and it says what its cloth
+is, in one of two ways:
+
+- *by its bones*: every bone whose name starts with `Sway` is cloth, and what is painted to such bones moves with it; or
+- *by* **Hangs from**: for a file without such bones, the bone of the body the cloth hangs from (`Hips` for a skirt, `Spine02` or
+  the like for a cloak). All of the piece below that bone's joint is then cloth, so give a skirt or a cloak a model of its own.
+
+Which kind it is, **Moves as** says; left on *Auto*, cloth that goes all round (**Chains close round**), a piece in the slot
+`cloak` and what hangs from a bone named here are sheets, everything else hangs on chains. A piece that says nothing stays rigid
+and follows the body's bones as it is painted to them. The model check says what it found (*its cloth is a sheet of 16 by 8 points all
+round, hanging from Hips*) or why there is none.
+
+The numbers: **stiffness** (how strongly the cloth keeps the shape it was built in), **damping** (how soon a swing dies
+down), **gravity**, **radius** (how far it stays off the body, in parts of the standing height), **held to the chains beside** (how
+firmly the cloth keeps its width) and the **colliders**, rounded rods along named bones that the cloth can't go through (a bone, the
+bone its rod runs to: empty = its first child, and a radius in parts of the height). A sheet without any uses the legs, the arms and
+the trunk by their usual names (`LeftUpLeg`, `LeftLeg`, `LeftArm`, `Hips` …).
+
+Good to know: under a skirt the ends of legs that are cut off above the knee are not drawn (they would only come through the cloth); legs
+modelled whole are. The hero and the ten nearest the middle of the view move their cloth in the finest steps, the others in coarser ones, and
+those out of sight not at all. Pictures of a pose (thumbnails, the editor's previews, contact sheets, the
+map view) show the cloth hanging at rest. A chair's back is no collider (a cloak on a seated figure passes through it). Nothing of
+it is saved: a loaded game and a map just entered show it hanging.
+
+**Between the poses** (since 0.46): a clip is posed a few times a second (*frames a second*, mostly 12), and every figure is drawn smoothly
+between two poses; a change of clip and a turn on the spot take about a seventh of a second. When a blow lands and where a hand is are read from
+the clip as before.
 
 ### Demo figures
 
@@ -417,7 +438,8 @@ and else the left-hand item, blocking from the left-hand item and else the weapo
 combat**: out of it characters stand and walk relaxed (the plain `idle` and `walk`; with a long
 weapon in hand `rest_spear` and `walk_spear` where the model has them, the figure kit's people
 holding it upright at the hip), and a one-handed
-melee weapon with a 3D model hangs at the left hip; two-handed and ranged weapons, long ones (a
+melee weapon with a 3D model hangs at the left hip, a two-handed one held in the fist (*Grip*: a greatsword, a
+greataxe, a maul) is slung across the back; ranged weapons, long ones (a
 *Reach* above 1.4 tiles: spears, polearms, carried in both hands while the left is free), shields
 and tools stay in the hands ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). A model without
 the named clip plays its plain animation (`attack`, `idle`, `walk`), so items and models can be
@@ -472,7 +494,8 @@ A character's tab has the **character workshop** above its form. On the left the
 draws it, with what it wears and holds: seen from the *Front*, *Left*, *Back* or *Right*, or
 *Turning*, and *Walk*, *Idle*, *Attack*, *Hurt* or *Die* (its fall, then lying; a model without a die clip stands). On the right:
 
-- **Model**: its name, and *Change…* for cards of the project's figures (searched); another model
+- **Model**: its name, and *Change…* for cards of the project's figures (searched; the id small under the
+  name, since 0.45: many are called *Slim* or *Strong*); another model
   has other colours and pieces, so the ones chosen for the old one go. **Build** beside the search
   (since 0.42) shows the figures in a build of their race: *As made* (each as its model is), *Slim or
   sturdy* (the race's first body), *Strong*, *Heavy*. In a build a figure made on a race's body (the
@@ -527,7 +550,7 @@ starts with the SRD's commoner).
 
 | Section | Settings |
 |---|---|
-| **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Takes part in fights** (a *combatant*: it has hit points, can be hurt and attacks, all by its stat block; off = a bystander nothing harms: villagers, animals; on the player's character off means a game without fights); **Hostile**; **Walking speed outside fights** in pixels per second (a tile is 32; fights move it by its stat block's speed in feet) |
+| **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Takes part in fights** (a *combatant*: it has hit points, can be hurt and attacks, all by its stat block; off = a bystander nothing harms: children, the beasts of the yard; on the player's character off means a game without fights); **Hostile**; **When it turns hostile** (since 0.46: *Fights*, *Flees* or *Flees when hurt*, [below](#who-fights-and-who-flees)); **Walking speed outside fights** in pixels per second (a tile is 32; fights move it by its stat block's speed in feet) |
 | **Look** | The look the workshop above edits (model, pieces, colours; **Size**: in percent of its 3D model's height, times its race's size: the figure, what it holds and its hitbox; every placed character of the definition, and the player when it is the player character, gets it; the starter library's realistic hero and elves are 115 %); a drawn **Portrait** for dialogs and **Moods** ([below](#dialog-portraits-and-moods)); a **Light** it carries (a lantern; placed characters can carry their own instead); hitbox |
 | **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)), its XP what the player gets for defeating it; a class and level; its **Body weight** in pounds, what its body weighs when it is carried as a party member who died (0 = by its size: Tiny 8, Small 60, Medium 150, Large 500, Huge 4,000, Gargantuan 20,000; since 0.44, [Gameplay › Death in the party](09-gameplay.md#death-in-the-party)) |
 | **Gear** | Equipment and carried items (the workshop's *Wears and holds*), *Gear can't be changed* (for animals and creatures as companions), **Loot** (what it drops, [Objects and zones › Loot](04-objects-and-zones.md#loot)), **Shop** (makes it a trader, [Merchants](#merchants)) |
@@ -545,8 +568,8 @@ character each (the werewolf…) with their animal and other forms as characters
 (`werewolf-wolf`, `vampire-bat`, `vampire-mist`) that the *Change shape* events switch to.
 Monsters 5.2.1 renamed kept their look under the new id (`thug` is the `tough`, `veteran` the
 `warrior-veteran`, `acolyte` the `priest-acolyte`, `kobold` the `kobold-warrior`…); those it no longer
-has (the drow, duergar, lizardfolk, deep gnome, the diseased giant rat, the swarms of beetles,
-centipedes, spiders and wasps) left the library. Monsters attack the player
+has (the drow, duergar, lizardfolk, deep gnome, the swarms of beetles,
+centipedes, spiders and wasps) left the library; the diseased giant rat came back in 0.45 as the game's own. Monsters attack the player
 (*Hostile*, *Chase foes*); humanoids live among others unless they are evil. Their look is a library
 model where one fits (wolves, bats, skeletons for undead, the slime for oozes, the guard, bandit,
 noble and priest models for those NPCs), else the **mannequin**, drawn at the creature's size (Tiny
@@ -586,6 +609,11 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
 - **Attacks**: what it attacks with in fights: a name, the **attack bonus**, the **damage dice**
   with the modifier (`1d6+2`) and type, a melee **reach** and / or a **range** (normal / long, in
   feet; a tile is 5 ft), and **per turn** (Multiattack: how many attacks its Attack action makes).
+  **Multiattack's parts** (since 0.45) say what that is made of when it isn't simply so many of any of its attacks: each part so many
+  *Times* one of the *Attacks*, *Actions with a save* and *Spells instead* it names. "Two Claw attacks and uses Bite" is a part of two
+  Claws and a part of one Bite (an action); "three Rend attacks, it can replace one with a use of Sleep Breath" two Rends and a part of
+  one Rend or Sleep Breath. Two whole ways to choose from ("or it makes three Poison Ray attacks") have different *Way* numbers. What
+  no part names takes the whole action. **Per turn** is then the number of attacks the parts hold.
   Templates bring the SRD's (the guard's spear, the bandit captain's three attacks); *Add attack*
   adds one by hand. Without attacks it fights with the weapon in its hand, else unarmed (1d4 +
   STR bludgeoning), with its proficiency bonus and STR (DEX at range or with a better finesse). An attack
@@ -604,18 +632,69 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   Each attack's
   **on a hit** section adds **Damage** of other types (a dragon's bite: plus 2d6 fire) and
   **Effects**: a saving throw (or none) with its DC against a condition for some rounds (0 = until
-  it ends), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
-  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
-  magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
+  it ends; one round ends when its **Until** says: as the monster's next turn begins, when that turn is over, or on the
+  target's next turn), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
+  for a grapple or restraint (the target's *Escape* action rolls against it), what comes **After** (below), and a **disease** (a
+  magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. Since 0.45 an
+  effect can be **only** for a hit that drops the target to 0 hit points, which leaves it stable (a phase spider's venom),
+  for a target of at most a size (**Largest size**), for an attack roll with advantage (a darkmantle), or for a charge:
+  **After a straight move of** so many feet toward the target in the same turn (a boar: 20), and **Then makes the attack** names another of its
+  attacks it makes at once (an allosaurus's bite). Extra damage has the same *After a straight move of* and *Largest size*. The AI runs in a
+  straight line when that brings such a hit. **Off the target's maximum HP** lowers its hit point maximum on a failed save, or on the hit
+  without one: *As much as the damage taken* (*Only damage of type*: a clay golem's acid), or dice, *On a successful save too*, and *Never
+  below* a number; it comes back with a long rest or *Greater Restoration*, and at 0 the target dies. An effect without a condition can
+  lay the *Buff* and *More banes* of its **After** alone (a save action too: a copper dragon's *Slowing Breath* takes reactions, half the speed and
+  either the action or the Bonus Action), and a grapple says how many **Creatures it holds at once** (a roper's six tentacles): a mummy's **Curse**, whose *What it does* can keep hit points from coming back, take dice off
+  the maximum every 24 hours and spoil long rests. The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
-- **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
-  creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
+- **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line (its *Width*: 0 = 5 feet) from the
+  edge of the creature's space, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
-  rounds, *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*), **legendary actions** (an
-  attack or a save action and its cost; *a round* = the points), **Legendary Resistance** (failed
+  rounds and *until* when (as above; 0 rounds = until it ends: the target stands up, escapes (**Escape DC**), makes a save
+  it repeats, or the fight is over), what comes **After** (since 0.45), **Concentration** (it ends with the creature's), *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*; since 0.45
+  also **More damage** of other types (a salamander's coils), **Takes its Bonus Action** (a basilisk's gaze), **Off the target's maximum HP** (as an attack's effect; a wight's *Life Drain*), **Largest size**,
+  **Only on a target that is** one of those listed (*Grappled by it*: a chuul's tentacles; *Charmed by it*: a succubus's kiss; *Willing*, *Grappled*,
+  *Restrained*, *Incapacitated*: a vampire's bite; an empty list: anyone) and **Regains the damage taken of type** (the creature's own hit points,
+  by as much as the target took of those types: a vampire's bite, necrotic), **Casts the spell** (instead of all this: a vampire's *Charm*
+  casts *Charm Person* without components, against the action's DC, for the action's rounds) and **Doesn't end its own charm** (the
+  damage of the vampire's bite), **Without a saving throw** (it simply happens), **Pulls the target closer** by so many feet (a roper's *Reel*, on whom
+  it has *Grappled by it*), **As often as it likes** (without it an action that deals no damage and doesn't recharge is used once a fight),
+  **Dash and Disengage for itself** with **Attacks more this turn** (a clay golem's *Hasten*: and a third strike) and, among *Only on a target that is*,
+  *Unaffected* (not under this very action already: a gold dragon's *Weakening Breath*) and *Sees it* (a ghost's *Horrific Visage*)); more since 0.45: **Only its
+  enemies** ("each enemy": a sphinx's roar), **Only creature types** and **Not on creature types** (a harpy's song, a lich's *Disrupt Life*), **Pushes
+  the target away** by so many feet (*Repulsion Breath*), **Condition and push up to size** (a larger one takes only the damage: a giant ape's boulder), **Immune
+  after a save** (for the rest of the fight: a mummy's glare) and **Throws whom it holds** (a kraken's *Fling*: beside another foe within so many feet, who makes
+  the save too, else as far as it can), **Pull and push up to size** (a larger one stays where it is: a chain devil's chain), **Pushes on a successful save**
+  (a bulette's *Deadly Leap*), **Kills at (hit points)** (that many or fewer: a solar's *Slaying Bow*) with **To 0 hit points instead of dead** (a sea hag's
+  *Death Glare*) and, among *Only on a target that is*, *Frightened*), and with **Casts the spell** its *Slot level of the spell* and *On itself* (a blue dragon's
+  *Invisibility*), **Rusts metal** with *Also as a reaction when hit* (a rust monster), **Only in water** (a kraken's ink), **Leaps to its target** (a bulette) and
+  **Its area moves a turn** (a djinni's whirlwind: the area stays while it concentrates), **legendary actions** (an
+  attack or a save action and its cost, *Once until its next turn* for one the text allows only then; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's
   breath, a troll's regeneration, a wolf's Pack Tactics ([Gameplay › Monster abilities](09-gameplay.md#monster-abilities)).
+  A save action can also have **Darkness that goes with it** (a darkmantle: magical darkness fills its area while it concentrates), and it
+  **Ends concentration** (a tarrasque's *World-Shaking Movement*).
+- **Bursts and auras** (since 0.46): what happens around the creature by itself. Each says **When it acts**, any of: *When it dies* (a mephit's
+  *Death Burst*), *As its own turn ends* (a salamander's heat: on everyone in the area), *As another's turn starts there* (a ghast's *Stench*),
+  *As another's turn ends there*, *On whoever comes in, once a turn* (or whom it comes over); one of the last three acts on that creature only, and
+  once a turn. **What it does** is filled in like an action with a save: its name, its area (a new one is a sphere of 5 feet *around itself*), the save
+  and DC or *Without a saving throw*, damage, a condition and until when, *Only its enemies*, *Only creature types*, *Immune after a save*,
+  *Only in water*. Then **Not while incapacitated**, **Takes its Reaction** (it must see whom it acts on, and acts once a round: a chain devil's
+  *Unnerving Gaze*), **Difficult ground** (for everyone else who walks: a gibbering mouther) and **Gives allies heart** (it and its allies in
+  the area have Advantage on attack rolls and saving throws: a hobgoblin captain). The last two need no moment. A creature that
+  hurts whoever comes near, step by step: *Add aura* on its stat block, name it, choose *As its own turn ends*, tick *Without a saving throw*, give
+  it *Damage dice* `1d10` and the type *Fire*; the ground around it glows in its next fight.
+  **After** (a save action's, an attack's effect's, a class action's *Area save*) says what more the failed save does: *Also gives*
+  other conditions that come and go with the first, a *Buff* (a bane), *Damage each turn*; *Save again each turn* (at the
+  end of each of its turns) or *Save again when hurt*, a success ending it all; *Second failure gives* another condition,
+  and *Saves go on after it*; *Failed by 5 also gives*, what failing by 5 or more adds, and for how many
+  rounds; *Damage ends it*, *Another's action ends it* (an ally shakes the target awake or, with an escape DC, tears off what
+  holds it) and *Lasts while* the one who did it is *Alive* or *Able* to act. *Damage on its own turns*: as the
+  monster's turn begins, not the target's (a gelatinous cube). *Save after a long rest*: a Constitution save against this DC
+  after each long rest ends it; it outlasts the fight (an otyugh's bite). *Failed then: off its maximum HP*: these dice come off the maximum
+  each time that save fails, until the condition ends; at 0 the creature dies. *Shares its damage*: while it lasts the
+  attacker takes half of what hurts it, and the target as much (a cloaker).
 - **Resistant to**, **Immune to**, **Vulnerable to**: damage types it takes half, no or double
   damage from (an assassin shrugs off half of the poison);
   **Can't get**: conditions it is immune to (a grimlock can't be blinded). Saving throws against
@@ -627,6 +706,23 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   character that *takes part in fights*), speed, its initiative (or DEX), attacks, resistances and saving
   throws. Scripts read it (`npc_stat("Brom", "ac")`) and automated runs see it (`statblocks=`). The
   SRD's monsters (beasts, undead, trolls) come with the next item, *Monsters and encounters*.
+
+#### A class for a foe
+
+*(since 0.46)* A character who is no party member can have a **Class** and a **Level** beside the stat block: a bandit rogue with *Cunning
+Action*, a hostile cleric with *Turn Undead*. Take a stat block that fits (the *Bandit*'s, the *Priest*'s) and pick the class in the
+form's *Rules*:
+
+- The stat block keeps its armor class, hit points, speed, attacks and saving throws. The class adds its **features**: class actions with
+  their uses, *Extra Attack*, *Sneak Attack*, *Evasion*, resistances and what else works by itself, with the class's level.
+- A class that casts brings its slots and the `cantrips` and `spells` of its *Picks*, when the stat block has no *Casts spells* of its own.
+- The feats among its picks (a fighting style) count too. Its race's traits count for party members only, and so does what magic items
+  give.
+- The computer plays the class: what it does with it is in [Gameplay](09-gameplay.md#classes-and-levels). *Shapes*, a warlock's boon, a
+  pickpocket's hand and class actions run by a script are left to party members.
+- An **encounter's difficulty** counts it: a class adds the XP of a monster whose challenge is a quarter of the level (50 XP at level
+  1, 200 at level 4, 450 at level 8). The Inspector's block says so (*250 XP, 200 of it as a Rogue of level 4*). What the party gets for the victory stays the
+  stat block's *Experience*: raise it by hand if the class makes the foe harder.
 
 In the example (and the starter library) villagers, traders and children are commoners, the town
 guards guards, the elder a noble, the priest a priest, the elven ranger a scout, the outlaws
@@ -805,7 +901,8 @@ viewer sits on the seat, not in front of it or half behind its edge.
 To make every copy of a character a trader, open its tab and, in the form's *Gear* section,
 click **+ Add** beside **Shop** (it says *none* until then). The shop has:
 
-- **Title**: the trade window's title (empty: the character's name);
+- **Title**: the trade window's title (empty: the placed character's own name, `beth` reads "Beth"; without one, or with a
+  technical one like `farmer_2`, its definition's);
 - **Currency**: the item used as money (default `coin`);
 - **Items**: the stock, each an item with a quantity (or *unlimited*) and a price (0 = the item's
   *Value*); a ware may be a *Vehicle* instead of an item (since 0.38: a horse, a boat; 0 = the
@@ -865,7 +962,7 @@ the player:
   when you play its turns (its AI off; the AI's casting is 0.32). Its window lists its spells.
 - **At 0 HP** in a fight a companion falls unconscious and rolls death saving throws like the hero;
   when the fight is won it gets up with 1 HP. Outside fights too (since 0.42): damage that drops it to
-  0 HP there opens the party's turns without foes, where it rolls its saves and can be helped
+  0 HP there starts no fight: it rolls its saves where it lies and can be helped
   ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). Stable, it lies where it fell until healed or
   its hours are over; leaving the map with a downed companion asks whether to leave it behind (it then limps home).
   **Dead** (three failures, massive damage; since 0.44 the only rule, the setting *Companions at 0 HP* is gone) it is
@@ -990,8 +1087,8 @@ where the player picks ready-made characters and may run the creator again for m
    - the **background** (*Background: Soldier*);
    - the **method** the project allows (*Character creator › Ability scores*; *Scores: Point buy
      (27)*). The **standard array** (15 14 13 12 10 8) starts **placed for the class**: its
-     highest scores on the class's best abilities (the class's *Ability order*: a wizard's INT,
-     CON, DEX). Left / Right on an ability swaps its value with another. **Point buy** starts from
+     highest scores on the class's best abilities (the class's *Ability order*, for the twelve
+     classes the SRD 5.2.1's *Standard Array by Class*: a wizard's INT, WIS, CON). Left / Right on an ability swaps its value with another. **Point buy** starts from
      the same placed array (it costs all 27 points) and changes every score between 8 and 15: 13
      costs 5, 14 costs 7, 15 costs 9; the points left show beside the method. With **4d6**, each
      score is the best three of four dice, placed the same way; *Roll again* rolls again;
@@ -1020,6 +1117,11 @@ where the player picks ready-made characters and may run the creator again for m
    and the languages. A project without backgrounds gets the scores alone (*Ability scores*), one
    without methods the background with the project's scores.
 
+   **Nothing is picked twice** (since 0.45): a skill, tool or cantrip the hero has already is left out of the other choices. The
+   class's step lists its skills with the taken ones grey and where they are from (*Athletics: already yours (Soldier)*); picking a background that
+   gives a skill the class had picked moves the class's pick to another one and says so. A feat's cantrips and skills stand
+   under its rows as *Already yours* when the hero has them.
+
 ![The creator's background and ability scores: the standard array placed for a wizard, the Acolyte's increase (+2 INT, +1 WIS) beside the scores](../images/game-creator-abilities.webp)
 
 4. **Feats**, when a feat asks for choices: the background's feat (*Magic Initiate*'s spellcasting
@@ -1032,7 +1134,8 @@ where the player picks ready-made characters and may run the creator again for m
    1st-level spells, with the selected spell's level, school, casting time, range and text on the
    right. The counts on top say how many are picked: a wizard's three cantrips and six spells for
    the **spellbook**, a sorcerer's four cantrips and two known spells, a bard's, a warlock's. Enter
-   or a click picks or drops a spell, and *Next* waits until all are picked. Clerics and druids
+   or a click picks or drops a spell. A cantrip the hero has already (an elf's lineage, the background's *Magic Initiate*, a
+   feature) stands grey with where it is from and can't be picked again. Clerics and druids
    pick their cantrips here and prepare their spells in the game.
 
 ![The creator's spells step: a wizard's cantrips and spellbook](../images/game-creator-spells.webp)
@@ -1053,10 +1156,11 @@ where the player picks ready-made characters and may run the creator again for m
 7. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
-   and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
-   `5d4x10`; the hero gets the average, 125 gp for a fighter). The cart starts with the class's
+   and gear, a quiver, a book, plain robes and the library's plain *Wool Cloak* and *Wool Hood*)
+   and the class has **starting gold** (the class's *Starting gold*: the SRD 5.2.1's fixed amount,
+   below; dice and a multiplier such as `5d4x10` give their average). The cart starts with the class's
    **starting equipment** (as far as the store sells it), and the budget is the starting gold or
-   that equipment's price, whichever is more, so the kit always fits: a player who is happy with
+   that equipment's price with the gold that comes with it, whichever is more, so the kit always fits: a player who is happy with
    it just starts, and anyone can swap parts of it. Right, Enter or *+* buys one, Left or *−* puts
    one back (its price is free again); picking another class fills the cart with that class's
    kit. The
@@ -1067,7 +1171,30 @@ where the player picks ready-made characters and may run the creator again for m
    purse. Without a store (or without starting gold) the hero gets the class's starting equipment as
    before.
 
-![The creator's starter store: a fighter's starting equipment already in the cart (chain mail, sword, shield, crossbow, bolts, dungeoneer's pack)](../images/game-creator-store.webp)
+   **What isn't used up is said once** (since 0.45): cantrips and spells not picked when leaving their step, and points of the
+   point buy left before the end: "Still to choose: Ability points: 4. Go on again to leave it so." The next press goes on. The
+   name may stay empty (the hero gets the project's).
+
+   **Things both sets give are given once** (since 0.45): of gear the class's equipment and the background's each hold one of (a
+   wizard and sage's robes, staff; a warlock and sage's book; a rogue and criminal's thieves' tools) the hero gets one. What is
+   used up (food, packs, ammunition, coins) and what either set gives several of (daggers) stays, and so does a second one
+   bought in the store.
+
+   The starting gold of the example's and the starter library's classes:
+
+   | Class | Gold | Class | Gold | Class | Gold |
+   |---|---|---|---|---|---|
+   | Barbarian | 75 gp | Fighter | 155 gp | Rogue | 100 gp |
+   | Bard | 90 gp | Monk | 50 gp | Sorcerer | 50 gp |
+   | Cleric | 110 gp | Paladin | 150 gp | Warlock | 100 gp |
+   | Druid | 50 gp | Ranger | 150 gp | Wizard | 55 gp |
+
+   The SRD's choice is the class's equipment with a little gold, or this gold alone. For all classes but one that comes to the
+   same sum. A wizard's equipment is dearer (95 gp 2 sp: the spellbook alone is 50 gp) and comes with 5 gp: as long as all of
+   it is in the cart the budget is its price and those 5 gp; with a part put back it is the 55 gp, and the page can't be left
+   while the cart costs more. (*Class › Equipment gold* is that gold in a project of your own.)
+
+![The creator's starter store: a fighter's starting equipment already in the cart (Chainmail, Dungeoneer's Pack, Flail, Greatsword, Javelin x8)](../images/game-creator-store.webp)
 
 *Start adventure* makes the hero: the scores with the background's increase (stopping at 20), the
 project's, the race's, the chosen, the background's, the feats' and the class's proficiencies, the
@@ -1124,7 +1251,8 @@ and chooses two more languages. A race has:
 - **Colours**: the race's colours in the creator (a colour feature of its models and a colour).
 - **Traits**: their names and rules text (the creator lists them; the character sheet shows those
   the hero has). A trait may belong to a choice's option (**Only with this pick**,
-  `choice: "elven-lineage:drow"`: a lineage's) and start at a **hero level** (`level: 3`). Traits
+  `choice: "elven-lineage:drow"`: a lineage's) and start at a **hero level** (`level: 3`). One ticked **Text only** (since 0.45; feats have it too) is not played out by
+  the game, which the player reads with its text. Traits
   that act carry *effects* from the class features' vocabulary (edited in the race's RON for now):
   - **human**: *Resourceful* (Heroic Inspiration after every long rest), *Skillful* (a skill of the
     player's choice), *Versatile* (an Origin feat of the player's choice, with its own choices);
@@ -1138,9 +1266,10 @@ and chooses two more languages. A race has:
   - **elf**: *Fey Ancestry* (advantage against being charmed), *Keen Senses* (Insight, Perception or
     Survival), *Trance* (no magical sleep), the lineage: **drow** darkvision 120 ft and *Dancing
     Lights*, *Darkness* at 5; **high elf** *Detect Magic* at 3, *Misty Step* at 5; **wood elf** 35 ft and
-    *Longstrider* at 3, *Pass without Trace* at 5; each spell once a long rest without a slot, with
+    *Longstrider* at 3, *Pass without Trace* at 5; the high elf's *Prestidigitation* and the wood elf's *Druidcraft* (since 0.46); each spell once a long rest without a slot, with
     the spellcasting ability chosen in the creator;
-  - **gnome**: advantage on INT, WIS and CHA saves;
+  - **gnome**: advantage on INT, WIS and CHA saves; since 0.46 the forest gnome's *Minor Illusion* and *Speak with Animals* (the proficiency bonus' number of uses a long
+    rest), the rock gnome's *Mending* and *Prestidigitation*;
   - **goliath**: the giant ancestry chosen (*Cloud's Jaunt*: a bonus-action teleport of 30 ft, the
     proficiency bonus' number of uses a long rest);
   - **halfling**: *Brave*, *Halfling Nimbleness*, *Luck*;
@@ -1148,12 +1277,11 @@ and chooses two more languages. A race has:
     rest), *Relentless Endurance* (once a long rest 1 HP instead of 0), darkvision 120 ft;
   - **tiefling**: the legacy's resistance and cantrip (*Poison Spray*, *Chill Touch*, *Fire Bolt*) and
     its spells at 3 and 5 (*Hold Person*; *False Life*, *Ray of Enfeeblement*; *Hellish Rebuke*,
-    *Darkness*), once a long rest without a slot.
+    *Darkness*), once a long rest without a slot; *Otherworldly Presence*, its *Thaumaturgy* (since 0.46).
 
-  What stays **text only** (the library lacks the spell, or the game can't play it as written): the
-  drow's *Faerie Fire*, the high elf's *Prestidigitation*, the wood elf's *Druidcraft*, the gnome's
-  lineages (*Minor Illusion*, *Speak with Animals*, *Mending*, the clockwork devices), the
-  tiefling's *Thaumaturgy* and the abyssal *Ray of Sickness*, the goliath's other five ancestries,
+  What stays **text only** (ticked so where a whole trait is; the library lacks the spell, or the game can't play it as written): the
+  drow's *Faerie Fire*, the rock gnome's clockwork devices, the
+  abyssal *Ray of Sickness*, the goliath's other five ancestries,
   *Large Form* and *Powerful Build*, the halfling's *Naturally Stealthy*, the orc's temporary hit
   points of *Adrenaline Rush*, the elf's four-hour long rest.
 - **Choices** the hero makes in the creator: *+1* (to abilities: a project's own race), *Skill* (a
@@ -1254,7 +1382,9 @@ A class's tab has these parts, top to bottom:
     prepared: *Magical Discoveries*), the **features it needs first** (an option offered only once
     the character has them: *Thirsting Blade* needs *Pact of the Blade*; an option is also offered
     only from its own level) and the **effects** that make it act (marked *); the rest is text on
-    the sheet. A resource's uses come back after a long rest, a short rest, or one after a short
+    the sheet. **Text only** (since 0.45) is for a feature the game doesn't play out at all: the list here says *(text
+    only)* beside its name, and the player reads *Not played out by the game: for the story only.* with its text (the
+    creator, the level-up window, the character sheet). Leave it off when a script of yours plays the feature. A resource's uses come back after a long rest, a short rest, or one after a short
     rest and all after a long one (*One on short rest*: Channel Divinity, Wild Shape); a class
     action can spend several uses (*Uses it spends*: Quivering Palm's 4 Focus Points), and its
     effect can be *Power* (dice of divine power by level: healing an ally or damage a save halves,
@@ -1380,8 +1510,8 @@ pair of factions is *hostile*, *neutral* (the default) or *friendly*, both ways.
 - **Characters of hostile factions fight each other**: chasers (*Chase foes*) notice foes within
   their sight like they notice the player and close in on them; in a fight near the player they
   take sides (the guards fight beside the player against bandits). Arrows of a shooter fly past its
-  friends and the player when it isn't hostile to the player. Characters with 0 max HP (townsfolk)
-  can't be attacked.
+  friends and the player when it isn't hostile to the player. Those who would run
+  ([below](#who-fights-and-who-flees)) keep out of others' fights, and so does a character without hit points.
 - **The player's standing** with each faction runs from -100 to 100. It starts at 100 with the
   player's own faction (their race's, else the player character's), 50 with factions friendly to
   it, 0 with neutral and -50 with hostile ones. At **-20 or below** the faction's characters attack
@@ -1391,6 +1521,25 @@ pair of factions is *hostile*, *neutral* (the default) or *friendly*, both ways.
 - The **Change standing** action and `change_standing(faction, amount)` raise or lower a standing
   (the faction's characters turn hostile or calm down at once); the **Faction standing** condition,
   `standing(faction)` and `player_faction()` read it. Standings are kept in the save game.
+- **Killing one of a faction costs standing with it** (0.45): when the hero, a party member or a creature
+  the party summoned kills a character of a faction, the standing falls by 1, or by 5 (instead, not on top) when a
+  **witness** saw it. A witness is another living character of the victim's faction, conscious and awake, not of the party,
+  within 12 tiles of the victim, that sees both the victim and the killer: not blind, no wall
+  between, the killer neither invisible nor striking from hiding. One that dies later in the same fight has still seen it.
+  - The party's areas, burns and poisons count too, and so do a creature pushed to its death in a chasm and one
+    that dies of its failed death saves after the party brought it down.
+  - Knocking somebody out costs nothing. Neither does a kill by anyone outside the party, a script's damage or
+    *Defeat all enemies*, the death of a character without a faction, or one of the party's own.
+  - It holds for hostile factions as well, down to -100: there nothing more is lost, and nothing is said. A standing that
+    falls to -20 makes the faction hostile at once, as *Change standing* does.
+  - **Kills don't matter**, a tick in the last column of the factions' table: killing its characters never costs standing,
+    and nothing is said. The example has it on its wild beasts and monsters.
+  - The fight log says it: *Standing with Bandits: -5*;
+    for the last foe, whose death ends the fight, a message says it too.
+  - Both numbers are on the *World* page: **Standing lost for an unseen kill** and **Standing lost for a witnessed
+    kill**; 0 = none.
+- **Who turns hostile** by a standing of -20 or below fights or runs, as its definition says
+  ([below](#who-fights-and-who-flees)).
 - **Changing sides in play:** the **Set faction** action and `set_faction(target, faction)` move a
   character on the map, or the player, into another faction (a deserter, a converted cultist, the
   player joining the thieves); an empty faction puts it back into its own. Who attacks whom changes
@@ -1410,6 +1559,64 @@ goblins, orcs, bandits, beasts and monsters that come near their post. In the Wi
 ranger and an orc patrol shoot and fight each other on sight. Dwarves are neutral to goblins and
 orcs, but those are marked *Hostile* and attack anyone who isn't their friend. Bringing the elven
 herbalist two wolf pelts (*Friend of the Elves*) raises the standing with the elves by 40.
+
+
+### Who fights and who flees
+
+*Since 0.46.* Every person has a stat block and hit points, the SRD's *Commoner*'s when nothing else fits: a new character
+starts with it, and the project check names one that has none (*Give it the commoner's stat block* mends it). **When it turns
+hostile**, on the character's *Basics*, says what it does once it is hostile to the party:
+
+| Setting | What it does |
+|---|---|
+| **Fights** | Attacks the party on sight with what its stat block gives it, and comes to the help of its faction. Guards, monsters; the default of an older definition |
+| **Flees** | Runs for the nearest way off the map the party isn't nearer to: a portal, the edge of a map that goes on, else any open edge. In a fight it disengages when a foe stands beside it, else it dashes; with no way out it defends itself. Off the map it is gone for **8 hours** of the world, then back at its place when nobody of the party is within ten tiles. A new character has this |
+| **Flees when hurt** | Fights until it has lost half its hit points, then runs in the same way |
+
+- **A character turns hostile** when its faction's standing falls to -20, when the player chooses to attack it
+  ([Gameplay › Attacking someone friendly](09-gameplay.md#attacking-someone-friendly)), or by the *Turn hostile* action and
+  `turn_hostile(target)`. Attacked or turned by an event it stays so for **24 hours** of the world; then its faction's standing
+  and its own *Hostile* decide again. `calm_down(target)` or the action with *hostile* off ends it at once. Saved with the game.
+- When it turns, it gets up, leaves its work, and its **Turns hostile** event runs (a cry, a bell, a flag).
+- **Attacked, it is not alone:** those of its faction within 12 tiles who *Fight*, are awake and free to act turn hostile
+  with it and join. Those who would run don't come.
+- **While it isn't hostile**, one who *Flees* or *Flees when hurt* keeps out of others' fights: no monster hunts it, and no
+  enemy's area, poison or shove touches it. One who *Fights* takes sides as before.
+- **A character that doesn't take part in fights** has no hit points in play and can't be attacked, whatever its stat block says; with
+  *Flees* it still runs from a party it is hostile to. The example's children and farm animals are such.
+
+In the starter library and the example the villagers, shopkeepers and farmers flee, smiths, priests, dock workers, sailors and the
+tavern keeper flee when hurt, and the guards fight.
+
+### Someone who can't die
+
+*Since 0.46.* Tick **Cannot die** on the character's *Basics*. Nothing kills it then: not a blow or a spell's damage, not *Power Word Kill*, six
+levels of exhaustion, a deadly chasm (it is back on the rim) or a script's *Defeat enemies*. It stays on 1 hit point, on its feet, and its
+event **Would have died** runs: what comes of it is yours to decide. Blows that land together run it once. The question
+before attacking it says that it can't be killed, and nobody is asked whether to kill it or knock it out. A party member who can't die stays
+on 1 hit point in the same way.
+
+Most often it should be **gone** after that: the action **Send home**, or `send_home` in a script, takes it out of the fight to a spot of any
+map, healed and calm, and lets it take up its day again at an hour of the clock. The example's Elder Rowan does so. On the elder placed in
+the village:
+
+- *Cannot die* is on in his definition;
+- his event *Would have died* runs the script function `elder_falls`:
+
+```rust
+fn elder_falls() {
+    if current_map() == "house" {
+        say("", "Elder Rowan comes round, none the worse for it.");
+    } else {
+        say("", "Elder Rowan falls! Neighbours carry him home to recover.");
+    }
+    send_home("self", "house", "2,4", #{ hour: 7.0 });
+}
+```
+
+He stands by his bed until seven (a bed's name in place of the tile would lay him down in it), the same man as in the village: he talks, takes gifts, his quests are open. Struck again there he
+comes round again. At seven his schedule takes over. Without a script the action does the same with its fields: *Target* `self`, *Map*, *Spot*
+(a spawn point, a piece of furniture by its name, or a tile `x,y`), *Until*, *Heal*, *Calm*.
 
 ## What characters carry
 

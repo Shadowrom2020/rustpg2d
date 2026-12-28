@@ -32,8 +32,8 @@ fn room(tmp: &Scratch) -> Game {
     let mut game = Game::new(project, StartOptions { map: Some("targetroom".into()), pos: Some(vec2(3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0)), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "targetroom"), "the test room: {}", field(&game, "map"));
     frames(&mut game, 30);
-    game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.person.own.max_hp = 1000;
+    game.world.hero.hp = Some(1000);
     game
 }
 

@@ -1,6 +1,7 @@
 //! Dice expressions (`1d20+5`, `2d6+STR`, `8d6-1`, `d20 + PROF`) and the seedable random source
-//! every SRD roll uses. The generator is one per thread: the game, its scripts and the tests each
-//! roll from their own, and `seed` makes a run repeatable (autoplay `seed N`, `RUSTPG_SEED`).
+//! every SRD roll uses. A game has dice of its own ([`Dice`]), in place on its thread while it runs
+//! (`runtime::look`); whatever rolls outside a game (tests) uses the thread's. `seed` makes a run
+//! repeatable (autoplay `seed N`, `RUSTPG_SEED`).
 
 use std::cell::Cell;
 
@@ -32,7 +33,29 @@ fn mix(n: u64) -> u64 {
     (z ^ (z >> 31)) | 1
 }
 
-/// Makes the rolls of this thread repeat from here on.
+/// A game's dice: where its random numbers are.
+pub struct Dice(u64);
+
+impl Dice {
+    /// The dice in place now, from where they are; the thread goes on with others.
+    pub fn take() -> Dice {
+        let now = Dice(STATE.get());
+        STATE.set(mix(now.next_seed()));
+        now
+    }
+
+    /// A seed for other random numbers made from where these are (they don't move on).
+    pub fn next_seed(&self) -> u64 {
+        mix(self.0)
+    }
+}
+
+/// Puts `d` in place on this thread and the dice that were there into `d`.
+pub fn exchange(d: &mut Dice) {
+    d.0 = STATE.replace(d.0);
+}
+
+/// Makes the rolls of the dice in place repeat from here on.
 pub fn seed(n: u64) {
     STATE.with(|s| s.set(mix(n)));
 }

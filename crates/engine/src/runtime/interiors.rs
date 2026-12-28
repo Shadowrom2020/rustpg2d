@@ -73,7 +73,7 @@ impl Game {
     /// hour and the rain, and the fill of the hero's room.
     pub(super) fn indoor_light(&self) -> IndoorLight {
         let windows = self.windows();
-        let (hour, rain) = (self.world.hour, self.rain());
+        let (hour, rain) = (self.world.clock.hour, self.rain());
         let rooms = &self.loaded.rooms;
         IndoorLight {
             fills: interior::fills(&windows, rooms, hour, rain),
@@ -92,7 +92,7 @@ impl Game {
             let Some(p) = self.project.db.prop(&e.def).filter(|p| p.window <= 0.0) else { continue };
             let Some(spec) = e.light.clone().or_else(|| p.state_light(e.state).cloned()) else { continue };
             let lift = self.assets.prop_lift(&self.project.db, p, e.state, ts);
-            let l = render::lighting::Light::of(e.body.pos, lift, &spec);
+            let l = crate::light::Light::of(e.body.pos, lift, &spec);
             out.push((l.under, l.height, spec.radius * ts));
         }
         out
@@ -139,7 +139,7 @@ impl Game {
         if self.on_title() {
             return None;
         }
-        let mut held = self.held_room.borrow_mut();
+        let mut held = self.view.held_room.borrow_mut();
         let key = (self.loaded.map.name.clone(), self.loaded.rooms.key);
         if held.0 != key {
             *held = (key, None);
@@ -174,7 +174,7 @@ impl Game {
     /// size in tiles: `2/3:48`), `-` outside every room (or on a map that isn't *Indoors*).
     pub(super) fn room_status(&self) -> String {
         let rooms = &self.loaded.rooms;
-        match rooms.at(self.player.pos) {
+        match rooms.at(self.player().pos) {
             Some(r) => format!("{r}/{}:{}", rooms.count, rooms.size(r)),
             None => "-".into(),
         }

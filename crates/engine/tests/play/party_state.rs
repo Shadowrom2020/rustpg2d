@@ -32,7 +32,7 @@ fn room(tmp: &Scratch, food: bool) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/stateroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"stateroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"stateroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -47,13 +47,13 @@ fn room(tmp: &Scratch, food: bool) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "stateroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 1;
-    game.world.hero_own.max_hp = 30;
-    game.world.player_hp = Some(30);
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 1;
+    game.world.person.own.max_hp = 30;
+    game.world.hero.hp = Some(30);
     game.console_command(r#"join_party("fen")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
     frames(&mut game, 4);
     for _ in 0..6 {
         if field(&game, "dialog") != "true" {
@@ -75,7 +75,7 @@ fn press(game: &mut Game, key: KeyCode) {
 
 /// Fenwick's saved record.
 fn fen(game: &Game) -> &rustpg_engine::state::Companion {
-    game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member")
+    game.world.party.members.iter().find(|c| c.name == "fen").expect("Fenwick is a member")
 }
 
 /// Fenwick's entry of `companions=` (`fen:HP/MAX…@X,Y`).
@@ -131,7 +131,7 @@ fn a_member_heals_by_its_hit_dice_and_rests_only() {
     press(&mut game, KeyCode::Enter);
     assert!(fen_said(&game).contains(":hd=0/1"), "his die is spent: {}", fen_said(&game));
     assert!(fen_hp(&game) >= (hurt + 3).min(8), "it healed him by 1d6+2: {} from {hurt}", fen_said(&game));
-    assert!(game.world.rolls.last().is_some_and(|r| r.label.starts_with("Fen")), "his roll is in the log: {:?}", game.world.rolls.last().map(|r| r.label.clone()));
+    assert!(game.world.dice.rolls.last().is_some_and(|r| r.label.starts_with("Fen")), "his roll is in the log: {:?}", game.world.dice.rolls.last().map(|r| r.label.clone()));
     assert_eq!(field(&game, "hit_dice"), hero_dice, "the hero's dice stay");
     // (None left: another Enter spends nothing.)
     let now = fen_hp(&game);
@@ -146,7 +146,7 @@ fn a_member_heals_by_its_hit_dice_and_rests_only() {
     frames(&mut game, 3);
     game.console_command("long_rest()");
     assert!(until(&mut game, 600, |g| fen_said(g).contains(":hd=1/1") && fen_hp(g) == 8 && !g.fading()), "after a long rest: {}", fen_said(&game));
-    assert!(fen(&game).hit_dice_spent.is_empty(), "the record says so too: {:?}", fen(&game).hit_dice_spent);
+    assert!(fen(&game).sheet.hit_dice_spent.is_empty(), "the record says so too: {:?}", fen(&game).sheet.hit_dice_spent);
 }
 
 /// Poisoned for half a minute, with two levels of exhaustion, five temporary hit points and a coated weapon, Fenwick
@@ -162,8 +162,8 @@ fn a_members_conditions_and_temporary_hit_points_are_kept() {
     game.console_command(r#"apply_condition("fen", "poisoned", 30)"#);
     game.console_command(r#"apply_condition("fen", "exhaustion", 0, #{ level: 2 })"#);
     frames(&mut game, 3);
-    let k = game.world.companions.iter().position(|c| c.name == "fen").expect("Fenwick");
-    game.world.companions[k].temp_hp = 5;
+    let k = game.world.party.members.iter().position(|c| c.name == "fen").expect("Fenwick");
+    game.world.party.members[k].sheet.temp_hp = 5;
     // (A dagger of his own bag in his hand, coated with his own vial, walked alone.)
     game.walk_alone("fen").expect("Fenwick walks alone");
     frames(&mut game, 3);
@@ -208,6 +208,68 @@ fn a_members_conditions_and_temporary_hit_points_are_kept() {
     assert!(until(&mut game, 600, |g| !fen_said(g).contains(":temp=") && fen_effects(g).contains("exhaustion1") && !g.fading()), "after a long rest: {} {}", fen_said(&game), fen_effects(&game));
 }
 
+/// A member's hit points are its record's alone (0.45): hurt, and lying at 0, it stays so through a map change and through
+/// saving and loading, also when its classes give it more than its definition's stat block says (until 0.45 the
+/// difference was healed each time a map was entered: one lying at 0 stood up).
+#[test]
+fn a_hurt_member_is_not_healed_by_a_map_change() {
+    if !crate::common::start("party_state::a_hurt_member_is_not_healed_by_a_map_change", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_state_hurt");
+    let mut game = room(&tmp, false);
+    let first = fen_said(&game);
+    game.console_command(r#"give_xp(900, "fen")"#);
+    frames(&mut game, 5);
+    // (His choices wait for another day.)
+    game.world.party.levelups.clear();
+    press(&mut game, KeyCode::Escape);
+    let max = |g: &Game| fen_said(g).split(['/', ':', '@']).nth(2).and_then(|n| n.parse::<i32>().ok()).unwrap_or(-1);
+    assert!(max(&game) > 14, "three levels' hit points: {first}, then {}", fen_said(&game));
+    game.world.party.members[0].sheet.hp = Some(5);
+    frames(&mut game, 2);
+    let full = max(&game);
+    game.console_command("teleport village start");
+    assert!(until(&mut game, 400, |g| field(g, "map") == "village" && !g.fading() && !fen_said(g).is_empty()), "in the village: {}", game.status());
+    frames(&mut game, 5);
+    assert_eq!((fen_hp(&game), max(&game)), (5, full), "after the map change: {}", fen_said(&game));
+    for (hp, down) in [(5, false), (0, true)] {
+        game.world.party.members[0].sheet.hp = Some(hp);
+        if down {
+            game.world.party.members[0].down = Some([176.0, 223.0]);
+        }
+        frames(&mut game, 2);
+        game.save_game("hurt").expect("saved");
+        game.load_game("hurt").expect("the save loads");
+        frames(&mut game, 5);
+        assert!(until(&mut game, 400, |g| !g.fading() && !fen_said(g).is_empty()), "loaded: {}", game.status());
+        assert_eq!((fen_hp(&game), max(&game), fen_said(&game).contains(":down")), (hp, full, down), "after loading: {}", fen_said(&game));
+        assert_eq!(fen(&game).sheet.hp, Some(hp), "in the record");
+    }
+}
+
+/// Who joins the party brings the conditions it is in along: they stand on the character itself while it is no member, in
+/// its record alone while it is one (0.45). Who leaves on its own map is made anew there, without them.
+#[test]
+fn conditions_come_along_with_who_joins() {
+    if !crate::common::start("party_state::conditions_come_along_with_who_joins", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_state_leaves");
+    let mut game = room(&tmp, false);
+    game.console_command(r#"apply_condition("fen", "poisoned", 600)"#);
+    assert!(until(&mut game, 60, |g| fen_effects(g).contains("poisoned")), "poisoned as a member: {}", game.status());
+    game.console_command(r#"leave_party("fen")"#);
+    assert!(until(&mut game, 60, |g| g.world.party.members.is_empty()), "he left: {}", game.status());
+    assert_eq!(fen_effects(&game), "", "made anew: {}", game.status());
+    game.console_command(r#"apply_condition("fen", "poisoned", 600)"#);
+    assert!(until(&mut game, 60, |g| fen_effects(g).contains("poisoned")), "poisoned as no member: {}", game.status());
+    game.console_command(r#"join_party("fen")"#);
+    assert!(until(&mut game, 60, |g| !g.world.party.members.is_empty()), "he is back: {}", game.status());
+    assert!(fen_effects(&game).contains("poisoned"), "still poisoned after joining: {}", field(&game, "effects"));
+    assert_eq!(fen(&game).sheet.effects.len(), 1, "once, in his record: {:?}", fen(&game).sheet.effects);
+}
+
 /// With food and water counting, Fenwick's day ends on its own: without eating and drinking he goes hungry and thirsty
 /// (a level of exhaustion), eats a ration from his own bag (the hero's stays) and the sheet shows his.
 #[test]
@@ -220,7 +282,7 @@ fn a_member_eats_and_drinks_from_its_own_bag() {
     game.world.give_item("rations-1-day", 1);
     frames(&mut game, 3);
     // (The day he joined counts as eaten.)
-    assert!(fen(&game).survival.day.is_some() && fen(&game).survival.food >= 1.0, "his day started fed: {:?}", fen(&game).survival);
+    assert!(fen(&game).sheet.survival.day.is_some() && fen(&game).sheet.survival.food >= 1.0, "his day started fed: {:?}", fen(&game).sheet.survival);
     // That day ends: fed. The next one passes without food or water.
     game.world.advance_hours(24.0);
     frames(&mut game, 3);
@@ -229,7 +291,7 @@ fn a_member_eats_and_drinks_from_its_own_bag() {
     assert!(until(&mut game, 10, |g| toasts(g).to_lowercase().contains("fen goes hungry")), "he goes hungry: {}", toasts(&game));
     assert!(toasts(&game).contains("is parched"), "and thirsty: {}", toasts(&game));
     assert!(fen_effects(&game).contains("exhaustion"), "thirst brings exhaustion: {}", fen_effects(&game));
-    assert_eq!(fen(&game).survival.unfed, 1.0, "a day unfed: {:?}", fen(&game).survival);
+    assert_eq!(fen(&game).sheet.survival.unfed, 1.0, "a day unfed: {:?}", fen(&game).sheet.survival);
 
     // Walked alone he eats a ration and drinks his waterskin: his own bag, his own day.
     game.walk_alone("fen").expect("Fenwick walks alone");
@@ -238,9 +300,9 @@ fn a_member_eats_and_drinks_from_its_own_bag() {
     frames(&mut game, 5);
     assert_eq!(game.item_command("use", "waterskin"), "used");
     frames(&mut game, 5);
-    let s = fen(&game).survival.clone();
+    let s = fen(&game).sheet.survival.clone();
     assert!(s.food >= 1.0 && s.water >= 0.5, "he ate and drank: {s:?}");
-    assert_eq!(game.world.survival.food, 0.0, "the hero ate nothing: {:?}", game.world.survival);
+    assert_eq!(game.world.hero.survival.food, 0.0, "the hero ate nothing: {:?}", game.world.hero.survival);
     assert_eq!(game.world.item_count("rations-1-day"), 1, "the hero's ration stays");
     let bag = field(&game, "npcs");
     assert!(bag.contains("waterskin_empty"), "the empty waterskin is in his bag: {bag}");

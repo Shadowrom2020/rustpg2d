@@ -16,7 +16,7 @@ pub struct ItemStack {
     pub item: String,
     pub count: u32,
     /// A magic item's charges used (0 = all left): a stack with used charges never merges with
-    /// another one.
+    /// another one. On a plain piece of metal it is what rust took (`StatAction::rusts`): off the armor class or the attack rolls.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub spent: u32,
 }

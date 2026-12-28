@@ -193,7 +193,8 @@ impl TourPanel {
         self.sync(ws);
         let mut picked = None;
         for (k, t) in TOURS.iter().enumerate() {
-            ui.horizontal(|ui| {
+            // (Wrapped: in a narrow window what a tour is about goes on below its button.)
+            ui.horizontal_wrapped(|ui| {
                 let running = self.run.as_ref().is_some_and(|r| r.tour == k);
                 let done = self.done.contains(t.id);
                 let hover = if done { "Done. Once more: its steps start again on the project as it is now" } else { "The editor shows each step and points at what to click; nothing is done for you" };

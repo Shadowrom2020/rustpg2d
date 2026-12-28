@@ -59,12 +59,14 @@ pub enum RefKind {
     Feat,
     /// God (`gods::GodDef`): a deity heroes may worship (0.42).
     God,
+    /// Style of buildings (`defs::BuildingStyleDef`): how a kind of house is made (0.46).
+    BuildingStyle,
 }
 
 impl RefKind {
     /// Every kind: the definition lists in `defs/` file order ([`crate::project::DEFS`]), with
     /// `Skill` (a proficiency id, no definition) where `skills.ron` was until 0.27, then `Map`.
-    pub const ALL: [RefKind; 29] = [
+    pub const ALL: [RefKind; 30] = [
         RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
@@ -93,10 +95,11 @@ impl RefKind {
         RefKind::Vehicle,
         RefKind::Feat,
         RefKind::God,
+        RefKind::BuildingStyle,
         RefKind::Map,
     ];
     /// The definition kinds in `defs/` file order.
-    pub const DEFS: [RefKind; 27] = [
+    pub const DEFS: [RefKind; 28] = [
         RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
@@ -124,6 +127,7 @@ impl RefKind {
         RefKind::Vehicle,
         RefKind::Feat,
         RefKind::God,
+        RefKind::BuildingStyle,
     ];
 
     /// The kind's word in messages and commands: "texture", "item", …, "map".
@@ -158,6 +162,7 @@ impl RefKind {
             RefKind::Vehicle => "vehicle",
             RefKind::Feat => "feat",
             RefKind::God => "god",
+            RefKind::BuildingStyle => "building_style",
         }
     }
 
@@ -192,6 +197,7 @@ impl RefKind {
             RefKind::Vehicle => "vehicles",
             RefKind::Feat => "feats",
             RefKind::God => "gods",
+            RefKind::BuildingStyle => "building_styles",
             RefKind::Map => return None,
         })
     }
@@ -228,6 +234,7 @@ impl RefKind {
             RefKind::Vehicle => "Vehicle",
             RefKind::Feat => "Feat",
             RefKind::God => "God",
+            RefKind::BuildingStyle => "Building style",
         }
     }
 
@@ -265,6 +272,7 @@ impl RefKind {
             "vehicle" | "vehicles" | "mount" | "ship" | "boat" => RefKind::Vehicle,
             "feat" => RefKind::Feat,
             "god" | "deity" | "deitie" => RefKind::God,
+            "building_style" | "building style" | "buildingstyle" => RefKind::BuildingStyle,
             _ => return None,
         })
     }
@@ -369,8 +377,11 @@ impl Renamer<'_> {
     }
 
     /// A stat block's spells (renamed with the spell; not a dependency: a monster casts only the
-    /// spells the project has).
+    /// spells the project has). The spell an action casts (a vampire's Charm) is one: without it the action does nothing.
     fn stat_spells(&mut self, s: &mut Option<crate::srd::StatBlock>) {
+        for a in s.iter_mut().flat_map(|s| s.actions.iter_mut().chain(s.auras.iter_mut().map(|a| &mut a.does))) {
+            self.fix(RefKind::Spell, &mut a.spell);
+        }
         if self.found.is_some() {
             return;
         }
@@ -378,6 +389,10 @@ impl Renamer<'_> {
             for sp in &mut c.spells {
                 self.fix(RefKind::Spell, &mut sp.spell);
             }
+        }
+        // (Those its Multiattack may cast.)
+        for id in s.iter_mut().flat_map(|s| &mut s.multiattack_of).flat_map(|p| &mut p.spells) {
+            self.fix(RefKind::Spell, id);
         }
     }
 
@@ -419,6 +434,7 @@ impl Renamer<'_> {
                 crate::skills::SpellPart::Summon { creature, .. } => self.fix(RefKind::Character, creature),
                 // (A spell-made object's prop travels with it.)
                 crate::skills::SpellPart::Lasting { effect } => self.fix(RefKind::Prop, &mut effect.prop),
+                crate::skills::SpellPart::Repeat { skill, .. } => self.follow(RefKind::Skill, skill),
                 crate::skills::SpellPart::Buff { buff, .. } | crate::skills::SpellPart::Mark { buff } => self.buff(buff),
                 // (Its places' maps are renamed with them; a spell travels without its maps.)
                 crate::skills::SpellPart::Travel { places, .. } => {
@@ -449,7 +465,7 @@ impl Renamer<'_> {
 
     /// A boon or bane: the skill it helps.
     fn buff(&mut self, b: &mut crate::srd::conditions::Buff) {
-        if let crate::srd::conditions::Buff::SkillBonus { skill, .. } = b {
+        if let crate::srd::conditions::Buff::SkillBonus { skill, .. } | crate::srd::conditions::Buff::SkillAdvantage { skill } = b {
             self.follow(RefKind::Skill, skill);
         }
     }
@@ -695,7 +711,7 @@ impl Renamer<'_> {
         crate::events::walk_actions_mut(acts, &mut |a| match a {
             Action::GiveItem { item, .. } | Action::TakeItem { item, .. } => self.fix(RefKind::Item, item),
             Action::Equip { item, .. } | Action::GiveItemTo { item, .. } | Action::TakeItemFrom { item, .. } | Action::ShopStock { item, .. } | Action::Poison { item, .. } => self.fix(RefKind::Item, item),
-            Action::Teleport { map, .. } | Action::SetSpawners { map, .. } | Action::SetWeather { map, .. } | Action::SetWind { map, .. } => self.fix(RefKind::Map, map),
+            Action::Teleport { map, .. } | Action::SendHome { map, .. } | Action::SetSpawners { map, .. } | Action::SetWeather { map, .. } | Action::SetWind { map, .. } => self.fix(RefKind::Map, map),
             Action::PlaySound { sound, .. } | Action::PlayMusic { sound, .. } | Action::PlayMusicEffect { sound, .. } => self.fix(RefKind::Sound, sound),
             Action::CallCommon { id } => self.fix(RefKind::CommonEvent, id),
             Action::OpenWorldMap { world, by, .. } => {
@@ -793,6 +809,9 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         for t in d.building.iter_mut().flat_map(|b| b.pictures_mut()).filter(|t| !t.is_empty()) {
             r.fix(RefKind::Texture, &mut t.texture);
         }
+        for b in d.building.iter_mut().filter(|b| !b.style.is_empty()) {
+            r.fix(RefKind::BuildingStyle, &mut b.style);
+        }
         for j in d.building.iter_mut().flat_map(|b| b.joins.iter_mut()) {
             r.fix(RefKind::Prop, &mut j.prop);
         }
@@ -856,6 +875,11 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         r.fix(RefKind::Sound, &mut d.step);
         if let Some(w) = &mut d.water {
             r.fix(RefKind::Material, &mut w.bed);
+        }
+    }
+    for d in &mut db.building_styles {
+        for t in d.pictures_mut().into_iter().filter(|t| !t.is_empty()) {
+            r.fix(RefKind::Texture, &mut t.texture);
         }
     }
     for d in &mut db.scatter {
@@ -1164,6 +1188,10 @@ pub fn refs_of_skin(d: &crate::skin::SkinDef) -> Vec<(RefKind, String)> {
     out
 }
 
+pub fn refs_of_building_style(d: &crate::defs::BuildingStyleDef) -> Vec<(RefKind, String)> {
+    d.pictures().into_iter().filter(|t| !t.is_empty()).map(|t| (RefKind::Texture, t.texture.clone())).collect()
+}
+
 pub fn refs_of_scatter(d: &crate::decor::ScatterDef) -> Vec<(RefKind, String)> {
     d.props.iter().map(|(p, _)| (RefKind::Prop, p.clone())).collect()
 }
@@ -1221,6 +1249,9 @@ pub fn refs_of_prop(d: &crate::defs::PropDef) -> Vec<(RefKind, String)> {
     }
     for t in d.building.iter_mut().flat_map(|b| b.pictures_mut()).filter(|t| !t.is_empty()) {
         r.fix(RefKind::Texture, &mut t.texture);
+    }
+    for b in d.building.iter_mut().filter(|b| !b.style.is_empty()) {
+        r.fix(RefKind::BuildingStyle, &mut b.style);
     }
     for j in d.building.iter_mut().flat_map(|b| b.joins.iter_mut()) {
         r.fix(RefKind::Prop, &mut j.prop);
@@ -1500,6 +1531,8 @@ mod tests {
         let mut cfg = ProjectConfig {
             name: "p".into(),
             engine_version: String::new(),
+            id: String::new(),
+            format: 0,
             tile_size: 32,
             start_map: "village".into(),
             start_spawn: "s".into(),
@@ -1516,6 +1549,8 @@ mod tests {
         auto_emotions: true,
         party_size: 4,
         party_building: Default::default(),
+        kill_standing: 1,
+        kill_standing_seen: 5,
         corpse_minutes: 90,
         ground_loot_hours: 24,
         factions: Default::default(),
@@ -1591,12 +1626,11 @@ mod tests {
         assert!(c.portrait.is_empty() && c.moods.is_empty(), "old characters have none");
         c.portrait = "icons/portraits/elder.png".into();
         c.moods.insert("worried".into(), "icons/portraits/elder_worried.png".into());
-        // (Library export carries them as files: `library::asset_files`.)
+        // (Library export carries them as files: `library::asset_files`, tested there.)
         assert!(!refs_of_character(&c).iter().any(|(k, _)| *k == RefKind::Texture));
         let mut db = crate::defs::Database { characters: vec![c], ..Default::default() };
         let mut config = ProjectConfig { player_portrait: "icons/portraits/player.png".into(), ..ProjectConfig::new("t") };
         assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Texture, "faces", "portraits"), 0);
-        assert_eq!(crate::library::asset_files(&db).iter().filter(|f| f.starts_with("icons/")).count(), 2);
     }
 
 }

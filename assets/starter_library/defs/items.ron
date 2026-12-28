@@ -4915,7 +4915,7 @@
     (
         id: "acid-vial",
         name: "Acid (vial)",
-        description: "As an action, you can splash the contents of this vial onto a creature within 5 feet of you or throw the vial up to 20 feet, shattering it on impact. In either case, make a ranged attack against a creature or object, treating the acid as an improvised weapon. On a hit, the target takes 2d6 acid damage.",
+        description: "Shattering on impact, this vial splashes acid over what it hits. As an action, you can throw it up to 20 feet. Make a ranged attack against a creature or object, treating the acid as an improvised weapon. On a hit, a creature makes a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus), taking 2d6 Acid damage on a failed save or half as much damage on a successful one. An object takes the full damage without a save.",
         icon: "icons/items/acid-vial.png",
         consumable: true,
         on_use: [],
@@ -4928,6 +4928,7 @@
                 Thrown,
             ],
             thrown_ft: Some((20, 20)),
+            burst_save: Some(Dex),
         )),
         armor: None,
         max_stack: 10,
@@ -4946,7 +4947,7 @@
     (
         id: "alchemists-fire-flask",
         name: "Alchemist\'s fire (flask)",
-        description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, the target takes 1d4 fire damage at the start of each of its turns. A creature can end this damage by using its action to make a DC 10 Dexterity check to extinguish the flames.",
+        description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, a creature makes a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus). On a failed save, it takes 1d4 Fire damage and starts burning: 1d4 Fire damage at the start of each of its turns, until it takes an action to roll on the ground, which leaves it Prone, or the fire is doused or submerged. On a successful save, it takes half as much damage and doesn\'t start burning. An object takes the full damage without a save, and starts burning if it is made of cloth or wood.",
         icon: "icons/items/alchemists-fire-flask.png",
         consumable: true,
         on_use: [],
@@ -4955,11 +4956,8 @@
             ranged: None,
             effect: Some((
                 condition: None,
-                seconds: 18.0,
-                ongoing: Some((
-                    dice: "1d4",
-                    damage_type: Some(Fire),
-                )),
+                seconds: 0.0,
+                buff: Some(Burning),
             )),
             damage_type: Some(Fire),
             category: Some(Simple),
@@ -4967,6 +4965,7 @@
                 Thrown,
             ],
             thrown_ft: Some((20, 20)),
+            burst_save: Some(Dex),
         )),
         armor: None,
         max_stack: 10,
@@ -5112,7 +5111,7 @@
     (
         id: "amulet",
         name: "Amulet",
-        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
+        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
         icon: "icons/items/amulet.png",
         consumable: false,
         on_use: [],
@@ -5438,7 +5437,7 @@
     (
         id: "book",
         name: "Book",
-        description: "A book might contain poetry, historical accounts, information pertaining to a particular field of lore, diagrams and notes on gnomish contraptions, or just about anything else that can be represented using text or pictures. A book of spells is a spellbook (described later in this section).",
+        description: "A book might contain poetry, historical accounts, information pertaining to a particular field of lore, diagrams and notes on gnomish contraptions, or just about anything else that can be represented using text or pictures. A book of spells is a spellbook.",
         icon: "icons/items/book.png",
         consumable: false,
         on_use: [],
@@ -5920,7 +5919,7 @@
     (
         id: "emblem",
         name: "Emblem",
-        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
+        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
         icon: "icons/items/emblem.png",
         consumable: false,
         on_use: [],
@@ -6007,11 +6006,25 @@
     (
         id: "holy-water-flask",
         name: "Holy water (flask)",
-        description: "As an action, you can splash the contents of this flask onto a creature within 5 feet of you or throw it up to 20 feet, shattering it on impact. In either case, make a ranged attack against a target creature, treating the holy water as an improvised weapon. If the target is a fiend or undead, it takes 2d6 radiant damage. A cleric or paladin may create holy water by performing a special ritual. The ritual takes 1 hour to perform, uses 25 gp worth of powdered silver, and requires the caster to expend a 1st-level spell slot.",
+        description: "Shattering on impact, this flask splashes holy water over what it hits. As an action, you can throw it up to 20 feet. Make a ranged attack against a creature or object, treating the holy water as an improvised weapon. On a hit, a Fiend or an Undead makes a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus), taking 2d8 Radiant damage on a failed save or half as much damage on a successful one. Any other creature and any object takes no damage.",
         icon: "icons/items/holy-water-flask.png",
-        consumable: false,
+        consumable: true,
         on_use: [],
-        weapon: None,
+        weapon: Some((
+            dice: "2d8",
+            ranged: None,
+            damage_type: Some(Radiant),
+            category: Some(Simple),
+            properties: [
+                Thrown,
+            ],
+            thrown_ft: Some((20, 20)),
+            burst_save: Some(Dex),
+            harms: [
+                "fiend",
+                "undead",
+            ],
+        )),
         armor: None,
         max_stack: 10,
         value: 25,
@@ -6671,7 +6684,7 @@
     (
         id: "pouch",
         name: "Pouch",
-        description: "A cloth or leather pouch can hold up to 20 sling bullets or 50 blowgun needles, among other things. A compartmentalized pouch for holding spell components is called a component pouch (described earlier in this section).",
+        description: "A cloth or leather pouch can hold up to 20 sling bullets or 50 blowgun needles, among other things. A compartmentalized pouch for holding spell components is called a component pouch.",
         icon: "icons/items/pouch.png",
         consumable: false,
         on_use: [],
@@ -6774,7 +6787,7 @@
     (
         id: "reliquary",
         name: "Reliquary",
-        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
+        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
         icon: "icons/items/reliquary.png",
         consumable: false,
         on_use: [],
@@ -11045,6 +11058,18 @@
         magic: Some((
             rarity: Legendary,
             attunement: true,
+            spells: [
+                (
+                    spell: "scrying",
+                    charges: 0,
+                    dc: 17,
+                ),
+                (
+                    spell: "detect-thoughts",
+                    charges: 0,
+                    dc: 17,
+                ),
+            ],
         )),
     ),
     (
@@ -11070,6 +11095,13 @@
         magic: Some((
             rarity: Legendary,
             attunement: true,
+            spells: [
+                (
+                    spell: "scrying",
+                    charges: 0,
+                    dc: 17,
+                ),
+            ],
         )),
     ),
     (
@@ -11095,6 +11127,13 @@
         magic: Some((
             rarity: Legendary,
             attunement: true,
+            spells: [
+                (
+                    spell: "scrying",
+                    charges: 0,
+                    dc: 17,
+                ),
+            ],
         )),
     ),
     (
@@ -11883,9 +11922,9 @@
     (
         id: "dust-of-disappearance",
         name: "Dust of Disappearance",
-        description: "Found in a small packet, this powder resembles very fine sand. There is enough of it for one use. When you use an action to throw the dust into the air, you and each creature and object within 10 feet of you become invisible for 2d4 minutes. The duration is the same for all subjects, and the dust is consumed when its magic takes effect. If a creature affected by the dust attacks or casts a spell, the invisibility ends for that creature.",
+        description: "This powder resembles fine sand. There is enough of it for one use. When you take a Utilize action to throw the dust into the air, you and each creature and object within a 10-foot Emanation originating from you have the Invisible condition for 2d4 minutes. The duration is the same for all subjects, and the dust is consumed when its magic takes effect. Immediately after an affected creature makes an attack roll, deals damage, or casts a spell, the Invisible condition ends for that creature.",
         icon: "icons/items/dust-of-disappearance.png",
-        consumable: false,
+        consumable: true,
         on_use: [],
         weapon: None,
         armor: None,
@@ -11902,6 +11941,17 @@
         cost_cp: 40000,
         magic: Some((
             rarity: Uncommon,
+            use_parts: [
+                Condition(
+                    condition: Invisible,
+                    on_fail: false,
+                ),
+                Ends(
+                    acts: true,
+                ),
+            ],
+            use_minutes: "2d4",
+            use_feet: 10,
         )),
     ),
     (
@@ -13173,6 +13223,12 @@
         magic: Some((
             rarity: Uncommon,
             attunement: true,
+            spells: [
+                (
+                    spell: "disguise-self",
+                    charges: 0,
+                ),
+            ],
         )),
     ),
     (
@@ -13305,6 +13361,13 @@
         magic: Some((
             rarity: Uncommon,
             attunement: true,
+            spells: [
+                (
+                    spell: "detect-thoughts",
+                    charges: 0,
+                    dc: 13,
+                ),
+            ],
         )),
     ),
     (
@@ -14182,6 +14245,13 @@
                     amount: 1,
                 ),
             ],
+            charges: 1,
+            spells: [
+                (
+                    spell: "wish",
+                    charges: 1,
+                ),
+            ],
         )),
     ),
     (
@@ -14544,6 +14614,13 @@
             attunement: true,
             charges: 3,
             recharge: "1d3",
+            spells: [
+                (
+                    spell: "detect-thoughts",
+                    charges: 1,
+                    dc: 13,
+                ),
+            ],
         )),
     ),
     (
@@ -14803,6 +14880,12 @@
         cost_cp: 400000,
         magic: Some((
             rarity: Rare,
+            use_parts: [
+                Buff(
+                    buff: Apart,
+                ),
+            ],
+            use_seconds: 3600.0,
         )),
     ),
     (
@@ -15161,6 +15244,12 @@
         cost_cp: 400000,
         magic: Some((
             rarity: Rare,
+            use_parts: [
+                Script(
+                    function: "cast_clairvoyance",
+                ),
+            ],
+            use_seconds: 600.0,
         )),
     ),
     (
@@ -15257,6 +15346,48 @@
         cost_cp: 400000,
         magic: Some((
             rarity: Rare,
+            use_parts: [
+                Buff(
+                    buff: Harmless,
+                ),
+                Buff(
+                    buff: Fly(
+                        feet: 10,
+                    ),
+                ),
+                Buff(
+                    buff: SpeedTimes(
+                        times: 0.34,
+                    ),
+                ),
+                Buff(
+                    buff: Resistance(
+                        types: [
+                            "bludgeoning",
+                            "piercing",
+                            "slashing",
+                        ],
+                    ),
+                ),
+                Buff(
+                    buff: ConditionImmunity(
+                        conditions: [
+                            Prone,
+                        ],
+                    ),
+                ),
+                Buff(
+                    buff: Advantage(
+                        saves: true,
+                        only: [
+                            Str,
+                            Dex,
+                            Con,
+                        ],
+                    ),
+                ),
+            ],
+            use_seconds: 3600.0,
         )),
     ),
     (
@@ -15619,6 +15750,9 @@
                     condition: Invisible,
                     on_fail: false,
                 ),
+                Ends(
+                    acts: true,
+                ),
             ],
             use_seconds: 3600.0,
         )),
@@ -15645,6 +15779,16 @@
         cost_cp: 400000,
         magic: Some((
             rarity: Rare,
+            use_parts: [
+                Buff(
+                    buff: Detect(
+                        what: [
+                            "thoughts",
+                        ],
+                    ),
+                ),
+            ],
+            use_seconds: 60.0,
         )),
     ),
     (
@@ -16128,6 +16272,16 @@
                     charges: 1,
                     dc: 13,
                 ),
+                (
+                    spell: "animal-friendship",
+                    charges: 1,
+                    dc: 13,
+                ),
+                (
+                    spell: "speak-with-animals",
+                    charges: 1,
+                    dc: 13,
+                ),
             ],
         )),
     ),
@@ -16403,7 +16557,7 @@
     (
         id: "ring-of-invisibility",
         name: "Ring of Invisibility",
-        description: "While wearing this ring, you can turn invisible as an action. Anything you are wearing or carrying is invisible with you. You remain invisible until the ring is removed, until you attack or cast a spell, or until you use a bonus action to become visible again.",
+        description: "While wearing this ring, you can take a Magic action to give yourself the Invisible condition. You remain Invisible until the ring is removed or until you take a Bonus Action to become visible again.",
         icon: "icons/items/ring-of-invisibility.png",
         consumable: false,
         on_use: [],
@@ -16429,12 +16583,13 @@
         magic: Some((
             rarity: Legendary,
             attunement: true,
-            spells: [
-                (
-                    spell: "invisibility",
-                    charges: 0,
+            use_parts: [
+                Condition(
+                    condition: Invisible,
+                    on_fail: false,
                 ),
             ],
+            use_worn: true,
         )),
     ),
     (
@@ -17168,6 +17323,13 @@
         cost_cp: 20000000,
         magic: Some((
             rarity: Legendary,
+            charges: 3,
+            spells: [
+                (
+                    spell: "wish",
+                    charges: 1,
+                ),
+            ],
         )),
     ),
     (
@@ -18345,6 +18507,14 @@
                     spell: "light",
                     charges: 0,
                 ),
+                (
+                    spell: "arcane-lock",
+                    charges: 0,
+                ),
+                (
+                    spell: "mage-hand",
+                    charges: 0,
+                ),
             ],
         )),
     ),
@@ -18440,6 +18610,36 @@
             ],
             charges: 10,
             recharge: "1d6+4",
+            spells: [
+                (
+                    spell: "animal-friendship",
+                    charges: 1,
+                ),
+                (
+                    spell: "barkskin",
+                    charges: 2,
+                ),
+                (
+                    spell: "locate-animals-or-plants",
+                    charges: 2,
+                ),
+                (
+                    spell: "speak-with-animals",
+                    charges: 1,
+                ),
+                (
+                    spell: "speak-with-plants",
+                    charges: 3,
+                ),
+                (
+                    spell: "wall-of-thorns",
+                    charges: 6,
+                ),
+                (
+                    spell: "pass-without-trace",
+                    charges: 0,
+                ),
+            ],
         )),
     ),
     (
@@ -19673,6 +19873,34 @@
             attunement: true,
             charges: 7,
             recharge: "1d4+3",
+            spells: [
+                (
+                    spell: "cure-wounds",
+                    charges: 3,
+                    slot: 5,
+                    dc: 18,
+                ),
+                (
+                    spell: "daylight",
+                    charges: 1,
+                    dc: 18,
+                ),
+                (
+                    spell: "death-ward",
+                    charges: 2,
+                    dc: 18,
+                ),
+                (
+                    spell: "scrying",
+                    charges: 3,
+                    dc: 18,
+                ),
+                (
+                    spell: "detect-magic",
+                    charges: 0,
+                    dc: 18,
+                ),
+            ],
         )),
     ),
     (
@@ -20102,6 +20330,7 @@
                     seconds: 3600.0,
                 ),
             ],
+            shaken: true,
         )),
     ),
     (
@@ -20137,6 +20366,7 @@
                     seconds: 28800.0,
                 ),
             ],
+            shaken: true,
         )),
     ),
     (
@@ -20872,13 +21102,16 @@
             attunement: true,
             charges: 3,
             recharge: "1d3",
-            spells: [
-                (
-                    spell: "invisibility",
-                    charges: 1,
-                    slot: 2,
+            use_parts: [
+                Condition(
+                    condition: Invisible,
+                    on_fail: false,
                 ),
             ],
+            use_seconds: 3600.0,
+            use_charges: 1,
+            use_worn: true,
+            use_ends_free: true,
         )),
     ),
     (
@@ -21227,7 +21460,7 @@
                 ),
                 (
                     weight: 20,
-                    text: "You cast Phantasmal Force: an illusion only the target sees (text in the game).",
+                    spell: "phantasmal-force",
                 ),
                 (
                     weight: 20,
@@ -21308,15 +21541,15 @@
                 ),
                 (
                     weight: 20,
-                    text: "A creature appears beside you, not under your control, and wanders off (text in the game).",
+                    text: "A creature appears beside you, not under your control, and wanders off (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,
-                    text: "A Hostile Swarm of Bats flies out of the hat and flutters away (text in the game).",
+                    text: "A Hostile Swarm of Bats flies out of the hat and flutters away (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,
-                    text: "A portal to another plane of existence opens near you and closes again (text in the game).",
+                    text: "A portal to another plane of existence opens near you and closes again (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,

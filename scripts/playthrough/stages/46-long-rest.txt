@@ -1,0 +1,13 @@
+# Long rests: a camp with a bedroll (twice, the second within a day), the inn's room and bed.
+@args --dev --no-title --map house --spawn entrance
+@from 45-crafted
+@save 46-rested
+@timeout 250
+@expect * rest=closed:long:
+@expect * "room_key": 1
+@expect * Sleep for 8 hours
+seed 9; wait 1; press f9; wait 4; console give_item("bedroll", 1); console heal(-20); console heal_character("milo", -15); console teleport("forest", "signpost_mine"); waitmap forest; wait 4; answer; wait 1; answer; wait 1; status; bar rest; wait 1; status; shot {shots}/rest-menu.png
+barpick 1; wait 8; status; shot {shots}/camped.png; bar rest; wait 1; barpick 1; wait 6; status; shot {shots}/again.png; answer; wait 1
+settime +18; console teleport("tavern", "entrance"); waitmap tavern; wait 3; talkto greta; wait 8; status; shot {shots}/greta.png; press down; press e; wait 2.5; status; answer; wait 1.5; answer; wait 1.5
+console teleport("tavern_upper", "entrance"); waitmap tavern_upper; wait 3; select player; console place("player", 1, 5); wait 2; status; rclick 1 3; wait 12; status; shot {shots}/bed.png; press e; wait 14; status; shot {shots}/woke.png; select party
+press f5; wait 1; quit

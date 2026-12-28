@@ -52,14 +52,14 @@ impl Job {
     fn run_now(self) -> Option<Done> {
         match self {
             Job::File { path, bytes, what } => crate::sys::write(&path, &bytes).err().map(|e| {
-                eprintln!("[game] writing {what} ({}): {e}", path.display());
+                crate::say!(Game, "writing {what} ({}): {e}", path.display());
                 Done::Failed(format!("Save failed: {e}"))
             }),
             Job::Thumbnail { path, w, h, bytes } => {
                 let img = super::thumbs::thumbnail(w, h, &bytes);
                 // (A save without its picture still loads: the failure is only logged.)
                 if let Err(e) = img.encode().and_then(|png| crate::sys::write(&path, &png).map_err(Into::into)) {
-                    eprintln!("[game] thumbnail {}: {e}", path.display());
+                    crate::say!(Game, "thumbnail {}: {e}", path.display());
                 }
                 None
             }
@@ -86,7 +86,7 @@ impl Job {
                     Err(last)
                 });
                 if let Err(e) = &saved {
-                    eprintln!("[game] photo {name}: {e}");
+                    crate::say!(Game, "photo {name}: {e}");
                 }
                 Some(Done::Photo(saved))
             }
@@ -160,7 +160,7 @@ mod native {
             let count = left.clone();
             let handle = std::thread::Builder::new()
                 .name("rustpg-writer".into())
-                .spawn(move || {
+                .spawn(crate::say::carried(move || {
                     for job in rx {
                         if let Some(d) = job.run() {
                             let _ = tx.send(d);
@@ -170,8 +170,8 @@ mod native {
                         *n = n.saturating_sub(1);
                         signal.notify_all();
                     }
-                })
-                .map_err(|e| eprintln!("[game] no writer thread ({e}): files are written at once"))
+                }))
+                .map_err(|e| crate::say!(Game, "no writer thread ({e}): files are written at once"))
                 .ok()?;
             Some(Thread { jobs: Some(jobs), done, left, handle: Some(handle) })
         }
@@ -236,7 +236,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("slot.ron")).unwrap(), "save 19");
         let png = std::fs::read(dir.join("slot.png")).unwrap();
         assert_eq!(&png[1..4], b"PNG");
-        assert!(!dir.join("slot.ron.tmp").exists(), "nothing is left beside the file");
+        assert!(!dir.join(".slot.ron.writing").exists(), "nothing is left beside the file");
         assert!(w.finished().is_empty(), "nothing to say when all went well");
         let _ = std::fs::remove_dir_all(&dir);
     }

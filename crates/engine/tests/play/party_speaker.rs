@@ -92,7 +92,7 @@ fn room(tmp: &Scratch) -> (Game, u32) {
     rustpg_engine::map::io::save(&m, &root.join("maps/speakroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"speakroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"speakroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -107,11 +107,11 @@ fn room(tmp: &Scratch) -> (Game, u32) {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "speakroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.alignment = Alignment::ChaoticEvil;
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.person.alignment = Alignment::ChaoticEvil;
     game.console_command(r#"join_party("fen")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
     frames(&mut game, 4);
     close_dialogs(&mut game);
     game.walk_alone("fen").expect("Fenwick walks alone");
@@ -214,7 +214,7 @@ fn a_dialog_reads_whoever_speaks() {
     let w = &game.world;
     assert_eq!((w.var("has"), w.var("wiz"), w.var("good")), (1, 0, 0), "the conditions read the hero: {}", game.status());
     assert_eq!((w.var("s_has"), w.var("s_fen")), (1, 0), "the script means the hero");
-    let name = game.world.player_name.clone();
+    let name = game.world.person.name.clone();
     assert!(game.status().contains(&format!("dialog_text=\"Well met, {name}.\"")), "{{speaker}} is the hero's name: {}", game.status());
     assert_eq!(field(&game, "dialog_by"), "-", "no name before the answers for the hero");
     close_dialogs(&mut game);

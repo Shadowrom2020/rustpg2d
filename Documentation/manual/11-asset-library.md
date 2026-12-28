@@ -25,7 +25,7 @@ and structures: **snow** (snowy pines, snow-capped rocks, ice, frozen bushes, a 
 tiles), **caves** (stalagmites, glowing mushrooms and blue crystals that give light, cave rock),
 the **swamp** (reeds, lily pads, a dead tree, a fallen log, a mossy stump, bog mushrooms, mud) and
 **dungeons** (rubble, broken pillars, a skull pile). The starter library
-also includes the SRD's 235 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
+also includes the SRD's 289 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
 and explosion), a **Locked Chest** (DC 12 to
 pick), and
 fonts: **Noto Serif CJK** for Japanese, Simplified Chinese, Traditional Chinese and Korean
@@ -43,7 +43,9 @@ at 4 texture pixels a world pixel (the liquids four animated frames of 512 x 512
 pixel from the textures named after them (`wall_plaster_cream`, `wall_fieldstone`, `wall_brick`,
 `wall_timber_frame`, `roof_clay`, `roof_slate`, `roof_thatch`, `base_stone`, `door_plank`,
 `window_casement`…; also `roof_shingle`, `chimney_brick`, `door_barn`, `door_double` and
-`window_leaded` for buildings of your own), and every building has a stone base course but the
+`window_leaded` for buildings of your own; since 0.46 thirty more, painted by
+`scripts/art/buildings/paint.py`, for the [styles of buildings](05-database.md#styles-of-buildings): rough, mossy, river and cut stone,
+old brick, limewash, plasters, daub, boards, sooty walls, old clay, slate and shingle roofs, timbers, ivy, bare patches), and every building has a stone base course but the
 brick ones; the **wall blocks** of rooms and dungeons (plaster, timber frame, ashlar, brick,
 rubble, rock, hedge, the window blocks; the thin plaster, timber frame and grey stone panels in
 three pictures each, as three props: `plaster_panel_thin`, `plaster_panel_thin_b`,
@@ -97,7 +99,8 @@ the editor says so once when it opens it (*Your asset library was filled by a ve
 before 0.41.0…*), takes the starter out of its list of packs (nothing else in it is touched) and the
 Library tab offers it as a pack that isn't installed (*Take the one this editor has*): what the library
 lacks comes in, your own assets stay, and starter assets you changed are replaced only if you choose
-so (*Replace* for assets under the same id; *Keep*, the default, leaves them). When the editor carries a newer one, it **says so once** (a line in the status bar and a
+so (*Replace* for assets under the same id; *Keep*, the default, leaves them). (A library filled by 0.41.0 to 0.44.0
+needs nothing: its starter stays the installed pack, and a newer one is offered as its update.) When the editor carries a newer one, it **says so once** (a line in the status bar and a
 toast, not a window: *This editor has the starter library X; your asset library has Y…*), and
 **Update to X (this editor has it)** shows it as an update. A library without it offers it (*Take
 the one this editor has*, or *Download it*: the file of this editor's version, checked against the
@@ -271,7 +274,8 @@ script functions and plugins. The Library tab's **Packs and sources** side:
   anything is installed**: what it holds, what in it runs (script functions, plugins), how much is
   new to the library, there as it is, or there under the same id but different, and for those the
   choice (replaced by the pack's, kept, or brought in as copies; what is replaced is copied beside
-  the library first). The packs it needs that aren't installed are named.
+  the library first). The packs it needs that aren't installed are named. The report afterwards says
+  how much was added, how much was already present the same, and names what was kept as it was there.
 - **Installed packs** are listed with what they brought and where from.
 - **Sources**: a web address or a folder of packs with its index (*Add source*); each pack it offers
   can be installed or updated (downloaded, checked against its size and SHA-256, then shown as
@@ -291,7 +295,7 @@ An asset taken from a pack remembers it, and the Publishing page lists the packs
 their licences and credit lines, to put into the game's credits ([Publishing](14-publishing.md)).
 
 There is one file kind: a plugin shared on its own and the starter library are packs too (the
-release's `rustpg-starter-library-X.Y.Z.rpgpack`). Packs written before 0.41.0 (pack format 1, and
+release's `rustpg-starter-library-X.Y.Z.rpgpack`). Packs written before 0.45.0 (a pack format below 3, and
 0.35's asset packages, `.r2dplugin` plugin files and `.r2dlib` starter library files) are refused
 with one message ([Older projects](01-getting-started.md#older-projects)).
 
@@ -311,7 +315,7 @@ import, the starting equipment is the SRD's: the first option of each choice, a 
 that would start without one), the SRD's spells ([Gameplay ›
 Spellcasting](09-gameplay.md#spellcasting): attacks, saves, damage and healing from the data,
 conditions, boons, light and Knock from a table in the import; the import leaves out the 151
-story-only spells (and their mentions in monsters, races, classes and magic items) and eight working ones of little use, so the library had the 159 that act in play (235 since 0.42, part 10 and the later spells' engine pieces: [19-srd-rules](19-srd-rules.md#what-the-library-still-lacks)); a spell the library
+story-only spells (and their mentions in monsters, races, classes and magic items) and eight working ones of little use, so the library had the 159 that act in play (235 since 0.42, 289 since 0.46: [19-srd-rules](19-srd-rules.md#what-the-library-still-lacks)); a spell the library
 had keeps its icon and look, and one it made act stays as it is), the monsters (334 of SRD 5.1 then; since
 0.42 the SRD 5.2.1's 330, their blocks written from the document by a script of the work on it, renamed ones under
 their new ids and the 18 new ones on kit figures of their kind: [Characters ›

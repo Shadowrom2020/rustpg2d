@@ -216,7 +216,7 @@ impl Translations {
         if let Some(src) = builtin_src(code) {
             match ron::from_str::<LangFile>(src) {
                 Ok(f) => ui.extend(f.ui),
-                Err(e) => eprintln!("[lang] built-in {code}: {e}"),
+                Err(e) => crate::say!(Lang, "built-in {code}: {e}"),
             }
         }
         let project = project.unwrap_or_default();
@@ -266,9 +266,23 @@ impl Translations {
 }
 
 thread_local! {
+    /// The language in place: the game's while it runs (`runtime::look`), else none (English).
     static CURRENT: RefCell<Option<Rc<Translations>>> = const { RefCell::new(None) };
     /// The units runtime texts show ([`set_units`]): metric when true.
     static METRIC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The language a game speaks and the units it shows.
+#[derive(Default)]
+pub struct Spoken {
+    texts: Option<Rc<Translations>>,
+    metric: bool,
+}
+
+/// Puts `s` in place on this thread and what was spoken there into `s`.
+pub fn exchange(s: &mut Spoken) {
+    CURRENT.with_borrow_mut(|c| std::mem::swap(c, &mut s.texts));
+    s.metric = METRIC.replace(s.metric);
 }
 
 /// Whether the language `code` shows metric units: what its file (`project`, a project's
@@ -433,7 +447,7 @@ pub fn load_file(root: &Path, code: &str) -> Option<LangFile> {
     match ron::from_str(&src) {
         Ok(f) => Some(f),
         Err(e) => {
-            eprintln!("[lang] {}: {e}", path.display());
+            crate::say!(Lang, "{}: {e}", path.display());
             None
         }
     }
@@ -461,6 +475,17 @@ pub fn system_language() -> Option<String> {
     (code.len() >= 2).then_some(code)
 }
 
+/// The names of the actions among a feature's, a trait's, a feat's or an item's effects (the menu *Class*: "Cunning
+/// Action: Dash").
+fn act_names(effects: &[crate::classes::FeatureEffect]) -> impl Iterator<Item = &str> {
+    effects.iter().filter_map(|e| if let crate::classes::FeatureEffect::Act { name, .. } = e { Some(name.as_str()) } else { None }).filter(|n| !n.is_empty())
+}
+
+/// [`act_names`], to be changed.
+fn act_names_mut(effects: &mut [crate::classes::FeatureEffect]) -> impl Iterator<Item = &mut String> {
+    effects.iter_mut().filter_map(|e| if let crate::classes::FeatureEffect::Act { name, .. } = e { Some(name) } else { None })
+}
+
 /// The database with names and descriptions in the current language (the game keeps the
 /// original to switch back): items, props, characters, quests and their stages' texts, skills,
 /// spells, achievements, classes (their subclasses and features). Texts inside triggers, locks and containers are translated where they
@@ -478,6 +503,7 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for i in &mut d.items {
         t(&mut i.name);
         t(&mut i.description);
+        i.magic.iter_mut().flat_map(|m| act_names_mut(&mut m.effects)).for_each(t);
     }
     for p in &mut d.props {
         t(&mut p.name);
@@ -519,6 +545,7 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
         for tr in &mut r.traits {
             t(&mut tr.name);
             t(&mut tr.description);
+            act_names_mut(&mut tr.effects).for_each(t);
         }
         for c in &mut r.choices {
             t(&mut c.label);
@@ -542,6 +569,7 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
         for f in &mut c.features {
             t(&mut f.name);
             t(&mut f.text);
+            act_names_mut(&mut f.effects).for_each(t);
         }
     }
     for x in &mut d.diseases {
@@ -570,6 +598,7 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for f in &mut d.feats {
         t(&mut f.name);
         t(&mut f.description);
+        act_names_mut(&mut f.effects).for_each(t);
     }
     for g in &mut d.gods {
         t(&mut g.name);
@@ -680,6 +709,7 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
         for m in i.magic.iter().flat_map(|m| &m.mishaps).filter(|m| !m.text.is_empty()) {
             add(&m.text);
         }
+        i.magic.iter().flat_map(|m| act_names(&m.effects)).for_each(&mut *add);
     }
     for p in &db.props {
         add(&p.name);
@@ -757,6 +787,7 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
         for tr in &r.traits {
             add(&tr.name);
             add(&tr.description);
+            act_names(&tr.effects).for_each(&mut *add);
         }
         for c in &r.choices {
             add(&c.label);
@@ -781,6 +812,7 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
         for f in &c.features {
             add(&f.name);
             add(&f.text);
+            act_names(&f.effects).for_each(&mut *add);
         }
     }
     for x in &db.diseases {
@@ -805,6 +837,7 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for f in &db.feats {
         add(&f.name);
         add(&f.description);
+        act_names(&f.effects).for_each(&mut *add);
     }
     for g in &db.gods {
         add(&g.name);
@@ -1050,6 +1083,45 @@ mod tests {
         set(None);
     }
 
+    /// No badge reads like an ability's short name (Confusion's was CON), in any language: neither an abbreviation, nor a damage
+    /// type's or a skill's word cut, nor a spell's name.
+    #[test]
+    fn no_badge_reads_like_an_ability() {
+        use crate::srd::conditions::{apply, apply_buff, badge_cut, BadgeWord, Buff, Condition, ConditionSpec, Ongoing};
+        let mut list = Vec::new();
+        for c in Condition::ALL {
+            apply(&mut list, &ConditionSpec::new(c, 5.0));
+        }
+        apply_buff(&mut list, Buff::Confused, 60.0, "confusion@player");
+        apply_buff(&mut list, Buff::Guarded, 60.0, "charm-person@player");
+        for a in crate::srd::Ability::ALL {
+            apply_buff(&mut list, Buff::Disadvantage { saves: true, attacks: false, checks: false, once: false, ability: None }, 60.0, &format!("{}@player", a.name()));
+        }
+        for t in crate::srd::DamageType::ALL {
+            apply_buff(&mut list, Buff::Resistance { types: vec![t.id().into()] }, 60.0, &format!("item:{}@player", t.id()));
+            apply(&mut list, &ConditionSpec { ongoing: Some(Ongoing { dice: "1d4".into(), damage_type: Some(t) }), seconds: 5.0, ..Default::default() });
+        }
+        for s in crate::srd::abilities::SKILLS {
+            apply_buff(&mut list, Buff::SkillBonus { skill: s.0.into(), bonus: 1 }, 60.0, &format!("item:{}@player", s.0));
+        }
+        for code in std::iter::once("en").chain(BUILTIN.iter().map(|b| b.0)) {
+            set((code != "en").then(|| Translations::new(code, None)));
+            let short: Vec<String> = crate::srd::Ability::ALL.iter().map(|a| badge(a.short(), a.short())).collect();
+            for a in &list {
+                let label = a.badge_in(&|k, e| badge(k, e), &|what, id| {
+                    badge_cut(&match what {
+                        BadgeWord::DamageType => tr_ui(id).into_owned(),
+                        BadgeWord::Skill => tr_ui(crate::srd::abilities::skill(id).map_or(id, |s| s.1)).into_owned(),
+                        BadgeWord::Source => id.to_string(),
+                    })
+                });
+                assert!(!short.iter().any(|s| label.split(' ').next() == Some(s)), "{code}: {label} for {a:?}");
+            }
+        }
+        set(None);
+        assert_eq!(list.iter().find(|a| a.source.starts_with("confusion")).map(|a| a.badge()).as_deref(), Some("CNF 60"));
+    }
+
     #[test]
     fn template_collects_every_kind_of_text() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
@@ -1057,7 +1129,7 @@ mod tests {
         let texts = content_texts(&project);
         // Database (item, quest stage), a map's dialog, a script's say(), the game's name.
         // (And a spell's components and duration, from its header line.)
-        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG example", "V, S, M", "Instantaneous"] {
+        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG example", "V, S, M", "Instantaneous", "Cunning Action: Dash", "Breath Weapon (cone)"] {
             assert!(texts.contains(t), "{t}");
         }
         assert!(!texts.iter().any(|t| t.is_empty() || t == "{self}"));

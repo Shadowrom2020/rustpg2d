@@ -46,7 +46,7 @@ impl Game {
         }
         // (At the bottom of a chasm halfway down to the hero: the hero drawn down there and the
         // chasm's opening both in view, however deep it is.)
-        vec2(self.player.pos.x, self.player.pos.y - 8.0) + crate::decks::lift(-self.chasm_sink(super::turns::Who::Player) / 2.0)
+        vec2(self.player().pos.x, self.player().pos.y - 8.0) + crate::decks::lift(-self.chasm_sink(super::who::Who::HERO) / 2.0)
     }
 
     fn aim_point(&self, aim: Aim) -> Vec2 {
@@ -86,7 +86,7 @@ impl Game {
             CameraAim::Follow { target } => match self.entity_index(target, owner) {
                 Some(i) => Aim::Entity(self.loaded.entities[i].uid),
                 None => {
-                    eprintln!("[camera] Camera: no character '{target}' here");
+                    crate::say!(Camera, "Camera: no character '{target}' here");
                     return false;
                 }
             },
@@ -137,7 +137,7 @@ impl Game {
             }
         } else if arrived && home && want == Aim::Player {
             self.cam = None;
-        } else if arrived && !self.runner.busy() && !self.cutscene_active() && !(home && want == Aim::Player) {
+        } else if arrived && !self.events.runner.busy() && !self.cutscene_active() && !(home && want == Aim::Player) {
             let seconds = if want == Aim::Player { RETURN_SECONDS } else { TURN_SECONDS };
             self.turn_camera(want, seconds);
         }
@@ -157,7 +157,7 @@ impl Game {
     pub(super) fn view_status(&self) -> String {
         let v = self.view();
         let ts = self.ts();
-        let (n, c) = self.blocks_drawn.get();
+        let (n, c) = self.view.blocks_drawn.get();
         let size = self.settings.view_size.name().to_lowercase();
         let dpi = dpi_scale();
         format!("iso:{:.2}@{},{} view_size={size}:{}x{} walls={n}/{c}", v.scale * ui_scale(), (v.target.x / ts).floor(), (v.target.y / ts).floor(), (v.screen.x * dpi).round(), (v.screen.y * dpi).round())

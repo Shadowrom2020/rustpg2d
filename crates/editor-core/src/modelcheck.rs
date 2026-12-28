@@ -78,7 +78,7 @@ impl Workspace {
         let root = self.project.root.clone();
         let read = |rel: &str| rustpg_engine::sys::read(&root.join(rel));
         let stamp = |rel: &str| rustpg_engine::render::shared::stamp(&root.join(rel));
-        let failed = rustpg_engine::render::model::Models::check_all(&self.project.db, &read, &stamp, rustpg_engine::render::loading::threads_now());
+        let failed = rustpg_engine::render::model::Models::check_all(&self.project.db, &read, &stamp, rustpg_engine::threads::threads_now());
         // (What was read and let go of goes back to the system.)
         rustpg_engine::sys::give_back_memory();
         // (The Problems page names the props drawn by a model found broken here.)
@@ -118,7 +118,7 @@ impl Workspace {
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
         self.set_def_value(RefKind::Model, id, value)?;
         let kept = self.assets.models.set_def(&new);
-        let files = files || (new.rig != old.rig && !kept);
+        let files = files || ((new.rig != old.rig || new.sway != old.sway) && !kept);
         self.begin(label);
         // (Another skeleton or other files: read again. Anything else the loaded model takes as it is.)
         if files && self.gpu != crate::Gpu::No {
@@ -238,6 +238,7 @@ impl Workspace {
     /// The loaded models follow their definitions after an undo or a redo (a height, joints,
     /// clips changed and taken back): what changed is taken without reading files.
     pub(crate) fn sync_models(&mut self) {
+        let mut again = false;
         for d in &self.project.db.models {
             // (One not loaded yet only learns its definition: it loads with it when it is shown.
             // Asking it here would load every model of the project.)
@@ -246,11 +247,21 @@ impl Workspace {
                 continue;
             }
             let Some(was) = self.assets.models.def(&d.id).cloned() else { continue };
-            self.assets.models.set_def(d);
+            let cloth = self.other_cloth(d);
+            again |= !self.assets.models.set_def(d) && cloth;
             if self.assets.models.def(&d.id) != Some(&was) {
                 self.stale = true;
             }
         }
+        if again && self.gpu != crate::Gpu::No {
+            self.reload_assets();
+        }
+    }
+
+    /// Whether `new` differs from the loaded model's definition in its cloth: a sheet is laid over the mesh when the model is read, so
+    /// one laid otherwise is read again at once (no path is being typed).
+    pub(crate) fn other_cloth(&self, new: &ModelDef) -> bool {
+        self.assets.models.is_loaded(&new.id) && self.assets.models.def(&new.id).is_some_and(|d| d.sway != new.sway && d.file == new.file)
     }
 
     /// Joint `joint` of model `id`'s rig template moved by `offset` (x right, y up, z front; in

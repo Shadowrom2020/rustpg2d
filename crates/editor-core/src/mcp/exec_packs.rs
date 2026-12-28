@@ -3,8 +3,8 @@
 //! shared as a pack, sources added and removed, an installed pack's assets taken into the
 //! project. Over `packs.rs`, as the Library tab's packs and the `packs.*` commands.
 
-use rustpg_engine::library::AssetRef;
-use rustpg_engine::packs::PackManifest;
+use rustpg_content::library::AssetRef;
+use rustpg_content::packs::PackManifest;
 
 use crate::packs::{self, Preview, SameId};
 use crate::workspace::Workspace;
@@ -176,7 +176,7 @@ impl Workspace {
         let folder = std::path::PathBuf::from(&p.folder);
         let file = self.share_pack(&manifest, &assets, &plugins, Vec::new(), &folder)?;
         let size = std::fs::metadata(&file).map_or(0, |m| m.len());
-        text(format!("Shared {} {} (id {}) as {} ({size} bytes), listed in {}. Add the folder as a source (pack_source_add) to install from it.", manifest.title, manifest.version, manifest.id, file.display(), folder.join(rustpg_engine::packs::INDEX_FILE).display()))
+        text(format!("Shared {} {} (id {}) as {} ({size} bytes), listed in {}. Add the folder as a source (pack_source_add) to install from it.", manifest.title, manifest.version, manifest.id, file.display(), folder.join(rustpg_content::packs::INDEX_FILE).display()))
     }
 
     pub(crate) fn mcp_pack_source_add(&mut self, p: PackSourceParams) -> Result<Reply, String> {
@@ -216,5 +216,158 @@ impl Workspace {
         }
         let msg = self.library_to_project(&assets).map_err(|e| format!("{e:#}"))?;
         self.mcp_after_write(msg.replace(" Save the definitions to keep them.", ""))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustpg_engine::project::Project;
+    use rustpg_engine::refactor::RefKind;
+    use std::path::PathBuf;
+
+    /// A project with a chest and an apple, an empty library and a home of the settings, all under one scratch folder; no
+    /// source on the list (the official one, a web address, is taken off it).
+    fn setup(tag: &str) -> (Workspace, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("rustpg-packtools-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for part in ["library", "game", "config", "shared"] {
+            std::fs::create_dir_all(dir.join(part)).unwrap();
+        }
+        crate::files::config_dir_here(Some(dir.join("config")));
+        for part in ["library", "game"] {
+            crate::files::create_project(&dir.join(part)).unwrap();
+        }
+        let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
+        ws.make_def(RefKind::Prop, "Chest", None).unwrap();
+        ws.make_def(RefKind::Item, "Apple", None).unwrap();
+        ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
+        assert!(packs::remove_source(&packs::official_source()));
+        (ws, dir)
+    }
+
+    fn said(r: Result<Reply, String>) -> String {
+        match r {
+            Ok(Reply::Text(t)) => t,
+            Ok(_) => panic!("no text"),
+            Err(e) => format!("refused: {e}"),
+        }
+    }
+
+    fn has(text: &str, wanted: &[&str]) {
+        for w in wanted {
+            assert!(text.contains(w), "\"{w}\" is not in:\n{text}");
+        }
+    }
+
+    /// Shares the project's chest and apple as version `version` of the pack `t.things`.
+    fn share(ws: &mut Workspace, dir: &std::path::Path, version: &str) -> String {
+        let asset = |kind: &str, id: &str| AssetId { kind: kind.into(), id: id.into() };
+        said(ws.mcp_pack_share(PackShareParams {
+            folder: dir.join("shared").to_string_lossy().into_owned(),
+            title: "Things".into(),
+            id: Some("t.things".into()),
+            version: Some(version.into()),
+            author: Some("Anna".into()),
+            licence: Some("CC0".into()),
+            assets: vec![asset("prop", "chest"), asset("item", "apple")],
+            ..Default::default()
+        }))
+    }
+
+    fn list(ws: &mut Workspace) -> String {
+        said(ws.mcp_pack_list(PackListParams::default()))
+    }
+
+    fn library_chest(ws: &Workspace) -> Option<String> {
+        ws.lib.lib.as_ref().unwrap().db.prop("chest").map(|p| p.name.clone())
+    }
+
+    #[test]
+    fn a_pack_goes_from_a_project_through_a_source_into_the_library() {
+        let (mut ws, dir) = setup("way");
+        let source = dir.join("shared").to_string_lossy().into_owned();
+        assert_eq!(list(&mut ws), "Installed in the asset library: 0\nSources: 0");
+        // Not a source before something is shared there; nothing is added then.
+        let add = |ws: &mut Workspace| said(ws.mcp_pack_source_add(PackSourceParams { address: format!(" {source} ") }));
+        has(&add(&mut ws), &["refused: "]);
+        assert!(packs::sources().is_empty());
+        has(&share(&mut ws, &dir, "1.0"), &["Shared Things 1.0 (id t.things) as ", ".rpgpack", "index.ron"]);
+        has(&add(&mut ws), &["Added the source", "offers Things (id t.things) 1.0"]);
+        has(&add(&mut ws), &["The source is on the list already:"]);
+        assert_eq!(packs::sources(), std::slice::from_ref(&source));
+        has(&list(&mut ws), &["Installed in the asset library: 0", "Sources: 1", "Things (id t.things) 1.0", "· not installed"]);
+        // Only the addresses, when asked.
+        let short = said(ws.mcp_pack_list(PackListParams { read_sources: Some(false) }));
+        assert_eq!(short, format!("Installed in the asset library: 0\nSources: 1\n- {source}"));
+
+        // Looked at: what it holds and would bring; the library is as it was.
+        let which = || PackParams { source: Some(source.clone()), pack: Some("t.things".into()), ..Default::default() };
+        let look = said(ws.mcp_pack_look(which()));
+        has(&look, &["Pack \"Things\" (id t.things), version 1.0", "Author: Anna", "Licence: CC0", "Runs: nothing (pictures and data only)", "prop chest", "item apple", "The same as the library's (0): none"]);
+        assert_eq!(library_chest(&ws), None);
+        // Installed: the library has both, the list says from where; looked at again it is there.
+        let install = |same: Option<&str>| PackInstallParams { source: Some(source.clone()), pack: Some("t.things".into()), same: same.map(Into::into), ..Default::default() };
+        has(&said(ws.mcp_pack_install(install(None))), &["Installed Things 1.0"]);
+        assert_eq!(library_chest(&ws).as_deref(), Some("Chest"));
+        has(&list(&mut ws), &["- Things (id t.things) 1.0 by Anna: 2 assets", &format!("· from {source}"), "· installed"]);
+        has(&said(ws.mcp_pack_look(which())), &["Installed already: version 1.0", "New to the library (0): none"]);
+
+        // The chest changes and is shared again: the newer one is offered, updates the library's and is the installed one then.
+        ws.project.db.props.iter_mut().find(|p| p.id == "chest").unwrap().name = "Old chest".into();
+        share(&mut ws, &dir, "1.1");
+        has(&list(&mut ws), &["installed: 1.0, this is newer"]);
+        has(&said(ws.mcp_pack_look(which())), &["version 1.1", "As an update: adds 0 [none]; updates 1 [prop chest]"]);
+        has(&said(ws.mcp_pack_install(install(Some("replace")))), &["Things", "1.1"]);
+        assert_eq!(library_chest(&ws).as_deref(), Some("Old chest"));
+        has(&list(&mut ws), &["- Things (id t.things) 1.1 by Anna"]);
+
+        // Off the list of sources; what was installed stays.
+        let remove = |ws: &mut Workspace| said(ws.mcp_pack_source_remove(PackSourceParams { address: source.clone() }));
+        has(&remove(&mut ws), &["off the list of sources"]);
+        has(&remove(&mut ws), &["refused: ", "isn't on the list of sources"]);
+        has(&list(&mut ws), &["Installed in the asset library: 1", "Sources: 0"]);
+        crate::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_installed_packs_assets_come_into_the_project_and_wrong_words_are_refused() {
+        let (mut ws, dir) = setup("into");
+        share(&mut ws, &dir, "1.0");
+        let file = std::fs::read_dir(dir.join("shared")).unwrap().flatten().map(|f| f.path()).find(|f| f.extension().is_some_and(|e| e == "rpgpack")).unwrap();
+        let file = Some(file.to_string_lossy().into_owned());
+        // From its file. An unknown word for the same ids is refused before anything is written.
+        has(&said(ws.mcp_pack_install(PackInstallParams { file: file.clone(), same: Some("merge".into()), ..Default::default() })), &["refused: same \"merge\": keep, replace or copy"]);
+        assert_eq!(library_chest(&ws), None);
+        said(ws.mcp_pack_install(PackInstallParams { file: file.clone(), ..Default::default() }));
+        has(&list(&mut ws), &["· from a file"]);
+        // The project loses both and takes one back, then the rest.
+        ws.project.db.props.retain(|p| p.id != "chest");
+        ws.project.db.items.retain(|i| i.id != "apple");
+        let take = |ws: &mut Workspace, pack: &str, assets: Option<(&str, &str)>| said(ws.mcp_pack_to_project(PackToProjectParams { pack: pack.into(), assets: assets.map(|(k, id)| vec![AssetId { kind: k.into(), id: id.into() }]) }));
+        let have = |ws: &Workspace| (ws.project.db.prop("chest").is_some(), ws.project.db.item("apple").is_some());
+        has(&take(&mut ws, "t.nothing", None), &["refused: no pack \"t.nothing\" is installed"]);
+        has(&take(&mut ws, "t.things", Some(("item", "pear"))), &["refused: Things didn't bring item pear", "prop chest"]);
+        assert_eq!(have(&ws), (false, false));
+        has(&take(&mut ws, "t.things", Some(("item", "apple"))), &["apple"]);
+        assert_eq!(have(&ws), (false, true));
+        take(&mut ws, "t.things", None);
+        assert_eq!(have(&ws), (true, true));
+
+        // What names no pack, or two, or one that isn't offered; nothing to share; an id that is none.
+        for (p, why) in [
+            (PackParams::default(), "give either file (a pack file) or source and pack"),
+            (PackParams { file: file.clone(), source: Some("x".into()), pack: None }, "give either file"),
+            (PackParams { source: Some(dir.join("shared").to_string_lossy().into_owned()), ..Default::default() }, "give the id of a pack the source offers too"),
+            (PackParams { source: Some(dir.join("shared").to_string_lossy().into_owned()), pack: Some("t.none".into()), ..Default::default() }, "offers no pack \"t.none\""),
+            (PackParams { file: Some(dir.join("none.rpgpack").to_string_lossy().into_owned()), ..Default::default() }, "reading "),
+        ] {
+            has(&said(ws.mcp_pack_look(p)), &["refused: ", why]);
+        }
+        let empty = PackShareParams { folder: dir.join("shared").to_string_lossy().into_owned(), title: "None".into(), ..Default::default() };
+        has(&said(ws.mcp_pack_share(empty)), &["refused: give at least one asset"]);
+        crate::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

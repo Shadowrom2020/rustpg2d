@@ -20,6 +20,17 @@ use crate::defs::Appearance;
 use crate::lang::{tr, tr_ui};
 use crate::state::OwnMember;
 
+/// The step *Your party* of a new game, and those picked on it until they have joined.
+#[derive(Default)]
+pub(super) struct YourParty {
+    /// The step *Your party* after the character creator (0.44, `party_builder.rs`).
+    pub(super) builder: Option<Builder>,
+    /// The members picked on *Your party*: they join once the new game's start map is entered.
+    pub(super) picked: Option<Vec<Pick>>,
+    /// The members picked on *Your party* are joining (a new game's start): no toasts, `start` in the hook `party_join`.
+    pub(super) joining: bool,
+}
+
 const W: f32 = 860.0;
 const H: f32 = 640.0;
 /// Cards side by side, and rows of them shown at once (more scroll).
@@ -56,7 +67,7 @@ pub(super) struct OwnMade {
     pub gold: u32,
 }
 
-/// Who joins at the start (`Game::party_start`).
+/// Who joins at the start (`Game.your_party.picked`).
 #[derive(Clone, Debug)]
 pub(super) enum Pick {
     /// A ready-made character: where it is placed (map, uid).
@@ -132,7 +143,7 @@ impl Game {
         let mut out = Vec::new();
         for id in ids {
             let Some(p) = placed.iter().find(|p| p.def == id) else {
-                eprintln!("[game] Your party: the ready-made character '{id}' is placed on no map; it isn't offered");
+                crate::say!(Game, "Your party: the ready-made character '{id}' is placed on no map; it isn't offered");
                 continue;
             };
             let Some(d) = db.character(&id) else { continue };
@@ -162,7 +173,7 @@ impl Game {
         while input::next_char().is_some() {}
         let cards = self.builder_cards();
         let sel = if cards.is_empty() { if self.project.config.party_building.own_members { Sel::Create } else { Sel::Begin } } else { Sel::Card(0) };
-        self.party_builder = Some(Builder { hero, cards, picked: Vec::new(), own: Vec::new(), sel, scroll: 0, message: None });
+        self.your_party.builder = Some(Builder { hero, cards, picked: Vec::new(), own: Vec::new(), sel, scroll: 0, message: None });
     }
 
     /// The party on the page: the hero, the picked cards, the members made.
@@ -172,7 +183,7 @@ impl Game {
 
     /// A line beside the buttons for three seconds: good news (`good`), or why something was refused.
     fn builder_say(&mut self, text: String, good: bool) {
-        if let Some(b) = &mut self.party_builder {
+        if let Some(b) = &mut self.your_party.builder {
             b.message = Some((text, 3.0, good));
         }
     }
@@ -181,15 +192,15 @@ impl Game {
     /// needs its own: scripts know members by name).
     pub(super) fn party_name_taken(&self, name: &str) -> bool {
         let same = |n: &str| n.trim().eq_ignore_ascii_case(name.trim());
-        let Some(b) = &self.party_builder else { return false };
+        let Some(b) = &self.your_party.builder else { return false };
         // (Nor a name a character is placed under anywhere in the game: a script's `wait_at("mira", …)` would mean that one.)
-        let placed = self.placed_chars.as_deref().unwrap_or_default().iter().any(|p| !p.name.trim().is_empty() && same(&p.name));
+        let placed = self.other_maps.characters.as_deref().unwrap_or_default().iter().any(|p| !p.name.trim().is_empty() && same(&p.name));
         placed || b.cards.iter().any(|c| same(&c.name)) || b.own.iter().any(|o| same(&o.member.def.name)) || b.hero.as_ref().is_some_and(|h| same(h.name()))
     }
 
     /// A member made in the creator joins the page's party.
     pub(super) fn add_own_member(&mut self, made: OwnMade) {
-        let Some(b) = &mut self.party_builder else { return };
+        let Some(b) = &mut self.your_party.builder else { return };
         let name = made.member.def.name.clone();
         b.own.push(made);
         // (Not on its *Remove*: one Enter too many after the creator would take the new member out again.)
@@ -200,7 +211,7 @@ impl Game {
     /// Picks or drops card `k` (refused beyond the party's size).
     fn toggle_card(&mut self, k: usize) {
         let max = self.party_max();
-        let Some(b) = &mut self.party_builder else { return };
+        let Some(b) = &mut self.your_party.builder else { return };
         if let Some(at) = b.picked.iter().position(|x| *x == k) {
             b.picked.remove(at);
             return;
@@ -215,7 +226,7 @@ impl Game {
 
     /// Removes the member made `j` again.
     fn remove_own(&mut self, j: usize) {
-        let Some(b) = &mut self.party_builder else { return };
+        let Some(b) = &mut self.your_party.builder else { return };
         if j < b.own.len() {
             b.own.remove(j);
         }
@@ -225,7 +236,7 @@ impl Game {
     /// *Create a member*: the creator again, for a member (refused when the party is full).
     fn builder_create(&mut self) {
         let max = self.party_max();
-        let Some(b) = &self.party_builder else { return };
+        let Some(b) = &self.your_party.builder else { return };
         if Self::builder_count(b) >= max {
             let n = Self::builder_count(b);
             self.builder_say(tr_ui("The party is full ({} of {}).").replacen("{}", &n.to_string(), 1).replacen("{}", &max.to_string(), 1), false);
@@ -236,13 +247,13 @@ impl Game {
 
     /// *Back*: to the creator's last page (or, without the creator, the title screen).
     fn builder_back(&mut self) {
-        let Some(b) = self.party_builder.take() else { return };
+        let Some(b) = self.your_party.builder.take() else { return };
         self.creator = b.hero;
     }
 
     /// *Begin*: the new game starts; the picked members join once its start map is entered.
     fn builder_begin(&mut self) {
-        let Some(b) = self.party_builder.take() else { return };
+        let Some(b) = self.your_party.builder.take() else { return };
         let picks: Vec<Pick> = b.picked.iter().filter_map(|k| b.cards.get(*k)).map(|c| Pick::Ready(c.map.clone(), c.uid)).chain(b.own.into_iter().map(|o| Pick::Own(Box::new(o)))).collect();
         match b.hero {
             Some(c) => {
@@ -254,19 +265,19 @@ impl Game {
                 self.close_title();
             }
         }
-        self.party_start = (!picks.is_empty()).then_some(picks);
+        self.your_party.picked = (!picks.is_empty()).then_some(picks);
     }
 
     /// Every frame: the members picked on *Your party* join once the new game's start map is there (each at the hero's
     /// level, then all in the party's formation around the hero). Quietly: no toasts of the game's, and the hook
     /// `party_join` says `start` (their *Joined the party* triggers and the hook still run).
     pub(super) fn update_party_start(&mut self) {
-        if self.party_start.is_none() || self.on_title() || matches!(self.fade, super::Fade::Out { .. }) || self.loaded.map.name.is_empty() {
+        if self.your_party.picked.is_none() || self.on_title() || matches!(self.map_change.fade, super::Fade::Out { .. }) || self.loaded.map.name.is_empty() {
             return;
         }
         let toasts = self.ui.toast_count();
-        self.quiet_joins = true;
-        for p in self.party_start.take().unwrap_or_default() {
+        self.your_party.joining = true;
+        for p in self.your_party.picked.take().unwrap_or_default() {
             match p {
                 Pick::Ready(map, uid) => {
                     self.join_placed(&map, uid);
@@ -279,7 +290,7 @@ impl Game {
                 }
             }
         }
-        self.quiet_joins = false;
+        self.your_party.joining = false;
         self.ui.drop_toasts_after(toasts);
         self.place_party();
     }
@@ -342,7 +353,7 @@ impl Game {
 
     /// Handles the open step. Returns false when it isn't open.
     pub(super) fn update_party_builder(&mut self, dt: f32) -> bool {
-        let Some(b) = &mut self.party_builder else { return false };
+        let Some(b) = &mut self.your_party.builder else { return false };
         if let Some((_, left, _)) = &mut b.message {
             *left -= dt;
             if *left <= 0.0 {
@@ -354,7 +365,7 @@ impl Game {
             self.builder_back();
             return true;
         }
-        let Some(b) = &self.party_builder else { return true };
+        let Some(b) = &self.your_party.builder else { return true };
         let items = self.builder_items(b);
         let at = items.iter().position(|s| *s == b.sel).unwrap_or(0);
         let n = items.len();
@@ -384,7 +395,7 @@ impl Game {
         let wheel = input::wheel();
         let l = self.builder_layout();
         let m = input::mouse_pos();
-        if let Some(b) = &mut self.party_builder {
+        if let Some(b) = &mut self.your_party.builder {
             if b.sel != sel {
                 b.sel = sel;
                 Self::builder_keep_in_view(b);
@@ -400,7 +411,7 @@ impl Game {
             return true;
         }
         if input::mouse_pressed(MouseButton::Left) {
-            let Some(b) = &self.party_builder else { return true };
+            let Some(b) = &self.your_party.builder else { return true };
             let hit = (0..b.cards.len())
                 .find(|k| Self::card_rect(l.panel, b.scroll, *k).is_some_and(|r| r.contains(m)))
                 .map(Sel::Card)
@@ -409,7 +420,7 @@ impl Game {
                 .or_else(|| l.begin.contains(m).then_some(Sel::Begin))
                 .or_else(|| l.back.contains(m).then_some(Sel::Back));
             if let Some(s) = hit {
-                if let Some(b) = &mut self.party_builder {
+                if let Some(b) = &mut self.your_party.builder {
                     b.sel = s;
                 }
                 self.builder_activate(s);
@@ -437,7 +448,8 @@ impl Game {
     /// Scrolls the cards of *Your party* so card `arg` (as [`Game::party_builder_pos`] names it) is in view, as the wheel
     /// would (automated play-throughs click it next). False when there is no such card.
     pub fn party_builder_show(&mut self, arg: &str) -> bool {
-        let Some(b) = &mut self.party_builder else { return false };
+        let _in = self.put_in_place();
+        let Some(b) = &mut self.your_party.builder else { return false };
         let Some(k) = Self::builder_card(b, arg) else { return false };
         let r = k / COLS;
         if r < b.scroll {
@@ -453,8 +465,9 @@ impl Game {
     /// `create`, `begin`, `back`. None when there is no such control, or the card is scrolled out of view (the wheel
     /// over the cards scrolls them).
     pub fn party_builder_pos(&self, what: &str, arg: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let l = self.builder_layout();
-        let b = self.party_builder.as_ref()?;
+        let b = self.your_party.builder.as_ref()?;
         let num = arg.parse::<usize>().ok().and_then(|k| k.checked_sub(1));
         match what {
             "pick" => {
@@ -476,7 +489,7 @@ impl Game {
     /// own[NAME …] sel:WHAT` (`*` = picked, a space in a name as `_`; `sel:` `card:NAME`, `remove:NAME`, `create`,
     /// `begin` or `back`), ` create` when members can be made, ` msg:…` while a line shows.
     pub(super) fn party_builder_status(&self) -> Option<String> {
-        let b = self.party_builder.as_ref()?;
+        let b = self.your_party.builder.as_ref()?;
         let us = |s: &str| s.replace(' ', "_");
         let cards: Vec<String> = b.cards.iter().enumerate().map(|(k, c)| format!("{}{}", us(&c.name), if b.picked.contains(&k) { "*" } else { "" })).collect();
         let own: Vec<String> = b.own.iter().map(|o| us(&o.member.def.name)).collect();
@@ -499,7 +512,7 @@ impl Game {
     }
 
     pub(super) fn draw_party_builder(&self) {
-        let Some(b) = &self.party_builder else { return };
+        let Some(b) = &self.your_party.builder else { return };
         let _font = super::text::role(super::text::Role::Hud);
         let l = self.builder_layout();
         let (p, m) = (l.panel, input::mouse_pos());

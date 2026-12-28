@@ -51,14 +51,15 @@ macro_rules! each_list {
         $m!(vehicles, 24);
         $m!(feats, 25);
         $m!(gods, 26);
+        $m!(building_styles, 27);
     };
 }
-const LISTS: usize = 27;
+const LISTS: usize = 28;
 
 /// Fails to compile when [`Database`] gains a list: add it to [`each_list`] then.
 #[allow(dead_code)]
 fn every_list_is_known(db: Database) {
-    let Database { textures: _, items: _, props: _, characters: _, sounds: _, quests: _, structures: _, spells: _, recipes: _, achievements: _, races: _, models: _, materials: _, scatter: _, fonts: _, skins: _, common_events: _, backgrounds: _, classes: _, diseases: _, cutscenes: _, animations: _, visual_scripts: _, world_maps: _, vehicles: _, feats: _, gods: _, index: _ } = db;
+    let Database { textures: _, items: _, props: _, characters: _, sounds: _, quests: _, structures: _, spells: _, recipes: _, achievements: _, races: _, models: _, materials: _, scatter: _, fonts: _, skins: _, common_events: _, backgrounds: _, classes: _, diseases: _, cutscenes: _, animations: _, visual_scripts: _, world_maps: _, vehicles: _, feats: _, gods: _, building_styles: _, index: _ } = db;
 }
 
 /// One side of a step: the lists that differ across it, as they are on this side, and the
@@ -374,10 +375,11 @@ impl Workspace {
             std::mem::swap(&mut self.meta, other);
             self.meta.keep_view_of(other);
         }
+        let mut failed = Vec::new();
         if let Some(Extra::Written(was) | Extra::Copied(was)) = &mut step.extra {
-            self.swap_written(was);
+            failed = self.swap_written(was);
         }
-        let label = match &step.extra {
+        let mut label = match &step.extra {
             Some(Extra::Meta(_)) => {
                 self.restore_defs(&mut step.part);
                 self.save_meta();
@@ -386,7 +388,7 @@ impl Workspace {
             // (The step wrote the definitions too: they are written as they are now again.)
             Some(Extra::Written(_)) => {
                 self.restore_defs(&mut step.part);
-                self.save_defs();
+                failed.extend(self.save_defs().err());
                 "a change written across the project".to_string()
             }
             Some(Extra::Rename { kind, old, new }) => {
@@ -431,6 +433,10 @@ impl Workspace {
             }
         }
         self.db_hist.replaying = false;
+        // (What did not work goes into the same message: the one that is seen.)
+        if !failed.is_empty() {
+            label = format!("{label}, but not all of it: {}", failed.join("; "));
+        }
         label
     }
 

@@ -12,7 +12,10 @@
 # Every run has a scratch home of its own, made afresh (HOME, XDG_CACHE_HOME: the
 # graphics driver's shader cache starts cold, as at a player's first start), a scratch library and
 # editor config (RUSTPG_LIBRARY, RUSTPG_EDITOR_CONFIG): nothing of the user's is read or written
-# (the logs: OUT.md.d/). The renderer and the build:
+# (the logs: OUT.md.d/).
+#   WARM=1                  a later start instead: the runs share one home and settings, which a run that isn't measured
+#                           fills first (the driver's shader cache, what the game keeps between its starts)
+# The renderer and the build:
 #   BIN=target/release      the binaries (default target/debug)
 #   RENDERER=gpu            the machine's default adapter (a window on the display)
 #   RENDERER=igpu           the integrated GPU (Mesa's Intel driver) in a container, presenting to a
@@ -30,10 +33,12 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PROJECT=${1:?usage: measure.sh PROJECT OUT.md}
 OUT=${2:?usage: measure.sh PROJECT OUT.md}
 PROJECT=$(cd "$PROJECT" && pwd)
+# (Git has most of the example's files in the starter library only.)
+if [ "$PROJECT" = "$ROOT/example_project" ]; then "$ROOT/scripts/fill-example.sh" || exit 1; fi
 BIN=$(cd "${BIN:-$ROOT/target/debug}" && pwd)
 RUNS=${RUNS:-3}
 RENDERER=${RENDERER:-gpu}
-LABEL=${LABEL:-$(basename "$BIN") $RENDERER}
+LABEL=${LABEL:-$(basename "$BIN") $RENDERER$([ "${WARM:-0}" = 1 ] && echo ", warm")}
 PERF_IMAGE=${PERF_IMAGE:-rustpg-perf:local}
 LOGS="$OUT.d"
 WORK=${WORK:-$ROOT/target/scratch/measure-$$}
@@ -56,7 +61,9 @@ game() {
   local name=$1 script=$2; shift 2
   local envs=(RUSTPG_PERF=1 RUSTPG_VSYNC=0 RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR="$WORK/settings" HOME="$WORK/home" XDG_CACHE_HOME="$WORK/home/.cache"
     RUSTPG_LIBRARY="$WORK/lib" RUSTPG_EDITOR_CONFIG="$WORK/cfg" RUSTPG_FOLDER_PROJECTS=1 RUSTPG_REPO=0 "RUSTPG_AUTOPLAY=$script")
-  rm -rf "$WORK/proj/saves" "$WORK/settings" "$WORK/home"; mkdir -p "$WORK/settings" "$WORK/home" "$WORK/lib" "$WORK/cfg"
+  rm -rf "$WORK/proj/saves"
+  [ "${WARM:-0}" = 1 ] || rm -rf "$WORK/settings" "$WORK/home"
+  mkdir -p "$WORK/settings" "$WORK/home" "$WORK/lib" "$WORK/cfg"
   case $RENDERER in
     gpu) env "${envs[@]}" timeout 600 "$BIN/rustpg-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1 ;;
     igpu|lavapipe)
@@ -77,6 +84,8 @@ game() {
 }
 
 echo "[measure] $PROJECT ($LABEL): $RUNS runs of each scenario; load before: $(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)"
+# (What the first run of a warm measurement leaves behind; the copy's files are then older than a clock's step too.)
+[ "${WARM:-0}" = 1 ] && game warming "wait 0.1; wait 3; quit" --no-title
 loads=()
 for r in $(seq 1 "$RUNS"); do
   # Loading and the idle frame: the start map, standing still.
@@ -129,6 +138,7 @@ def put(metric, v):
     rows.setdefault(metric, []).append(v)
 
 slow, systems_idle, systems_walk, systems_fight, adapter = {}, {}, {}, {}, ''
+no_fight = []  # why a run measured no fight, or only a part of it
 for r in range(1, runs + 1):
     ls = lines(f'idle-{r}.log')
     for l in ls:
@@ -188,10 +198,16 @@ for r in range(1, runs + 1):
     ls = lines(f'fight-{r}.log')
     w, st = windows(ls)
     rounds = [kv(l) for l in ls if l.startswith('[perf] fight round=')]
+    # The three seconds after the hero's turn count only while the fight goes on.
+    seen = [l for l in ls if l.startswith('[autoplay] ') and ' map=' in l]
+    lost = [w for w in ('the first round never ended' if not rounds else '', 'the hero was defeated' if any(' menu=defeated' in l for l in seen) else '',
+                        'no fight was going on after the first round' if len(seen) < 2 or ' combat=off' in seen[1] else '') if w]
+    if ls and lost:
+        no_fight.append(f'run {r}: ' + ', '.join(lost))
     if rounds:
         put('fight: fighters', num(rounds[0]['fighters']))
         put("fight: the first round, the AI's turns without pauses (ms)", num(rounds[0]['ms']))
-    if len(st) >= 2:
+    if not lost and len(st) >= 2:
         put('fight: frame avg (ms)', num(st[1].get('frame_ms')))
         put('fight: frame worst (ms)', num(st[1]['frame_ms'].split('/')[1]) if 'frame_ms' in st[1] else None)
         put('fight: update (ms)', num(st[1].get('update_ms')))
@@ -208,9 +224,10 @@ for r in range(1, runs + 1):
         if len(w) > k:
             for l in w[k]:
                 d = kv(l)
+                # (`enter` is the whole of it: `enter_solid`, `enter_entities`… are its parts.)
                 if l.startswith('map step=read'):
                     put(f'map change {tag}: map read (ms)', num(d['ms']))
-                elif l.startswith('map step=enter'):
+                elif l.startswith('map ') and d.get('step') == 'enter':
                     put(f'map change {tag}: map entered (ms)', num(d['ms']))
                 elif l.startswith('save step='):
                     put(f"map change {tag}: autosave {d['step']} (ms)", num(d['ms']))
@@ -240,6 +257,8 @@ with open(out, 'w') as f:
     for k, v in rows.items():
         best = min((x for x in v if x is not None), default=None)
         f.write(f"| {k} | {fmt(med(v))} | {fmt(best)} | {' / '.join(fmt(x) for x in v)} |\n")
+    if no_fight:
+        f.write('\n**Not measured, the fight:** ' + '; '.join(no_fight) + '. (The logs `fight-N.log` say what happened.)\n')
     if slow:
         f.write('\nThe slowest models to load (median ms):\n\n')
         for k, v in sorted(slow.items(), key=lambda kv: -med(kv[1]))[:10]:

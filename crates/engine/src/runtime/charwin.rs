@@ -73,7 +73,7 @@ impl Game {
     pub(super) fn win_tab(&self) -> Option<WinTab> {
         if self.skills_open() {
             Some(if self.skills_tab() == 0 { WinTab::Skills } else { WinTab::Spells })
-        } else if self.inv.is_open() && !self.looting() {
+        } else if self.inv.is_open() && !self.looting() && !self.companion_win_open() {
             Some(WinTab::Character)
         } else {
             None
@@ -85,7 +85,7 @@ impl Game {
         match t {
             WinTab::Character => {
                 self.close_skills();
-                self.open_inventory(Side::Player);
+                self.open_inventory(Side::Bag);
             }
             WinTab::Skills | WinTab::Spells => {
                 self.inv.close();
@@ -131,6 +131,7 @@ impl Game {
 
     /// Screen center of a tab (automated play-throughs): "character", "skills", "spells".
     pub fn window_tab_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         // The Options page's tabs, then the open journal's (quests / bestiary).
         if let Some(p) = self.options_tab_pos(name) {
             return Some(p);
@@ -154,7 +155,7 @@ impl Game {
         // (In a fight, on the turn of a party member the player plays: C / I open its own gear and bag, whose items it
         // uses from there, 0.44.)
         if !key_consumed && open.is_none() && input::act_pressed(Act::Character) {
-            if let Some(i) = self.played_member().and_then(|uid| self.who_index(super::turns::Who::Npc(uid))) {
+            if let Some(i) = self.played_member().and_then(|uid| self.who_index(super::who::Who::of(uid))) {
                 self.open_companion_window(i);
                 return (true, false);
             }
@@ -191,7 +192,7 @@ impl Game {
                     self.open_tab(t);
                     // C opens the character sheet at the equipment, I at the inventory grid.
                     if t == WinTab::Character && input::pressed(KeyCode::C) {
-                        self.inv_select(Side::Equip, 0);
+                        self.inv_select(Side::Gear, 0);
                     }
                 }
                 return (true, false);

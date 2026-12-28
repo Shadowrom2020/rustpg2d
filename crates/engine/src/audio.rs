@@ -239,7 +239,7 @@ impl Audio {
             let seconds = if rate == 0 { 0.0 } else { frames as f32 / rate as f32 };
             Ok((seconds, streamed(&bytes), likely_music(&bytes)))
         };
-        let checked = crate::render::loading::run_side_by_side(&todo, crate::render::loading::threads_now(), &read);
+        let checked = crate::threads::run_side_by_side(&todo, crate::threads::threads_now(), &read);
         let mut long = Vec::new();
         for (def, res) in project.db.sounds.iter().zip(checked) {
             let path = project.path(&def.file);
@@ -255,7 +255,7 @@ impl Audio {
             }
         }
         for e in a.errors.get_mut().iter() {
-            eprintln!("[audio] {e}");
+            crate::say!(Audio, "{e}");
         }
         a.regions = project.db.sounds.iter().map(|d| (d.id.clone(), d.loop_region())).collect();
         if a.enabled && !long.is_empty() {
@@ -303,7 +303,7 @@ impl Audio {
             }
             Err(e) => {
                 let line = format!("{}: {e}", f.path.display());
-                eprintln!("[audio] {line}");
+                crate::say!(Audio, "{line}");
                 self.errors.borrow_mut().push(line);
                 self.made.borrow_mut().insert(id.to_string(), Made::Broken);
                 None
@@ -356,7 +356,7 @@ impl Audio {
                     Loop::Stretched(stretched)
                 }),
                 Err(e) => {
-                    eprintln!("[audio] {id}: no gapless loop ({e}); it loops as it is");
+                    crate::say!(Audio, "{id}: no gapless loop ({e}); it loops as it is");
                     Loop::Plain
                 }
             };

@@ -17,7 +17,7 @@ impl Game {
     /// The black of every map change lasts at least `seconds` (tests and scripted runs that show
     /// the loading sign; `RUSTPG_ARRIVAL_HOLD`). 0: as long as the map ahead takes.
     pub fn hold_arrival(&mut self, seconds: f32) {
-        self.arrival_hold = seconds.max(0.0);
+        self.map_change.hold = seconds.max(0.0);
     }
 
     /// The hold asked for by `RUSTPG_ARRIVAL_HOLD` (seconds; 0 without it).
@@ -28,7 +28,7 @@ impl Game {
     /// How long the screen has been black in the fade-out of a map change (seconds; None while
     /// no fade-out has reached black).
     fn black_for(&self) -> Option<f32> {
-        match &self.fade {
+        match &self.map_change.fade {
             Fade::Out { t, .. } if *t >= FADE_TIME => Some(*t - FADE_TIME),
             _ => None,
         }
@@ -38,17 +38,17 @@ impl Game {
     /// next map fades in (drawn with that fade), gone with it.
     pub(super) fn update_loading_sign(&mut self, dt: f32) {
         let sign = self.project.config.loading_sign;
-        match (&self.fade, self.black_for()) {
-            (Fade::Out { .. }, Some(black)) if sign.shown && black > sign.after => self.loading_sign = (self.loading_sign + dt / FADE_IN).min(1.0),
+        match (&self.map_change.fade, self.black_for()) {
+            (Fade::Out { .. }, Some(black)) if sign.shown && black > sign.after => self.map_change.sign = (self.map_change.sign + dt / FADE_IN).min(1.0),
             (Fade::In { .. }, _) => {}
-            _ => self.loading_sign = 0.0,
+            _ => self.map_change.sign = 0.0,
         }
     }
 
     /// The name the sign shows: the map ahead while the screen is black, the map entered while it
     /// fades in.
     fn sign_map(&self) -> &str {
-        match &self.fade {
+        match &self.map_change.fade {
             Fade::Out { map, .. } if !map.is_empty() => map,
             _ => &self.loaded.map.name,
         }
@@ -58,7 +58,7 @@ impl Game {
     /// interface's size: the map's title as players read it and, under it, three dots lit one
     /// after the other.
     pub(super) fn draw_loading_sign(&self, cover: f32) {
-        let a = self.loading_sign * cover;
+        let a = self.map_change.sign * cover;
         if a <= 0.0 {
             return;
         }
@@ -83,7 +83,7 @@ impl Game {
     /// `loading_sign=`: `-` while none is shown, else `{MAP}:A` (the map it names and how much
     /// of it shows, 0..1, the fade's black counted in).
     pub(super) fn loading_sign_status(&self) -> String {
-        let a = self.loading_sign * self.fade_cover();
+        let a = self.map_change.sign * self.fade_cover();
         if a <= 0.0 {
             return "-".into();
         }

@@ -9,7 +9,6 @@ use gfx::prelude::*;
 use super::input::{self, Act};
 use super::skin;
 use super::text::{self, draw_plain, draw_text, measure_plain, measure_text, Role};
-use super::turns::Who;
 use super::Game;
 use crate::menus::BarEntry;
 
@@ -38,6 +37,10 @@ pub(super) enum BarPick {
     Shape(String),
     /// A spell cast outside a fight in its mode `k` (`SpellPart::Mode`) at a slot level (None = the lowest).
     SpellMode(String, usize, Option<u32>),
+    /// The first spell of a wand or staff in its mode `k`, outside a fight.
+    ItemMode(String, usize),
+    /// A scroll of this spell read outside a fight, in its mode `k`.
+    ScrollMode(String, usize),
     /// A travel spell's place `k` (`SpellPart::Travel`).
     Place(usize),
 }
@@ -131,7 +134,7 @@ impl Game {
             self.bar.focus = Some(Focus::Bar(0));
             return (true, false);
         }
-        if click && !self.ui_hidden {
+        if click && !self.hud.hidden {
             if let Some(k) = self.explore_bar_rects().iter().position(|r| r.contains(m)) {
                 self.bar.focus = None;
                 self.activate_entry(k);
@@ -236,7 +239,7 @@ impl Game {
                 for r in self.cast_rows(who) {
                     let pick = match &r.pick {
                         super::turns::menu::MenuPick::Cast(id, _) => BarPick::Spell(id.clone()),
-                        super::turns::menu::MenuPick::ItemCast { item, .. } => BarPick::Item(item.clone()),
+                        super::turns::menu::MenuPick::ItemCast { item, .. } | super::turns::menu::MenuPick::WornUse(item) => BarPick::Item(item.clone()),
                         _ => continue,
                     };
                     // (One row per spell: outside fights the lowest slot is spent.)
@@ -345,6 +348,8 @@ impl Game {
             self.pick_bar_row(sel);
         } else if input::act_pressed(Act::Cancel) || input::mouse_pressed(MouseButton::Right) || (input::mouse_pressed(MouseButton::Left) && hovered.is_none()) {
             self.bar.list = None;
+            // (Polymorph on someone else is cast already: a beast is picked for the caster.)
+            self.leave_shape_pick();
         }
     }
 
@@ -364,19 +369,13 @@ impl Game {
         match pick {
             BarPick::Item(id) => {
                 let who = self.actor();
-                if self.bag_count(who, id) == 0 {
+                // (Worn, its magic is used all the same: a staff in hand, a ring.)
+                if self.carried_count(who, id) == 0 {
                     let name = self.item_name(id);
                     self.ui.toast(format!("No {name} left"));
                     return;
                 }
-                match who {
-                    Who::Player => self.use_item(id),
-                    Who::Npc(uid) => {
-                        if let Err(why) = self.member_use_outside(uid, id) {
-                            self.ui.toast(crate::lang::tr_ui(why).into_owned());
-                        }
-                    }
-                }
+                let _ = self.use_item_said(who, id);
             }
             BarPick::Spell(id) => {
                 self.cast_spell(id);
@@ -389,8 +388,23 @@ impl Game {
             BarPick::Act(a) => self.bar_act(a),
             BarPick::Shape(form) => self.pick_shape(form),
             BarPick::Place(k) => self.pick_spell_place(*k),
+            BarPick::ItemMode(item, k) => {
+                let who = self.actor();
+                if let Err(why) = self.cast_from_item_in_mode(who, item, *k) {
+                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                }
+            }
+            BarPick::ScrollMode(id, k) => {
+                let (who, level) = (self.actor(), self.project.db.spell(id).map(|d| d.level));
+                self.resolving.mode = *k;
+                match self.cast_out_of_fight_by(who, id, level, true) {
+                    Ok(()) => self.use_up_scroll(who, id),
+                    Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
+                }
+                self.resolving.mode = 0;
+            }
             BarPick::SpellMode(id, k, slot) => {
-                self.cast_mode = *k;
+                self.resolving.mode = *k;
                 self.cast_spell_in_mode(id, *slot);
             }
         }
@@ -414,7 +428,7 @@ impl Game {
             }
             // (A row of the Weapon Mastery list: `mastery.rs`.)
             other if self.mastery_act(other) => {}
-            other => eprintln!("[game] action bar: unknown action '{other}'"),
+            other => crate::say!(Game, "action bar: unknown action '{other}'"),
         }
     }
 
@@ -433,7 +447,7 @@ impl Game {
         if !need.is_empty() {
             let is = |item: &str| item == need || self.project.db.item(item).is_some_and(|d| d.srd == need);
             let members = self.loaded.entities.iter().filter(|e| e.active && e.companion.as_ref().is_some_and(|l| !l.map.is_empty()));
-            let has = self.world.inventory.slots.iter().flatten().any(|s| is(&s.item)) || members.flat_map(|e| e.inventory.iter()).any(|s| s.count > 0 && is(&s.item));
+            let has = self.world.hero.inventory.slots.iter().flatten().any(|s| is(&s.item)) || members.flat_map(|e| self.bag_of(e)).any(|s| is(&s.item));
             if !has {
                 return Some("You need a bedroll");
             }
@@ -445,6 +459,10 @@ impl Game {
     pub(super) fn make_camp(&mut self) {
         if let Some(why) = self.cant_camp() {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
+            return;
+        }
+        if self.no_long_rest_yet().is_some() {
+            self.ask_camp();
             return;
         }
         self.start_sleep(8.0);
@@ -476,7 +494,7 @@ impl Game {
                 }
             }
             // The key that focuses the bar, left of it.
-            if let (Some(first), Some(key)) = (rects.first(), super::hints::key_text("actions")) {
+            if let (Some(first), Some(key)) = (rects.first(), crate::keys::key_text("actions")) {
                 let t = format!("[{key}]");
                 let w = measure_text(&t, None, 15, 1.0).width;
                 let d = draw_text(&t, first.x - w - 6.0, first.y + 19.0, 15.0, skin::dim());
@@ -537,6 +555,11 @@ impl Game {
     /// Autoplay `bar ENTRY`: activates the entry with that id (`use`, `cast`, `rest`, a custom
     /// entry's function). False without it.
     pub fn bar_pick_entry(&mut self, id: &str) -> bool {
+        let _in = self.put_in_place();
+        // (Under the pause menu the bar takes no click either.)
+        if self.menu_open() {
+            return false;
+        }
         match self.bar_entries().iter().position(|e| e.id() == id) {
             Some(k) => {
                 self.activate_entry(k);
@@ -548,7 +571,8 @@ impl Game {
 
     /// Autoplay `barpick K`: row K of the open list.
     pub fn bar_pick_row(&mut self, k: usize) -> bool {
-        if self.bar.list.as_ref().is_none_or(|l| k >= l.rows.len()) {
+        let _in = self.put_in_place();
+        if self.menu_open() || self.bar.list.as_ref().is_none_or(|l| k >= l.rows.len()) {
             return false;
         }
         if let Some(l) = &mut self.bar.list {

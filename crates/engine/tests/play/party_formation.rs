@@ -63,7 +63,7 @@ fn room(tmp: &Scratch, goblin: bool) -> Game {
     rustpg_engine::map::io::save(&next, &root.join("maps/formroom2.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (4.0 * 32.0 + 16.0, 10.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"formroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"formroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -79,7 +79,7 @@ fn room(tmp: &Scratch, goblin: bool) -> Game {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "formroom" && !g.fading()), "the test room: {}", game.status());
     game.console_command(r#"join_party("kit"); join_party("pip"); join_party("tess")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.len() == 3), "all three join: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.len() == 3), "all three join: {}", game.status());
     frames(&mut game, 4);
     game
 }
@@ -190,7 +190,7 @@ fn the_party_walks_in_formation() {
     for (id, offsets) in east {
         game.console_command(&format!(r#"set_formation("{id}"); set_var("said", if formation() == "{id}" {{ 1 }} else {{ 0 }})"#));
         frames(&mut game, 2);
-        assert_eq!(game.world.vars.get("said").copied(), Some(1), "formation() says {id}");
+        assert_eq!(game.world.story.vars.get("said").copied(), Some(1), "formation() says {id}");
         assert!(walk_to(&mut game, (4, 6), &hero), "{id}: west: {}", game.status());
         assert!(walk_to(&mut game, (12, 6), &hero), "{id}: east: {}", game.status());
         assert!(until(&mut game, 300, settled), "{id}: everyone on its slot: {}", field(&game, "formation"));
@@ -208,7 +208,7 @@ fn the_party_walks_in_formation() {
     // An own formation by script: the leader with one on each side and one behind.
     game.console_command(r#"set_var("bad", if set_own_formation(1, [[0, 0], [0, 1], [0, 1], [1, 1]]) { 1 } else { 0 }); set_var("good", if set_own_formation(1, [[0, 0], [-1, 0], [1, 0], [0, 1]]) { 1 } else { 0 }); set_formation("own1")"#);
     frames(&mut game, 2);
-    assert_eq!((game.world.vars.get("bad").copied(), game.world.vars.get("good").copied()), (Some(0), Some(1)), "two on one tile are refused");
+    assert_eq!((game.world.story.vars.get("bad").copied(), game.world.story.vars.get("good").copied()), (Some(0), Some(1)), "two on one tile are refused");
     assert!(walk_to(&mut game, (4, 13), &hero) && walk_to(&mut game, (12, 13), &hero), "own1: {}", game.status());
     assert!(until(&mut game, 300, settled), "own1 settled: {}", field(&game, "formation"));
     assert_eq!(members(&game), expected((12, 13), [(0, -1), (0, 1), (-1, 0)]), "own1 heading east: {}", field(&game, "formation"));
@@ -220,7 +220,7 @@ fn the_party_walks_in_formation() {
     game.load_game("formed").expect("the save loads");
     assert!(until(&mut game, 300, |g| field(g, "map") == "formroom" && !g.fading()), "loaded: {}", game.status());
     assert!(field(&game, "formation").starts_with("own1:"), "the chosen one is kept: {}", field(&game, "formation"));
-    assert_eq!(game.world.formation.own[0], vec![[0, 0], [-1, 0], [1, 0], [0, 1]], "the own one is kept");
+    assert_eq!(game.world.party.formation.own[0], vec![[0, 0], [-1, 0], [1, 0], [0, 1]], "the own one is kept");
 
     // Through the one-tile door and along the corridor in two columns: everyone files in, arrives and spreads again.
     game.console_command(r#"set_formation("columns")"#);

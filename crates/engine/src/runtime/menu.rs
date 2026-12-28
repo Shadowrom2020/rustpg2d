@@ -163,6 +163,8 @@ pub(super) struct Menu {
     scroll: usize,
     saves: Vec<SaveInfo>,
     name: String,
+    /// The name offered is still marked, as selected text: the first letter typed takes its place.
+    name_marked: bool,
     message: Option<String>,
     pub quit: bool,
     /// Showing the title screen (instead of the pause menu).
@@ -179,7 +181,7 @@ pub(super) struct Menu {
 
 impl Default for Menu {
     fn default() -> Self {
-        Menu { open: false, page: Page::Main, sel: 0, scroll: 0, saves: Vec::new(), name: String::new(), message: None, quit: false, title: false, capture: None, capture_plugin: None, tab: 0, credits_scroll: 0 }
+        Menu { open: false, page: Page::Main, sel: 0, scroll: 0, saves: Vec::new(), name: String::new(), message: None, quit: false, title: false, capture: None, capture_plugin: None, tab: 0, credits_scroll: 0, name_marked: false }
     }
 }
 
@@ -291,12 +293,12 @@ impl Game {
             let world = match crate::sys::read_to_string(&p).map_err(|e| e.to_string()).and_then(|s| crate::state::WorldState::from_ron(&s).map_err(|e| format!("{e:#}"))) {
                 Ok(w) => Some(w),
                 Err(e) => {
-                    eprintln!("[game] save {} is unreadable: {e}", p.display());
+                    crate::say!(Game, "save {} is unreadable: {e}", p.display());
                     None
                 }
             };
             let (map, saved, play) = match &world {
-                Some(w) => (w.current_map.clone(), if w.saved_at > 0 { w.saved_at } else { file_time }, w.play_time),
+                Some(w) => (w.place.map.clone(), if w.saved_at > 0 { w.saved_at } else { file_time }, w.clock.play_time),
                 None => ("(unreadable)".into(), file_time, 0.0),
             };
             // A damaged picture just isn't shown (Texture2D::from_file_with_format would panic).
@@ -410,7 +412,7 @@ impl Game {
                 (
                     Row::SaveExit,
                     "Save and exit".into(),
-                    if self.runner.busy() {
+                    if self.events.runner.busy() {
                         "Not possible during an event: Cancel, finish it, then close again".into()
                     } else {
                         format!("Saves to \"{}\", then closes the game", display_name(&self.save_quit_slot()))
@@ -428,7 +430,7 @@ impl Game {
                         let mut keys: Vec<String> = input::keys_of(a).into_iter().map(input::key_label).collect();
                         // *Previous tab* without a key of its own is Shift+Tab (where Tab is *Next tab*).
                         if keys.is_empty() && a == Act::PrevTab && input::shift_tab_is_previous() {
-                            keys.push("Shift+Tab".into());
+                            keys.push(format!("{}+{}", ui("Shift"), ui("Tab")));
                         }
                         (Row::Bind(a), a.label().into(), if keys.is_empty() { "-".into() } else { keys.join(", ") })
                     })
@@ -511,6 +513,29 @@ impl Game {
         }
     }
 
+    /// How far the open page's list of `rows` rows is scrolled, "4-9 of 17"; None when all of it shows.
+    pub(super) fn menu_counter(&self, rows: usize) -> Option<String> {
+        let said = |first: usize, last: usize, n: usize| Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &first.to_string(), 1).replacen("{}", &last.to_string(), 1).replacen("{}", &n.to_string(), 1));
+        if self.menu.page == Page::Credits && self.credits_lines().len() > self.credits_shown() {
+            let n = self.credits_lines().len();
+            return said(self.menu.credits_scroll + 1, (self.menu.credits_scroll + self.credits_shown()).min(n), n);
+        }
+        if rows <= self.max_rows() {
+            return None;
+        }
+        // (The achievements and the saves alone are counted, not the buttons of their page: under the ones, the new save
+        // above the others.)
+        let above = (self.menu.page == Page::Save) as usize;
+        let n = if self.menu.page == Page::Achievements { self.project.db.achievements.len() } else { rows - above };
+        said((self.menu.scroll + 1).saturating_sub(above).max(1), (self.menu.scroll + self.max_rows() - above).min(n), n)
+    }
+
+    /// The scrolled list's counter as the open page shows it, "" without one (tests).
+    pub fn menu_counted(&self) -> String {
+        let _in = self.put_in_place();
+        self.menu_counter(self.rows().len()).unwrap_or_default()
+    }
+
     /// Panel rect and the screen rects of the visible rows.
     fn menu_layout(&self, n: usize) -> (Rect, Vec<Rect>) {
         let (sw, sh) = (screen_width(), screen_height());
@@ -552,7 +577,7 @@ impl Game {
             if para.trim().is_empty() {
                 out.push(String::new());
             } else {
-                out.extend(crate::render::wrap_text(para, 20, W - 48.0));
+                out.extend(super::text::wrap(para, 20.0, W - 48.0));
             }
         }
         out
@@ -567,8 +592,10 @@ impl Game {
         if matches!(page, Page::Main | Page::Save | Page::Load | Page::Title | Page::Defeated) {
             self.scan_saves();
         }
+        // A question that loses something starts on its harmless answer (the second row), so a key pressed twice loses nothing.
+        let loses = matches!(page, Page::ConfirmOverwrite(_) | Page::ConfirmDelete(_) | Page::ConfirmQuit | Page::ConfirmResetAchievements);
         self.menu.page = page;
-        self.menu.sel = 0;
+        self.menu.sel = loses as usize;
         self.menu.scroll = 0;
     }
 
@@ -622,7 +649,7 @@ impl Game {
     /// Slot "Save and quit" writes to: the one this game was last saved to / loaded from,
     /// otherwise a new "Save N".
     fn save_quit_slot(&self) -> String {
-        if let Some(s) = &self.slot {
+        if let Some(s) = &self.saving.slot {
             return s.clone();
         }
         (1..).map(|n| format!("Save {n}")).find(|name| !self.menu.saves.iter().any(|s| &s.slot == name)).unwrap()
@@ -637,8 +664,8 @@ impl Game {
         };
         self.finish_transition(map, arrival);
         // The fresh game behind the title screen isn't worth an autosave.
-        self.autosave_pending = false;
-        self.fade = Fade::In { t: FADE_TIME };
+        self.saving.autosave_pending = false;
+        self.map_change.fade = Fade::In { t: FADE_TIME };
         self.open_title();
         self.title_scene();
     }
@@ -681,7 +708,7 @@ impl Game {
                 self.start_photo();
             }
             (_, Row::SaveMenu) => {
-                if self.runner.busy() {
+                if self.events.runner.busy() {
                     self.menu.message = Some("You can't save in the middle of an event.".into());
                 } else {
                     self.go(Page::Save);
@@ -700,16 +727,13 @@ impl Game {
             (_, Row::Custom(function)) => {
                 let run = [crate::events::Action::RunScript { function }];
                 if self.menu.title {
-                    // The title screen stays: instant actions (variables, sounds, toasts) run now;
-                    // what waits stays queued until the game starts.
-                    self.runner.push(&run, &Default::default());
-                    let mut runner = std::mem::take(&mut self.runner);
-                    runner.update(self, 0.0);
-                    let queued = std::mem::replace(&mut self.runner, runner);
-                    self.runner.append(queued);
+                    // The title screen stays: instant actions (variables, sounds, toasts) run now, and what
+                    // opens over it (a dialog, rolling text); after a wait it goes on (`update_title_event`).
+                    self.events.runner.push(&run, &Default::default());
+                    self.run_event_now();
                 } else {
                     self.menu.open = false;
-                    self.runner.push(&run, &Default::default());
+                    self.events.runner.push(&run, &Default::default());
                 }
             }
             (_, Row::Achievement(_)) => {}
@@ -734,8 +758,8 @@ impl Game {
                 let slot = self.save_quit_slot();
                 match self.save_beside(&slot) {
                     // The title screen comes once the thumbnail shows this game's world.
-                    Ok(()) => self.after_thumb = Some(super::thumbs::AfterThumb::ToTitle(slot)),
-                    Err(_) if self.runner.busy() => self.menu.message = Some("You can't save in the middle of an event.".into()),
+                    Ok(()) => self.saving.after_thumb = Some(super::thumbs::AfterThumb::ToTitle(slot)),
+                    Err(_) if self.events.runner.busy() => self.menu.message = Some("You can't save in the middle of an event.".into()),
                     Err(e) => self.menu.message = Some(format!("Save failed: {e}")),
                 }
             }
@@ -744,7 +768,7 @@ impl Game {
                 let slot = self.save_quit_slot();
                 match self.save_beside(&slot) {
                     Ok(()) => self.menu.quit = true,
-                    Err(_) if self.runner.busy() => {
+                    Err(_) if self.events.runner.busy() => {
                         self.menu.message = Some("You can't save in the middle of an event. Cancel, finish it, then exit.".into())
                     }
                     Err(e) => self.menu.message = Some(format!("Save failed: {e}")),
@@ -767,6 +791,7 @@ impl Game {
             (_, Row::NewSave) => {
                 let n = (1..).find(|n| !self.menu.saves.iter().any(|s| s.slot == format!("Save {n}"))).unwrap();
                 self.menu.name = format!("Save {n}");
+                self.menu.name_marked = true;
                 self.menu.page = Page::Name;
                 while get_char_pressed().is_some() {} // drop keys typed before
             }
@@ -846,7 +871,7 @@ impl Game {
             Opt::Effects => pct(s.effects_volume),
             Opt::Ambience => pct(s.ambience_volume),
             Opt::TextSpeed => TEXT_SPEEDS.iter().find(|t| t.0 == s.text_speed).map_or("Normal", |t| t.1).to_string(),
-            Opt::Language => self.languages.iter().find(|(c, _)| *c == self.lang_code).map_or_else(|| self.lang_code.clone(), |(_, n)| n.clone()),
+            Opt::Language => self.lang.offered.iter().find(|(c, _)| *c == self.lang.code).map_or_else(|| self.lang.code.clone(), |(_, n)| n.clone()),
             Opt::TextSize => TEXT_SIZES.get(s.text_size as usize).map_or("Normal", |t| t.1).to_string(),
             Opt::Captions => on(s.captions),
             Opt::HighContrast => on(s.high_contrast),
@@ -904,10 +929,10 @@ impl Game {
                 s.text_speed = step(&speeds, s.text_speed);
             }
             Opt::Language => {
-                let n = self.languages.len().max(1) as i32;
-                let i = self.languages.iter().position(|(c, _)| *c == self.lang_code).unwrap_or(0) as i32;
+                let n = self.lang.offered.len().max(1) as i32;
+                let i = self.lang.offered.iter().position(|(c, _)| *c == self.lang.code).unwrap_or(0) as i32;
                 let j = if wrap { (i + dir).rem_euclid(n) } else { (i + dir).clamp(0, n - 1) };
-                s.language = self.languages.get(j as usize).map(|(c, _)| c.clone());
+                s.language = self.lang.offered.get(j as usize).map(|(c, _)| c.clone());
             }
             // Only the open tab's options; the keys and the language have their own ways back.
             Opt::Reset => {
@@ -1012,8 +1037,11 @@ impl Game {
         input::set_bindings(&self.settings.keys);
         input::set_plugin_bindings(&self.settings.plugin_keys);
         if let Some(code) = self.settings.language.clone() {
-            if code != self.lang_code {
+            if code != self.lang.code {
                 self.set_language(&code);
+                if !self.on_title() && self.hooked("language") {
+                    self.hook("language", crate::hooks::map([("code", code.into())]));
+                }
             }
         }
         let s = self.settings.clone();
@@ -1098,19 +1126,31 @@ impl Game {
         set_ui_scale(self.interface_scale());
     }
 
-    /// FPS counter (top right, under the clock) if the player turned it on.
+    /// FPS counter (top right, under the clock and what a plugin puts below it, the calendar's date) if the player
+    /// turned it on.
     pub(super) fn draw_fps(&self) {
         if self.settings.show_fps {
             let t = format!("{} fps", get_fps());
             let w = measure_text(&t, None, 16, 1.0).width;
-            let d = draw_text(&t, screen_width() - w - 14.0, 58.0, 16.0, Color::new(1.0, 1.0, 1.0, 0.7));
-            self.hud_text(screen_width() - w - 14.0, 58.0, d);
+            let x = screen_width() - w - 14.0;
+            let mut y = 58.0;
+            // (The parts of the HUD drawn before it this frame.)
+            let mut parts = self.hud.parts.borrow().clone();
+            parts.sort_by(|a, b| a.y.total_cmp(&b.y));
+            for r in parts {
+                if r.overlaps(&Rect::new(x, y - 14.0, w, 18.0)) {
+                    y = r.bottom() + 18.0;
+                }
+            }
+            let d = draw_text(&t, x, y, 16.0, Color::new(1.0, 1.0, 1.0, 0.7));
+            self.hud_text(x, y, d);
         }
     }
 
     /// The window's close button was clicked: asks whether to save first while a game is
     /// running; on the title / game over screen the game just exits.
     pub fn request_close(&mut self) {
+        let _in = self.put_in_place();
         if (self.menu.open && self.menu.title) || self.game_over.is_some() {
             self.menu.quit = true;
             return;
@@ -1141,10 +1181,10 @@ impl Game {
         if let crate::menus::TitleBackground::Map { at, hour, .. } = &t.background {
             if let Some((x, y)) = at {
                 let ts = self.assets.tile_size;
-                self.player.pos = vec2((x + 0.5) * ts, (y + 0.5) * ts);
+                self.player_mut().pos = vec2((x + 0.5) * ts, (y + 0.5) * ts);
             }
             if let Some(h) = hour {
-                self.world.hour = *h;
+                self.world.clock.hour = *h;
             }
         }
         if !t.music.is_empty() {
@@ -1177,7 +1217,7 @@ impl Game {
         self.menu.title = false;
         // The start map's "map enter" from startup must not fire after loading another game;
         // a new game queues its own when the map is (re)entered.
-        self.pending_events.clear();
+        self.events.pending.clear();
     }
 
     pub(super) fn on_title(&self) -> bool {
@@ -1197,8 +1237,14 @@ impl Game {
         }
     }
 
+    /// The title screen without its menu, or no title screen (a test).
+    #[cfg(test)]
+    pub(super) fn set_on_title(&mut self, on: bool) {
+        self.menu.title = on;
+    }
+
     /// The pause menu, the title screen or the defeat menu is open.
-    pub(super) fn menu_open(&self) -> bool {
+    pub fn menu_open(&self) -> bool {
         self.menu.open
     }
 
@@ -1213,6 +1259,40 @@ impl Game {
             Page::Options => format!("options:{}", TABS[self.menu.tab].0.to_lowercase()),
             p => format!("{p:?}").to_lowercase(),
         }
+    }
+
+    /// Runs the queued event's actions at once, up to one that waits (the title screen's entries, a script window's buttons).
+    pub(super) fn run_event_now(&mut self) {
+        self.run_event(0.0);
+    }
+
+    fn run_event(&mut self, dt: f32) {
+        let mut runner = std::mem::take(&mut self.events.runner);
+        runner.update(self, dt);
+        let queued = std::mem::replace(&mut self.events.runner, runner);
+        self.events.runner.append(queued);
+    }
+
+    /// A dialog over the title screen, said by an entry of its own: it is read and answered there, and its event goes on
+    /// with the next line; nothing else does.
+    pub(super) fn update_title_dialog(&mut self, dt: f32) -> bool {
+        self.ui.text_speed = self.settings.text_speed;
+        self.ui.update(dt, &mut self.world);
+        self.run_event_now();
+        true
+    }
+
+    /// An entry's event that waits (a *Wait*, a picture or rolling text over the title that has gone) goes on with its next
+    /// action while the title screen stands.
+    pub(super) fn update_title_event(&mut self, dt: f32) {
+        if !self.on_title() {
+            return;
+        }
+        if self.events.runner.busy() {
+            self.run_event(dt);
+        }
+        // (What an entry started with *Run alongside*.)
+        self.update_side_runs(dt);
     }
 
     /// Handles Esc and the open menu. Returns true while the game is paused by it.
@@ -1231,12 +1311,27 @@ impl Game {
 
         if self.menu.page == Page::Name {
             while let Some(c) = input::next_char() {
-                if !c.is_control() && self.menu.name.chars().count() < MAX_NAME {
+                if c.is_control() {
+                    continue;
+                }
+                // (The name offered is marked: what is typed takes its place.)
+                if std::mem::take(&mut self.menu.name_marked) {
+                    self.menu.name.clear();
+                }
+                if self.menu.name.chars().count() < MAX_NAME {
                     self.menu.name.push(c);
                 }
             }
-            if input::pressed(KeyCode::Backspace) {
-                self.menu.name.pop();
+            if input::any_pressed(&[KeyCode::Backspace, KeyCode::Delete]) {
+                if std::mem::take(&mut self.menu.name_marked) {
+                    self.menu.name.clear();
+                } else if input::pressed(KeyCode::Backspace) {
+                    self.menu.name.pop();
+                }
+            }
+            // (Left, Right, Home and End take the mark away: the name stays and is typed on.)
+            if input::any_pressed(&[KeyCode::Left, KeyCode::Right, KeyCode::Home, KeyCode::End]) {
+                self.menu.name_marked = false;
             }
             // A text field: Enter / Escape, not E or Space, which type.
             if input::act_pressed(Act::Cancel) {
@@ -1400,6 +1495,7 @@ impl Game {
     /// Screen position of an Options row's "<" (`prev`), ">" (`next`) or the row itself
     /// (automated play-throughs); `None` unless the Options page is open.
     pub fn option_click_pos(&self, row: usize, part: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let opts = self.page_opts().filter(|o| self.menu.open && row < o.len())?;
         let (_, rects) = self.menu_layout(opts.len());
         let r = *rects.get(row.checked_sub(self.menu.scroll)?)?;
@@ -1547,6 +1643,10 @@ impl Game {
             draw_rectangle(field.x, field.y, field.w, field.h, Color::new(0.0, 0.0, 0.0, 0.5));
             draw_rectangle_lines(field.x, field.y, field.w, field.h, 2.0, skin::highlight());
             let caret = if (get_time() * 2.0) as i64 % 2 == 0 { "_" } else { "" };
+            if self.menu.name_marked {
+                let marked = Color { a: 0.35, ..skin::highlight() };
+                draw_rectangle(field.x + 8.0, field.y + 5.0, measure_text(&self.menu.name, None, 26, 1.0).width + 4.0, field.h - 10.0, marked);
+            }
             draw_text(format!("{}{caret}", self.menu.name), field.x + 10.0, field.y + 26.0, 26.0, skin::normal());
             let ok = self.name_ok_rect();
             if !skin::button_picture(ok, ok.contains(m)) {
@@ -1672,14 +1772,7 @@ impl Game {
             }
         }
         // How far the list is scrolled: at the bottom right, beside the hint (the title can be wide).
-        let counter = if rows.len() > self.max_rows() {
-            Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.scroll + 1).to_string(), 1).replacen("{}", &(self.menu.scroll + self.max_rows()).min(rows.len()).to_string(), 1).replacen("{}", &rows.len().to_string(), 1))
-        } else if self.menu.page == Page::Credits && self.credits_lines().len() > self.credits_shown() {
-            let n = self.credits_lines().len();
-            Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.credits_scroll + 1).to_string(), 1).replacen("{}", &(self.menu.credits_scroll + self.credits_shown()).min(n).to_string(), 1).replacen("{}", &n.to_string(), 1))
-        } else {
-            None
-        };
+        let counter = self.menu_counter(rows.len());
         let counter_w = counter.as_ref().map_or(0.0, |c| super::text::measure_plain(c, 16.0).width + 12.0);
         if let Some(c) = &counter {
             super::text::draw_plain(c, p.right() - 16.0 - counter_w + 12.0, skin::hint_baseline(p.bottom()), 16.0, skin::disabled());

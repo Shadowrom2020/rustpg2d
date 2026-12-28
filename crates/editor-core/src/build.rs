@@ -68,14 +68,7 @@ pub fn is_window(p: &PropDef) -> bool {
     is_wall(p) && (p.id.contains("window") || p.name.to_lowercase().contains("window"))
 }
 
-/// Props that hang on a wall's face (the windows put on walls): scenery with a 3D model that
-/// turns, blocks nothing and stands on nothing of its own, on the wall pieces' grid (*Snap to*
-/// 32), at least a wall piece wide and 9 to 12 px deep, the model's back on the hitbox's front
-/// edge. Facing south it lies on the south face of an east-to-west wall piece; turned to face
-/// east, on the east face of a north-to-south one.
-pub fn hangs_on_wall(p: &PropDef) -> bool {
-    !p.solid && !p.flat && !p.door && p.block <= 0.0 && p.building.is_none() && !p.model.is_empty() && p.snap >= 32 && p.hitbox[0] >= 30.0 && p.hitbox[1] > 8.0 && p.hitbox[1] <= 12.0
-}
+pub use rustpg_engine::building::hangs_on_wall;
 
 /// Wall pieces something can hang on: blocks a wall high (not a counter, not a door).
 pub fn holds_windows(p: &PropDef) -> bool {
@@ -341,7 +334,7 @@ pub fn house_shape(style: &BuildingShape, w: f32, d: f32, storeys: u8, closed: &
 /// either side goes through it straight, with room to spare: 20 px wide walkers drift a little),
 /// 40 px high and at least 8 px under the wall's top.
 fn room_doorway(h: f32, on_edge: bool) -> Opening {
-    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 64.0 } else { 48.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: TextureRef::default(), depth: 0.0 }
+    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 64.0 } else { 48.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: TextureRef::default(), depth: 0.0, arched: false }
 }
 
 /// The shape of a round room in rectangle `r` (world pixels) with walls in the look of wall prop
@@ -520,29 +513,32 @@ pub fn tiles_in(r: Rect, ts: f32) -> BTreeSet<(i32, i32)> {
     (y0..y0 + h).flat_map(|y| (x0..x0 + w).map(move |x| (x, y))).collect()
 }
 
-fn building_key(p: &PropDef) -> u64 {
+fn building_key(p: &PropDef, db: &Database) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    format!("{:?}{:?}{}{}", p.hitbox, p.building, p.model, p.name).hash(&mut h);
+    let style = p.building.as_ref().and_then(|b| rustpg_engine::building::style_of(db, b));
+    format!("{:?}{:?}{}{}{:?}", p.hitbox, p.building, p.model, p.name, style).hash(&mut h);
     h.finish()
 }
 
 impl Workspace {
-    /// The building props' models follow their definitions: built again where a shape, a
+    /// The building props' models follow their definitions: built again where a shape, its style, a
     /// footprint or a name changed since the last look (a form, an undo), dropped where the
     /// prop is gone or no building any more.
     pub fn sync_buildings(&mut self) {
         if self.gpu == crate::Gpu::No {
             return;
         }
-        let now: std::collections::HashMap<String, u64> = self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p))).collect();
+        let now: std::collections::HashMap<String, u64> = self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p, &self.project.db))).collect();
         let Some(was) = self.buildings.replace(now.clone()) else { return };
         let changed: Vec<&String> = now.iter().filter(|(id, key)| was.get(*id) != Some(*key)).map(|(id, _)| id).chain(was.keys().filter(|id| !now.contains_key(*id))).collect();
-        for id in changed {
-            let p = self.project.db.prop(id).cloned().unwrap_or_else(|| PropDef::fresh(id));
-            self.assets.rebuild_building(&p, &self.project.db);
-            self.stale = true;
+        if changed.is_empty() {
+            return;
         }
+        // (All at once: buildings of one style, edited, share the page their pictures are on again.)
+        let props: Vec<PropDef> = changed.into_iter().map(|id| self.project.db.prop(id).cloned().unwrap_or_else(|| PropDef::fresh(id))).collect();
+        self.assets.rebuild_some(&props, &self.project.db);
+        self.stale = true;
     }
 
     /// New or changed building props: their models are built (the editor's picture of one is its
@@ -559,7 +555,7 @@ impl Workspace {
                 self.assets.rebuild_building(&p, &self.project.db);
             }
         }
-        self.buildings = Some(self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p))).collect());
+        self.buildings = Some(self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p, &self.project.db))).collect());
     }
 
     /// The prop and footprint (world pixels) of a piece of scenery.
@@ -819,9 +815,8 @@ impl Workspace {
         self.build_room_with(r, wall, floor, all_sides, roof, "", "")
     }
 
-    /// [`Self::build_room`] with, on all four sides of thin walls, door prop `door` in the
-    /// middle of the south wall instead of the doorway ("" = the doorway; [`NO_DOOR`] = the wall
-    /// closed), and window `window` (a prop that hangs on walls; "" = none) on the north and west
+    /// [`Self::build_room`] with, on all four sides, the south wall closed ([`NO_DOOR`]) or, in thin walls, door prop
+    /// `door` in its middle instead of the doorway ("" = the doorway), and window `window` (a prop that hangs on walls; "" = none) on the north and west
     /// walls where they face outside (no room beyond them): one in every three pieces.
     #[allow(clippy::too_many_arguments)]
     pub fn build_room_with(&mut self, r: Rect, wall: &str, floor: &str, all_sides: bool, roof: Option<(&str, RoofKind)>, door: &str, window: &str) -> Result<String, String> {
@@ -917,9 +912,14 @@ impl Workspace {
                 n += wall_run(&mut doc.map, p, mid(x0 - 1, y0 - 1), mid(east, y0 - 1), false, ts).len();
                 n += wall_run(&mut doc.map, p, mid(x0 - 1, y0 - 1), mid(x0 - 1, south), false, ts).len();
                 if all_sides {
-                    let door = x0 + (x1 - x0 + 1) / 2;
-                    n += wall_run(&mut doc.map, p, mid(x0 - 1, south), mid(door - 1, south), false, ts).len();
-                    n += wall_run(&mut doc.map, p, mid(door + 1, south), mid(east, south), false, ts).len();
+                    // (A doorway in the south wall, unless it is to be closed.)
+                    if door == NO_DOOR {
+                        n += wall_run(&mut doc.map, p, mid(x0 - 1, south), mid(east, south), false, ts).len();
+                    } else {
+                        let gap = x0 + (x1 - x0 + 1) / 2;
+                        n += wall_run(&mut doc.map, p, mid(x0 - 1, south), mid(gap - 1, south), false, ts).len();
+                        n += wall_run(&mut doc.map, p, mid(gap + 1, south), mid(east, south), false, ts).len();
+                    }
                     n += wall_run(&mut doc.map, p, mid(east, y0 - 1), mid(east, south), false, ts).len();
                 }
                 roofed = Rect::new((x0 - 1) as f32 * ts, (y0 - 1) as f32 * ts, (east - x0 + 2) as f32 * ts, (south - y0 + 2) as f32 * ts);
@@ -1618,7 +1618,7 @@ impl Workspace {
             let (ax, ay) = if sy < y1 && !rises_south { (sx, sy + 1) } else if sx < x1 { (sx + 1, sy) } else { (sx - 1, sy) };
             doc.map.zones.push(Zone { uid, name: from_here.clone(), x: ax as u32, y: ay as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
         }
-        self.save_map();
+        self.save_map()?;
         self.open_map(&here);
         self.stale = true;
         let room = built.map(|s| format!(" ({})", s.to_lowercase())).unwrap_or_default();
@@ -1886,7 +1886,7 @@ impl Workspace {
         let Some(look) = q.building.clone() else { return Err(format!("{other} is no building")) };
         let door = look.openings.iter().rev().find(|o| o.sill <= 0.0).cloned();
         let window = look.openings.iter().rev().find(|o| o.sill > 0.0).cloned();
-        let mut b = BuildingShape { height: look.height, roof: look.roof, pitch: look.pitch, overhang: look.overhang, wall: look.wall.clone(), roof_picture: look.roof_picture.clone(), gable: look.gable.clone(), base: look.base.clone(), base_height: look.base_height, trim: look.trim.clone(), walls: look.walls, ..shape };
+        let mut b = BuildingShape { style: look.style.clone(), uneven: look.uneven, without: look.without.clone(), height: look.height, roof: look.roof, pitch: look.pitch, overhang: look.overhang, wall: look.wall.clone(), roof_picture: look.roof_picture.clone(), gable: look.gable.clone(), base: look.base.clone(), base_height: look.base_height, trim: look.trim.clone(), walls: look.walls, ..shape };
         for o in &mut b.openings {
             if let Some(like) = if o.sill <= 0.0 { &door } else { &window } {
                 o.picture = like.picture.clone();
@@ -2118,8 +2118,8 @@ mod tests {
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         let openings = vec![
-            Opening { side: WallSide::South, at: 80.0, size: [28.0, 44.0], sill: 0.0, picture: TextureRef { texture: "door".into(), ..Default::default() }, angle: 0.0, depth: 0.0 },
-            Opening { side: WallSide::South, at: 32.0, size: [24.0, 24.0], sill: 20.0, picture: TextureRef { texture: "window".into(), ..Default::default() }, angle: 0.0, depth: 0.0 },
+            Opening { side: WallSide::South, at: 80.0, size: [28.0, 44.0], sill: 0.0, picture: TextureRef { texture: "door".into(), ..Default::default() }, angle: 0.0, depth: 0.0, arched: false },
+            Opening { side: WallSide::South, at: 32.0, size: [24.0, 24.0], sill: 20.0, picture: TextureRef { texture: "window".into(), ..Default::default() }, angle: 0.0, depth: 0.0, arched: false },
         ];
         let look = PropDef { hitbox: [160.0, 128.0], building: Some(BuildingShape { height: 64.0, openings, ..Default::default() }), ..PropDef::fresh("cottage") };
         let wall = PropDef { block: 48.0, hitbox: [32.0, 32.0], snap: 32, texture: TextureRef { texture: "block_stone".into(), ..Default::default() }, ..PropDef::fresh("stone_wall") };

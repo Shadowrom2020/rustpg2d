@@ -2,7 +2,7 @@
 //! contagion does once its effects show (exhaustion, no natural healing, a shrinking hit point
 //! maximum, a condition such as Sight Rot's blindness, a fit when hurt) and how it is fought off:
 //! saves after long rests or daily at dawn, until it ends. The hero catches them
-//! (`WorldState::diseases`); the runtime runs them (`runtime/diseases.rs`). The file and the
+//! (`CharacterState::diseases`); the runtime runs them (`runtime/diseases.rs`). The file and the
 //! code keep the older word *disease*.
 
 use serde::{Deserialize, Serialize};
@@ -157,7 +157,7 @@ impl DiseaseDef {
     }
 }
 
-/// A contagion the hero has (`WorldState::diseases`).
+/// A contagion the hero has (`CharacterState::diseases`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]

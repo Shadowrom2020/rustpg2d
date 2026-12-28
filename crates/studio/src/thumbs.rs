@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use editor_core::filestamp::FileStamp;
 use editor_core::Workspace;
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
@@ -103,8 +104,8 @@ pub struct Thumbs {
     /// which egui would draw with bright fringes around soft edges.
     sheets: HashMap<usize, Texture2D>,
     /// Picture files (icons, portraits) as egui blends them, by their path: read when first shown
-    /// and again when the file changed (its time of change is looked at each time it is shown).
-    pictures: HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, Option<Texture2D>)>,
+    /// and again when the file changed (looked at each time it is shown).
+    pictures: HashMap<std::path::PathBuf, (FileStamp, Option<Texture2D>)>,
     /// Structures are drawn when first shown (and again when they changed): placed on a map
     /// of their own and drawn as a map is. By id: what was drawn, and its picture.
     structures: HashMap<String, (rustpg_engine::defs::StructureDef, gfx::Screen)>,
@@ -201,10 +202,10 @@ impl Thumbs {
             return None;
         }
         let path = ws.project.path(rel);
-        let stamp = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-        let fresh = self.pictures.get(&path).is_some_and(|(s, _)| *s == stamp);
+        let fresh = self.pictures.get_mut(&path).is_some_and(|(s, _)| s.still_kept(&path));
         if !fresh {
-            let texture = stamp.and_then(|_| std::fs::read(&path).ok()).and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).filter(|im| im.w > 0 && im.h > 0 && im.w.max(im.h) <= 2048).map(|im| {
+            let stamp = FileStamp::of(&path);
+            let texture = std::fs::read(&path).ok().and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).filter(|im| im.w > 0 && im.h > 0 && im.w.max(im.h) <= 2048).map(|im| {
                 let mut bytes = im.px.clone();
                 for px in bytes.as_chunks_mut::<4>().0 {
                     let a = px[3] as u32;
@@ -246,7 +247,7 @@ impl Thumbs {
         let models = &ws.assets.models;
         let needs = rustpg_engine::runtime::needs::look_needs(&ws.project.db, look, &Gear::default());
         if !models.all_loaded(&needs) {
-            models.need_beside(&needs, rustpg_engine::render::loading::THREADS_BESIDE);
+            models.need_beside(&needs, rustpg_engine::threads::THREADS_BESIDE);
             // (Drawn again soon: what arrived is taken in the next frame's `begin_frame`.)
             if let Some(ctx) = WINDOW.get() {
                 ctx.request_repaint_after(std::time::Duration::from_millis(30));
@@ -337,6 +338,11 @@ impl Thumbs {
             RefKind::Vehicle => self.picture(ws, rs, &db.vehicle(id)?.picture),
             RefKind::Feat => self.picture(ws, rs, &db.feat(id)?.icon),
             RefKind::God => self.picture(ws, rs, &db.god(id)?.icon),
+            // (A style as a building of it looks.)
+            RefKind::BuildingStyle => {
+                let p = db.props.iter().find(|p| p.model.is_empty() && p.building.as_ref().is_some_and(|b| b.style == id))?;
+                self.figure(ws, rs, &Appearance { model: rustpg_engine::building::model_id(&p.id), ..Default::default() })
+            }
             RefKind::Achievement => self.picture(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
             // (Its picture file; else its texture on the map; else, drawn as a 3D model, the model.)
             RefKind::Prop => {
@@ -440,14 +446,20 @@ pub fn sound_bars(painter: &egui::Painter, rect: egui::Rect, id: &str, color: eg
 
 /// Whether definitions of `kind` have pictures ([`Thumbs::of`]).
 pub fn has_pictures(kind: RefKind) -> bool {
-    matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Feat | RefKind::God | RefKind::Prop | RefKind::Texture | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)
+    matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Feat | RefKind::God | RefKind::BuildingStyle | RefKind::Prop | RefKind::Texture | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)
 }
 
 /// A card to click: a picture with a name under it.
 pub fn card(ui: &mut egui::Ui, name: &str, id: &str, selected: bool, mark: Option<egui::Color32>, thumb: impl FnOnce() -> Option<Thumb>) -> egui::Response {
+    card_with_id(ui, name, id, false, selected, mark, thumb)
+}
+
+/// [`card`], with the id under the name when `with_id` (several have that name): the bodies of
+/// the figures are all called *Slim*, *Strong* or *Heavy*.
+pub fn card_with_id(ui: &mut egui::Ui, name: &str, id: &str, with_id: bool, selected: bool, mark: Option<egui::Color32>, thumb: impl FnOnce() -> Option<Thumb>) -> egui::Response {
     let size = egui::vec2(104.0, 112.0);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, if with_id { format!("{name}  ({id})") } else { name.to_string() }));
     if !ui.is_rect_visible(rect) {
         return response;
     }
@@ -471,16 +483,23 @@ pub fn card(ui: &mut egui::Ui, name: &str, id: &str, selected: bool, mark: Optio
     if let Some(color) = mark {
         ui.painter().circle_filled(rect.right_top() + egui::vec2(-10.0, 10.0), 4.0, color);
     }
-    let font = egui::TextStyle::Small.resolve(ui.style());
-    let galley = ui.painter().layout(name.to_string(), font, ui.visuals().text_color(), rect.width() - 8.0);
     // (One line: a long name is cut at the card's edge.)
-    let pos = egui::pos2(rect.center().x - galley.size().x.min(rect.width() - 8.0) / 2.0, rect.max.y - 22.0);
-    ui.painter().with_clip_rect(egui::Rect::from_min_max(egui::pos2(rect.min.x + 4.0, rect.max.y - 24.0), egui::pos2(rect.max.x - 4.0, rect.max.y - 8.0))).galley(pos, galley, ui.visuals().text_color());
+    let line = |text: &str, up: f32, color: egui::Color32| {
+        let galley = ui.painter().layout(text.to_string(), egui::TextStyle::Small.resolve(ui.style()), color, rect.width() - 8.0);
+        let pos = egui::pos2(rect.center().x - galley.size().x.min(rect.width() - 8.0) / 2.0, rect.max.y - up);
+        ui.painter().with_clip_rect(egui::Rect::from_min_max(egui::pos2(rect.min.x + 4.0, pos.y - 2.0), egui::pos2(rect.max.x - 4.0, pos.y + 14.0))).galley(pos, galley, color);
+    };
+    if with_id {
+        line(name, 26.0, ui.visuals().text_color());
+        line(id, 14.0, ui.visuals().weak_text_color());
+    } else {
+        line(name, 22.0, ui.visuals().text_color());
+    }
     response.on_hover_text(if name == id { name.to_string() } else { format!("{name}  ({id})") })
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use eframe::egui_wgpu::{self, wgpu};
     use std::sync::Arc;
@@ -502,6 +521,43 @@ mod tests {
         Some(RenderState { adapter: adapter.clone(), available_adapters: vec![adapter], instance, device, queue, target_format: format, renderer: Arc::new(egui::mutex::RwLock::new(renderer)) })
     }
 
+    /// Two pictures (PNG files) of as many bytes.
+    pub(crate) fn two_pictures() -> (Vec<u8>, Vec<u8>) {
+        let of = |px: [u8; 4]| rustpg_engine::imageio::Rgba { w: 4, h: 4, px: px.repeat(16) }.encode().unwrap();
+        let (one, other) = (of([200, 10, 20, 255]), of([20, 10, 200, 255]));
+        assert!(one != other && one.len() == other.len());
+        (one, other)
+    }
+
+    /// `path` written with `bytes` in place of as many others, within the same step of the file system's clock (with
+    /// `editor_core::filestamp::coarse_clock_here`).
+    pub(crate) fn rewrite_at_once(path: &std::path::Path, bytes: &[u8]) {
+        let m = std::fs::metadata(path).unwrap();
+        assert_eq!(m.len(), bytes.len() as u64);
+        std::fs::write(path, bytes).unwrap();
+        std::fs::File::options().write(true).open(path).unwrap().set_modified(m.modified().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_picture_file_written_again_at_once_is_read_again() {
+        let Some(rs) = render_state() else { return };
+        editor_core::filestamp::coarse_clock_here(true);
+        let dir = std::env::temp_dir().join(format!("rustpg-thumbs-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let (one, other) = two_pictures();
+        let file = dir.join("again.png");
+        let mut t = Thumbs::default();
+        assert!(t.picture(&ws, &rs, "again.png").is_none(), "none yet");
+        std::fs::write(&file, one).unwrap();
+        let first = t.picture(&ws, &rs, "again.png").unwrap().texture;
+        assert_eq!(t.picture(&ws, &rs, "again.png").unwrap().texture, first, "read once");
+        rewrite_at_once(&file, &other);
+        assert_ne!(t.picture(&ws, &rs, "again.png").unwrap().texture, first, "the new one");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn what_the_window_had_egui_show_is_given_back_with_it() {
         let Some(rs) = render_state() else { return };
@@ -519,5 +575,22 @@ mod tests {
         assert!(known(&id));
         drop(r);
         assert!(!known(&id), "a map tab's picture was given back");
+    }
+
+    /// Cards of things with one name say their ids too (E13 of the editor's complete test).
+    #[test]
+    fn a_card_of_a_shared_name_says_its_id() {
+        use egui_kittest::kittest::Queryable;
+        let mut h = egui_kittest::Harness::new_ui(|ui| {
+            ui.horizontal(|ui| {
+                card_with_id(ui, "Slim", "hero", true, false, None, || None);
+                card_with_id(ui, "Slim", "elf_f", true, false, None, || None);
+                card(ui, "Sword", "sword", false, None, || None);
+            });
+        });
+        h.run();
+        h.get_by_label("Slim  (hero)");
+        h.get_by_label("Slim  (elf_f)");
+        h.get_by_label("Sword");
     }
 }

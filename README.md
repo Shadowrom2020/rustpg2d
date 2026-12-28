@@ -87,7 +87,7 @@ for how to use it all.
   economy, attack rolls against AC, cover, opportunity attacks, death saves), the **twelve
   classes** with their subclasses and features to level 20 for the hero and the party (a level-up
   window for their choices; Rage, Action Surge, Sneak Attack, Flurry of Blows, Lay on Hands and the
-  rest in the fight's action bar), the SRD's **spells** that act in play (235) with slots, areas on the grid,
+  rest in the fight's action bar), the SRD's **spells** that act in play (289) with slots, areas on the grid,
   concentration and upcasting, conditions, and the SRD's **equipment**: weapon properties, the
   armor table, tools, packs and money in five coins with change.
 - Inventory, shops, chests, keys and locks to pick (a DEX check with thieves' tools).
@@ -217,6 +217,10 @@ RUSTPG_REPO=0 cargo run -p rustpg-editor      # the editor as users see it (welc
 cargo run -p rustpg-game                        # play the example
 cargo build --release --workspace                 # release builds, used by exports
 ```
+
+Most of the example's models, pictures and sounds are the starter library's, and git keeps them only there
+(`assets/starter_library/`). The game, the editor and the tests put them into `example_project/` by themselves (hard
+links); before you use the folder in another way, copy it for example, run `cargo xtask fill-example`.
 
 The editor's exports use the game runner of the machine it runs on and look for the others next to
 themselves or in `target/`. Build the ones you need:

@@ -57,12 +57,12 @@ impl Game {
     /// The *Show image* action: false when the sheet doesn't exist (nothing to wait for).
     pub(super) fn show_image(&mut self, sheet: &str, wait: bool, scroll: bool, speed: f32, scale: f32) -> bool {
         let Some(tex) = self.assets.sheets.get(sheet) else {
-            eprintln!("[game] Show image: there is no texture '{sheet}'");
+            crate::say!(Game, "Show image: there is no texture '{sheet}'");
             return false;
         };
         let size = vec2(tex.width as f32, tex.height as f32);
         let smooth = self.assets.smooth_copy(sheet);
-        self.image = Some(ImageView {
+        self.windows.image = Some(ImageView {
             texture: sheet.to_string(),
             wait,
             scroll,
@@ -80,17 +80,17 @@ impl Game {
 
     /// A waiting picture is open (the event waits for the player to close it).
     pub(super) fn image_waiting(&self) -> bool {
-        self.image.as_ref().is_some_and(|v| v.wait)
+        self.windows.image.as_ref().is_some_and(|v| v.wait)
     }
 
     /// Scrolls the picture and, for a waiting one, takes the player's input: closing it or
     /// scrolling by hand. True while a waiting picture pauses the world.
     pub(super) fn update_image(&mut self, dt: f32) -> bool {
-        let Some(v) = &mut self.image else { return false };
+        let Some(v) = &mut self.windows.image else { return false };
         let (_, range) = layout(v.size, v.scale, vec2(screen_width(), screen_height()), v.scroll);
         if v.wait {
             if input::any_act_pressed(&[Act::Confirm, Act::Cancel, Act::Pause, Act::Attack]) || input::mouse_pressed(MouseButton::Left) {
-                self.image = None;
+                self.windows.image = None;
                 return true;
             }
             let hand = (input::act_down(Act::Down) as i32 - input::act_down(Act::Up) as i32) as f32 * HAND_SPEED * dt - input::wheel() * WHEEL_STEP;
@@ -116,15 +116,18 @@ impl Game {
 
     /// Takes away a picture that doesn't wait once its event is over.
     pub(super) fn end_image_with_event(&mut self) {
-        if self.image.as_ref().is_some_and(|v| !v.wait) && !self.runner.busy() && !self.ui.dialog_open() {
-            self.image = None;
+        if self.windows.image.as_ref().is_some_and(|v| !v.wait) && !self.events.runner.busy() && !self.ui.dialog_open() {
+            self.windows.image = None;
         }
     }
 
-    /// Draws the picture over the game, under the dialog box.
-    pub(super) fn draw_image(&self) {
-        let Some(v) = &self.image else { return };
+    /// Draws the picture when it is one an event waits for (`wait`: over all it was asked from, `screens.rs`), or one that
+    /// stays behind the dialogs.
+    pub(super) fn draw_image(&self, wait: bool) {
+        let Some(v) = self.windows.image.as_ref().filter(|v| v.wait == wait) else { return };
         let Some(sheet) = self.assets.sheets.get(&v.texture) else { return };
+        #[cfg(test)]
+        super::text::note_drawn("the picture of an event");
         let win = vec2(screen_width(), screen_height());
         let (s, range) = layout(v.size, v.scale, win, v.scroll);
         draw_rectangle(0.0, 0.0, win.x, win.y, Color::new(0.0, 0.0, 0.0, 0.78));
@@ -138,7 +141,7 @@ impl Game {
 
     /// For `status()`: "texture:wait|behind[:scroll@offset/max]" or "-".
     pub(super) fn image_status(&self) -> String {
-        let Some(v) = &self.image else { return "-".into() };
+        let Some(v) = &self.windows.image else { return "-".into() };
         let (_, range) = layout(v.size, v.scale, vec2(screen_width(), screen_height()), v.scroll);
         let mode = if v.wait { "wait" } else { "behind" };
         if range > 0.0 {

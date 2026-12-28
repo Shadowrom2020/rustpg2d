@@ -63,6 +63,11 @@ pub fn map_settings() -> Schema {
     of::<crate::map::MapSettings>()
 }
 
+/// The objects and settings of a map as its file holds them.
+pub fn map_file() -> Schema {
+    of::<crate::map::io::Meta>()
+}
+
 /// A trigger (of a definition, a placed object, a zone or a map).
 pub fn trigger() -> Schema {
     of::<crate::events::Trigger>()

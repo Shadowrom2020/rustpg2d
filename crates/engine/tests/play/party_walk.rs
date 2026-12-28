@@ -54,7 +54,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&next, &root.join("maps/walkroom2.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"walkroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"walkroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -125,7 +125,7 @@ fn press(game: &mut Game, key: KeyCode) {
 }
 
 fn var(game: &Game, name: &str) -> i64 {
-    game.world.vars.get(name).copied().unwrap_or(-1)
+    game.world.story.vars.get(name).copied().unwrap_or(-1)
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn one_member_walks_alone() {
     let tmp = Scratch::new("party_walk");
     let mut game = room(&tmp);
     game.console_command(r#"join_party("kit"); join_party("pip")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.len() == 2), "both join: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.len() == 2), "both join: {}", game.status());
     frames(&mut game, 4);
     assert_eq!(field(&game, "walking"), "party", "the whole party walks at first");
 
@@ -165,14 +165,28 @@ fn one_member_walks_alone() {
     assert_ne!(kit, (10, 6), "Kit moved by the keys");
     assert_eq!((hero_tile(&game), member_tile(&game, "pip")), (hero.clone(), Some(pip)), "the others stay: {}", game.status());
 
-    // A right click on the chest: Kit walks to it and takes the apples into its own bag.
+    // A right click on the chest: Kit walks to it and its loot window opens, as for the hero (0.45), Kit's bag beside it:
+    // nothing is taken by itself. One apple is taken by a click, one put back, the rest by *Take all*.
     click_tile(&mut game, 12, 3, MouseButton::Right);
-    assert!(until(&mut game, 300, |g| g.world.containers.get("walkroom").is_some_and(|m| !m.is_empty())), "Kit opens the chest: {}", game.status());
-    frames(&mut game, 4);
+    assert!(until(&mut game, 300, |g| field(g, "loot") == "kit:[applex3]"), "Kit opens the chest: {}", game.status());
+    let apples = |g: &mut Game| {
+        g.console_command(r#"set_var("kit_apples", item_count("apple", "kit"))"#);
+        var(g, "kit_apples")
+    };
+    assert_eq!(apples(&mut game), 0, "nothing taken yet: {}", game.status());
+    let (_, at) = game.loot_slot_named("apple").expect("the apples in the window");
+    click_with(&mut game, at, MouseButton::Right);
+    assert_eq!(apples(&mut game), 1, "one taken: {}", game.status());
+    let at = game.slot_screen_pos("bag", 0).expect("Kit's first slot");
+    click_with(&mut game, at, MouseButton::Right);
+    assert_eq!(apples(&mut game), 0, "put back: {}", game.status());
+    press(&mut game, KeyCode::T);
+    press(&mut game, KeyCode::Escape);
+    assert_eq!(field(&game, "loot"), "-", "closed: {}", game.status());
     game.console_command(r#"set_var("kit_apples", item_count("apple", "kit"))"#);
     frames(&mut game, 2);
     assert_eq!(var(&game, "kit_apples"), 3, "the apples are in Kit's bag: {}", game.status());
-    assert!(!game.world.inventory.slots.iter().flatten().any(|s| s.item == "apple"), "none in the hero's");
+    assert!(!game.world.hero.inventory.slots.iter().flatten().any(|s| s.item == "apple"), "none in the hero's");
     assert_eq!((hero_tile(&game), member_tile(&game, "pip")), (hero.clone(), Some(pip)), "the others stay");
 
     // Kit walks into the trap: it springs on Kit.
@@ -306,7 +320,7 @@ fn a_seated_visitor_joins_and_walks_alone() {
     rustpg_engine::map::io::save(&m, &root.join("maps/visitroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (10.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"visitroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"visitroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;

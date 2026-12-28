@@ -23,6 +23,8 @@ pub enum PlayAsk {
     Place(Pointed),
     /// Go to where a script error of the game is (the error as the game has it).
     ScriptError(String),
+    /// Go to where a message of the game was said: its script's function, the thing on its map, the map.
+    Said(rustpg_engine::say::Line),
     /// Keep the running game's state as the project's test setup; forget the setup.
     KeepSetup(Box<editor_core::testsetup::TestSetup>),
     ForgetSetup,
@@ -67,6 +69,8 @@ pub struct PlayView {
     renderer: Option<std::sync::Arc<egui::mutex::RwLock<eframe::egui_wgpu::Renderer>>>,
     /// The bar's switches: paused, the speed, which panels are shown.
     pub bar: Bar,
+    /// The game's messages under it: which are shown.
+    pub messages: crate::playmessages::Messages,
     /// An event to raise once the game has run for a moment (*Try it*): seconds left, the
     /// event. Then what came of it.
     raise: Option<(f32, Tried)>,
@@ -88,6 +92,62 @@ pub struct PlayView {
     inspected: Option<(Pointed, egui::Pos2, u64)>,
 }
 
+/// The Console's heading and what it takes. (Wrapped: beside other panels the hint is wider than its column.)
+fn console_head(ui: &mut egui::Ui) {
+    ui.horizontal_wrapped(|ui| {
+        ui.strong("Console");
+        ui.weak("help lists what it takes; anything else runs as Rhai with the project's functions");
+    });
+}
+
+/// The line to type for the game's console, as wide as *Run* beside it leaves it; what was typed once it is to run.
+fn console_line(ui: &mut egui::Ui, typed: &mut String) -> Option<String> {
+    ui.horizontal(|ui| {
+        let run = egui::WidgetText::from("Run").into_galley(ui, None, f32::INFINITY, egui::TextStyle::Button).size().x + 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
+        let r = ui.add(egui::TextEdit::singleline(typed).hint_text("a line for the console, e.g. give potion 2").desired_width((ui.available_width() - run).max(40.0)).font(egui::TextStyle::Monospace));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A line for the console"));
+        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let go = (ui.button("Run").clicked() || enter) && !typed.trim().is_empty();
+        go.then(|| {
+            r.request_focus();
+            std::mem::take(typed)
+        })
+    })
+    .inner
+}
+
+/// The scripts' errors, each a link to its place in the script.
+fn errors_panel(ui: &mut egui::Ui, errors: &[String], asks: &mut Vec<PlayAsk>) {
+    ui.strong(format!("Script errors ({})", errors.len()));
+    if errors.is_empty() {
+        ui.weak("None. What goes wrong while the game runs its scripts is listed here, each a link to its line.");
+    }
+    egui::ScrollArea::vertical().id_salt("script errors").auto_shrink([false, false]).show(ui, |ui| {
+        for e in errors {
+            let first = e.lines().next().unwrap_or("");
+            let r = ui.add(egui::Label::new(egui::RichText::new(first).color(ui.visuals().error_fg_color)).truncate().sense(egui::Sense::click())).on_hover_text(format!("{e}\n\nClick: the script at its line"));
+            if r.clicked() {
+                asks.push(PlayAsk::ScriptError(e.clone()));
+            }
+        }
+    });
+}
+
+/// The panels `which` under the game beside one another, each in a column of its own.
+fn side_by_side(ui: &mut egui::Ui, which: &[usize], panel: &mut dyn FnMut(&mut egui::Ui, usize)) {
+    if let [one] = which {
+        return panel(ui, *one);
+    }
+    // (A column's own layout is justified: a line that wraps would have its words spread
+    // over the whole width.)
+    let left = egui::Layout::top_down(egui::Align::LEFT);
+    ui.columns(which.len(), |cols| {
+        for (ui, which) in cols.iter_mut().zip(which) {
+            ui.with_layout(left, |ui| panel(ui, *which));
+        }
+    });
+}
+
 fn call_id() -> egui::Id {
     egui::Id::unique("a line for the game's console")
 }
@@ -101,6 +161,9 @@ pub fn call_soon(ctx: &egui::Context, line: String) {
 impl PlayView {
     pub fn open(project_dir: &Path, start: StartOptions) -> Result<PlayView> {
         let mut watch = rustpg_engine::perf::Watch::start();
+        // (What is said while the project is read is the game's too: it takes this list for its own.)
+        let said = rustpg_engine::say::List::default();
+        let _said = said.enter();
         let project = Project::load(project_dir).with_context(|| format!("loading {}", project_dir.display()))?;
         watch.step("play", "project_read", "");
         let mut screen = gfx::Screen::new(1280, 720, 1.0);
@@ -108,7 +171,7 @@ impl PlayView {
         // The game is made with its screen current: it sizes things by it.
         let game = gfx::with_screen(&mut screen, &mut input, || Game::new(project, start))?;
         watch.step("play", "game_made", "");
-        Ok(PlayView { game, screen, input, texture: None, renderer: None, bar: Bar::default(), raise: None, raised: None, state: StatePanel::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, console_input: String::new(), call: None, inspected: None })
+        Ok(PlayView { game, screen, input, texture: None, renderer: None, bar: Bar::default(), messages: crate::playmessages::Messages::of(project_dir), raise: None, raised: None, state: StatePanel::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, console_input: String::new(), call: None, inspected: None })
     }
 
     /// The game's own `status` line, and `playsize=WxH` (the size in points the game lays out
@@ -120,7 +183,8 @@ impl PlayView {
         // the editor's window's.)
         let game = &self.game;
         let status = gfx::with_screen(&mut self.screen, &mut self.input, || game.status());
-        format!("{status} consolelines={} scripterrors={} inspected={inspected} playsize={w:.0}x{h:.0}", self.game.console_lines().len(), self.game.script_errors().len())
+        let messages = format!("{}:{}", if self.bar.show_messages { "on" } else { "off" }, self.messages.status(&self.game.said()));
+        format!("{status} consolelines={} scripterrors={} messages={messages} inspected={inspected} playsize={w:.0}x{h:.0}", self.game.console_lines().len(), self.game.script_errors().len())
     }
 
     /// Runs a line in the game's developer console now (as typed into the Console panel):
@@ -140,6 +204,15 @@ impl PlayView {
     /// The scripts' errors in the running game.
     pub fn script_errors(&self) -> Vec<String> {
         self.game.script_errors()
+    }
+
+    /// The running game's messages, the newest last; and forgotten.
+    pub fn said(&self) -> Vec<rustpg_engine::say::Line> {
+        self.game.said()
+    }
+
+    pub fn clear_said(&self) {
+        self.game.clear_said();
     }
 
     /// What an *Inspect* click asked: `place` (its place on its map) or its definition, as the
@@ -174,9 +247,9 @@ impl PlayView {
     /// Sets or clears a flag of the running game (what the State panel's boxes do).
     pub fn set_flag(&mut self, flag: &str, on: bool) {
         if on {
-            self.game.world.flags.insert(flag.to_string());
+            self.game.world.story.flags.insert(flag.to_string());
         } else {
-            self.game.world.flags.remove(flag);
+            self.game.world.story.flags.remove(flag);
         }
     }
 
@@ -192,7 +265,7 @@ impl PlayView {
 
     /// Sets a variable of the running game.
     pub fn set_var(&mut self, name: &str, value: i64) {
-        self.game.world.vars.insert(name.to_string(), value);
+        self.game.world.story.vars.insert(name.to_string(), value);
     }
 
     /// The panel: its bar, the State panel when it is on, the game in the rest.
@@ -214,8 +287,10 @@ impl PlayView {
             self.bar.show_errors = true;
         }
         self.bar.errors_seen = errors.len();
-        if self.bar.show_console || self.bar.show_errors {
-            egui::Panel::bottom("play console").default_size(170.0).resizable(true).show(ui, |ui| self.console_panels(ui, &errors, &mut asks));
+        let messages = self.game.said();
+        self.bar.messages_seen = messages.len();
+        if self.bar.show_console || self.bar.show_errors || self.bar.show_messages {
+            egui::Panel::bottom("play console").default_size(170.0).resizable(true).show(ui, |ui| self.console_panels(ui, &errors, &messages, &mut asks));
         }
         // A script's function to run (*Run in the game*): once the game has settled.
         if let Some(line) = ui.ctx().data_mut(|d| d.remove_temp::<Option<String>>(call_id())).flatten() {
@@ -227,15 +302,11 @@ impl PlayView {
         asks
     }
 
-    /// Under the game: the developer console (its lines and a line to type) and the scripts'
-    /// errors, each a link to its place in the script.
-    fn console_panels(&mut self, ui: &mut egui::Ui, errors: &[String], asks: &mut Vec<PlayAsk>) {
-        let both = self.bar.show_console && self.bar.show_errors;
+    /// Under the game: the developer console (its lines and a line to type), the scripts'
+    /// errors, each a link to its place in the script, and the game's messages: those that are on, side by side.
+    fn console_panels(&mut self, ui: &mut egui::Ui, errors: &[String], messages: &[rustpg_engine::say::Line], asks: &mut Vec<PlayAsk>) {
         let console = |ui: &mut egui::Ui, this: &mut PlayView| {
-            ui.horizontal(|ui| {
-                ui.strong("Console");
-                ui.weak("help lists what it takes; anything else runs as Rhai with the project's functions");
-            });
+            console_head(ui);
             let lines = this.game.console_lines();
             egui::ScrollArea::vertical().id_salt("console lines").stick_to_bottom(true).auto_shrink([false, false]).max_height((ui.available_height() - 30.0).max(40.0)).show(ui, |ui| {
                 for l in lines {
@@ -244,42 +315,21 @@ impl PlayView {
                     ui.label(text);
                 }
             });
-            ui.horizontal(|ui| {
-                let r = ui.add(egui::TextEdit::singleline(&mut this.console_input).hint_text("a line for the console, e.g. give potion 2").desired_width((ui.available_width() - 50.0).max(80.0)).font(egui::TextStyle::Monospace));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A line for the console"));
-                let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if (ui.button("Run").clicked() || enter) && !this.console_input.trim().is_empty() {
-                    let line = std::mem::take(&mut this.console_input);
-                    this.run_line(&line);
-                    r.request_focus();
-                }
-            });
-        };
-        let errors_ui = |ui: &mut egui::Ui, asks: &mut Vec<PlayAsk>| {
-            ui.strong(format!("Script errors ({})", errors.len()));
-            if errors.is_empty() {
-                ui.weak("None. What goes wrong while the game runs its scripts is listed here, each a link to its line.");
+            if let Some(line) = console_line(ui, &mut this.console_input) {
+                this.run_line(&line);
             }
-            egui::ScrollArea::vertical().id_salt("script errors").auto_shrink([false, false]).show(ui, |ui| {
-                for e in errors {
-                    let first = e.lines().next().unwrap_or("");
-                    let r = ui.add(egui::Label::new(egui::RichText::new(first).color(ui.visuals().error_fg_color)).truncate().sense(egui::Sense::click())).on_hover_text(format!("{e}\n\nClick: the script at its line"));
-                    if r.clicked() {
-                        asks.push(PlayAsk::ScriptError(e.clone()));
-                    }
-                }
-            });
         };
-        if both {
-            ui.columns(2, |cols| {
-                console(&mut cols[0], self);
-                errors_ui(&mut cols[1], asks);
-            });
-        } else if self.bar.show_console {
-            console(ui, self);
-        } else {
-            errors_ui(ui, asks);
-        }
+        let shown: Vec<usize> = [self.bar.show_console, self.bar.show_errors, self.bar.show_messages].iter().enumerate().filter(|(_, on)| **on).map(|(k, _)| k).collect();
+        let mut panel = |ui: &mut egui::Ui, which: usize| match which {
+            0 => console(ui, self),
+            1 => errors_panel(ui, errors, asks),
+            _ => {
+                if self.messages.show(ui, messages, asks) {
+                    self.game.clear_said();
+                }
+            }
+        };
+        side_by_side(ui, &shown, &mut panel);
     }
 
     /// The little menu an *Inspect* click opens at the pointer: the thing's place on its map, or
@@ -509,13 +559,16 @@ pub struct Bar {
     /// The developer console's lines and the scripts' errors, as panels under the game.
     pub show_console: bool,
     pub show_errors: bool,
+    /// The game's messages (`playmessages.rs`), beside them, and how many there are (the button says them).
+    pub show_messages: bool,
+    pub messages_seen: usize,
     /// How many script errors there were when last looked (the button says them).
     pub errors_seen: usize,
 }
 
 impl Default for Bar {
     fn default() -> Self {
-        Bar { paused: false, speed: 1.0, step_once: false, inspect: false, show_state: false, show_console: false, show_errors: false, errors_seen: 0 }
+        Bar { paused: false, speed: 1.0, step_once: false, inspect: false, show_state: false, show_console: false, show_errors: false, show_messages: false, messages_seen: 0, errors_seen: 0 }
     }
 }
 
@@ -559,6 +612,8 @@ impl Bar {
             // blue was hard to read in either theme.)
             let label = if errors == 0 || self.show_errors { egui::RichText::new(label) } else { egui::RichText::new(label).color(ui.visuals().error_fg_color) };
             ui.toggle_value(&mut self.show_errors, label).on_hover_text("What went wrong in the scripts while the game ran: a click on one goes to its line");
+            let messages = if self.messages_seen == 0 { "Messages".to_string() } else { format!("Messages ({})", self.messages_seen) };
+            ui.toggle_value(&mut self.show_messages, messages).on_hover_text("What the game found wrong while it ran, and why an event did nothing: each with a link to its place");
             ui.separator();
             if ui.button("Test setup…").on_hover_text("What a test-play starts with: the hero's level, class and bag, flags, variables, quests, the hour, the party").clicked() {
                 asks.push(PlayAsk::EditSetup);
@@ -599,36 +654,36 @@ impl StatePanel {
         let add = &mut self.add;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(format!("On {}", world.current_map));
+                ui.label(format!("On {}", world.place.map));
                 ui.separator();
                 ui.label("Day");
-                ui.add(egui::DragValue::new(&mut world.day)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Day"));
+                ui.add(egui::DragValue::new(&mut world.clock.day)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Day"));
                 ui.label("Hour");
-                ui.add(egui::DragValue::new(&mut world.hour).range(0.0..=23.99).speed(0.05).fixed_decimals(1)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Hour"));
+                ui.add(egui::DragValue::new(&mut world.clock.hour).range(0.0..=23.99).speed(0.05).fixed_decimals(1)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Hour"));
             });
-            egui::CollapsingHeader::new(format!("Flags ({})", world.flags.len())).default_open(true).show(ui, |ui| {
+            egui::CollapsingHeader::new(format!("Flags ({})", world.story.flags.len())).default_open(true).show(ui, |ui| {
                 let mut off = None;
-                for flag in world.flags.iter().filter(|n| fits(n)) {
+                for flag in world.story.flags.iter().filter(|n| fits(n)) {
                     let mut on = true;
                     if ui.checkbox(&mut on, flag.as_str()).on_hover_text("Untick to clear it").changed() {
                         off = Some(flag.clone());
                     }
                 }
                 if let Some(flag) = off {
-                    world.flags.remove(&flag);
+                    world.story.flags.remove(&flag);
                 }
                 ui.horizontal(|ui| {
                     let r = ui.add(egui::TextEdit::singleline(&mut add[0]).hint_text("a flag to set").desired_width(150.0));
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A flag to set"));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button("Set").clicked() || enter) && !add[0].trim().is_empty() {
-                        world.flags.insert(add[0].trim().to_string());
+                        world.story.flags.insert(add[0].trim().to_string());
                         add[0].clear();
                     }
                 });
             });
-            egui::CollapsingHeader::new(format!("Variables ({})", world.vars.len())).default_open(true).show(ui, |ui| {
-                for (name, value) in world.vars.iter_mut().filter(|(n, _)| fits(n)) {
+            egui::CollapsingHeader::new(format!("Variables ({})", world.story.vars.len())).default_open(true).show(ui, |ui| {
+                for (name, value) in world.story.vars.iter_mut().filter(|(n, _)| fits(n)) {
                     ui.horizontal(|ui| {
                         let by = ui.label(name.as_str()).id;
                         ui.add(egui::DragValue::new(value)).labelled_by(by);
@@ -639,39 +694,39 @@ impl StatePanel {
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A variable to add"));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button("Add").clicked() || enter) && !add[1].trim().is_empty() {
-                        world.vars.entry(add[1].trim().to_string()).or_insert(0);
+                        world.story.vars.entry(add[1].trim().to_string()).or_insert(0);
                         add[1].clear();
                     }
                 });
             });
-            egui::CollapsingHeader::new(format!("Quests ({})", world.quests.len())).default_open(true).show(ui, |ui| {
+            egui::CollapsingHeader::new(format!("Quests ({})", world.story.quests.len())).default_open(true).show(ui, |ui| {
                 use rustpg_engine::quest::QuestStatus;
-                for (id, q) in world.quests.iter_mut().filter(|(n, _)| fits(n)) {
+                for (id, q) in world.story.quests.iter_mut().filter(|(n, _)| fits(n)) {
                     ui.horizontal(|ui| {
                         let by = ui.label(id.as_str()).id;
                         ui.add(egui::DragValue::new(&mut q.stage).prefix("stage ")).labelled_by(by);
-                        for (status, label) in [(QuestStatus::Active, "active"), (QuestStatus::Completed, "done"), (QuestStatus::Failed, "failed")] {
+                        for (status, label) in [(QuestStatus::Active, "active"), (QuestStatus::Completed, "done"), (QuestStatus::Failed, "failed"), (QuestStatus::Cancelled, "cancelled")] {
                             if ui.selectable_label(q.status == status, label).clicked() {
                                 q.status = status;
                             }
                         }
                     });
                 }
-                if world.quests.is_empty() {
+                if world.story.quests.is_empty() {
                     ui.weak("None started.");
                 }
             });
-            egui::CollapsingHeader::new(format!("Party ({})", world.companions.len())).default_open(true).show(ui, |ui| {
-                for c in &world.companions {
-                    ui.label(format!("{}{}{}", if c.name.is_empty() { format!("#{}", c.uid) } else { c.name.clone() }, c.hp.map_or(String::new(), |hp| format!(" · {hp} hit points")), if c.down.is_some() { " · down" } else { "" }));
+            egui::CollapsingHeader::new(format!("Party ({})", world.party.members.len())).default_open(true).show(ui, |ui| {
+                for c in &world.party.members {
+                    ui.label(format!("{}{}{}", if c.name.is_empty() { format!("#{}", c.uid) } else { c.name.clone() }, c.sheet.hp.map_or(String::new(), |hp| format!(" · {hp} hit points")), if c.down.is_some() { " · down" } else { "" }));
                 }
-                if world.companions.is_empty() {
+                if world.party.members.is_empty() {
                     ui.weak("The hero is alone.");
                 }
             });
-            let held = world.inventory.slots.iter().flatten().count();
+            let held = world.hero.inventory.slots.iter().flatten().count();
             egui::CollapsingHeader::new(format!("Bag ({held})")).default_open(true).show(ui, |ui| {
-                for stack in world.inventory.slots.iter_mut() {
+                for stack in world.hero.inventory.slots.iter_mut() {
                     let Some(st) = stack.as_mut().filter(|st| fits(&st.item)) else { continue };
                     let mut gone = false;
                     ui.horizontal(|ui| {
@@ -688,7 +743,7 @@ impl StatePanel {
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "An item to give"));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button("Give").clicked() || enter) && !add[2].trim().is_empty() {
-                        world.inventory.add(add[2].trim(), 1);
+                        world.hero.inventory.add(add[2].trim(), 1);
                         add[2].clear();
                     }
                 });
@@ -815,7 +870,7 @@ mod ui_tests {
                 PlayAsk::EditSetup => "edit the setup".to_string(),
                 PlayAsk::ForgetSetup => "forget the setup".to_string(),
                 PlayAsk::KeepSetup(s) => format!("keep flags={} items={:?} vars={:?}", s.flags.join(","), s.items, s.vars),
-                PlayAsk::Open(_) | PlayAsk::Place(_) | PlayAsk::ScriptError(_) => "other".to_string(),
+                PlayAsk::Open(_) | PlayAsk::Place(_) | PlayAsk::ScriptError(_) | PlayAsk::Said(_) => "other".to_string(),
             })
             .collect()
     }
@@ -830,7 +885,7 @@ mod ui_tests {
     fn the_bar_switches_how_the_game_runs_and_asks_the_window_the_rest() {
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 200.0)).build_ui_state(|ui, s: &mut (Bar, Vec<PlayAsk>)| s.0.show(ui, &mut s.1), (Bar::default(), Vec::new()));
         h.run();
-        for name in ["Restart", "Pause", "Step", "1/4", "1/2", "1x", "2x", "4x", "Inspect", "State", "Console", "Script errors", "Test setup…", "Own window"] {
+        for name in ["Restart", "Pause", "Step", "1/4", "1/2", "1x", "2x", "4x", "Inspect", "State", "Console", "Script errors", "Messages", "Test setup…", "Own window"] {
             assert!(h.query_by_label(name).is_some(), "the bar has {name}");
         }
         // Running: the clock at its own speed; Step only while paused.
@@ -848,17 +903,20 @@ mod ui_tests {
         assert_eq!(h.state().0.speed, 2.0);
         assert!(toggled(&h, "2x") && !toggled(&h, "1x"));
         // The switches of what a click does and of the panels.
-        for name in ["Inspect", "State", "Console", "Script errors"] {
+        for name in ["Inspect", "State", "Console", "Script errors", "Messages"] {
             h.get_by_label(name).click();
             h.run();
             assert!(toggled(&h, name), "{name} is on");
         }
         let b = &h.state().0;
-        assert!(b.inspect && b.show_state && b.show_console && b.show_errors);
+        assert!(b.inspect && b.show_state && b.show_console && b.show_errors && b.show_messages);
         // Errors the game had are counted on their button.
         h.state_mut().0.errors_seen = 2;
         h.run();
         assert!(h.query_by_label("Script errors (2)").is_some() && h.query_by_label("Script errors").is_none());
+        h.state_mut().0.messages_seen = 3;
+        h.run();
+        assert!(h.query_by_label("Messages (3)").is_some());
         // What the window does: a restart from its menu, the setup's form, the game's own window.
         h.get_by_label("Restart").click();
         h.run();
@@ -881,11 +939,11 @@ mod ui_tests {
             setup: String,
             asks: Vec<PlayAsk>,
         }
-        let mut world = WorldState { current_map: "village".into(), ..Default::default() };
-        world.flags.insert("met_elder".into());
-        world.vars.insert("gold_found".into(), 3);
-        world.quests.insert("lost_ring".into(), rustpg_engine::quest::QuestProgress { stage: 1, ..Default::default() });
-        world.inventory.add("potion", 2);
+        let mut world = WorldState { place: rustpg_engine::state::Place { map: "village".into(), ..Default::default() }, ..Default::default() };
+        world.story.flags.insert("met_elder".into());
+        world.story.vars.insert("gold_found".into(), 3);
+        world.story.quests.insert("lost_ring".into(), rustpg_engine::quest::QuestProgress { stage: 1, ..Default::default() });
+        world.hero.inventory.add("potion", 2);
         let state = S { panel: StatePanel::default(), world, setup: String::new(), asks: Vec::new() };
         let mut h = Harness::builder().with_size(egui::vec2(360.0, 700.0)).build_ui_state(|ui, s: &mut S| s.panel.show(ui, &mut s.world, &s.setup, &mut s.asks), state);
         h.run();
@@ -907,13 +965,13 @@ mod ui_tests {
         typed(&mut h, "An item to give", "apple");
         h.get_by_label("Give").click();
         h.run();
-        assert!(h.state().world.flags.contains("gate_open"));
-        assert_eq!(h.state().world.inventory.count("apple"), 1);
+        assert!(h.state().world.story.flags.contains("gate_open"));
+        assert_eq!(h.state().world.hero.inventory.count("apple"), 1);
         assert!(h.query_by_label("Flags (2)").is_some() && h.query_by_label("Bag (2)").is_some());
         // A flag unticked is cleared.
         h.get_by_label("met_elder").click();
         h.run();
-        assert!(!h.state().world.flags.contains("met_elder"));
+        assert!(!h.state().world.story.flags.contains("met_elder"));
         // The search keeps to what has the words.
         typed(&mut h, "Search the state", "gate");
         assert!(h.query_by_label("gate_open").is_some() && h.query_by_label("lost_ring").is_none());
@@ -927,6 +985,42 @@ mod ui_tests {
         h.get_by_label("Forget it").click();
         h.run();
         assert_eq!(said(&h.state().asks).last().map(String::as_str), Some("forget the setup"));
+    }
+
+    /// With Console, Script errors and Messages all open nothing of one stands on another, however narrow their columns: the
+    /// console's hint wraps in its own, its line and *Run* end with it.
+    #[test]
+    fn the_panels_under_the_game_keep_to_their_columns() {
+        for width in [1500.0, 1200.0, 900.0] {
+            let mut h = Harness::builder().with_size(egui::vec2(width, 170.0)).build_ui_state(
+                |ui, s: &mut (crate::playmessages::Messages, Vec<PlayAsk>)| {
+                    side_by_side(ui, &[0, 1, 2], &mut |ui, which| match which {
+                        0 => {
+                            console_head(ui);
+                            console_line(ui, &mut String::new());
+                        }
+                        1 => errors_panel(ui, &[], &mut s.1),
+                        _ => {
+                            s.0.show(ui, &[], &mut s.1);
+                        }
+                    })
+                },
+                (Default::default(), Vec::new()),
+            );
+            h.run();
+            let rects = |text: &str| h.query_all_by_label_contains(text).map(|n| n.rect()).collect::<Vec<_>>();
+            let all: Vec<(&str, egui::Rect)> = ["Console", "help lists what it takes", "A line for the console", "Run", "Script errors (0)", "None. What goes wrong", "Messages (0)", "Kind", "Clear", "From the own window", "None. What the game finds"]
+                .into_iter()
+                .map(|t| (t, rects(t).into_iter().reduce(|a, b| a.union(b)).unwrap_or_else(|| panic!("{t} at {width}"))))
+                .collect();
+            // Each thing in its third of the width.
+            for (k, columns) in [&all[..4], &all[4..6], &all[6..]].into_iter().enumerate() {
+                let third = width / 3.0;
+                for (text, r) in columns {
+                    assert!(r.min.x >= third * k as f32 - 1.0 && r.max.x <= third * (k + 1) as f32 + 1.0, "{text} at {width}: {r:?}, column {k}");
+                }
+            }
+        }
     }
 
     /// The Play tab's `status` and its console tell the game's sizes, not the editor window's:

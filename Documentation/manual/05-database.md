@@ -3,7 +3,7 @@
 Every kind of thing in your game is a **definition**: an item, a prop, a character, a sound, a
 quest… A map places copies of them; the definition says what they are. They are listed in the
 **Project browser** by what they are (*Objects*, *Characters*, *Items*, *Rules*, *Story*, *Art &
-sound*, and under *World* the materials, scatter sets and structures), and each opens in a tab of
+sound*, and under *World* the materials, scatter sets, building styles and structures), and each opens in a tab of
 its own. Within a kind your folders come first, as a **tree** (`Village/People` inside `Village`);
 a kind with more than fit on a screen is grouped by what they are too (items by category,
 characters by creature type). The one in front is marked there, and one just made is shown: its
@@ -172,7 +172,7 @@ starts a game, so a changed icon shows there at once.
 | **SRD** | **SRD item**: which item of the SRD's equipment it is (`longsword`, `chain-mail`, `thieves-tools`, `component-pouch`): proficiency by the weapon's name, the tools rules. **Cost** in gp / sp / cp (what shops whose currency is a coin ask; 0 = its *Value* in the currency), **Weight** in lb (carrying limits come later), **Money**: a coin's worth (copper, silver, electrum, gold, platinum piece; *not money*) ([Gameplay › Equipment and money](09-gameplay.md#equipment-and-money)). **Uses**: how often it can be used, counted like charges (a healer's kit: 10; used up after the last; 0 = no count). **Silvered**: a silvered weapon or ammunition gets through resistances to nonmagical attacks "that aren't silvered" |
 | **Icon** | The inventory picture: a PNG file of the project, at most 64 x 64 ([Icons](#icons)) |
 | **Use on** | *Player* (the default), *Player or companion* (asks whom to heal when a companion is around) or *Companions* |
-| **Magic item** | Rarity; **Attunement** (required, and *by* whom: class or race ids, `spellcaster`; empty = anyone); **Bonus** (+1 to +3: a weapon's or ammunition's attack and damage, armor's or a shield's AC); **Charges** and what comes back **at dawn** (dice such as `1d6+1`, `all`), *may crumble* (the last charge rolls a d20); **Cursed** (since 0.42: attuning to it curses the hero, and the attunement can't be ended until *Remove Curse* or *Greater Restoration* lifts the curse, [Gameplay › Curses](09-gameplay.md#curses)); **Spells cast from it** (spell, charges, slot level, *up to* a higher slot for one more charge per level, its own DC); **Effects while worn or held** (the class features' effects as RON: `Bonus(to: Ac, amount: 1)`, `AbilityScore(ability: Str, score: 21)`, `Resistance(types: ["fire"])`, `CheckAdvantage(skill: "stealth")`, `Darkvision(feet: 60)`, `Sense(sense: Truesight, feet: 120)`…); **Using it**: spell parts (healing, boons, conditions) and how long they last. Without any of them it is a story item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
+| **Magic item** | Rarity; **Attunement** (required, and *by* whom: class or race ids, `spellcaster`; empty = anyone); **Bonus** (+1 to +3: a weapon's or ammunition's attack and damage, armor's or a shield's AC); **Charges** and what comes back **at dawn** (dice such as `1d6+1`, `all`), *may crumble* (the last charge rolls a d20); **Cursed** (since 0.42: attuning to it curses the hero, and the attunement can't be ended until *Remove Curse* or *Greater Restoration* lifts the curse, [Gameplay › Curses](09-gameplay.md#curses)); **Spells cast from it** (spell, charges, slot level, *up to* a higher slot for one more charge per level, its own DC); **Effects while worn or held** (the class features' effects as RON: `Bonus(to: Ac, amount: 1)`, `AbilityScore(ability: Str, score: 21)`, `Resistance(types: ["fire"])`, `CheckAdvantage(skill: "stealth")`, `Darkvision(feet: 60)`, `Sense(sense: Truesight, feet: 120)`…); **Using it**: spell parts (healing, boons, conditions) and how long they last (seconds, or since 0.46 *Use lasts (minutes, dice)*), on *everyone within* so many feet, for so many *charges*; *Used while worn* (a ring, a cloak) makes it a thing its wearer switches on, an action, and off, a bonus action or with *Ending it is free* nothing. Without any of them it is a story item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
 | **Poison** | The SRD's poisons (since 0.32): a **Preset** fills the fields from the SRD's poisons (the SRD 5.2.1's: Basic Poison, Assassin's Blood … Wyvern Poison); **Kind**: *Injury* and *Contact* poisons coat the weapon in hand (or the ammunition of a bow) when used, an injury poison as a Bonus Action in a fight, *Ingested* and *Inhaled* ones are given by the *Expose to poison* action; the **CON save**'s DC (0 = no save: Basic Poison), its **damage** (poison) with *half on a success* or *full damage whatever the save* (the Potion of Poison); the conditions **on a failed save** and those **failed by 5 or more** (Spider's Sting's sleep); how long **a coating lasts** (0 = until a hit delivers it) and the **pieces of ammunition a dose coats** (Basic Poison: 3) ([Gameplay › Poisons](09-gameplay.md#poisons)) |
 | **Equipment** | *None, Weapon, Helmet, Body armor, Left hand, Clothing, Tool, Backpack* or *Worn item* (a ring, amulet, cloak, belt, boots, gloves or bracers: its slot in *Worn on*) (below) |
 | **Seed** | Makes it plantable on farm plots: growth stages with a texture and hours each, and the harvest ([Farming](09-gameplay.md#farming)) |
@@ -207,7 +207,8 @@ spells' icons and effects and for most props (the 3D ones and the small painted 
   quarterstaff and the polearms); in fights a weapon reaches 5 ft, 10 ft with the *Reach* property.
   Weapons with the **Two-handed** property (bow, crossbow, greataxe) can't be used with a shield or
   a light. A weapon can apply a **condition on hit** (poisoned, prone…, with a saving throw and
-  damage every round: [Gameplay › Conditions](09-gameplay.md#conditions-and-damage)). A hit is
+  damage every round: [Gameplay › Conditions](09-gameplay.md#conditions-and-damage)). **Bursts, saving throw** (since 0.46) makes it a flask that bursts: only thrown, its dice alone, and a creature
+  that is hit makes that save (DC 8 + Dexterity modifier + proficiency bonus) for half the damage and no condition ([alchemist's fire, acid and holy water](09-gameplay.md#burning)). **Harms only creature types** (since 0.46: `undead`, `fiend`, holy water's) makes a hit on any other creature or on an object do nothing. A hit is
   critical on a natural 20 (the SRD's: the dice twice and a big yellow number). Since 0.42 a weapon
   has no damage number, cooldown, swing reach and arc, knockback or critical chance of the
   real-time fights any more: how long a swing at a tree takes follows its properties.
@@ -288,7 +289,7 @@ along the line through both fists.
 | **States** | Every prop has a list of named states, each with its own 3D model or texture and whether it blocks movement (an iron gate: *closed*, *open*, *destroyed*; a shrine: *dormant*, *glowing*). The first is the default. *+ Add state*, *Make default*, the arrows and ✖ organise them; renaming a state updates placed props and triggers. **By the clock (from, to)** (since 0.36.2): a state with hours is shown while the game's clock is in them, by every placed copy and every piece of scenery of the prop, without events (a window's glass by day, at dusk, at night; shutters closed at night); 20 to 6 runs over midnight, and when no state's hours hold the clock the first state shows. Its look and light come with it (for a placed object also whether it blocks; scenery blocks as its first state does). A state set by an event or a script (*Set prop state*, `set_state`) wins over the hours until the prop is set back to its first state, and so does a state chosen for scenery in the map's Inspector; nothing of it is saved (after loading the clock decides again). A prop whose other states all have hours stays scenery when placed. The map view shows the hour's states while its *Light and darkness* is on (at the hour beside it). |
 | **3D model** | Per state: a 3D model shown instead of the picture (since 0.35). It is drawn in the world's 3D scene like the figures; its origin is the middle of the hitbox on the ground, and the model's *Height* is its size in world pixels (a person is about 40, a cart 37). In the prop's workshop (since 0.36) the yellow handle above the middle of the hitbox is the model's top: dragged up or down it makes the model taller or shorter (in steps of 2 px, Shift: half pixels; one step of the history a drag); the line under the picture says how tall it is. It is the model's own *Height*, so every prop and character showing that model changes with it. States without their own model show the default state's. A placed copy **turns** in quarters: *Facing* in the map's Inspector or **R** with it selected, and with the Place tool **R** (or *Turn*) before placing; its hitbox turns with it. It casts a shadow on the ground. (Unless its *Shadow* is off.) Most of the starter library's furniture and village props are 3D models (`<prop>_3d`, states with their own look `<prop>_<state>_3d`): chests, chairs, beds, tables, shelves, racks, gates, stalls, the windmill, the bell tower and more. Things with flames (ovens, forges, braziers, campfires, candles, lamps) are 3D models too, with a model for their *out* state (some trees, plants and flat decals are still painted pictures); the wall torch, the kitchen hearth and the fireplace have one for theirs as well (`wall_torch_out_3d`, `hearth_out_3d`, `fireplace_out_3d`: the same hearth or fireplace with its fire turned to ash); *Stairs up* is a wooden flight that rises a storey (solid: the floor's way up is a portal at its foot) and *Stairs down* a stairwell with a railing (not solid: walked into), both built by `scripts/art/props/stairs.py`; the windows put on walls (*Window*, *Leaded window*, *Stained-glass window*, *Shuttered window*, turned to face east on a west wall: [Maps › Rooms](03-maps.md#building-walls-rooms-and-houses)) are flat 3D models lying on a wall's face, with *dusk* and *night* states by the clock, built by `scripts/art/props/windows.py`; the walls and blocks, the buildings' walls, roofs, doors and windows show painted textures. A prop drawn as a model or a building names **no texture** (since 0.42: its *Picture on the map* is only for props drawn as pictures); its *Picture* above is what the editor shows of it. How high its light sits, when the light has no place of its own, follows its model's *Height* and its hitbox (two thirds of the box they make on the screen; the starter library's lamps and candles have their light's place set); a gathering bar stands over the model as drawn. A model that doesn't load is drawn as a plain magenta box on the hitbox (opaque, never faded over the hero), as high as the model's *Height*, and said once (`[render]`) and in the editor's Problems (once the editor was asked for the model: shown, or *Check › Check every 3D model*). |
 | **Drawn as a block** | Walls and counters: the prop is drawn as a box on its hitbox, this many world pixels high (since 0.35; a person is about 40), with its picture on the faces and the picture's top band on the top, so a row of pieces is one wall. The top is drawn darkest, so paint the picture's top eighth light: it is the counter's top or the wall's coping (the starter library's *Counter* has a picture painted that way). Blocks that hide the hero are cut down to a stub in the game, what lies on their top drawn on the stub, what hangs on their face (a window) gone with them ([The view](09-gameplay.md#the-view)). |
-| **Building** | *Built from walls and a roof* (since 0.35): a house, a hall, a barn built from its measurements, drawn as a 3D model the engine makes (no 3D modelling needed). The hitbox is its **footprint** (width east to west, depth north to south; a tile is 32 px, a person about 40 px tall); *Height* is the walls' height to the eaves; the **roof** is *Gable* (two slopes, the walls rising to the ridge at both ends), *Hip* (four slopes), *Shed* (one slope, high at the north or west) or *Flat*, its ridge along the longer side or east-west / north-south, its *Pitch* (1 = 45 degrees) and *Overhang*. Pictures are tiled over it: *Walls*, *Roof* (its top towards the ridge), *Gables* (the walls' when empty), a *Base* band along the bottom (with a height) and the *Trim* along the roof's edges (the roof's, darker, when empty). All of it is set by numbers in the form's *Building* section, and the workshop at the top of the prop's tab shows the building as the game draws it as soon as a number changes (*Turn* shows it from the other sides). Above the picture the workshop says what it is (its roof, its footprint, how many doors, windows and chimneys) and has **Add a door** and **Add a window**: a window goes where the walls the game shows (the front, south, and the east wall) have the most room between their doors, windows and corners, the front on a tie; a door goes on the front while it fits there, else on the east wall; each like the last of its kind (its picture, size and sill), else a door of 28 × 44 or a window of 24 × 24, 20 px up (its top level with the door's: a window much higher hides its top under a 64 px wall's eaves); each is a step of the history. **On the picture** (since 0.36, seen unturned): the dot on the **ridge** dragged up or down makes the roof steeper or flatter, a click on it turns the ridge the other way; the dot at the front corner of the **eaves** dragged out or in sets the overhang; each **door and window** has a dot that drags it along its wall. **Click a wall for a door** / **for a window** puts one where a wall is clicked next (like the last of its kind; click the button again, or Escape, to stop). The **footprint** is also two numbers beside them (*width*, *depth*: the hitbox), and **Copy the look of…** lists the project's other buildings with their pictures: the one picked lends its walls' height, roof (kind, pitch, overhang) and every picture, also its doors', windows' and chimneys'; the footprint, the ridge's way and where the openings are stay this one's. **Add a chimney** puts one on the roof along the ridge where it has the most room, like the last chimney (its picture, size, how far it rises and how far off the ridge), else one of 14 × 14 rising 14 px just north (or west) of the ridge. Under *Openings* in the form each door and window has its wall (*Side*), its place along it (*At*: from the west or north end), its size, its *sill* (0 = a door) and picture, with *+ Add*, the arrows and × to remove one; under *Chimneys* each chimney its place, size and how far it rises above the roof. *Walls* unticked leaves the walls out: the roof alone at the walls' height, over a room of wall props (the Build tool's *Roof* mode makes these). *Joins* lists the buildings it is joined to (the Build tool's *House* mode joins a house dragged against another): where a ridge points into the other building its roof runs on into that one's, and each hides what the other covers; the × unjoins them. **Windows lit at night** (since 0.36.2, on by default): its windows glow warm from inside when the map gets dark, with a little light on the ground under each, worked out from the openings ([Maps › Lighting](03-maps.md#lighting)); untick it for an empty or abandoned house. **Round** (since 0.40): the footprint is the **ellipse** inside the hitbox (a circle when it is square), its walls a ring drawn round (a tower), its collision the round wall (as scenery; a round building placed as an *object* keeps its box), its roof *Cone* (a pointed one, as high as its *Pitch* times the smaller radius) or *Dome* (a rounded one) beside *Gable*, *Hip*, *Shed* and *Flat* (a round building shows a roof of a box kind as a cone, a box building shows *Cone* and *Dome* as a hip roof); it is never joined to another building, and it fades when the hero is behind it and lights its windows at night like any house. Each door and window of a round building has an **Angle round the wall** (degrees, 0 = south, 90 = east) instead of its side and place, and the workshop's dots drag them round the ring. A door of a round building is a picture bent along the curve unless it is **Set into the wall** (px, since 0.42): then the wall is opened that deep over the door's width and height, its sides and the underside of its top lined with the wall (and the base), and the door's picture stands flat and straight at the back, as a door in a thick stone wall (the example's wizard's tower and lighthouse: 10 px, the plain plank door). **Round room's wall thickness** (px; 0 = a tower, more = an **open round room without a roof**, which the Build tool's *Room* with *Round* makes): the ring is built of pieces about a tile of arc each, as high as *Height*; its doors are doorways (a door prop as wide as the doorway can stand in it, as the example's tower's *Front Door* in its 32 px doorway, with the portal left by its door) that a walker passes where it fits (a doorway two tiles, 64 px, wide can always be walked through, a narrower one only when the walker lines up with it), its windows are on the inside; the pieces in front of the hero go down to a kerb as wall blocks do, and torches or candles by the wall are ordinary props. A round room is no tower on the ink map. Placed copies turn in quarters like props with a model; the editor shows the built model as its picture (or its *Picture* file). The starter library's and the example's houses and the chapel are buildings (their doors where the maps' portals are). A building can be about 600 px around (width plus depth). |
+| **Building** | *Built from walls and a roof* (since 0.35): a house, a hall, a barn built from its measurements, drawn as a 3D model the engine makes (no 3D modelling needed). The hitbox is its **footprint** (width east to west, depth north to south; a tile is 32 px, a person about 40 px tall); *Height* is the walls' height to the eaves; the **roof** is *Gable* (two slopes, the walls rising to the ridge at both ends), *Hip* (four slopes), *Shed* (one slope, high at the north or west) or *Flat*, its ridge along the longer side or east-west / north-south, its *Pitch* (1 = 45 degrees) and *Overhang*. Pictures are tiled over it: *Walls*, *Roof* (its top towards the ridge; empty = one of its style's), *Gables* (the walls' when empty), a *Base* band along the bottom (with a height) and the *Trim* along the roof's edges (the roof's, darker, when empty). All of it is set by numbers in the form's *Building* section, and the workshop at the top of the prop's tab shows the building as the game draws it as soon as a number changes (*Turn* shows it from the other sides). Above the picture the workshop says what it is (its roof, its footprint, how many doors, windows and chimneys) and has **Add a door** and **Add a window**: a window goes where the walls the game shows (the front, south, and the east wall) have the most room between their doors, windows and corners, the front on a tie; a door goes on the front while it fits there, else on the east wall; each like the last of its kind (its picture, size and sill), else a door of 28 × 44 or a window of 24 × 24, 20 px up (its top level with the door's: a window much higher hides its top under a 64 px wall's eaves); each is a step of the history. **On the picture** (since 0.36, seen unturned): the dot on the **ridge** dragged up or down makes the roof steeper or flatter, a click on it turns the ridge the other way; the dot at the front corner of the **eaves** dragged out or in sets the overhang; each **door and window** has a dot that drags it along its wall. **Click a wall for a door** / **for a window** puts one where a wall is clicked next (like the last of its kind; click the button again, or Escape, to stop). The **footprint** is also two numbers beside them (*width*, *depth*: the hitbox), and **Copy the look of…** lists the project's other buildings with their pictures: the one picked lends its walls' height, roof (kind, pitch, overhang) and every picture, also its doors', windows' and chimneys'; the footprint, the ridge's way and where the openings are stay this one's. **Add a chimney** puts one on the roof along the ridge where it has the most room, like the last chimney (its picture, size, how far it rises and how far off the ridge), else one of 14 × 14 rising 14 px just north (or west) of the ridge. Under *Openings* in the form each door and window has its wall (*Side*), its place along it (*At*: from the west or north end), its size, its *sill* (0 = a door) and picture, with *+ Add*, the arrows and × to remove one; under *Chimneys* each chimney its place, size and how far it rises above the roof. *Walls* unticked leaves the walls out: the roof alone at the walls' height, over a room of wall props (the Build tool's *Roof* mode makes these). *Joins* lists the buildings it is joined to (the Build tool's *House* mode joins a house dragged against another): where a ridge points into the other building its roof runs on into that one's, and each hides what the other covers; the × unjoins them. **Windows lit at night** (since 0.36.2, on by default): its windows glow warm from inside when the map gets dark, with a little light on the ground under each, worked out from the openings ([Maps › Lighting](03-maps.md#lighting)); untick it for an empty or abandoned house. **Round** (since 0.40): the footprint is the **ellipse** inside the hitbox (a circle when it is square), its walls a ring drawn round (a tower), its collision the round wall (as scenery; a round building placed as an *object* keeps its box), its roof *Cone* (a pointed one, as high as its *Pitch* times the smaller radius) or *Dome* (a rounded one) beside *Gable*, *Hip*, *Shed* and *Flat* (a round building shows a roof of a box kind as a cone, a box building shows *Cone* and *Dome* as a hip roof); it is never joined to another building, and it fades when the hero is behind it and lights its windows at night like any house. Each door and window of a round building has an **Angle round the wall** (degrees, 0 = south, 90 = east) instead of its side and place, and the workshop's dots drag them round the ring. A door of a round building is a picture bent along the curve unless it is **Set into the wall** (px, since 0.42): then the wall is opened that deep over the door's width and height, its sides and the underside of its top lined with the wall (and the base), and the door's picture stands flat and straight at the back, as a door in a thick stone wall (the example's wizard's tower and lighthouse: 10 px, the plain plank door). **Round room's wall thickness** (px; 0 = a tower, more = an **open round room without a roof**, which the Build tool's *Room* with *Round* makes): the ring is built of pieces about a tile of arc each, as high as *Height*; its doors are doorways (a door prop as wide as the doorway can stand in it, as the example's tower's *Front Door* in its 32 px doorway, with the portal left by its door) that a walker passes where it fits (a doorway two tiles, 64 px, wide can always be walked through, a narrower one only when the walker lines up with it), its windows are on the inside; the pieces in front of the hero go down to a kerb as wall blocks do, and torches or candles by the wall are ordinary props. A round room is no tower on the ink map. Placed copies turn in quarters like props with a model; the editor shows the built model as its picture (or its *Picture* file). The starter library's and the example's houses and the chapel are buildings (their doors where the maps' portals are). A building can be about 600 px around (width plus depth). **Style** (since 0.46): how it is made, one of the project's [Styles of buildings](#styles-of-buildings); **How uneven** in place of its style's (off: as the style says; 0 = straight, 1 = as an old house); **Leaves out of its style**: parts it does without (its own walls, no turret…). Its **Roof** picture is its own whatever the style: a building that names one keeps it, weathered and uneven as its style makes roofs; left empty, it shows one of its style's roofs, another from place to place. A building without a style has natural walls (they lean and bulge a little, the ridge sags) with its own pictures and nothing built on; *How uneven* 0 makes the straight box of before 0.46. **Each placed building is one of its own**: how it leans, and what its style leaves open, is chosen from the place it stands at, and stays so; moved, it is another. Its doors and windows, its footprint and what stops a walker are where the numbers say. |
 | **Starts from** | Above the workshop's picture (since 0.36): **Measurements…** makes the prop a **building** (walls and a roof in the look of the project's first building, a door like its doors in the middle of the front) or a **box** (drawn as a block with its picture on the faces, in the way) of the width, depth and height typed, as one step; **Drawn by Meshy…** opens [Generate art](10-art-and-sound.md#generate-art-with-meshy) for it (nothing is spent until a job is started there). A prop that shows nothing yet says so there. |
 | **Size and hitbox** | *Size (cells)* for props made of several frames of their texture (a 2 × 2 double gate, a 3 × 4 oak), and the collision box (e.g. only the trunk), so the player walks behind big crowns. |
 | **Counter (a market stall)** | Using it (E, right-click) talks to whoever keeps it, from its front, across it: a merchant (a character with a shop) right beside it or up to two tiles straight in front of or behind it, or anyone standing in it. Its own triggers run only when nobody keeps it: the starter library's stalls (*Fish Stall*, *Bread Stall*, *Produce Stall*, *Market Stall*) have an *Interact* trigger with a dialog such as "No one is tending the fish stall right now." A prop that does nothing itself acts like a counter anyway. |
@@ -387,7 +388,7 @@ Alert, Magic Initiate, Savage Attacker, Skilled (origin); Ability Score Improvem
 Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting (fighting style); the boons of Combat
 Prowess, Dimensional Travel, Fate, Irresistible Offense, Spell Recall, the Night Spirit and Truesight
 (epic boons). Some of them do in play only part of what their text says (*Alert*'s initiative but not
-its swap, *Magic Initiate*'s spells not yet): see [Gameplay › Feats](09-gameplay.md#feats). The script
+its swap): see [Gameplay › Feats](09-gameplay.md#feats). The script
 functions `give_feat`, `has_feat` and `feats()`, the condition *Has feat* and the action *Give feat*
 work with them ([Scripting](08-scripting.md), [Events](07-events.md)).
 
@@ -419,7 +420,9 @@ player's faction marked, and the standing the player starts at with each (their 
 read), **Change the id** (every character, race, placed character, event and script that names it
 follows, one step) and **Remove** (says what still names it). A race, a character definition or a placed character joins
 one by its *Faction* field (a placed one's in the map's Inspector), which offers the factions in
-use. See
+use. Below the table, **Standing lost for an unseen kill** (1) and **Standing lost for a witnessed kill** (5) say what
+it costs the player when the party kills one of a faction's characters; 0 = nothing. The table's last column, **Kills don't
+matter**, is for a faction that nobody holds a kill against (wild beasts, monsters): no standing is lost for it. See
 [Characters › Factions](06-characters.md#factions).
 
 ## Materials
@@ -465,12 +468,42 @@ The props a scatter set brushes on at random with the Place tool ([Maps › Scen
 | **Spacing** | The least distance between two of them, and from what is there already |
 | **Layer** | *Flat*, *Sorted* or *Above* |
 | **Mirror half of them** | Every other one at random is mirrored left to right |
+| **Against walls** | Since 0.46: only at the foot of buildings' walls (the two the view shows), turned to face away from them and a little askew. Doors, ways to other maps and what stands there already are left free, and nothing overlaps; *Density* counts for each tile of wall. One dab over a whole village dresses all its houses |
 
 The starter library brings *Forest* (oaks and pines, each in several shapes, with birches, spruces, a willow
 now and then and, rarely, an autumn oak and a dead tree), *Grove* (light birch woods), *Rocks* and *Wild plants*, and for other
 landscapes *Snowy woods* and *Snow ground*, *Desert plants* and *Desert stones*, *Cave floor*,
 *Swamp growth* and *Swamp water plants* (lily pads and reeds, for the water itself) and *Dungeon
-debris*.
+debris*; before walls, *Clutter before houses* (wood piles, barrels, benches, flower pots) and *Clutter before quay houses*.
+
+## Styles of buildings
+
+How a kind of house is made (since 0.46; *World* › *Building styles* in the browser): a building names its style (*Built as* above
+its picture in the prop's workshop, or *Building* › *Style* in its form, [Props](#props)), so a village can be all of one, a port of another, or a street mixed. The style's card, the building's workshop and
+the map show the result at once.
+
+| Setting | Meaning |
+|---|---|
+| **How uneven**, **Lean** | 0 = straight, 1 = as an old house: walls bulge, edges wave, ridges sag; how far the walls lean, times the usual |
+| **Walls draw in upwards**, **Round roofs bend over** | How much walls draw in toward the eaves (0.06: a heavy, sloping wall); how far a round tower's roof draws in and bends over at its tip |
+| **Walls**, **Upper walls and gables** | Pictures: each building shows one of each list, chosen from its place. Empty: the building's own |
+| **Roofs** | Pictures: each building that names no *Roof* picture shows one of them, chosen from its place. A building that names one keeps it: a red roof, a chapel's slate, thatch |
+| **Upper storey begins at**, **stands out** | Where an upper storey begins (px; 0 = none) and how far it stands out over the lower one, on beams. Only on buildings with 26 px of wall above it: give the building the height, and windows up there |
+| **Timber frame**, the **timbers'** and the **sills', lintels' and brackets' picture** | *Upper* (the upper storey and the gables) or *Whole*; the timbers' picture, and that of sills, lintels, rafters and brackets |
+| **Stones' picture**, **Stones along the foot**, **Large stones at the corners**, **Buttresses** | Single stones along the foot and out of the plaster (0 to 1), larger ones at the corners, and how many of the buildings have buttresses |
+| **Where the plaster fell**, **Weathered** | Bare places in the plaster (pictures see-through round the edge); damp at the foot, dark under the eaves, streaks under the windows, moss on the roof |
+| **Ivy**, **Ivy picture** | How many buildings have ivy (0 to 1), and the tuft it is made of |
+| **Openings that get a frame**, **Shutters' boards** | Pictures of doors and windows that have no frame of their own: these get a sill, a lintel and shutters of the boards named |
+| **Window of dormers, turrets and bays**, **A dormer for every**, **Turrets**, **Bay windows** | The window in them; a dormer for every so many px of the roof's length; how many of the buildings have a corner turret (only those wide enough) and one of their windows as a bay |
+| **Porches over doors**, **Crooked stone chimneys' height**, **Rafters' ends show** | How many have a small roof over the door; how far crooked stone chimneys rise, times what the building says (0 = its own plain ones); whether rafters' ends show |
+
+The starter library brings two: **Crooked storeys** (a lower storey of stone, brick or limewash, an upper one of plaster in dark
+timber standing out over the street, steep roofs with dormers, tall chimneys: the example's Emberbrook) and **Heavy stone and
+timber** (thick walls of field stone drawing in, corner stones, buttresses, corner turrets: the example's Brindle Cove). Their
+walls want a height of about 90 px. The materials they mix are textures of the library too (`wall_rough_stone`,
+`wall_limewash_white`, `wall_daub`, `wall_boards_grey`, `roof_shingle_old`, `timber_dark`…) and suit any building. A new
+picture in a style is shown by every building of it. Buildings joined to each other lean and bulge less, so their roofs still meet; a
+roof alone and a round room stay straight.
 
 ## Textures
 
@@ -615,9 +648,8 @@ the settings as they are, saved or not). What the title reads while it is drawn 
 the logo and its place, the entries, the menu's side and panel, the darkening, the game's name.
 Another background (a map, its tile or hour, a picture), skin or font makes the preview again half
 a second after the last change (on the example that takes one to three seconds in a debug build).
-It plays no sound and takes no keys; the pointer lights up the row under it. While a game runs in
-the Play tab the preview waits (both would share the game's look, fonts and language): *Stop that
-game* ends it.
+It plays no sound and takes no keys; the pointer lights up the row under it. It shows beside a game
+running in the Play tab too: each has its own look, fonts and language.
 
 - **Background**: *A map* (empty = the start map) with the tile the **camera** looks at, the
   **hour** it shows (the clock stands still there) and **Drift** (the camera wanders slowly), or *A
@@ -634,9 +666,14 @@ game* ends it.
   quit* and *Quit* to the pause menu. A **custom entry** has a label (translated like dialogs), a
   line under it, and the script function it runs. In the pause menu, the menu closes and the
   function runs as from an event (dialogs included). On the title screen, the title stays: what the
-  function does at once (variables, sounds, a toast) happens, and anything that waits (a dialog, a
-  cut-scene) runs once the game starts; *Scroll text* is the exception: it rolls over the title
-  screen at once. The example's title screen has a custom *Credits* entry that runs
+  function does at once (variables, sounds, a toast) happens, and a dialog, a question, a number asked,
+  a picture or *Scroll text* it opens lies over the title and is read and answered there. When it is closed, and after a
+  *Wait*, the function's next action follows. Some actions need a game that runs and are **skipped** on the title screen: the
+  log (and the Play tab) says which, and the function goes on with its next action. They are what walks somebody (*Move*, *Move
+  route*, *Patrol*, *Walk to tile*, *Walk up to character*, *Rush to*, *Fall*, *Climb out*), *Teleport*, *Sleep*, *Let time pass*, *Pick a pocket*, *Use a thing from afar*, *Short rest* and
+  *Long rest*, *Start fight*, *Cast spell*, *Aim*, *Fly effect to point*, *Damage around player*, *Damage area*, *Put out fires*, *Expose to
+  poison*, *Start timer*, *Autosave*, *Turn hostile*, *Send home*, and the windows of play (*Open shop*, *Open crafting*, *Open companion window*, *Open world
+  map*). A cut-scene plays without its skipped actions. The example's title screen has a custom *Credits* entry that runs
   `roll_credits()`, which rolls its credits up the screen with `scroll_text`.
 - **Credits** (on the *Game* page): the text of the Credits page, which a menu with a *Credits* entry shows (scrolling
   with Up / Down or the wheel). It is translated like dialogs.
@@ -699,6 +736,7 @@ it replaces how the step was done).
 | **shown as** | The giver's name in the quest's dialogs (empty: its character's name, which may be a generic one such as *Merchant*) |
 | **Offered when** | Conditions (as in triggers) besides not being started yet. A **follow-up** quest has *Quest › completed* with the first one |
 | **Offering it** | The giver's dialog boxes, the **question** with its two **answers** and what the giver says **after accepting** and **after declining** (the quest is offered again next time). Without a question the quest starts after the lines. `{player}`, `{sir\|madam}`, `{speaker}`, `{speaker:sir\|madam}` and `{var}` work as in dialogs |
+| **Goes on when its giver dies** | Off (the default): when the giver dies and nobody else gives the quest, it is **cancelled** (since 0.46): out of the open quests, no rewards, and it can't be begun any more. On: it stays open, for quests that somebody else ends. The quest's tab says under its giver what a death would do |
 
 **Steps:** one card per step, in order. A step's text is its objective in the journal
 (`{name}` shows variable `name`, e.g. "Defeat giant rats ({pest_rats}/5)"). It is **done when**:
@@ -736,7 +774,7 @@ character's *Used by* lists the quests it gives.
 
 Triggers and scripts still drive quests too: the **Quest** action (*start*, *advance to the next
 stage*, *set stage*, *complete*, *fail*), the **Quest** condition (*not started*, *active*,
-*completed*, *failed*, *active at stage*, *at stage or later*) and the quest script functions. The
+*completed*, *failed*, *cancelled*, *active at stage*, *at stage or later*) and the quest script functions. The
 steps' actions and the rewards run whichever way a quest moves on. See
 [Events › A quest](07-events.md#a-quest).
 
@@ -751,6 +789,97 @@ the **classes** whose list has it, **story only** (only events and scripts cast 
 number of targets, a boon or bane, light, unlocking, *ends* conditions (the first of those ticked
 the target has: Lesser Restoration, Protection from Poison), a magical contagion, every curse (*Remove Curse*, *Greater Restoration*), a script function `(caster, x, y, slot)`), its
 **look** (a projectile, an impact effect (a sprite sheet) and its scale or an [animation](#animations), a sound) and an icon.
+
+A condition, a boon or a bane that lasts **one round** (a part's *Rounds* 1, or a spell of one round or without a duration) ends
+when its **Until** says (since 0.45): *Source end*, the default, holds through the caster's next turn (the SRD's *until the end
+of your next turn*: Color Spray), *Source start* ends as that turn begins (*until the start of your next turn*: Shield, Ray of
+Frost), *Target start* and *Target end* go by the next turn of the one who has it. Of several rounds it only says whose turns
+are counted. The class actions and hits that give a condition (Turn Undead, Stunning Strike), a stat block's save actions and
+its attacks' effects have the same field.
+
+What a target that **makes** the save gets stands after an **On save** part (since 0.45: *Flesh to Stone*, *Ray of
+Enfeeblement*); an **Only** part's *Hp over* is for those with more hit points than that (*Power Word Stun*).
+
+More parts and fields since 0.45: **Ends** says what ends the spell on a target before its time, *damage* or *another's action*
+(*Sleep*, *Hypnotic Pattern*); **Spares** names the creature types that always make its saves (*Flesh to Stone*: constructs);
+**Repeat**'s *Saves that decide* asks for so many of a kind (*Flesh to Stone*, *Contagion*: 3); a **Lasting**
+area *Acts at the end of a turn* instead of at its start (with *repeat* also on whoever enters it: *Moonbeam*, *Grease*), and with *Rolls* the spell's later uses move it (*Flaming Sphere*).
+**Moved (with Again)** moves the whole area by so many feet with the spell's *Again* (*Moonbeam*: 60) or turns a line from the caster (*Gust of Wind*);
+**Acts on whoever comes in** says whether being pushed, thrown or pulled into the area counts as entering it (*However they come in*, the usual), only walking
+in does (*Only walking in themselves*: *Spike Growth*, "moves into or within") or coming in does nothing (*Not on coming in*: *Stinking Cloud*).
+*moves* lets a cloud drift away from the caster each turn, as it does a wall; **Nobody sees through it** is for a wall that can be walked through (*Wall of
+Fire*); **Gone after damage in all** ends it after so much damage dealt (*Guardian of Faith*: 60).
+
+More parts, each for one sentence of a spell's text (since 0.45):
+
+| Part | What it is for |
+|---|---|
+| **Area grows** | The radius is so many feet more for each slot level above the spell's own (*Fog Cloud*: 20). |
+| **Raise max HP** | The hit point maximum and the hit points rise by the dice for the spell's duration (*Aid*, *Heroes' Feast*). |
+| **Short rest** | The targets have a short rest's benefits, each once until its next long rest (*Prayer of Healing*). |
+| **Save of** | Creatures of these types, or of this size and larger, *fail* the save, or make it with *disadvantage* or *advantage* (*Blight*: plants fail). |
+| **Escape** | The spell's condition ends when the target's action, a Strength (Athletics) check against the spell's DC, breaks free (*Entangle*, *Web*). |
+| **Willing** | One of the caster's side lets it happen and makes no save (*Calm Emotions*). |
+| **Seen** | Nothing happens to a target that can't see it (*Hypnotic Pattern*). |
+| **Near first** | The other targets are within so many feet of the first, not of the caster (*Chain Lightning*: 30). |
+| **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). |
+| **Not on the caster** | The caster is no target and their own area doesn't take them (*Entangle*, *Warding Bond*). |
+| **Lasts longer from a higher slot** | So many rounds from a slot level on, and the slot level from which the spell needs no concentration (*Hex*, *Dominate Person*, *Bestow Curse*). |
+| **Reach** | Its range by the caster's level (a cantrip) or the slot's (*Spare the Dying*: 30 ft at level 5, 60 at 11, 120 at 17). |
+| **Later** | More damage at the end of the target's next turn, once and without another save (*Acid Arrow*, *Vitriolic Sphere*). |
+| **Leaps** | On two equal damage dice it leaps to another foe within so many feet (*Chromatic Orb*). |
+| **Breached** | The parts after it act where a broken section of the spell's wall stood (*Wall of Ice*); a **Lasting** wall has *Hit points a ten-foot section*, their armor class, and what they are immune and vulnerable to. |
+| **No return** | Whom the spell holds *Apart*, out of the world, stays away for good when it is of these creature types and the caster concentrated for the whole duration (*Banishment*). |
+| **Ignites** | Objects of cloth or wood start burning: those in its area, the one its bolt is aimed at, the one its ball of fire is rolled against (*Fireball*, *Fire Bolt*, *Flaming Sphere*; since 0.46). *Hurts every object in its area*: they take the spell's damage too (*Meteor Swarm*). |
+
+More fields: an **Attack**'s *Half damage on a miss*; **Again**'s *One thing at a time* (*Arcane Hand*) and *Once its target is down* (*Hex*: only then, on a later turn, on a new creature; *In the turn it fell already*: *Hunter's Mark*); a **Push**'s *Feet more per point of the modifier*; a
+**Mode**'s *From slot level*; **Only**'s *Up to size* and *Only one it holds*; **Ends**' *Its own side is hurt*. More buffs: *Commanded* (a word of *Command*),
+*Indifferent*, *Interposed* (half cover against one foe), *Attacks on* (disadvantage against the caster), *Falters* (a save each turn or only the Dodge
+action), *Check loss* (dice off ability checks), *Quarry* (in a *Mark* part: found with Advantage) and *Burning* (on fire until it is put out: in an attack's
+or an action's *after*, or a weapon's *On hit*).
+
+A **Buff** has *Dice by slot level* (*Magic Weapon*: 1, 2, 3; *Conjure Minor Elementals*: 2d8 to 7d8), and **Kill** *To 0 hit points instead of dead*.
+
+**Repeat** has *Its own damage dice* where they are not the spell's first (*Weird*: 5d10) and *Damage only, no save* (*Ensnaring Strike*). Two more buffs:
+*More max HP*, and *Confused*, which rolls *Confusion*'s d10 at the start of each turn.
+Since 0.46: **Mend** (a point of rust off the target's gear, or a damaged object beside it whole), **Repeat**'s *Skill* and *DC* (a check instead of the save, *Maze*: Investigation, 20), **Shape**'s
+*Types* and *Not* (which creatures it may become), and a **Script** with a range in feet is aimed at a tile. Buffs:
+
+| Buff | What it does |
+|---|---|
+| **Apart** | Out of the world for the others: nothing passes between it and anybody else, either way (*Etherealness*, *Maze*, *Resilient Sphere*). |
+| **Blinks** | A d6 at the end of each of its turns in a fight: on 4 or more it is *Apart* until its next one. |
+| **Harmless** | It makes no attacks and casts no spells (*Gaseous Form*). |
+| **Skill advantage** | Advantage on checks of one skill (*Thaumaturgy*'s voice: Intimidation). |
+| **Check floor** | The d20 of checks with an ability counts at least so much (*Glibness*: Charisma, 15). |
+| **Carries** | So many pounds more to carry (*Floating Disk*: 500). |
+| **Disguised** | Those hostile only for a faction's standing or a grudge leave the hero's party alone, unless their passive Investigation reaches the spell's DC. |
+| **Truthful** | Its Deception fails in a contest (*Zone of Truth*). |
+| **Natural weapon** | Its Unarmed Strikes deal these dice, with its spellcasting ability if that is better (*Alter Self*). |
+
+**Advantage** has *Only* (the abilities it counts for: *Gaseous Form*'s Strength, Dexterity and Constitution).
+
+A poison's *An action wakes a sleeper* is for *Essence of Ether* and *Spider's Sting*. A class action may name what pays
+for it when its own uses are gone (*Used up: paid from*: Intimidating Presence from *Rage*).
+
+**Then a save** asks whoever took the spell's damage for a saving throw that takes nothing off it: the parts after it are for
+those who fail (*Heat Metal*: Constitution, then the disadvantage). With *Drops the metal it holds* one that fails drops the metal weapon in its hand
+and is spared the rest, unless it wears metal armor. **Repeat**'s *Stays after the full duration* makes the condition last for good
+when the caster concentrates for the spell's whole duration (*Flesh to Stone*); its *Save again when hurt* asks for the save whenever the
+target takes damage, with *Not at its turns* only then (*Dominate Person*). **Ends**' *Only from the caster's side* counts only damage
+the caster or its allies do (*Charm Person*), and **Save**'s *Advantage in a fight with the caster* is for "if you or your allies are fighting
+it". Damage parts that follow each other are one hit of their sum (*Flame Strike*: fire and radiant). A feature's or trait's *Condition immunity* can
+hold only *Only while raging* (Mindless Rage).
+
+**Lower max hp** takes hit points off the target's maximum on a failed save: *As much as the damage taken* from the parts before it
+(*Harm*; *Only damage of type* counts one kind), or dice, and *Never below* a number (*Harm*: 1; 0 = down to nothing, and the
+target dies). It comes back with a long rest, or through a **Cure** part with *Gives back lowered maximum HP* (*Greater
+Restoration*); the buff **Max hp kept** keeps it from being lowered (*Aura of Life*).
+
+**Targets** with a count of 0 takes any number (*Mass Heal*); with an **area** it takes so many in it of the caster's choice: foes for a spell
+that harms, else friends (*Slow*: 6; *Weird*: 0). **Heal**'s *Divided among them* makes its dice one amount for all of them (*Mass Heal*). A **line**'s
+*Width* is 5 feet when 0. New buffs: **Save bonus** (a number on saves, all or one ability's), **One attack** (the Attack action
+gives one) and **Somatic fails** (a chance that a spell with gestures fails), all three *Slow*'s (since 0.45).
 
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
@@ -823,7 +952,7 @@ as a trigger, and **Runs**:
   the caller's *self* (so `self_name()` and `"self"` targets mean the caller); a script calls it
   with `call_common("id")`.
 - **Parallel while flag**: while the flag is set, its actions run again and again beside play, in a
-  queue of their own (put a *Wait* in it); clearing the flag stops it at once. For a clock that
+  queue of their own (put a *Wait* in it; it doesn't run down while a window or dialog is open); clearing the flag stops it at once. For a clock that
   ticks, a rain dance, a bell every minute.
 - **Autorun while flag**: while the flag is set, its actions run whenever no other event is
   running, and the player waits for them. Clear the flag in its actions to end it, or it starts
@@ -849,7 +978,7 @@ story: they aren't sent to the asset library.
 The game's own settings are pages under *Game* in the Project browser, each a tab: **Game** (its
 name, where it starts, credits), **Hero & party** (the player's character and
 portrait, the character creator, the bag, the party's size and how it is built (the step *Your party*: [Gameplay › Building the party](09-gameplay.md#building-the-party)), companions, levels), **Rules** (the SRD's options,
-magic), **World** (the day's length, the hour new games start at, factions, the maps' titles),
+magic), **World** (the day's length, the hour new games start at, factions and what killing one of theirs costs, the maps' titles),
 **Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings, the shadows' softness in
 the world drawn in three dimensions, the sign on a long map change), **Title & menus** (the
 title screen, the pause menu, the action bar), **Sound** (the game's own sounds, battle music),

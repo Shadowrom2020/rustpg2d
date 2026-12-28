@@ -263,7 +263,7 @@ impl crate::workspace::Workspace {
             return Err(format!("no window between two rooms stands at tile {}, {} of {map} any more", at.0, at.1));
         }
         self.commit_map(*snap, "Take a window off an inner wall");
-        self.save_map();
+        self.save_map()?;
         if let Some(f) = front.filter(|f| f != map) {
             self.open_map(&f);
         }
@@ -321,7 +321,7 @@ impl crate::workspace::Workspace {
                 let uid = doc.map.alloc_uid();
                 doc.map.zones.push(Zone { uid, name: name.clone(), x: x as u32, y: y as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
                 doc.record_objects(before, "zone");
-                self.save_map();
+                self.save_map()?;
                 name
             }
         };
@@ -348,7 +348,7 @@ impl crate::workspace::Workspace {
         let uid = doc.map.alloc_uid();
         doc.map.zones.push(Zone { uid, name: name.clone(), x: x as u32, y: y as u32, w: 1, h: 1, kind: ZoneKind::Portal { target_map: map.to_string(), target_spawn: spawn_here.clone(), by_door: false }, triggers: Vec::new(), loot: None, shape: Default::default() });
         doc.record_objects(before, "zone");
-        self.save_map();
+        self.save_map()?;
         self.stale = true;
         back_to(self);
         Ok(format!("{target_map} leads back to {map} by the portal {name} at tile {x}, {y} (to the spawn {spawn_here})"))

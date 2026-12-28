@@ -1,0 +1,32 @@
+# A Home in Emberbrook to the end: Brom's key, the locked door, three piles of junk, 100 gp to the elder, the naming
+# box, the chair placed in the new home and asked about.
+@args --dev --no-title --map house --spawn entrance
+@from 27-offering
+@save 28-home
+@timeout 290
+seed 9; wait 1; press f9; wait 4
+settime 10; console teleport("village", "signpost_square"); waitmap village; wait 3; talkto elder; wait 10; status; shot {shots}/offer.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status
+console teleport("smithy", "entrance"); waitmap smithy; wait 2; talkto brom; wait 8; status; shot {shots}/brom.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; press escape; wait 1; status
+# (Walking alone: with the party round the door the right-click picks a member, finding G9.)
+console teleport("village", "shop_door"); waitmap village; wait 3; select player; click 64 28; wait 5; click 70 28; wait 5; status; rclick 71 26; wait 5; status; shot {shots}/door.png
+lock key; wait 3; answer; wait 2; status; shot {shots}/unlocked.png; select party; wait 1
+console teleport("stone_house", "entrance"); waitmap stone_house; wait 2; status; shot {shots}/junk.png
+talkto junk_cart; wait 5; answer; wait 2; answer; wait 1; status
+talkto junk_sack; wait 5; answer; wait 2; answer; wait 1; status
+talkto junk_bones; wait 5; answer; wait 2; answer; wait 1; status; shot {shots}/cleared.png
+console money 20000; console teleport("village", "signpost_square"); waitmap village; wait 3; talkto elder; wait 10; status; shot {shots}/pay.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; shot {shots}/naming.png
+type Cottage; press enter; wait 2; status; answer; wait 2; answer; wait 2; status
+console teleport("stone_house", "entrance"); waitmap stone_house; wait 3; select player; hold right 0.6; hold up 0.4; use furn_chair; wait 2; status; shot {shots}/placed.png
+press e; wait 2.5; status; shot {shots}/chair-ask.png
+press down; press down; press e; wait 1; status
+press f5; wait 1; quit
+@expect * home_in_emberbrook:0:Active
+@expect * home_in_emberbrook:1:Active
+@expect * home_in_emberbrook:2:Active
+@expect * home_in_emberbrook:2:Completed
+@expect * homes=["stone_house"]
+@expect * stone_house_door:open@71,26
+@expect * furniture=["stone_house:

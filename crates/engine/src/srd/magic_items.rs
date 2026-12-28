@@ -11,6 +11,41 @@ use crate::skills::SpellPart;
 /// At most this many items are attuned at once.
 pub const MAX_ATTUNED: usize = 3;
 
+/// Who attunes, as an item's `attune_by` asks: the ids of its classes, its race's, whether it casts spells.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Attuner {
+    pub classes: Vec<String>,
+    pub race: String,
+    pub caster: bool,
+}
+
+impl Attuner {
+    /// Whether it is one an item with this `attune_by` is for (classes, races, `spellcaster`; empty: anyone).
+    pub fn fits(&self, attune_by: &[String]) -> bool {
+        attune_by.is_empty() || attune_by.iter().any(|w| (w == "spellcaster" && self.caster) || self.classes.contains(w) || (!self.race.is_empty() && self.race.contains(w.as_str())))
+    }
+
+    /// Attunes the one with this `sheet` to `item` (SRD 5.2.1, *Attunement*), whose `attune_by` is given (`None`: an item
+    /// that needs none); why it can't. The one rule, in the window and for the scripts' `attune()`.
+    pub fn attune(&self, sheet: &mut crate::character::CharacterState, item: &str, attune_by: Option<&[String]>) -> Result<(), &'static str> {
+        let attune_by = attune_by.ok_or("It needs no attunement")?;
+        if sheet.attuned.iter().any(|a| a == item) {
+            return Err("Already attuned");
+        }
+        if sheet.inventory.count(item) + sheet.equipment.count(item) == 0 {
+            return Err("You don't have it");
+        }
+        if sheet.attuned.len() >= MAX_ATTUNED {
+            return Err("You can attune to at most three items");
+        }
+        if !self.fits(attune_by) {
+            return Err("You can't attune to this item");
+        }
+        sheet.attuned.push(item.to_string());
+        Ok(())
+    }
+}
+
 /// How rare a magic item is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -181,6 +216,24 @@ pub struct MagicItem {
     pub use_parts: Vec<SpellPart>,
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub use_seconds: f32,
+    /// How long that lasts in minutes instead, rolled anew at each use, the same for everyone it acts on: dice (Dust of
+    /// Disappearance: `2d4`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub use_minutes: String,
+    /// It acts on its user and everyone else within so many feet, friend or foe (Dust of Disappearance: 10); 0 = on one.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub use_feet: u32,
+    /// The charges using it spends (Cloak of Invisibility: 1).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub use_charges: u32,
+    /// It is used while it is worn, a Magic action in a fight (the Magic list has it): what it does then ends when it comes off or is
+    /// used again, or after its seconds (0 = not by itself). Without this, *use* puts gear on and does nothing more (Ring of
+    /// Invisibility).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub use_worn: bool,
+    /// Used again to end it costs nothing in a fight (a cloak's hood pulled down); otherwise a Bonus Action (Ring of Invisibility).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub use_ends_free: bool,
     /// It bears a curse (SRD 5.2.1, *Cursed Items*): attuning to it curses the hero (a curse named
     /// by the item's id), and the attunement can't be ended until magic ends the curse (Remove
     /// Curse, Greater Restoration). What the curse does beyond that is the item's text.

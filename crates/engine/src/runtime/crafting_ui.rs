@@ -111,9 +111,9 @@ impl Game {
     /// proficiencies; with its entity index. None: the hero crafts (the world itself).
     fn crafter_view(&self) -> Option<(usize, crate::state::WorldState)> {
         let i = self.crafter_index()?;
-        let e = &self.loaded.entities[i];
-        let proficiencies = self.who_block(super::turns::Who::Npc(e.uid)).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
-        let view = crate::state::WorldState { inventory: self.member_bag(i), equipment: e.equipment.clone(), proficiencies, coins: self.world.coins.clone(), ..Default::default() };
+        let who = self.loaded.entities[i].who();
+        let proficiencies = self.who_block(who).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
+        let view = crate::state::WorldState { hero: self.sheet(who)?.clone(), person: crate::state::HeroPerson { proficiencies, ..Default::default() }, party: crate::state::PartyState { coins: self.world.party.coins.clone(), ..Default::default() }, ..Default::default() };
         Some((i, view))
     }
 
@@ -131,7 +131,7 @@ impl Game {
         let (i, mut view) = self.crafter_view()?;
         let roll = if r.quality.iter().any(|q| !q.result.is_empty()) {
             let dc = r.quality.iter().map(|q| q.dc).min().unwrap_or(10) as i32;
-            let lead = self.speaker_of(self.loaded.entities[i].uid)?.lead;
+            let lead = self.speaker_of(self.loaded.entities[i].uid)?.lead(&self.world);
             self.world.check_as(&lead, &r.check_what(), dc, crate::srd::Mode::Normal, false)
         } else {
             None
@@ -141,17 +141,48 @@ impl Game {
             view.take_item(&s.item, s.count);
         }
         view.give_item(&result, count);
-        let e = &mut self.loaded.entities[i];
-        e.equipment = view.equipment.clone();
-        self.set_member_bag(i, &view.inventory);
-        super::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-        self.persist_npc_items(i);
+        let who = self.loaded.entities[i].who();
+        *self.sheet_mut(who)? = view.hero;
+        self.things_changed(who);
+        // (A scroll it made: its spell learnt, as from one it is given.)
+        self.companion_reads(i, &result);
         Some(result)
     }
 
     fn crafting_recipes(&self) -> Vec<RecipeDef> {
         let Some((station, _)) = &self.crafting.open else { return Vec::new() };
         self.project.db.recipes_at(station).filter(|r| !r.result.is_empty()).cloned().collect()
+    }
+
+    /// What recipe `r` is called in its row: its result, and what it is made from where two recipes of the station make the
+    /// same thing (a sword forged, one reworked): the first ingredient the other one doesn't need, else its first.
+    fn recipe_name(&self, r: &RecipeDef, all: &[RecipeDef]) -> String {
+        let result = crate::lang::tr(&self.item_name(&r.result));
+        let mut twins = all.iter().filter(|o| o.id != r.id && o.result == r.result).peekable();
+        let from = match twins.peek() {
+            Some(_) => {
+                let others: Vec<&RecipeDef> = twins.collect();
+                let own = |s: &&crate::inventory::ItemStack| !others.iter().any(|o| o.ingredients.iter().any(|x| x.item == s.item));
+                r.ingredients.iter().filter(|s| !s.item.is_empty()).find(own).or(r.ingredients.iter().find(|s| !s.item.is_empty()))
+            }
+            None => None,
+        };
+        let name = match from {
+            Some(s) => crate::lang::tr_ui_in("{} from {} (recipe)", "{} from {}").replacen("{}", &result, 1).replacen("{}", &crate::lang::tr(&self.item_name(&s.item)), 1),
+            None => result.to_string(),
+        };
+        if r.count > 1 {
+            format!("{name} x{}", r.count)
+        } else {
+            name
+        }
+    }
+
+    /// The rows of the open crafting window as they are called (tests).
+    pub fn crafting_rows(&self) -> Vec<String> {
+        let _in = self.put_in_place();
+        let all = self.crafting_recipes();
+        all.iter().map(|r| self.recipe_name(r, &all)).collect()
     }
 
     fn crafting_msg(&mut self, text: String, ok: bool) {
@@ -246,12 +277,13 @@ impl Game {
         let (station, _) = self.crafting.open.as_ref()?;
         let ids: Vec<String> = self.crafting_recipes().iter().map(|r| if self.recipe_missing(r).is_none() { r.id.clone() } else { format!("{}(missing)", r.id) }).collect();
         let msg = self.crafting.msg.as_ref().map_or("", |m| m.0.as_str());
-        let by = self.crafter_index().map_or_else(|| "player".to_string(), |i| self.who_key(super::turns::Who::Npc(self.loaded.entities[i].uid)));
+        let by = self.crafter_index().map_or_else(|| "player".to_string(), |i| self.who_key(self.loaded.entities[i].who()));
         Some(format!("{station} [{}] sel={} msg={msg:?} by={by}", ids.join(" "), self.crafting.list.sel))
     }
 
     /// Screen position of recipe row `k`'s *Make* button (for automated play-throughs).
     pub fn crafting_button_pos(&self, k: usize) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let vis = k.checked_sub(self.crafting.list.scroll).filter(|v| *v < ROWS)?;
         (k < self.crafting_recipes().len()).then(|| button_rect(row_rect(layout().list, vis)).center())
     }
@@ -266,10 +298,7 @@ impl Game {
             self.crafting.open = Some(open);
             self.crafting.prop = self.crafting.pending_prop.take();
             // (Whoever opened it crafts, from its own bag: the one who acts.)
-            self.crafting.who = match self.actor() {
-                super::turns::Who::Npc(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
-                _ => None,
-            };
+            self.crafting.who = self.actor().npc().filter(|m| self.in_party(super::who::Who::of(*m)));
             self.crafting.list = Default::default();
             self.crafting.msg = None;
             self.audio.play(&self.project.config.sfx.open_container);
@@ -292,7 +321,7 @@ impl Game {
         }
         // (Over the footer's description when it scrolls, the wheel scrolls that.)
         let wheel = input::wheel();
-        if wheel != 0.0 && !self.scrolls.over(input::mouse_pos()) {
+        if wheel != 0.0 && !self.windows.scrolls.over(input::mouse_pos()) {
             let sel = &mut self.crafting.list.sel;
             *sel = if wheel > 0.0 { sel.saturating_sub(1) } else { *sel + 1 };
         }
@@ -345,15 +374,16 @@ impl Game {
             if let Some(d) = db.item(result) {
                 self.assets.draw_icon_in(&d.icon, Rect::new(rr.x + 6.0, rr.y + 9.0, 36.0, 36.0), dim);
             }
-            let name = if r.count > 1 { format!("{} x{}", self.item_name(result), r.count) } else { self.item_name(result).to_string() };
+            let name = self.recipe_name(r, &recipes);
             // The first quality step, as a hint after the name: the check and its DC.
             if let Some(q) = r.quality.iter().filter(|q| !q.result.is_empty()).min_by_key(|q| q.dc) {
                 let check = crate::srd::Spec::parse(&r.check_what(), false).map_or(r.check_what(), |s| s.label);
-                let hint = format!("{check} DC {}: {}", q.dc, self.item_name(&q.result));
-                let nw = measure_text(&name, None, 21, 1.0).width;
-                draw_text(&hint, rr.x + 58.0 + nw, rr.y + 20.0, 16.0, skin::text(skin::Text::Dim, Color::new(0.75, 0.75, 0.6, 1.0)));
+                let hint = crate::lang::tr_ui(&format!("{check} DC {}: {}", q.dc, self.item_name(&q.result))).into_owned();
+                let x = rr.x + 58.0 + super::text::measure_plain(&name, 21.0).width;
+                let size = super::text::fit_size(&hint, 16.0, button_rect(rr).x - 6.0 - x, 11.0);
+                super::text::draw_plain(&hint, x, rr.y + 20.0, size, skin::text(skin::Text::Dim, Color::new(0.75, 0.75, 0.6, 1.0)));
             }
-            draw_text(&name, rr.x + 50.0, rr.y + 21.0, 21.0, if missing.is_some() { skin::dim() } else { skin::normal() });
+            super::text::draw_plain(&name, rr.x + 50.0, rr.y + 21.0, 21.0, if missing.is_some() { skin::dim() } else { skin::normal() });
             // Ingredients: small icons with have / need, red where short.
             let mut x = rr.x + 50.0;
             for s in r.ingredients.iter().filter(|s| !s.item.is_empty()) {
@@ -424,7 +454,7 @@ impl Game {
             draw_text(&d.name, f.x + 10.0, f.y + 22.0, 21.0, skin::highlight());
             // One line of the description (content: translated already); a longer one scrolls.
             let panel = Rect::new(f.x, f.y + 26.0, f.w, 22.0);
-            self.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &super::hints::expand_keys(&d.description), 17.0, 17.0, skin::dim());
+            self.windows.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &crate::keys::expand_keys(&d.description), 17.0, 17.0, skin::dim());
         }
         if let Some((text, ok, t)) = &self.crafting.msg {
             let age = (get_time() - t) as f32;

@@ -2,17 +2,17 @@
 //! the packs that are installed, a selection of the project shared as a pack with its entry in
 //! a source's index, and sources read (a web address or a folder).
 //!
-//! The format is the engine's (`rustpg_engine::packs`). The library keeps what is installed
+//! The format is the engine's (`rustpg_content::packs`). The library keeps what is installed
 //! in `packs.ron` beside its definitions, and each pack's preview pictures under
 //! `packs/<id>/`.
 
 use std::path::{Path, PathBuf};
 
-use rustpg_engine::library::{self, AssetRef, Bundle};
-use rustpg_engine::packs::{self, IndexEntry, Need, Pack, PackManifest, SourceIndex};
+use rustpg_content::library::{self, AssetRef, Bundle};
+use rustpg_content::packs::{self, IndexEntry, Need, Pack, PackManifest, SourceIndex};
+use rustpg_content::starter_update::{self, StarterHistory, StarterUpdate};
 use rustpg_engine::project::Project;
 use rustpg_engine::refactor::RefKind;
-use rustpg_engine::starter_update::{self, StarterHistory, StarterUpdate};
 use serde::{Deserialize, Serialize};
 
 use crate::workspace::Workspace;
@@ -169,7 +169,7 @@ pub(crate) fn backup_touched(root: &Path, files: &[String], dirs: &[String], wha
         "What {what} overwrote or deleted in the asset library\n{}\nas it was before. To undo it, copy everything in this folder (but this README.txt) back into that folder, replacing what is there. What it added stays there, unused.\n",
         root.display()
     );
-    std::fs::write(to.join("README.txt"), readme).map_err(|e| format!("writing the backup's README.txt: {e}"))?;
+    crate::files::write_file(to.join("README.txt"), readme).map_err(|e| format!("writing the backup's README.txt: {e}"))?;
     Ok(to)
 }
 
@@ -237,7 +237,7 @@ pub(crate) fn installed_at(root: &Path) -> Vec<Installed> {
 
 fn write_record(root: &Path, list: &[Installed]) -> Result<(), String> {
     let text = rustpg_engine::project::ron_text(&list.to_vec()).map_err(|e| format!("{e:#}"))?;
-    std::fs::write(root.join(RECORD), text).map_err(|e| format!("writing {RECORD}: {e}"))
+    crate::files::write_file(root.join(RECORD), text).map_err(|e| format!("writing {RECORD}: {e}"))
 }
 
 /// Where the starter library came from when the editor filled the library with it.
@@ -261,6 +261,29 @@ pub fn forget_starter(root: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
+/// The starter pack recorded by an editor of 0.41.0 to 0.44.0 under its old id (`packs::OLD_STARTER_ID`), taken over under the
+/// present one with its history: its update is offered as any other's (`crate::starter::open_library`). Returns whether there
+/// was one.
+pub fn take_over_starter(root: &Path) -> Result<bool, String> {
+    let mut list = read_record(root);
+    let mut had = false;
+    for p in &mut list {
+        let starter = p.manifest.id == packs::OLD_STARTER_ID;
+        had |= starter;
+        for id in p.manifest.needs.iter_mut().map(|n| &mut n.id).chain(starter.then_some(&mut p.manifest.id)) {
+            if id == packs::OLD_STARTER_ID {
+                *id = packs::STARTER_ID.to_string();
+            }
+        }
+    }
+    let (old, new) = (root.join("packs").join(packs::OLD_STARTER_ID), root.join("packs").join(packs::STARTER_ID));
+    if old.is_dir() && !new.exists() {
+        std::fs::rename(&old, &new).map_err(|e| format!("renaming {}: {e}", old.display()))?;
+    }
+    write_record(root, &list)?;
+    Ok(had)
+}
+
 /// The line said once (a toast and the status bar, not a window) when the editor has a newer
 /// starter library (`version`) than the one installed in the library at `root`: the update is
 /// offered on the Library tab. Remembered in the library's record, so it is said once for each
@@ -275,7 +298,7 @@ pub fn starter_news(root: &Path, version: &str) -> Option<String> {
     p.told = version.to_string();
     let had = p.manifest.version.clone();
     if let Err(e) = write_record(root, &list) {
-        eprintln!("[packs] {e}");
+        rustpg_engine::say!(Packs, "{e}");
     }
     Some(format!("This editor has the starter library {version}; your asset library has {had}. The Library tab (Packs and sources) shows what the update adds and changes before anything is done."))
 }
@@ -506,7 +529,7 @@ fn record_installed(root: &Path, pack: &Pack, assets: Vec<(String, String)>, sou
         for (rel, b) in &p.files {
             let file = dir.join(rel);
             std::fs::create_dir_all(file.parent().unwrap_or(&dir)).map_err(|e| e.to_string())?;
-            std::fs::write(&file, b).map_err(|e| format!("writing {}: {e}", file.display()))?;
+            crate::files::write_file(&file, b).map_err(|e| format!("writing {}: {e}", file.display()))?;
         }
     }
     // (Its history is taken out of its folder before the folder's pictures are swapped.)
@@ -516,9 +539,9 @@ fn record_installed(root: &Path, pack: &Pack, assets: Vec<(String, String)>, sou
     let _ = std::fs::remove_dir_all(&pics);
     std::fs::create_dir_all(&pics).map_err(|e| e.to_string())?;
     for (name, b) in &pack.previews {
-        std::fs::write(pics.join(name), b).map_err(|e| format!("writing the preview {name}: {e}"))?;
+        crate::files::write_file(pics.join(name), b).map_err(|e| format!("writing the preview {name}: {e}"))?;
     }
-    std::fs::write(history_path(root, &pack.manifest.id), history.to_ron().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing the pack's history: {e}"))?;
+    crate::files::write_file(history_path(root, &pack.manifest.id), history.to_ron().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing the pack's history: {e}"))?;
     let mut manifest = pack.manifest.clone();
     manifest.previews = pack.previews.iter().map(|(n, _)| n.clone()).collect();
     let mut list = read_record(root);
@@ -687,7 +710,7 @@ impl Workspace {
                     if have != *new {
                         let to = aside.join(&rel);
                         std::fs::create_dir_all(to.parent().unwrap_or(&aside)).map_err(|e| e.to_string())?;
-                        std::fs::write(&to, have).map_err(|e| format!("keeping {rel}: {e}"))?;
+                        crate::files::write_file(&to, have).map_err(|e| format!("keeping {rel}: {e}"))?;
                         kept_files += 1;
                     }
                 }
@@ -817,15 +840,15 @@ impl Workspace {
         Pack::from_bytes(&bytes).map_err(|e| format!("the pack that was written can't be read again: {e:#}"))?;
         std::fs::create_dir_all(out).map_err(|e| format!("making {}: {e}", out.display()))?;
         let file = out.join(pack.manifest.file_name());
-        std::fs::write(&file, &bytes).map_err(|e| format!("writing {}: {e}", file.display()))?;
-        std::fs::write(&history_file, history_text).map_err(|e| format!("writing {}: {e}", history_file.display()))?;
+        crate::files::write_file(&file, &bytes).map_err(|e| format!("writing {}: {e}", file.display()))?;
+        crate::files::write_file(&history_file, history_text).map_err(|e| format!("writing {}: {e}", history_file.display()))?;
         let index_file = out.join(packs::INDEX_FILE);
         let mut index = match std::fs::read_to_string(&index_file) {
             Ok(text) => SourceIndex::from_text(&text).map_err(|e| format!("{}: {e:#}", index_file.display()))?,
             Err(_) => SourceIndex { title: if manifest.author.is_empty() { "Packs".into() } else { format!("{}'s packs", manifest.author) }, ..Default::default() },
         };
         index.put(IndexEntry::of(&pack, &bytes));
-        std::fs::write(&index_file, index.to_text().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing {}: {e}", index_file.display()))?;
+        crate::files::write_file(&index_file, index.to_text().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing {}: {e}", index_file.display()))?;
         self.set_status(format!("Shared {} {} as {} ({} bytes), listed in {}", pack.manifest.title, pack.manifest.version, file.display(), bytes.len(), index_file.display()));
         Ok(file)
     }
@@ -849,7 +872,7 @@ mod tests {
         crate::files::create_project(&src).unwrap();
         let mut ws = Workspace::new(src.clone(), crate::Gpu::No).unwrap();
         ws.make_def(RefKind::Item, "Lamp", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         std::fs::write(dir.join("history.ron"), "").unwrap();
         let starter = |version: &str| {
             let pack = packs::starter_from_dir(&src, &dir.join("history.ron"), version).unwrap();
@@ -869,7 +892,7 @@ mod tests {
         assert_eq!(starter_news(&lib_dir, "1.0"), None, "nothing to say: it is the editor's");
         // The editor's starter gains a candle: opening the library doesn't bring it.
         ws.make_def(RefKind::Item, "Candle", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let two = starter("1.1");
         let lib = crate::starter::open_library_with(&lib_dir, &two).unwrap();
         assert!(lib.db.item("candle").is_none(), "new starter assets come only with the update");
@@ -886,22 +909,22 @@ mod tests {
         assert!(said.starts_with("Updated Starter asset library from 1.0 to 1.1"), "{said}");
         assert!(Project::load(&lib_dir).unwrap().db.item("candle").is_some());
         assert_eq!(read_record(&lib_dir)[0].told, "1.1", "what was told stays told");
-        // A library of a version before 0.41.0 (no engine version in its project.ron): its
+        // A library of a version before 0.41.0 (neither engine version nor format in its project.ron): its
         // starter record goes, nothing else changes, and it is said once.
         let old = dir.join("old");
         copy(&lib_dir, &old);
         let config = std::fs::read_to_string(old.join("project.ron")).unwrap();
-        let unstamped: String = config.lines().filter(|l| !l.contains("engine_version")).map(|l| format!("{l}\n")).collect();
+        let unstamped: String = config.lines().filter(|l| !l.contains("engine_version") && !l.trim_start().starts_with("format:")).map(|l| format!("{l}\n")).collect();
         std::fs::write(old.join("project.ron"), &unstamped).unwrap();
-        assert!(rustpg_engine::project::made_before_041(&old));
+        assert!(rustpg_engine::project::library_before_041(&old));
         let items = std::fs::read(old.join("defs/items.ron")).unwrap();
         ws.make_def(RefKind::Item, "Torch", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let three = starter("1.2");
         let lib = crate::starter::open_library_with(&old, &three).unwrap();
         assert!(read_record(&old).is_empty() && !history_path(&old, packs::STARTER_ID).exists(), "the starter is offered as not installed");
         assert_eq!(std::fs::read(old.join("defs/items.ron")).unwrap(), items, "its assets aren't touched");
-        assert!(lib.db.item("candle").is_some() && !rustpg_engine::project::made_before_041(&old), "stamped now");
+        assert!(lib.db.item("candle").is_some() && !rustpg_engine::project::made_before_045(&old), "stamped now");
         assert!(crate::starter::older_news(&old, "1.2").is_some_and(|n| n.contains("before 0.41.0") && n.contains("1.2")));
         assert_eq!(crate::starter::older_news(&old, "1.2"), None, "said once");
         // Taken whole: what it doesn't have comes in, the rest stays as it is.
@@ -911,6 +934,27 @@ mod tests {
         assert!(preview.installed.is_none() && preview.update.is_none() && preview.new.contains(&(RefKind::Item, "torch".to_string())));
         install_into(&mut lib, &pack, SameId::Keep, CAME_WITH_EDITOR, &|_| Ok(())).unwrap();
         assert_eq!(read_record(&old)[0].manifest.version, "1.2");
+        // A library of 0.41.0 to 0.44.0 (a version, no format number): the starter's record goes on under its present id,
+        // and the update is offered with what the creator changed told apart.
+        let last = dir.join("last");
+        copy(&lib_dir, &last);
+        let without: String = config.lines().filter(|l| !l.trim_start().starts_with("format:")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(last.join("project.ron"), without).unwrap();
+        let record = std::fs::read_to_string(last.join(RECORD)).unwrap();
+        std::fs::write(last.join(RECORD), record.replace(packs::STARTER_ID, packs::OLD_STARTER_ID).replace(&format!("format: {}", packs::FORMAT), "format: 2")).unwrap();
+        std::fs::rename(last.join("packs").join(packs::STARTER_ID), last.join("packs").join(packs::OLD_STARTER_ID)).unwrap();
+        assert!(rustpg_engine::project::made_before_045(&last) && !rustpg_engine::project::library_before_041(&last));
+        let lib = crate::starter::open_library_with(&last, &three).unwrap();
+        assert!(!rustpg_engine::project::made_before_045(&last), "stamped now");
+        assert_eq!(crate::starter::older_news(&last, "1.2"), None, "nothing is offered whole");
+        assert!(history_path(&last, packs::STARTER_ID).is_file() && !last.join("packs").join(packs::OLD_STARTER_ID).exists());
+        assert!(starter_news(&last, "1.2").is_some_and(|n| n.contains("1.2") && n.contains("1.1")));
+        let preview = preview_of(&lib, &pack);
+        assert_eq!((preview.installed.as_deref(), preview.update.as_ref().map(|u| u.added.clone())), (Some("1.1"), Some(vec![(RefKind::Item, "torch".to_string())])));
+        let mut lib = lib;
+        install_into(&mut lib, &pack, SameId::Keep, CAME_WITH_EDITOR, &|_| Ok(())).unwrap();
+        let rec = read_record(&last);
+        assert_eq!((rec.len(), rec[0].manifest.id.as_str(), rec[0].manifest.version.as_str(), rec[0].manifest.format), (1, packs::STARTER_ID, "1.2", packs::FORMAT));
         // A library the starter never filled: no record, and nothing comes into it.
         let other = dir.join("other");
         library::open_library(&other).unwrap();
@@ -1070,7 +1114,7 @@ mod tests {
         assert_eq!(other.add_pack_credits(), 1);
         assert!(other.project.config.credits.ends_with("Market things by Anna") && other.credits_missing().is_empty() && other.add_pack_credits() == 0);
         // Saved and read again, the project still knows; with the pack's assets deleted it forgets.
-        other.save_all();
+        other.save_all().unwrap();
         let meta = crate::meta::Meta::load(&game);
         assert!(meta.packs.contains_key("market-things") && meta.assets.values().any(|m| m.origin.is_some()));
         ws.lib.lib = other.lib.lib.take();
@@ -1216,7 +1260,7 @@ mod tests {
         // 3D models items have of their own (they were left out until 0.36).
         let lib = ws.lib.lib.as_ref().unwrap();
         assert!(lib.db.items.len() > 100 && lib.db.models.len() > 50);
-        let missing: Vec<String> = rustpg_engine::library::asset_files(&lib.db).into_iter().filter(|f| !lib.root.join(f).is_file()).collect();
+        let missing: Vec<String> = rustpg_content::library::asset_files(&lib.db).into_iter().filter(|f| !lib.root.join(f).is_file()).collect();
         assert!(missing.is_empty(), "the library lacks files its assets name: {missing:?}");
         assert!(lib.db.items.iter().any(|i| i.model.is_some()));
         // Looked at again, there is nothing more to take.

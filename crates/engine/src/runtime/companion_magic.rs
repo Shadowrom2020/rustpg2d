@@ -1,11 +1,11 @@
 //! Characters' spells outside the hero: what a party member knows (its class's spells, the
-//! saved `Companion::spells`), teaching one (*Teach spell*, `teach_spell()`, a scroll handed to
+//! known spells of its sheet, `CharacterState::spells`), teaching one (*Teach spell*, `teach_spell()`, a scroll handed to
 //! it) under the SRD's rule (only a class whose list has the spell learns it: a known caster adds
 //! it, a wizard copies it into its spellbook), and spells told to other characters for the story
-//! (`WorldState::npc_spells`, what `npc_knows_spell` reads). Party members cast in fights when
+//! (`WorldState.maps.npc_spells`, what `npc_knows_spell` reads). Party members cast in fights when
 //! the player plays their turns; the AI's casting is 0.32.
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 impl Game {
@@ -14,7 +14,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         if let Some(l) = &e.companion {
             (l.map.clone(), l.uid)
-        } else if let Some(v) = &e.visitor {
+        } else if let Some(v) = &e.routine.visitor {
             (v.map.clone(), v.uid)
         } else {
             (self.loaded.map.name.clone(), e.uid)
@@ -26,7 +26,7 @@ impl Game {
         let (map, uid) = self.spell_key(i);
         let mut v = self.world.npc_spells(&map, uid).to_vec();
         if self.loaded.entities[i].companion.is_some() {
-            for s in self.known_of(Who::Npc(self.loaded.entities[i].uid)) {
+            for s in self.known_of(self.loaded.entities[i].who()) {
                 if !v.contains(&s) {
                     v.push(s);
                 }
@@ -41,28 +41,22 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         let who = self.entity_display_name(uid).unwrap_or_else(|| self.loaded.entities[i].name.clone());
         let Some(def) = self.project.db.spell(spell).cloned() else {
-            eprintln!("[game] Teach spell: there is no spell '{spell}'");
+            crate::say!(Game, "Teach spell: there is no spell '{spell}'");
             return false;
         };
         let name = crate::lang::tr(&def.name);
         let member = self.loaded.entities[i].companion.is_some();
-        if !member || !self.on_list(Who::Npc(uid), &def) {
+        if !member || !self.on_list(Who::of(uid), &def) {
             self.ui.toast(crate::lang::tr_ui("{} can't learn {}.").replacen("{}", &who, 1).replacen("{}", &name, 1));
             return false;
         }
-        if self.known_of(Who::Npc(uid)).iter().any(|s| s == spell) {
+        if self.known_of(Who::of(uid)).iter().any(|s| s == spell) {
             return false;
         }
-        self.add_known(Who::Npc(uid), &[spell.to_string()]);
+        self.add_known(Who::of(uid), &[spell.to_string()]);
         self.ui.toast(crate::lang::tr_ui("{} learned {}.").replacen("{}", &who, 1).replacen("{}", &name, 1));
         self.auto_emote(i, "joy");
         true
-    }
-
-    /// Character `i` was given `item` (*Give item to character*, `give_item_to`): a party member
-    /// learns the spell a scroll or book teaches, when its class can.
-    pub(super) fn npc_received(&mut self, i: usize, item: &str) {
-        self.companion_reads(i, item);
     }
 
     /// Companion `i` reads `item` it now carries: it learns the spell a scroll or book teaches; a
@@ -79,14 +73,7 @@ impl Game {
         if self.npc_spell_list(i).contains(&spell) || !self.teach_character(i, &spell) || !consumable {
             return false;
         }
-        let e = &mut self.loaded.entities[i];
-        if let Some(k) = e.inventory.iter().position(|s| s.item == item) {
-            e.inventory[k].count -= 1;
-            if e.inventory[k].count == 0 {
-                e.inventory.remove(k);
-            }
-        }
-        self.persist_npc_items(i);
+        self.bag_remove(self.loaded.entities[i].who(), item, 1);
         true
     }
 
@@ -98,7 +85,7 @@ impl Game {
     /// For `status()`: ":spells=x,y:slots=1:2/2" of companion `i` (empty without spells).
     pub(super) fn companion_magic_status(&self, i: usize) -> String {
         let spells = self.npc_spell_list(i);
-        let who = Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         let max = self.slot_max(who);
         if spells.is_empty() && max.iter().all(|n| *n == 0) {
             return String::new();

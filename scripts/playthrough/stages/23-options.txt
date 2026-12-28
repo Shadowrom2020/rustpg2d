@@ -1,0 +1,39 @@
+# Every option of every tab changed once (the next choice), a picture of each tab. 24 reads them back.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@settings fresh
+@timeout 200
+seed 9; wait 1; press f9; wait 4
+press escape; wait 1; press down; press down; press down; press down; wait 0.3; press e; wait 1; status; shot {shots}/graphics-before.png
+opt 0 next; wait 0.3
+opt 1 next; wait 0.3
+opt 2 next; wait 0.3
+opt 3 next; wait 0.3
+opt 4 next; wait 0.3
+opt 5 next; wait 0.3
+opt 6 next; wait 0.3
+opt 7 next; wait 0.3
+opt 8 next; wait 0.3
+status; shot {shots}/graphics.png
+wintab sound; wait 0.5
+opt 0 prev; wait 0.3
+opt 1 prev; wait 0.3
+opt 2 prev; wait 0.3
+opt 3 prev; wait 0.3
+status; shot {shots}/sound.png
+wintab accessibility; wait 0.5
+opt 0 next; wait 0.3
+opt 1 next; wait 0.3
+opt 2 next; wait 0.3
+opt 3 next; wait 0.3
+status; shot {shots}/accessibility.png
+wintab gameplay; wait 0.5
+opt 0 next; wait 0.3
+opt 1 next; wait 0.3
+opt 2 next; wait 0.3
+opt 3 next; wait 0.3
+opt 4 next; wait 0.3
+opt 5 next; wait 0.3
+status; shot {shots}/gameplay.png
+opt 6 next; wait 1; status; shot {shots}/controls.png; press escape; wait 0.5; press escape; wait 0.5; press escape; wait 0.5; status
+quit

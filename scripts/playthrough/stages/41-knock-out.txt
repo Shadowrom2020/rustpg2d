@@ -1,0 +1,13 @@
+# A foe knocked out instead of killed: the hero's blows are taken by hand and the Kill / Knock out window is answered
+# with its second row; the others end their turns.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@expect * knocked_out=orc
+@log menu: finish[>0:Kill | 1:Knock out]
+@log menu: reaction[>0:Uncanny Dodge
+@at wilds 551 558
+@timeout 290
+seed 2; wait 1; press f9; wait 5; turn fast
+click 557 558; wait 3; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status; turn attack nearest; wait 2; turn menu; turn pick 1; wait 0.5; turn end; wait 1; turn menu; turn pick 1; wait 0.5; status
+waitpeace 100; wait 3; status; shot {shots}/after.png
+quit

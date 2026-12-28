@@ -7,7 +7,7 @@
 //! The character creator offers them on its *Alignment and god* step: the classes the project
 //! names (`CharacterCreation::god_classes`, the cleric by default) must choose one, every other
 //! class may choose one or none; a class that must, taken later (multiclassing), asks in the
-//! level-up window. The hero's god is `WorldState::god`. A god has no rule effect of its own:
+//! level-up window. The hero's god is `WorldState.person.god`. A god has no rule effect of its own:
 //! what a faith does (a shrine's blessing, a priest's words) is content, through the condition
 //! *Worships…*, the action *Set god* and `god()` / `worships()` in scripts.
 

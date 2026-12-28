@@ -9,6 +9,7 @@
 //! test's own. The binary is linked once and its tests run side by side.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex};
 
 use rustpg_engine::gfx;
@@ -57,7 +58,20 @@ impl Drop for Turn {
 ///   seconds, `true`. Without a graphics adapter `false`: the test is skipped, unless
 ///   `RUSTPG_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer:
 ///   `RUSTPG_ALLOW_SOFTWARE=1`), which fails it.
+///
+/// The test's game loads only what it asks for (`RUSTPG_LOAD=asked`, `render::loading::only_asked`):
+/// a test about loading itself, or about what is ready before it is drawn, calls [`start_whole`].
 pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
+    start_with(name, (width, height), step, "asked")
+}
+
+/// [`start`], the game loading as it does for a player: every texture at the start, the models of
+/// the other maps beside the frame; every frame is drawn whole ([`see_every_frame`]).
+pub fn start_whole(name: &str, width: u32, height: u32, step: f32) -> bool {
+    start_with(name, (width, height), step, "whole")
+}
+
+fn start_with(name: &str, (width, height): (u32, u32), step: f32, load: &str) -> bool {
     if std::env::var(OWN_PROCESS).ok().as_deref() != Some(name) {
         // (The harness runs a test on a thread named as the test: a name copied from another test
         // would run that one instead.)
@@ -71,9 +85,13 @@ pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
         let _ = std::fs::remove_dir_all(&settings);
         let began = std::time::Instant::now();
         let out = std::process::Command::new(std::env::current_exe().expect("this test binary"))
-            .args([name, "--exact", "--nocapture", "--test-threads", "1"])
+            // (An ignored test asked for with `-- --ignored` is ignored in its own process otherwise.)
+            .args([name, "--exact", "--include-ignored", "--nocapture", "--test-threads", "1"])
             .env(OWN_PROCESS, name)
             .env("RUSTPG_MUTE", "1")
+            // (A save written here with a field nothing reads is a mistake of the test's: refused.)
+            .env("RUSTPG_STRICT_SAVES", "1")
+            .env("RUSTPG_LOAD", load)
             .env("RUSTPG_SETTINGS_DIR", &settings)
             .output()
             .expect("the test's own process starts");
@@ -93,6 +111,11 @@ pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
         return false;
     }
     gfx::time::set_fixed_step(Some(step));
+    // (`RUSTPG_PLAY_SEEN=1`: every frame of every test, as before 2026-12-24; a test asked to keep its pictures
+    // (`RUSTPG_…_SHOT=DIR`) needs them drawn.)
+    if load == "whole" || std::env::var("RUSTPG_PLAY_SEEN").is_ok_and(|v| v == "1") || std::env::vars_os().any(|(k, _)| k.to_string_lossy().starts_with("RUSTPG_") && k.to_string_lossy().ends_with("_SHOT")) {
+        see_every_frame();
+    }
     true
 }
 
@@ -154,9 +177,31 @@ pub fn field(game: &Game, name: &str) -> String {
     status[at + name.len() + 2..].split(' ').next().unwrap_or_default().to_string()
 }
 
-/// `n` frames of the game.
+/// Of the frames that only let time pass, each how many is drawn whole: what the card is given is still looked at.
+const SEEN_EVERY: usize = 30;
+
+static ALL_SEEN: AtomicBool = AtomicBool::new(false);
+static FRAMES: AtomicUsize = AtomicUsize::new(0);
+
+/// From now on every frame is drawn whole: for a test that reads the screen's picture ([`picture`]). (What stands in
+/// `status`, the outline, who the pointer finds and the cover come from the game's drawing, which runs in every frame.)
+pub fn see_every_frame() {
+    ALL_SEEN.store(true, Ordering::Relaxed);
+}
+
+/// The screen's picture (bottom row first), of a test that asked for every frame ([`see_every_frame`]).
+pub fn picture() -> gfx::texture::Image {
+    assert!(!gfx::unseen(), "the last frame's picture was not drawn: a test that reads the screen calls see_every_frame() first");
+    gfx::texture::get_screen_data()
+}
+
+/// `n` frames of the game. The game updates and draws in each, but of most the card gets no work for the screen's picture
+/// (`gfx::set_unseen`: work a software renderer does on the processor): each [`SEEN_EVERY`]th is drawn whole,
+/// and all of them after [`see_every_frame`].
 pub fn frames(game: &mut Game, n: usize) {
     for _ in 0..n {
+        let seen = ALL_SEEN.load(Ordering::Relaxed) || FRAMES.fetch_add(1, Ordering::Relaxed).is_multiple_of(SEEN_EVERY);
+        gfx::set_unseen(!seen);
         gfx::begin_frame();
         game.frame();
         gfx::end_frame();

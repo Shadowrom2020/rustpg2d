@@ -51,6 +51,10 @@ rm -rf "$WORK"
 mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd)
 mkdir -p "$WORK/home" "$WORK/settings" "$WORK/cfg" "$WORK/lib"
+# (The checkout's own example has most of its files in the starter library only; a package's is whole.)
+if [ -f "$EXAMPLE/.gitignore" ] && [ "$(cd "$EXAMPLE/.." && pwd)" = "$(cd "$(dirname "$0")/../.." && pwd)" ]; then
+  "$(dirname "$0")/../fill-example.sh" || exit 1
+fi
 cp -R "$EXAMPLE" "$WORK/proj"
 rm -rf "$WORK/proj/saves"
 # The picture check (picture below): a PNG's pixels, standard library only.

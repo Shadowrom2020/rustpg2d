@@ -5,13 +5,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use rustpg_content::library::{self, AssetRef};
 use rustpg_engine::achievements::AchievementDef;
 use rustpg_engine::crafting::RecipeDef;
 use rustpg_engine::defs::*;
 use rustpg_engine::defs::Def;
 use rustpg_engine::entity::EntityKind;
 use rustpg_engine::events::{Action, Cond, Trigger, TriggerOn, TriggerOwner};
-use rustpg_engine::library::{self, AssetRef};
 use rustpg_engine::quest::QuestDef;
 use rustpg_engine::refactor::RefKind;
 use rustpg_engine::skills::SpellDef;
@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::workspace::Workspace;
+use crate::{schema, unknownfields};
 
 use super::exec::{page, suggestions, text, Reply};
 use super::exec_maps::parse_ref_kind;
@@ -52,6 +53,7 @@ macro_rules! def_facts {
 
 def_facts!(rustpg_engine::ground::MaterialDef, |d| format!("texture {}; {:?} edge, priority {}; {:?}{}", d.texture, d.edge, d.priority, d.walk, if d.step.is_empty() { String::new() } else { format!("; steps {}", d.step) }));
 def_facts!(rustpg_engine::decor::ScatterDef, |d| format!("{} props [{}]; density {} per tile, spacing {} px; {:?}", d.props.len(), d.props.iter().map(|(p, w)| format!("{p} x{w}")).collect::<Vec<_>>().join(", "), d.density, d.spacing, d.layer));
+def_facts!(rustpg_engine::defs::BuildingStyleDef, |d| format!("uneven {}; {} walls, {} upper walls, {} roofs{}{}", d.uneven, d.walls.len(), d.upper_walls.len(), d.roofs.len(), if d.storey_from > 0.0 { format!("; upper storey from {} px, {} out", d.storey_from, d.storey_out) } else { String::new() }, if d.description.is_empty() { String::new() } else { format!("; {}", d.description) }));
 def_facts!(rustpg_engine::fonts::FontDef, |d| {
     let pixel = if d.pixel > 0 { format!("pixel font, {} px grid", d.pixel) } else { "smooth font".to_string() };
     format!("file {}; {pixel}; scale {}{}", d.file, d.scale, if d.license.is_empty() { String::new() } else { format!("; licence {}", d.license) })
@@ -294,7 +296,7 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         ),
         RefKind::Prop => (
             val(&PropDef::fresh(id)),
-            "model: a 3D model id (the prop is drawn as that model; states may name their own); texture: {texture, frame} (or {texture, frame, w, h} for a block of frames): the picture drawn on the map, only for a prop without a model (a prop drawn as a model names none); picture: a picture file of the prop (PNG, at most 256 x 256; icons/props/<id>.png, written with write_asset or rendered from its model by the command assets.render_prop; empty = the editor shows its model): only the editor's cards and the library show it; solid; low: true = while solid it stops walking but not shots and sight (barrels, chairs, fences; solid props that aren't low stop shots: trees, statues, stalls); hitbox [w, h] px at the feet; states: [{name, model, sprite (no model only), solid, light}] switched by SetState / set_state (default_state names the first); triggers (Prop owner: Interact, Enter, UseItem, Custom, Unlock, Lock…); container: {size, items: [{item, count}], conditions, locked_text, open_state}; lock: {key, consume_key, on_unlock: Nothing|Disappear|{ToState:{state}}, locked_text, unlock_text, relock, pick_difficulty}; use_spot: furniture {pose: Sit|Lie|Stand, offset, facing, long_rest (beds; default true: a long rest of 8 hours; false: sleeps until sleep_until), sleep_until}; gather: {tool, hits, loot, then_state}; regrow: {from, to, hours}; plot: a farm plot; building: a house built from measurements, its hitbox the footprint {height (walls, px), roof: Gable|Hip|Shed|Flat|Cone|Dome, pitch, overhang, wall / roof_picture: {sheet, frame}, openings: [{side: South|East|North|West, at (px along that wall), size [w, h], sill (0 = a door), picture, angle, depth (a round building's door set that many px into the wall: an opening with the picture flat at its back)}], chimneys, walls (false = a roof alone), round: true = a round building (a tower) on the ellipse inside the hitbox, its roof a Cone or a Dome (Gable, Hip, Shed are built as a cone), its openings placed by angle (degrees from the south toward the east: 0 south, 90 east, 180 north, 270 west; side and at are not used), never joined to another, room_wall: with round, a round room instead (no roof: a ring of wall that thick in px, 16 beside 48 px wall blocks; its doors (sill 0) are doorways to walk through, its windows show on the inside; paint its floor under it)}.",
+            "model: a 3D model id (the prop is drawn as that model; states may name their own); texture: {texture, frame} (or {texture, frame, w, h} for a block of frames): the picture drawn on the map, only for a prop without a model (a prop drawn as a model names none); picture: a picture file of the prop (PNG, at most 256 x 256; icons/props/<id>.png, written with write_asset or rendered from its model by the command assets.render_prop; empty = the editor shows its model): only the editor's cards and the library show it; solid; low: true = while solid it stops walking but not shots and sight (barrels, chairs, fences; solid props that aren't low stop shots: trees, statues, stalls); hitbox [w, h] px at the feet; states: [{name, model, sprite (no model only), solid, light}] switched by SetState / set_state (default_state names the first); triggers (Prop owner: Interact, Enter, UseItem, Custom, Unlock, Lock…); container: {size, items: [{item, count}], conditions, locked_text, open_state}; lock: {key, consume_key, on_unlock: Nothing|Disappear|{ToState:{state}}, locked_text, unlock_text, relock, pick_difficulty}; use_spot: furniture {pose: Sit|Lie|Stand, offset, facing, long_rest (beds; default true: a long rest of 8 hours; false: sleeps until sleep_until), sleep_until}; gather: {tool, hits, loot, then_state}; regrow: {from, to, hours}; plot: a farm plot; building: a house built from measurements, its hitbox the footprint {height (walls, px), roof: Gable|Hip|Shed|Flat|Cone|Dome, pitch, overhang, wall / roof_picture: {texture, frame} (a roof_picture it names it keeps; without one it shows one of its style's roofs), openings: [{side: South|East|North|West, at (px along that wall), size [w, h], sill (0 = a door), picture, angle, depth (a round building's door set that many px into the wall: an opening with the picture flat at its back), arched: true (a door whose picture has a round top: the wall is open in that shape, the door set into it)}], chimneys, walls (false = a roof alone), round: true = a round building (a tower) on the ellipse inside the hitbox, its roof a Cone or a Dome (Gable, Hip, Shed are built as a cone), its openings placed by angle (degrees from the south toward the east: 0 south, 90 east, 180 north, 270 west; side and at are not used), never joined to another, room_wall: with round, a round room instead (no roof: a ring of wall that thick in px, 16 beside 48 px wall blocks; its doors (sill 0) are doorways to walk through, its windows show on the inside; paint its floor under it)}.",
         ),
         RefKind::Character => (val(&crate::defs::default_character(db, id, "New character")), "appearance: {model (a 3D model id; none: the mannequin), colors: {feature: [r,g,b]} (the model's colour features; missing = as made)}; equipment / inventory: the items it wears and carries (count in play; weapon, left hand and tools show in its hands: items' `model` or `held` picture); behavior: Static | {Wander:{radius}} | {Chase:{..}}; combatant: true for whoever fights (hit points, attacks: its stat block's; false = a bystander nothing harms); hostile + loot for enemies; speed: walking speed outside fights in px/s; shop: {title, currency, items: [{item, count, unlimited, price}], sell_rate, open_on_talk}; triggers (Character owner: Interact, Defeat, HpBelow, Custom…) hold its dialogs; portrait: a picture file for dialogs (icons/portraits/<id>.png), moods: {mood: picture file}; light: carried light; stats: its SRD stat block (abilities [str,dex,con,int,wis,cha], ac, hp, hit_dice \"2d8+2\", speed_ft, darkvision_ft, proficiencies [perception, save:dex], languages, cr \"1/8\", xp; template = one of the SRD NPCs: acolyte, bandit, bandit-captain, commoner, guard, knight, mage, noble, orc, goblin, priest, scout, thug, veteran…: {template: \"guard\"} fills in the template's values, fields given beside it change them; attacks: [{name, bonus, dice \"1d6+2\", damage_type, reach_ft, range_ft, long_ft}], multiattack: attacks per Attack action; null = none). Fights use the stat block (a combatant without one fights as the SRD's commoner; its XP is what defeating it is worth); without attacks a character attacks with the weapon in its hand, else unarmed."),
         RefKind::Sound => (val(&SoundDef { id: id.into(), file: "sounds/<file>.ogg".into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 }), "file: WAV or Ogg Vorbis under the project; volume 0..1; loop_from / loop_to: seconds into the file its loop repeats (music, ambience; 0 = start / end; what comes before loop_from plays once); caption: what it sounds like for players with Captions on (\"Door creaks\"; music: the track's name; translated; empty = none). Used by PlaySound / PlayMusic, map music, battle music and the project's built-in sounds."),
@@ -329,6 +331,10 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         RefKind::Scatter => (
             val(&rustpg_engine::decor::ScatterDef::fresh(id)),
             "props: [[prop id, weight], …] placed at random by the scatter brush / the scatter agent tool (weights: how often each comes); density: decorations per tile (0.05 a sparse wood, 0.5 flowers); spacing: least distance between two in px; flip: mirror half of them; layer: Flat | Sorted | Above.",
+        ),
+        RefKind::BuildingStyle => (
+            val(&rustpg_engine::defs::BuildingStyleDef { storey_from: 50.0, storey_out: 6.0, ..rustpg_engine::defs::BuildingStyleDef::fresh(id) }),
+            "How a kind of house is made; a prop's building names it (building.style). uneven: 0 straight .. 1 an old house; lean, batter, bend; walls / upper_walls / roofs: pictures {texture, frame}, each building shows one of each, chosen from its place (empty = the building's own; roofs only for buildings that name no roof_picture); storey_from (px; 0 = none) and storey_out: the upper storey standing out; frame: None | Upper | Whole timbers in the picture timber; stone, foot_stones 0..1, corner_stones, buttresses 0..1; patches: see-through pictures of bare wall; stains 0..1; ivy_picture, ivy 0..1; framed: door and window pictures that get sills, lintels and shutters; shutters: board pictures; window: the picture in dormers, turrets and bays; dormers: one for every so many px of roof (0 = none); turrets, bay_windows, porches 0..1: how many of the buildings have one; chimneys: height of crooked stone chimneys (0 = plain ones); rafters. A building leaves parts of its style out with building.without.",
         ),
         RefKind::Font => (
             val(&rustpg_engine::fonts::FontDef { file: "fonts/<file>.ttf".into(), ..rustpg_engine::fonts::FontDef::fresh(id) }),
@@ -521,8 +527,8 @@ impl Workspace {
             }
             other => return Err(format!("unknown op \"{other}\": copy_row, clear_row, duplicate, nudge or replace_color")),
         };
-        std::fs::write(&path, img.encode().map_err(|e| format!("{e:#}"))?).map_err(|e| e.to_string())?;
-        rustpg_engine::render::shared::forget(&path);
+        crate::files::write_file(&path, img.encode().map_err(|e| format!("{e:#}"))?).map_err(|e| e.to_string())?;
+        rustpg_engine::sys::file_changed(&path);
         self.reload_assets();
         text(format!("{msg} in {} ({}); the art was reloaded.", d.id, d.image))
     }
@@ -826,6 +832,7 @@ impl Workspace {
     pub(crate) fn mcp_upsert_def(&mut self, p: UpsertDefParams) -> Result<Reply, String> {
         self.mcp_writable()?;
         let kind = parse_def_kind(&p.kind)?;
+        let unknown = schema::of_kind(kind).map(|n| unknownfields::warnings(n, &p.def)).unwrap_or_default();
         let mut copy = self.project.db.clone();
         let db = &mut copy;
         let (id, replaced) = on_defs!(db, kind, upsert(p.def, p.merge.unwrap_or(false)))?;
@@ -838,7 +845,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + unknown.as_str())
     }
 
     /// `edit_world_map`: the world map document's changes (`worldedit.rs`), in order, each a step.
@@ -848,6 +855,7 @@ impl Workspace {
         self.world_def(w)?;
         let mut said = Vec::new();
         for (k, c) in p.changes.into_iter().enumerate() {
+            let mut unknown = String::new();
             let need = |v: Option<String>, what: &str| v.filter(|s| !s.is_empty()).ok_or_else(|| format!("change {}: {} needs `{what}`", k + 1, c.what));
             let xy = || c.x.zip(c.y).ok_or_else(|| format!("change {}: {} needs `x` and `y`", k + 1, c.what));
             let point = || c.point.and_then(|n| n.checked_sub(1)).ok_or_else(|| format!("change {}: {} needs `point` (counted from 1)", k + 1, c.what));
@@ -873,15 +881,19 @@ impl Workspace {
                     };
                     let pointer = need(c.pointer.clone(), "pointer")?;
                     let value = c.value.clone().unwrap_or(Value::Null);
+                    if let Some(n) = schema::of_kind(RefKind::WorldMap) {
+                        let list = if c.place.is_some() { "places" } else { "routes" };
+                        unknown = unknownfields::warnings(n, &unknownfields::at_pointer(&format!("/{list}/0{pointer}"), value.clone()));
+                    }
                     crate::worldedit::set(self, &[w.to_string(), thing, pointer, value.to_string()])
                 }
                 other => Err(format!("change {}: no change \"{other}\" (place_add, place_move, place_remove, place_rename, route_add, route_remove, route_rename, point_add, point_move, point_remove, set)", k + 1)),
             };
             self.history_frame(None);
             match done {
-                Ok(s) => said.push(s),
+                Ok(s) => said.push(s + unknown.as_str()),
                 Err(e) => {
-                    said.push(format!("Stopped at change {}: {e}", k + 1));
+                    said.push(format!("Stopped at change {}: {e}{unknown}", k + 1));
                     break;
                 }
             }
@@ -907,8 +919,9 @@ impl Workspace {
         }
         // A model: the loaded one takes the new definition; a new model or other files are read.
         if kind == RefKind::Model {
-            let fits = self.project.db.model(id).cloned().is_some_and(|d| self.assets.models.set_def(&d));
-            if !fits && art {
+            let Some(d) = self.project.db.model(id).cloned() else { return };
+            let cloth = self.other_cloth(&d);
+            if !self.assets.models.set_def(&d) && (art || cloth) {
                 self.reload_assets();
             }
         }
@@ -964,7 +977,8 @@ impl Workspace {
         Ok(())
     }
 
-    /// Adds a fresh definition (the values a new one starts with).
+    /// Adds a fresh definition (the values a new one starts with): the project has a change to save, and the
+    /// step the history finds next is named after it unless what called this gave it a name (a command's).
     pub fn new_def(&mut self, kind: RefKind, id: &str) -> Result<(), String> {
         if !crate::rename::valid_name(id) {
             return Err("ids use letters, digits, '_' and '-'".into());
@@ -980,10 +994,21 @@ impl Workspace {
         on_defs_opt!(db, kind, upsert(value, false)).ok_or_else(|| format!("{} has no definitions", kind.name()))??;
         self.project.db.reindex();
         self.def_changed(kind, id, true);
+        self.defs_step(&format!("New {} \"{id}\"", kind.label().to_lowercase()));
         Ok(())
     }
 
-    /// Adds a copy of definition `id` as `new_id`.
+    /// The definitions were changed by a direct call: there is something to save, the pages look again, and the step the
+    /// history finds next is `label` unless what called gave it a name (a command's).
+    fn defs_step(&mut self, label: &str) {
+        self.begin_unnamed(label);
+        self.defs_dirty = true;
+        self.stale = true;
+        self.search_stale = true;
+        self.problems.stale = true;
+    }
+
+    /// Adds a copy of definition `id` as `new_id`: a change to save and one step, as [`Workspace::new_def`].
     pub fn duplicate_def(&mut self, kind: RefKind, id: &str, new_id: &str) -> Result<(), String> {
         if !crate::rename::valid_name(new_id) {
             return Err("ids use letters, digits, '_' and '-'".into());
@@ -998,10 +1023,12 @@ impl Workspace {
         self.project.db.reindex();
         self.def_changed(kind, new_id, true);
         self.meta_copied(kind, id, new_id);
+        self.defs_step(&format!("New {} \"{new_id}\" from \"{id}\"", kind.label().to_lowercase()));
         Ok(())
     }
 
-    /// Removes definition `id`. Refused while something uses it, unless `force`.
+    /// Removes definition `id`: a change to save and one step, as [`Workspace::new_def`]. Refused while something uses it,
+    /// unless `force`.
     pub fn delete_def(&mut self, kind: RefKind, id: &str, force: bool) -> Result<(), String> {
         if !self.project.db.has(kind, id) {
             return Err(format!("there is no {} \"{id}\"", kind.name()));
@@ -1010,10 +1037,13 @@ impl Workspace {
         if !users.is_empty() && !force {
             return Err(format!("{} \"{id}\" is used by {}: its Delete… button lists where and deletes it anyway (for scripts and agents: the word force)", kind.name(), users.join(", ")));
         }
+        // (The step says which one it was: its name is asked for while it is there.)
+        let step = self.def_step_name(kind, id, Some("deleted"));
         let db = &mut self.project.db;
         on_defs_opt!(db, kind, remove(id));
         self.project.db.reindex();
         self.gone.push((kind, id.to_string(), None));
+        self.defs_step(&step);
         Ok(())
     }
 
@@ -1199,11 +1229,12 @@ impl Workspace {
         text(format!("{} lines {from}-{to} of {}:\n{}", path.file_name().unwrap_or_default().to_string_lossy(), lines.len(), body.join("\n")))
     }
 
-    /// Checks `files` (all scripts when empty): unknown ids, compile errors, duplicate functions.
+    /// Checks one script file (`None`: all): unknown ids, calls of functions that are nowhere, compile errors, duplicate functions.
     fn check_scripts_text(&self, only: Option<&PathBuf>) -> String {
         let mut out = Vec::new();
         let files = self.mcp_script_files();
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
+        let known = self.known_functions();
         for f in &files {
             let Ok(src) = std::fs::read_to_string(f) else { continue };
             let name = f.file_name().unwrap_or_default().to_string_lossy().to_string();
@@ -1217,7 +1248,7 @@ impl Workspace {
             if only.is_some_and(|o| o != f) {
                 continue;
             }
-            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns) {
+            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns).into_iter().chain(rustpg_engine::script_refs::unknown_calls(&src, &known)) {
                 out.push(format!("{name}:{}: {}{}", issue.line, if issue.warning { "warning: " } else { "" }, issue.message));
             }
         }
@@ -1242,7 +1273,7 @@ impl Workspace {
         }
         std::fs::create_dir_all(self.project.scripts_dir()).map_err(|e| e.to_string())?;
         let existed = path.exists();
-        std::fs::write(&path, &p.text).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        crate::files::write_file(&path, &p.text).map_err(|e| format!("writing {}: {e}", path.display()))?;
         if open {
             self.db.script_text = p.text.clone();
             self.db.script_saved = p.text.clone();
@@ -1339,7 +1370,7 @@ impl Workspace {
         }
         // The template over the current project (saved first): texts written since the file was
         // made become keys, existing translations are kept.
-        self.save_all();
+        self.save_all()?;
         let existing = rustpg_engine::lang::load_file(&self.project.root, &code);
         let (mut file, _) = rustpg_engine::lang::template(&self.project, &code, existing);
         let mut unknown = Vec::new();
@@ -1503,7 +1534,7 @@ impl Workspace {
             return Err("give at least one asset".into());
         }
         // Unsaved definitions would be sent as they are in memory, files from disk: save first.
-        self.save_all();
+        self.save_all()?;
         let msg = self.project_to_library(&assets, p.replace.unwrap_or(false), p.drop_script_triggers.unwrap_or(false), p.replace_dependencies.unwrap_or(false)).map_err(|e| format!("{e:#}"))?;
         text(msg)
     }
@@ -1565,8 +1596,8 @@ impl Workspace {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         }
-        std::fs::write(&path, &bytes).map_err(|e| format!("writing {}: {e}", path.display()))?;
-        rustpg_engine::render::shared::forget(&path);
+        crate::files::write_file(&path, &bytes).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        rustpg_engine::sys::file_changed(&path);
         let db = &self.project.db;
         let users: Vec<String> = db
             .materials

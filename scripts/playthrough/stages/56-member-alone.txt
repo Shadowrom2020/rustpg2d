@@ -1,0 +1,18 @@
+# Edda walked alone (select): walking, a choice she answers, her own purse of goods at a shop, a chest... crafting at the smelter
+# from her own bag, mining, felling, search and sneak, a lock picked with her own tools.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@timeout 290
+seed 9; wait 1; press f9; wait 4; console give_item_to("edda", "copper_ore", 2); console give_item_to("edda", "pickaxe", 1); console give_item_to("edda", "woodcutter_axe", 1); console give_item_to("edda", "coal", 1); console give_item_to("edda", "tongs", 1); console give_item_to("edda", "thieves-tools", 1); console money 100000
+settime 11; console teleport("tavern", "entrance"); waitmap tavern; wait 3; select edda; hold right 0.6; wait 1; status; talkto greta; wait 8; status; shot {shots}/greta.png; press escape; wait 1; answer; wait 1; press escape; wait 1; status
+console teleport("shop", "entrance"); waitmap shop; wait 3; select edda; talkto tilda; wait 6; answer; wait 2; answer; wait 2; answer; wait 2; status; shot {shots}/shop.png; shop buy 0; wait 1; status; shot {shots}/bought.png; press escape; wait 1; status
+console teleport("forest", "west"); waitmap forest; wait 4; answer; wait 1.5; answer; wait 1.5; select edda; console place("edda", 38, 10); wait 2; rclick 38 8; wait 4; status; craft 0; wait 5; status; shot {shots}/smelter.png; press escape; wait 1; status
+console teleport("mine", "entrance"); waitmap mine; wait 3; console defeat_enemies(); wait 1; select edda; console place("edda", 4, 5); wait 2; hold up 0.1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 2; status; shot {shots}/mined.png; console open_companion("edda"); wait 2; shot {shots}/bag.png; press escape; wait 1; press v; wait 2; status; press v; wait 1; bar search; wait 3; status; shot {shots}/search.png
+select edda; console place("edda", 4, 13); wait 2; hold up 0.1; press e; wait 2; status; lock pick; wait 4; status; shot {shots}/picked.png; console open_companion("edda"); wait 2; shot {shots}/bag-after.png; press escape; wait 1
+quit
+@expect * walking=edda
+@expect * dialog_by=Edda
+@expect * crafting=Some("smelter
+@expect * sneak=on
+@expect * lock_menu=chest
+@expect * dex:thieves-tools

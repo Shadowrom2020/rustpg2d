@@ -10,6 +10,8 @@ press enter
 wait 1
 press enter
 wait 1
+press enter
+wait 1
 hover 1270 710
 shot $S/out/game-creator-store.png
 quit

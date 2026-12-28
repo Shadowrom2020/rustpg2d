@@ -3,10 +3,7 @@
 //! it there once the tabs are drawn (`paint`): a small game of its own, silent, draws the box
 //! with the project's skin, fonts, message codes and the speaker's portrait
 //! (`Game::draw_dialog_preview`), as the title screen's preview is drawn by the game.
-//!
-//! Making a game installs the project's look in the engine's globals (skin, fonts, language):
-//! made while the Play tab's game runs, it would change that game's look, so it waits for it
-//! (as the title screen's preview does). One made before is used meanwhile.
+//! Its look (skin, fonts, language) is its own: the Play tab's game may run beside it.
 
 use std::cell::RefCell;
 
@@ -89,15 +86,14 @@ pub fn forget() {
 }
 
 /// Draws the line a row asked for this frame where it asked, with the game's own drawing.
-/// `playing`: a game runs in the Play tab (a preview game isn't made meanwhile).
-pub fn paint(ctx: &egui::Context, rs: Option<&eframe::egui_wgpu::RenderState>, ws: &editor_core::Workspace, playing: bool) {
+pub fn paint(ctx: &egui::Context, rs: Option<&eframe::egui_wgpu::RenderState>, ws: &editor_core::Workspace) {
     let Some(asked) = take(ctx) else { return };
     let Some(rs) = rs else { return };
     PREVIEW.with(|p| {
         let mut p = p.borrow_mut();
         // Made again for another project, or another look (skin, fonts, language, portraits).
         let key = format!("{}|{}", ws.project.root.display(), crate::titlepreview::heavy_key(&ws.project.config));
-        if p.made_for != key && !playing {
+        if p.made_for != key {
             let project = Project { root: ws.project.root.clone(), config: ws.project.config.clone(), db: ws.project.db.clone() };
             let mut screen = gfx::Screen::new(SIZE.0, SIZE.1, 1.0);
             let mut input = Input::new();
@@ -117,9 +113,8 @@ pub fn paint(ctx: &egui::Context, rs: Option<&eframe::egui_wgpu::RenderState>, w
         let p = &mut *p;
         let (Some(game), Some(screen), Some(input)) = (p.game.as_mut(), p.screen.as_mut(), p.input.as_mut()) else {
             let painter = ctx.layer_painter(asked.layer.unwrap_or(egui::LayerId::background())).with_clip_rect(asked.clip);
-            let why = if playing { "The dialog box shows once the game in the Play tab ends" } else { "The dialog box can't be shown" };
             painter.rect_filled(asked.rect, 4.0, egui::Color32::from_gray(40));
-            painter.text(asked.rect.center(), egui::Align2::CENTER_CENTER, why, egui::FontId::proportional(12.0), egui::Color32::GRAY);
+            painter.text(asked.rect.center(), egui::Align2::CENTER_CENTER, "The dialog box can't be shown", egui::FontId::proportional(12.0), egui::Color32::GRAY);
             return;
         };
         // (Drawn again only when the line changes.)

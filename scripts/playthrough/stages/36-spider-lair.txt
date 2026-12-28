@@ -1,0 +1,12 @@
+# The spider lair in the depths (two wolf spiders and the lair's own), the party at level 4, AI plays all.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@at mine_depths 27 21
+@timeout 250
+seed 9; wait 1; press f9; wait 4; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+click 30 21; wait 6; status; shot {shots}/lair.png
+waitpeace 120; wait 3; status; shot {shots}/lair-after.png
+@expect * map=mine_depths
+@expect * giant-wolf-spiderx3
+@expect * combat=off
+quit

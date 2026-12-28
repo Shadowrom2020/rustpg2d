@@ -51571,6 +51571,12 @@
         height: 42.0,
     ),
     (
+        id: "ice_wall_3d",
+        name: "Ice Wall (3D)",
+        file: "models/ice_wall_3d.glb",
+        height: 50.1,
+    ),
+    (
         id: "tsunami_wave_3d",
         name: "Tsunami Wave (3D)",
         file: "models/tsunami_wave_3d.glb",
@@ -54825,12 +54831,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0437,
+                    radius: 0.0254,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0437,
+                    radius: 0.0255,
                 ),
                 (
                     bone: "LeftLeg",
@@ -56581,12 +56587,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0484,
+                    radius: 0.0289,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0479,
+                    radius: 0.0284,
                 ),
                 (
                     bone: "LeftLeg",
@@ -56803,12 +56809,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0463,
+                    radius: 0.0282,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0437,
+                    radius: 0.0275,
                 ),
                 (
                     bone: "LeftLeg",
@@ -58116,12 +58122,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0636,
+                    radius: 0.04,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.061,
+                    radius: 0.0397,
                 ),
                 (
                     bone: "LeftLeg",
@@ -59246,12 +59252,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0659,
+                    radius: 0.0421,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0657,
+                    radius: 0.0422,
                 ),
                 (
                     bone: "LeftLeg",
@@ -59417,12 +59423,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0656,
+                    radius: 0.0416,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0653,
+                    radius: 0.0412,
                 ),
                 (
                     bone: "LeftLeg",
@@ -60426,12 +60432,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0482,
+                    radius: 0.0277,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0463,
+                    radius: 0.0271,
                 ),
                 (
                     bone: "LeftLeg",
@@ -61442,12 +61448,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0452,
+                    radius: 0.0253,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0491,
+                    radius: 0.0261,
                 ),
                 (
                     bone: "LeftLeg",
@@ -61619,12 +61625,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0394,
+                    radius: 0.0247,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0419,
+                    radius: 0.0253,
                 ),
                 (
                     bone: "LeftLeg",
@@ -62552,12 +62558,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0451,
+                    radius: 0.0286,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0453,
+                    radius: 0.0288,
                 ),
                 (
                     bone: "LeftLeg",
@@ -63696,12 +63702,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.052,
+                    radius: 0.0314,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0529,
+                    radius: 0.0313,
                 ),
                 (
                     bone: "LeftLeg",
@@ -63711,7 +63717,7 @@
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0627,
+                    radius: 0.0628,
                 ),
             ],
         )),
@@ -63873,12 +63879,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0493,
+                    radius: 0.0305,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0493,
+                    radius: 0.0303,
                 ),
                 (
                     bone: "LeftLeg",
@@ -63888,7 +63894,7 @@
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0627,
+                    radius: 0.0628,
                 ),
             ],
         )),
@@ -64792,12 +64798,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0406,
+                    radius: 0.0258,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0405,
+                    radius: 0.0259,
                 ),
                 (
                     bone: "LeftLeg",
@@ -65888,12 +65894,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0502,
+                    radius: 0.0297,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0514,
+                    radius: 0.0302,
                 ),
                 (
                     bone: "LeftLeg",
@@ -66059,12 +66065,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0479,
+                    radius: 0.0296,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0488,
+                    radius: 0.0299,
                 ),
                 (
                     bone: "LeftLeg",
@@ -66952,12 +66958,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0534,
+                    radius: 0.0321,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0583,
+                    radius: 0.0332,
                 ),
                 (
                     bone: "LeftLeg",
@@ -68048,12 +68054,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0505,
+                    radius: 0.0313,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0509,
+                    radius: 0.0313,
                 ),
                 (
                     bone: "LeftLeg",
@@ -68219,12 +68225,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0493,
+                    radius: 0.0303,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0493,
+                    radius: 0.0303,
                 ),
                 (
                     bone: "LeftLeg",
@@ -69136,12 +69142,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0413,
+                    radius: 0.0264,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.041,
+                    radius: 0.0261,
                 ),
                 (
                     bone: "LeftLeg",
@@ -70310,12 +70316,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0583,
+                    radius: 0.03,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0591,
+                    radius: 0.0306,
                 ),
                 (
                     bone: "LeftLeg",
@@ -70493,12 +70499,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0473,
+                    radius: 0.0289,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0489,
+                    radius: 0.0293,
                 ),
                 (
                     bone: "LeftLeg",
@@ -71459,12 +71465,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0493,
+                    radius: 0.0313,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.051,
+                    radius: 0.0316,
                 ),
                 (
                     bone: "LeftLeg",
@@ -72239,12 +72245,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0603,
+                    radius: 0.0294,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.065,
+                    radius: 0.0315,
                 ),
                 (
                     bone: "LeftLeg",
@@ -72413,12 +72419,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0466,
+                    radius: 0.0286,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0554,
+                    radius: 0.0301,
                 ),
                 (
                     bone: "LeftLeg",
@@ -74276,12 +74282,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.048,
+                    radius: 0.0281,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0489,
+                    radius: 0.0281,
                 ),
                 (
                     bone: "LeftLeg",
@@ -75259,12 +75265,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0565,
+                    radius: 0.0335,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0565,
+                    radius: 0.0335,
                 ),
                 (
                     bone: "LeftLeg",
@@ -76235,12 +76241,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0529,
+                    radius: 0.0313,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0516,
+                    radius: 0.031,
                 ),
                 (
                     bone: "LeftLeg",
@@ -76412,12 +76418,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0517,
+                    radius: 0.0309,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0496,
+                    radius: 0.0305,
                 ),
                 (
                     bone: "LeftLeg",
@@ -77130,12 +77136,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.062,
+                    radius: 0.036,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0585,
+                    radius: 0.0339,
                 ),
                 (
                     bone: "LeftLeg",
@@ -77307,12 +77313,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0618,
+                    radius: 0.0352,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0529,
+                    radius: 0.0333,
                 ),
                 (
                     bone: "LeftLeg",
@@ -78011,12 +78017,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0685,
+                    radius: 0.0438,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0679,
+                    radius: 0.0441,
                 ),
                 (
                     bone: "LeftLeg",
@@ -78943,12 +78949,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0747,
+                    radius: 0.049,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0766,
+                    radius: 0.0503,
                 ),
                 (
                     bone: "LeftLeg",
@@ -79875,12 +79881,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0732,
+                    radius: 0.047,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.073,
+                    radius: 0.0464,
                 ),
                 (
                     bone: "LeftLeg",
@@ -80046,12 +80052,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0732,
+                    radius: 0.0463,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0736,
+                    radius: 0.0455,
                 ),
                 (
                     bone: "LeftLeg",
@@ -80811,12 +80817,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0788,
+                    radius: 0.0522,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0817,
+                    radius: 0.0521,
                 ),
                 (
                     bone: "LeftLeg",
@@ -80982,12 +80988,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0797,
+                    radius: 0.0512,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0834,
+                    radius: 0.0509,
                 ),
                 (
                     bone: "LeftLeg",
@@ -81747,12 +81753,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0522,
+                    radius: 0.0302,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0483,
+                    radius: 0.0291,
                 ),
                 (
                     bone: "LeftLeg",
@@ -82606,12 +82612,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0521,
+                    radius: 0.0317,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0498,
+                    radius: 0.031,
                 ),
                 (
                     bone: "LeftLeg",
@@ -83465,12 +83471,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0521,
+                    radius: 0.0293,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0517,
+                    radius: 0.0294,
                 ),
                 (
                     bone: "LeftLeg",
@@ -83636,12 +83642,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0476,
+                    radius: 0.029,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0471,
+                    radius: 0.0287,
                 ),
                 (
                     bone: "LeftLeg",
@@ -84328,12 +84334,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0629,
+                    radius: 0.0316,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0572,
+                    radius: 0.031,
                 ),
                 (
                     bone: "LeftLeg",
@@ -84499,12 +84505,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0499,
+                    radius: 0.0307,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0509,
+                    radius: 0.03,
                 ),
                 (
                     bone: "LeftLeg",
@@ -85191,12 +85197,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0494,
+                    radius: 0.031,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0494,
+                    radius: 0.0315,
                 ),
                 (
                     bone: "LeftLeg",
@@ -86123,12 +86129,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0523,
+                    radius: 0.0334,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0529,
+                    radius: 0.0337,
                 ),
                 (
                     bone: "LeftLeg",
@@ -87055,12 +87061,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0566,
+                    radius: 0.0349,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0551,
+                    radius: 0.0343,
                 ),
                 (
                     bone: "LeftLeg",
@@ -87226,12 +87232,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0545,
+                    radius: 0.0337,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0529,
+                    radius: 0.0336,
                 ),
                 (
                     bone: "LeftLeg",
@@ -87918,17 +87924,17 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.062,
+                    radius: 0.0383,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0611,
+                    radius: 0.0379,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0552,
+                    radius: 0.0553,
                 ),
                 (
                     bone: "RightLeg",
@@ -88089,17 +88095,17 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0587,
+                    radius: 0.0371,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0584,
+                    radius: 0.0371,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0552,
+                    radius: 0.0553,
                 ),
                 (
                     bone: "RightLeg",
@@ -88781,12 +88787,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0449,
+                    radius: 0.0287,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0442,
+                    radius: 0.0282,
                 ),
                 (
                     bone: "LeftLeg",
@@ -89713,12 +89719,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0487,
+                    radius: 0.0313,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0481,
+                    radius: 0.0309,
                 ),
                 (
                     bone: "LeftLeg",
@@ -90645,12 +90651,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0543,
+                    radius: 0.0325,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0555,
+                    radius: 0.0328,
                 ),
                 (
                     bone: "LeftLeg",
@@ -90816,12 +90822,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0524,
+                    radius: 0.0324,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.053,
+                    radius: 0.0327,
                 ),
                 (
                     bone: "LeftLeg",
@@ -91508,12 +91514,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0609,
+                    radius: 0.0353,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0605,
+                    radius: 0.0354,
                 ),
                 (
                     bone: "LeftLeg",
@@ -91679,12 +91685,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0575,
+                    radius: 0.0352,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0571,
+                    radius: 0.0352,
                 ),
                 (
                     bone: "LeftLeg",
@@ -92371,12 +92377,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0586,
+                    radius: 0.035,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0608,
+                    radius: 0.0357,
                 ),
                 (
                     bone: "LeftLeg",
@@ -93303,12 +93309,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0667,
+                    radius: 0.0393,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0673,
+                    radius: 0.0399,
                 ),
                 (
                     bone: "LeftLeg",
@@ -94235,12 +94241,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0559,
+                    radius: 0.0348,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0554,
+                    radius: 0.0347,
                 ),
                 (
                     bone: "LeftLeg",
@@ -94406,12 +94412,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0551,
+                    radius: 0.0343,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0543,
+                    radius: 0.034,
                 ),
                 (
                     bone: "LeftLeg",
@@ -95098,12 +95104,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0571,
+                    radius: 0.0345,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0573,
+                    radius: 0.0351,
                 ),
                 (
                     bone: "LeftLeg",
@@ -95269,12 +95275,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0551,
+                    radius: 0.0343,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0556,
+                    radius: 0.0346,
                 ),
                 (
                     bone: "LeftLeg",
@@ -95964,12 +95970,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0442,
+                    radius: 0.0282,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0433,
+                    radius: 0.0279,
                 ),
                 (
                     bone: "LeftLeg",
@@ -96956,17 +96962,17 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0469,
+                    radius: 0.0302,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0485,
+                    radius: 0.0309,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0473,
+                    radius: 0.0468,
                 ),
                 (
                     bone: "RightLeg",
@@ -97948,12 +97954,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0591,
+                    radius: 0.0333,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0571,
+                    radius: 0.034,
                 ),
                 (
                     bone: "LeftLeg",
@@ -98122,12 +98128,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0524,
+                    radius: 0.0322,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0536,
+                    radius: 0.0331,
                 ),
                 (
                     bone: "LeftLeg",
@@ -98874,12 +98880,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0659,
+                    radius: 0.0363,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0699,
+                    radius: 0.035,
                 ),
                 (
                     bone: "LeftLeg",
@@ -99048,12 +99054,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0587,
+                    radius: 0.035,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0648,
+                    radius: 0.0341,
                 ),
                 (
                     bone: "LeftLeg",
@@ -99801,12 +99807,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.053,
+                    radius: 0.0343,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0533,
+                    radius: 0.0342,
                 ),
                 (
                     bone: "LeftLeg",
@@ -100502,12 +100508,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0554,
+                    radius: 0.035,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0551,
+                    radius: 0.0347,
                 ),
                 (
                     bone: "LeftLeg",
@@ -101203,12 +101209,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0611,
+                    radius: 0.0342,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0637,
+                    radius: 0.0354,
                 ),
                 (
                     bone: "LeftLeg",
@@ -101377,12 +101383,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0542,
+                    radius: 0.0332,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.058,
+                    radius: 0.0345,
                 ),
                 (
                     bone: "LeftLeg",
@@ -101984,12 +101990,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0753,
+                    radius: 0.0382,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0749,
+                    radius: 0.0389,
                 ),
                 (
                     bone: "LeftLeg",
@@ -102158,12 +102164,12 @@
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0705,
+                    radius: 0.0366,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0719,
+                    radius: 0.0379,
                 ),
                 (
                     bone: "LeftLeg",
@@ -110245,5 +110251,19 @@
         name: "Hill (B) (3D)",
         file: "models/hill_b_3d.glb",
         height: 50.2,
+    ),
+    (
+        id: "door_house_arched_3d",
+        name: "Arched front door (3D)",
+        file: "models/door_house_arched_3d.glb",
+        height: 46.0,
+        stand: 92.0,
+    ),
+    (
+        id: "door_house_arched_open_3d",
+        name: "Arched front door, open (3D)",
+        file: "models/door_house_arched_open_3d.glb",
+        height: 46.0,
+        stand: 92.0,
     ),
 ]

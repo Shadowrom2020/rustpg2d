@@ -9,7 +9,7 @@ pub struct Sprite {
     pub rect: Rect,
 }
 
-#[derive(Debug, Eq, PartialEq, Hash, Clone, Copy)]
+#[derive(Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Clone, Copy)]
 pub enum SpriteKey {
     Id(u64),
 }
@@ -97,7 +97,8 @@ impl Atlas {
     pub fn cache_sprite(&mut self, key: SpriteKey, sprite: Image) {
         let (width, height) = (sprite.width as usize, sprite.height as usize);
 
-        let x = if self.cursor_x + (width as u16) < self.image.width {
+        // (With its gap: a glyph one pixel too wide for the row goes to the next one. It doubled the atlas until 0.45.)
+        let x = if self.cursor_x + Self::GAP + (width as u16) <= self.image.width {
             if height as u16 > self.max_line_height {
                 self.max_line_height = height as u16;
             }
@@ -115,7 +116,10 @@ impl Atlas {
         // texture bounds exceeded
         if y + sprite.height > self.image.height || x + sprite.width > self.image.width {
             // reset glyph cache state
-            let sprites = self.sprites.drain().collect::<Vec<_>>();
+            // (In the order they were cached, not the map's, another in each run: the same glyphs always
+            // make the same atlas, and the letters' edges are drawn the same.)
+            let mut sprites = self.sprites.drain().collect::<Vec<_>>();
+            sprites.sort_by_key(|(key, _)| *key);
             self.cursor_x = 0;
             self.cursor_y = 0;
             self.max_line_height = 0;
@@ -159,6 +163,47 @@ impl Atlas {
                     rect: Rect::new(x as f32, y as f32, width as f32, height as f32),
                 },
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An atlas of `sizes`' sprites: its side, and where each lies.
+    fn atlas_of(sizes: &[(u16, u16)]) -> (u16, Vec<(f32, f32)>) {
+        let mut a = Atlas::new(&crate::get_context().gpu, FilterMode::Linear);
+        let keys: Vec<SpriteKey> = sizes
+            .iter()
+            .map(|(w, h)| {
+                let key = a.new_unique_id();
+                a.cache_sprite(key, Image::gen_image_color(*w, *h, Color::new(1.0, 1.0, 1.0, 1.0)));
+                key
+            })
+            .collect();
+        (a.image.width, keys.iter().map(|k| a.get(*k).map(|s| (s.rect.x, s.rect.y)).expect("each sprite is kept")).collect())
+    }
+
+    /// The same glyphs make the same atlas each time, also when it grew (twice here), and a glyph that misses the end of a
+    /// row by a pixel doesn't make it grow.
+    #[test]
+    fn the_same_glyphs_make_the_same_atlas() {
+        if let Err(e) = crate::init_headless(16, 16) {
+            assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let sizes: Vec<(u16, u16)> = (0..2000u16).map(|k| (6 + k * 7 % 31, 9 + k * 5 % 23)).collect();
+        let first = atlas_of(&sizes);
+        assert_eq!(first.0, 2048, "it grew twice from 512");
+        for _ in 0..6 {
+            assert_eq!(atlas_of(&sizes), first);
+        }
+        // (The first leaves 5 pixels of the row and the next one's gap needs 2 of them: 1 to 3 wide fit, 4 and 5 go below.)
+        for w in 1..6 {
+            let (side, at) = atlas_of(&[(503, 10), (w, 10)]);
+            assert_eq!((side, at[1].1 > 0.0), (512, w > 3), "{w} wide: {at:?}");
         }
     }
 }

@@ -7,9 +7,10 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use rustpg_content::release::{ENGINE_LICENSE, ENGINE_LICENSE_FILE};
 use rustpg_engine::imageio::Rgba;
+use rustpg_engine::paths::DATA_DIR;
 use rustpg_engine::project::Project;
-use rustpg_engine::release::{DATA_DIR, ENGINE_LICENSE, ENGINE_LICENSE_FILE};
 use rustpg_packaging::{AppSpec, Entry, Source};
 
 pub use rustpg_packaging::{check_app_id, flatpak_available, glibc_needed, FLATPAK_RUNTIMES};

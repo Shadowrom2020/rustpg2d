@@ -1,0 +1,18 @@
+# The forest ravine: the hero pushed to the edge and catching it, then in; climbing out with a comrade's rope; a comrade pushed in.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@at forest 15 2
+@timeout 250
+seed 9; wait 1; press f9; wait 5; settime 12; console give_item_to("edda", "rope-hempen-50-feet", 1); console place("player", 15, 3); wait 2; status
+chasm push player 0 1 dc 0; wait 3; status; shot {shots}/caught.png
+chasm push player 0 1 dc 30; wait 3; status; shot {shots}/fallen.png
+chasmmenu climb; wait 6; status; shot {shots}/climbed.png
+console place("milo", 14, 3); wait 1; chasm push milo 0 1 3 dc 30; wait 4; status; shot {shots}/milo.png
+wait 12; status; shot {shots}/milo-up.png
+quit
+@log caught:
+@log fell:
+@log climbed:
+@log fell:milo
+@log climbed:milo
+@expect * chasm_menu=climb:dc10:rope

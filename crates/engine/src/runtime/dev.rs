@@ -21,7 +21,6 @@ use super::input;
 use super::Game;
 use crate::events::runner::{ActionCtx, ActionRunner};
 use crate::events::Action;
-use crate::render::wrap_text;
 
 /// Lines the console keeps.
 const LOG_MAX: usize = 500;
@@ -183,6 +182,7 @@ impl Game {
 
     /// Runs one console line (also the autoplay command `console LINE`).
     pub fn console_command(&mut self, line: &str) {
+        let _in = self.put_in_place();
         let line = line.trim();
         if !self.dev.on || line.is_empty() {
             return;
@@ -206,6 +206,7 @@ impl Game {
                     "teleport MAP SPAWN go to a spawn point of a map",
                     "hp N  xp N         set HP / gain experience",
                     "hurt N             damage on the hero (temporary HP first)",
+                    "infect WHO ID      a contagion caught by player / a party member",
                     "effects  status    show status effects / the game state",
                     "times [N] [clear]  the script functions that took the most time",
                     "reload  clear      reload the scripts / clear this log",
@@ -237,6 +238,20 @@ impl Game {
                     }
                 }
             }
+            // (Without its saving throw: a script's infect() is always the hero's or the speaker's, and saves.)
+            "infect" if !arg(2).is_empty() => {
+                let who = if arg(1) == "player" { Some(super::who::Who::HERO) } else { self.loaded.entities.iter().find(|e| e.active && e.companion.is_some() && e.name == arg(1)).map(|e| e.who()) };
+                let line = match who {
+                    None => format!("no party member '{}' here", arg(1)),
+                    Some(_) if self.project.db.disease(arg(2)).is_none() => format!("no contagion '{}'", arg(2)),
+                    Some(who) => {
+                        self.expose_disease(who, arg(2), false);
+                        let has = self.diseases_of(who).iter().any(|d| d.id == arg(2));
+                        format!("{} {} {}", arg(1), if has { "has" } else { "is immune to" }, arg(2))
+                    }
+                };
+                self.dev.print(line);
+            }
             "call" if !arg(1).is_empty() => {
                 if self.scripts.has_function(arg(1)) {
                     self.sync_script_player();
@@ -249,7 +264,7 @@ impl Game {
             "settime" => match arg(1).parse::<f32>() {
                 Ok(h) => {
                     self.set_hour(h);
-                    self.dev.print(format!("time {:.1}", self.world.hour));
+                    self.dev.print(format!("time {:.1}", self.world.clock.hour));
                 }
                 Err(_) => self.dev.print("settime H, e.g. settime 21.5"),
             },
@@ -292,18 +307,18 @@ impl Game {
             "hp" if num(1).is_some() => {
                 let max = self.player_max_hp();
                 let hp = (num(1).unwrap_or(1) as i32).clamp(1, max.max(1));
-                self.world.player_hp = Some(hp);
+                self.world.hero.hp = Some(hp);
                 self.dev.print(format!("hp {hp} / {max}"));
             }
             // (Damage on the hero as a blow outside fights or a hit in one: temporary hit points first.)
             "hurt" if num(1).is_some() => {
                 let n = (num(1).unwrap_or(1) as i32).max(1);
                 self.hurt_player(n);
-                self.dev.print(format!("hurt {n}: hp {} temp {}", self.hp(), self.world.temp_hp));
+                self.dev.print(format!("hurt {n}: hp {} temp {}", self.hp(), self.world.hero.temp_hp));
             }
             "xp" if num(1).is_some() => {
                 self.give_xp(num(1).unwrap_or(0));
-                self.dev.print(format!("xp {}", self.world.xp));
+                self.dev.print(format!("xp {}", self.world.hero.xp));
             }
             _ => {
                 self.sync_script_player();
@@ -337,7 +352,7 @@ impl Game {
             now.update(self, 0.0);
             if !rest.is_empty() {
                 self.dev.print(format!("{} action(s) run when the console is closed", rest.len()));
-                self.runner.push(&rest, &ctx);
+                self.events.runner.push(&rest, &ctx);
             }
         }
     }
@@ -357,6 +372,7 @@ impl Game {
                 | Action::CompanionOrder { .. }
                 | Action::GiveXp { .. }
                 | Action::SetTime { .. }
+                | Action::PassTime { .. }
                 | Action::Quest { .. }
                 | Action::ApplyEffect { .. }
                 | Action::CureEffect { .. }
@@ -380,6 +396,7 @@ impl Game {
     /// scripts keep running), then those met while they were read and run (`file.rhai: … (line
     /// N, position M)`, `calling f(): … (line N, …)`).
     pub fn script_errors(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         self.dev.reload_errors.iter().chain(&self.scripts.errors).cloned().collect()
     }
 
@@ -396,6 +413,8 @@ impl Game {
         if !self.dev.open {
             return;
         }
+        #[cfg(test)]
+        super::text::note_drawn("the console");
         let sw = screen_width();
         let h = (screen_height() * 0.5).round().max(160.0);
         draw_rectangle(0.0, 0.0, sw, h, Color::new(0.02, 0.03, 0.06, 0.95));
@@ -419,7 +438,7 @@ impl Game {
             if measure_text(l, None, FONT, 1.0).width <= sw - 2.0 * pad {
                 lines.push((l.clone(), col));
             } else {
-                for w in wrap_text(l, FONT, sw - 2.0 * pad) {
+                for w in super::text::wrap(l, FONT as f32, sw - 2.0 * pad) {
                     lines.push((w, col));
                 }
             }

@@ -7,6 +7,13 @@ fn calendar_enter(m) {
     calendar_update();
 }
 
+// Another language chosen in the options: the names in it at once (not only at the next tick).
+fn calendar_language(m) {
+    if flag("calendar_on") {
+        calendar_update();
+    }
+}
+
 // The names of a comma-separated parameter (empty parts left out), in the player's language
 // (text() looks each one up in the game's translation); without any, the fallback's.
 fn calendar_names(param, fallback) {

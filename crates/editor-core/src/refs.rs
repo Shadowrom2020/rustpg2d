@@ -7,6 +7,7 @@ use rustpg_engine::entity::EntityKind;
 use rustpg_engine::script::ScriptHost;
 use rustpg_engine::map::{Map, ZoneKind};
 
+use crate::filestamp::FileStamp;
 use crate::workspace::Workspace;
 
 /// Values offered by pickers and checked by the script check.
@@ -19,6 +20,8 @@ pub struct Refs {
     /// "self", "player" and entity names on the current map.
     pub targets: Vec<String>,
     pub functions: Vec<String>,
+    /// Those of them the enabled plugins' scripts bring.
+    pub plugin_functions: Vec<String>,
     /// Cut-scene assets (*Play cutscene* takes their ids beside script functions).
     pub cutscenes: Vec<String>,
     /// Animation ids (`defs/animations.ron`).
@@ -87,7 +90,7 @@ pub struct Refs {
 /// What the dropdowns need from one map ([`Workspace::refresh_refs`]), with the file's stamp.
 #[derive(Clone, Default)]
 pub struct MapRefs {
-    stamp: (u64, u64),
+    stamp: FileStamp,
     names: Vec<String>,
     zones: Vec<String>,
     /// The placed characters: (name, definition) (quest givers and talk targets).
@@ -99,7 +102,7 @@ pub struct MapRefs {
 }
 
 impl MapRefs {
-    fn of(map: &Map, stamp: (u64, u64)) -> Self {
+    fn of(map: &Map, stamp: FileStamp) -> Self {
         let mut r = MapRefs { stamp, ..Default::default() };
         r.names.extend(map.entities.iter().filter(|e| !e.name.is_empty()).map(|e| e.name.clone()));
         r.zones.extend(map.zones.iter().filter(|z| !z.name.is_empty()).map(|z| z.name.clone()));
@@ -116,13 +119,6 @@ impl MapRefs {
             .collect();
         r
     }
-}
-
-/// (modification time, size) of a file; (0, 0) when it can't be read.
-pub fn file_stamp(path: &std::path::Path) -> (u64, u64) {
-    std::fs::metadata(path)
-        .map(|m| (m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs()), m.len()))
-        .unwrap_or((0, 0))
 }
 
 /// Flag names used anywhere on a map (for suggestions).
@@ -215,18 +211,18 @@ impl Workspace {
         let mut people: Vec<(String, String)> = Vec::new();
         for m in &self.maps {
             let refs = match &self.doc {
-                Some(d) if &d.map.name == m => MapRefs::of(&d.map, (0, 0)),
+                Some(d) if &d.map.name == m => MapRefs::of(&d.map, FileStamp::default()),
                 _ => {
-                    let stamp = file_stamp(&self.project.map_path(m));
-                    match self.map_refs.get(m) {
-                        Some(r) if r.stamp == stamp && stamp != (0, 0) => r.clone(),
-                        _ => match self.project.load_map(m) {
-                            Ok(x) => {
+                    let path = self.project.map_path(m);
+                    match self.map_refs.get_mut(m).and_then(|r| (r.stamp.there() && r.stamp.still_kept(&path)).then_some(r)) {
+                        Some(r) => r.clone(),
+                        None => match (FileStamp::of(&path), self.project.load_map(m)) {
+                            (stamp, Ok(x)) => {
                                 let r = MapRefs::of(&x, stamp);
                                 self.map_refs.insert(m.clone(), r.clone());
                                 r
                             }
-                            Err(_) => continue,
+                            (_, Err(_)) => continue,
                         },
                     }
                 }
@@ -247,7 +243,9 @@ impl Workspace {
         }
         let mut scripts = ScriptHost::new();
         // (The enabled plugins' functions count too: hooks and menu entries may name them.)
-        scripts.set_extra_dirs(rustpg_engine::plugins::enabled(&self.project).0.iter().map(|(id, _)| rustpg_engine::plugins::plugin_dir(&self.project.root, id).join("scripts")).collect());
+        let plugin_dirs: Vec<std::path::PathBuf> = rustpg_engine::plugins::enabled(&self.project).0.iter().map(|(id, _)| rustpg_engine::plugins::plugin_dir(&self.project.root, id).join("scripts")).collect();
+        let plugin_functions = plugin_dirs.iter().flat_map(|d| rustpg_engine::project::script_files_in(d)).filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|src| crate::scripts::defined_functions(&src)).collect();
+        scripts.set_extra_dirs(plugin_dirs);
         scripts.load_dir(&self.project.scripts_dir());
         let mut targets = vec!["self".to_string(), "player".to_string()];
         let mut flags = Vec::new();
@@ -263,6 +261,7 @@ impl Workspace {
             maps: self.maps.clone(),
             targets,
             functions: scripts.function_names(),
+            plugin_functions,
             spawns,
             transitions,
             current_map: self.doc.as_ref().map(|d| d.map.name.clone()).unwrap_or_default(),
@@ -332,4 +331,28 @@ impl Workspace {
         };
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Workspace;
+
+    /// A map that isn't open, written twice within a step of the clock and as long the second time: the names offered are
+    /// those it has now.
+    #[test]
+    fn a_map_written_again_at_once_gives_its_new_names() {
+        crate::filestamp::tests::coarse_clock();
+        let dir = std::env::temp_dir().join(format!("rustpg_refs_again_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.doc = None;
+        ws.refresh_refs();
+        let old = ws.project.load_map("start").unwrap().zones[0].name.clone();
+        assert!(ws.refs.zone_names.contains(&old), "{:?}", ws.refs.zone_names);
+        let new = crate::filestamp::tests::rename_zone_at_once(&ws, "start");
+        ws.refresh_refs();
+        assert!(ws.refs.zone_names.contains(&new) && !ws.refs.zone_names.contains(&old), "{:?}", ws.refs.zone_names);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

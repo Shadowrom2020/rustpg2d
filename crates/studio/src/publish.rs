@@ -6,8 +6,9 @@
 use eframe::egui;
 use editor_core::export::{ExportOpts, IconFrom, Preflight};
 use editor_core::package;
+use editor_core::filestamp::FileStamp;
 use editor_core::Workspace;
-use rustpg_engine::release::Platform;
+use rustpg_content::release::Platform;
 
 #[derive(Default)]
 pub struct PublishPage {
@@ -21,6 +22,9 @@ pub struct PublishPage {
     app_id_edited: bool,
     /// What the last export said.
     pub result: Option<Result<String, String>>,
+    /// The result came with this frame: the page is scrolled to it once (it is under the buttons,
+    /// below the edge of a small window).
+    show_result: bool,
     flatpak_ok: bool,
     /// The pre-flight as it was looked at last, and what it was looked at for.
     preflight: Preflight,
@@ -41,6 +45,8 @@ fn is_cancelled(e: &str) -> bool {
 /// The game's icon: what it was made from, where it comes from, its size, its picture.
 struct Icon {
     key: String,
+    /// The project's icon.png as it was read (there or not).
+    file: FileStamp,
     from: IconFrom,
     size: (u32, u32),
     texture: egui::TextureHandle,
@@ -96,6 +102,7 @@ impl PublishPage {
             Err(e) => {
                 ws.set_status(format!("Export failed: {e}"));
                 self.result = Some(Err(e));
+                self.show_result = true;
             }
         }
         self.key.clear();
@@ -109,9 +116,14 @@ impl PublishPage {
         ws.set_status(match &r {
             Ok(m) => m.lines().next().unwrap_or_default().to_string(),
             Err(e) if is_cancelled(e) => "The export was cancelled".to_string(),
-            Err(e) => format!("Export failed: {}", e.lines().next().unwrap_or_default()),
+            // ("AppImage failed: …" says it itself; the rest was written.)
+            Err(e) => match e.lines().next().unwrap_or_default() {
+                line if line.contains(" failed: ") => line.to_string(),
+                line => format!("Export failed: {line}"),
+            },
         });
         self.result = Some(r);
+        self.show_result = true;
         self.key.clear();
     }
 
@@ -181,23 +193,24 @@ impl PublishPage {
         )
     }
 
-    /// What the icon is made from now: the project's icon.png (its size and time), the player,
-    /// the portrait, the player's definition (its look makes the model's picture).
+    /// What the icon is made from now besides the project's icon.png: the player, the portrait, the player's definition (its look
+    /// makes the model's picture).
     fn icon_key(ws: &Workspace) -> String {
-        let file = std::fs::metadata(ws.project.path(rustpg_engine::icon::ICON_FILE)).ok().map(|m| (m.len(), m.modified().ok()));
         let c = &ws.project.config;
-        format!("{file:?}|{}|{:?}|{:?}", c.player, c.player_portrait, ws.project.db.character(&c.player))
+        format!("{}|{:?}|{:?}", c.player, c.player_portrait, ws.project.db.character(&c.player))
     }
 
     /// The game's icon as the export makes it, where it comes from and the sizes it is written in,
     /// with *Browse…* (a PNG, copied into the project as icon.png) and *Use the hero's portrait*.
     fn icon_row(&mut self, ui: &mut egui::Ui, ws: &mut Workspace) {
         let key = Self::icon_key(ws);
-        if self.icon.as_ref().is_none_or(|i| i.key != key) {
+        let path = ws.project.path(rustpg_engine::icon::ICON_FILE);
+        if !self.icon.as_mut().is_some_and(|i| i.key == key && i.file.still_kept(&path)) {
+            let file = FileStamp::of(&path);
             let (from, img) = ws.game_icon();
             let picture = egui::ColorImage::from_rgba_unmultiplied([img.w as usize, img.h as usize], &img.px);
             let texture = ui.ctx().load_texture("the game's icon", picture, egui::TextureOptions::NEAREST);
-            self.icon = Some(Icon { key, from, size: (img.w, img.h), texture });
+            self.icon = Some(Icon { key, file, from, size: (img.w, img.h), texture });
         }
         let Some(icon) = &self.icon else { return };
         let mut picked = None;
@@ -304,7 +317,7 @@ impl PublishPage {
             });
         }
         if !self.app_id_edited {
-            self.opts.app_id = package::default_app_id(&rustpg_engine::release::slug(&self.name));
+            self.opts.app_id = package::default_app_id(&rustpg_engine::paths::slug(&self.name));
         }
         self.icon_row(ui, ws);
 
@@ -405,6 +418,7 @@ impl PublishPage {
         }
         if let Some(r) = &self.result {
             ui.add_space(6.0);
+            let top = ui.cursor().min;
             for (said, line) in result_lines(r) {
                 let color = match said {
                     Said::Done => crate::prefs::ok_color(ui),
@@ -413,6 +427,11 @@ impl PublishPage {
                     Said::Plain => ui.visuals().weak_text_color(),
                 };
                 ui.colored_label(color, line);
+            }
+            // (Its first line, the failure if there is one, matters most: a result longer than the page shows its top.)
+            if std::mem::take(&mut self.show_result) {
+                let height = (ui.cursor().min.y - top.y).min(ui.clip_rect().height() * 0.8);
+                ui.scroll_to_rect(egui::Rect::from_min_size(top, egui::vec2(1.0, height)), None);
             }
         }
     }
@@ -428,14 +447,13 @@ enum Said {
 }
 
 /// An export's result a line each with what it says, so what was written shows as done even
-/// when a later step failed: the failure first (before *Written before it:*), then what was
-/// written; notes, warnings and a cancel as worth knowing; a package that failed as failed.
+/// when a later step failed: the failure first (before *What was written:*), then what was
+/// written; notes, warnings and a cancel as worth knowing. (A package that couldn't be made is
+/// a failure too: the other steps' files are written.)
 fn result_lines(r: &Result<String, String>) -> Vec<(Said, &str)> {
     let of = |line: &str| {
-        if ["Cancelled: ", "Warning: ", "Note: ", "Exported without an icon", "No AppImage", "No Flatpak"].iter().any(|p| line.starts_with(p)) {
+        if ["Cancelled: ", "Warning: ", "Note: ", "Exported without an icon"].iter().any(|p| line.starts_with(p)) {
             Said::Worth
-        } else if line.contains(" failed: ") || line.starts_with("AppImage failed") || line.starts_with("Flatpak failed") {
-            Said::Failed
         } else {
             Said::Done
         }
@@ -471,6 +489,28 @@ mod ui_tests {
     struct State {
         ws: Workspace,
         page: PublishPage,
+    }
+
+    #[test]
+    fn an_icon_written_again_at_once_is_read_again() {
+        editor_core::filestamp::coarse_clock_here(true);
+        let dir = std::env::temp_dir().join(format!("rustpg-publish-icon-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let file = dir.join(rustpg_engine::icon::ICON_FILE);
+        let (one, other) = crate::thumbs::tests::two_pictures();
+        std::fs::write(&file, one).unwrap();
+        let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_ui_state(|ui, s: &mut State| s.page.show(ui, &mut s.ws), State { ws, page: PublishPage::default() });
+        h.run();
+        let id = |h: &Harness<State>| h.state().page.icon.as_ref().map(|i| i.texture.id()).unwrap();
+        let first = id(&h);
+        h.run();
+        assert_eq!(id(&h), first, "made once");
+        crate::thumbs::tests::rewrite_at_once(&file, &other);
+        h.run();
+        assert_ne!(id(&h), first, "the new one");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -512,8 +552,36 @@ mod ui_tests {
         assert_eq!(said, [Said::Failed, Said::Plain, Said::Done, Said::Done]);
         let cancelled: Result<String, String> = Err("Linux export: /out/game (1 file, 0.1 MB)\nCancelled: Windows not written.".into());
         assert_eq!(result_lines(&cancelled).into_iter().map(|(s, _)| s).collect::<Vec<_>>(), [Said::Done, Said::Worth]);
-        let done: Result<String, String> = Ok("Linux export: /out/game (1 file, 0.1 MB)\nAppImage failed: no runtime\nWarning: a map is empty".into());
-        assert_eq!(result_lines(&done).into_iter().map(|(s, _)| s).collect::<Vec<_>>(), [Said::Done, Said::Failed, Said::Worth]);
+        let done: Result<String, String> = Ok("Linux export: /out/game (1 file, 0.1 MB)\nWarning: a map is empty".into());
+        assert_eq!(result_lines(&done).into_iter().map(|(s, _)| s).collect::<Vec<_>>(), [Said::Done, Said::Worth]);
+        let package: Result<String, String> = Err(format!("AppImage failed: no runtime\n{}\nLinux export: /out/game (1 file, 0.1 MB)", editor_core::exportjob::WRITTEN_BEFORE));
+        assert_eq!(result_lines(&package).into_iter().map(|(s, _)| s).collect::<Vec<_>>(), [Said::Failed, Said::Plain, Said::Done]);
+    }
+
+    /// In a small window the page is longer than what shows: a result that comes is scrolled to.
+    #[test]
+    fn a_failed_exports_line_is_scrolled_into_view() {
+        let base = std::env::temp_dir().join(format!("rustpg-publish-result-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("game")).unwrap();
+        editor_core::files::create_project(&base.join("game")).unwrap();
+        let ws = Workspace::new(base.join("game"), editor_core::Gpu::No).unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 360.0)).build_ui_state(
+            |ui, s: &mut State| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| s.page.show(ui, &mut s.ws));
+            },
+            State { ws, page: PublishPage::default() },
+        );
+        h.run();
+        let said = "AppImage failed: could not download the AppImage runtime";
+        h.state_mut().page.result = Some(Err(format!("{said}\n{}\nLinux export: /out/game (1 file, 0.1 MB)", editor_core::exportjob::WRITTEN_BEFORE)));
+        h.state_mut().page.show_result = true;
+        h.run();
+        h.run();
+        let r = h.get_by_label(said).rect();
+        assert!(r.top() >= 0.0 && r.bottom() <= 360.0, "in view: {r:?}");
+        assert!(h.state().page.status().contains("result=failed"));
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]

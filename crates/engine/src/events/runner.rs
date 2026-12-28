@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 
 use super::{Action, Cond, Condition, VarOp};
+use crate::character::Who;
 use crate::state::WorldState;
 
 /// Context an action runs in.
@@ -17,28 +18,14 @@ pub struct ActionCtx {
     /// picked a lock, used an item. Its conditions (*Has item*, *Knows spell*, *Has class*…), *Give item*, *Take item*,
     /// *Heal player*, an *Ability check*, `{speaker}` and the scripts' `has_item()`… mean that one; an event nobody in
     /// particular set off (a timer, a map's start, a quest step) reads the hero, and rolls its checks by the leader.
-    pub subject: Subject,
+    /// `None`: nobody in particular; the hero who set it off himself rolls his own checks.
+    pub subject: Option<Who>,
 }
 
-/// Who set an event off ([`ActionCtx::subject`]).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Subject {
-    /// Nobody in particular (a timer, a map's start, a quest step, the console): the hero is read, the leader rolls.
-    #[default]
-    Nobody,
-    /// The hero.
-    Hero,
-    /// A party member (its runtime entity uid).
-    Member(u32),
-}
-
-impl Subject {
-    /// The party member who set the event off, if one did.
-    pub fn member(self) -> Option<u32> {
-        match self {
-            Subject::Member(uid) => Some(uid),
-            _ => None,
-        }
+impl ActionCtx {
+    /// The party member who set the event off, if one did (its runtime uid).
+    pub fn member(&self) -> Option<u32> {
+        self.subject.and_then(Who::npc)
     }
 }
 
@@ -69,14 +56,14 @@ pub trait ActionHost {
     }
     /// The player's standing with a faction (the saved one, else where it starts).
     fn standing(&mut self, faction: &str) -> i32 {
-        self.world().standing.get(faction).copied().unwrap_or(0)
+        self.world().story.standing.get(faction).copied().unwrap_or(0)
     }
     /// Called after `GiveItem`: `count` were added, `lost` didn't fit (for messages and sounds).
     fn item_given(&mut self, _item: &str, _count: u32, _lost: u32) {}
     /// *Give item* of an event: into the bag of whoever set it off ([`ActionCtx::subject`]: a member's, else the hero's
     /// inventory). The game says what an item used gave in one line ("You unpack the Scholar's Pack: 7 items.").
     fn give_event_item(&mut self, ctx: &ActionCtx, item: &str, count: u32) {
-        match ctx.subject.member() {
+        match ctx.member() {
             Some(m) => self.give_to_member(m, item, count),
             None => {
                 let lost = self.world().give_item(item, count);
@@ -100,13 +87,17 @@ pub trait ActionHost {
     fn member_condition(&mut self, _member: u32, _cond: &Cond) -> Option<bool> {
         None
     }
+    /// Whether the hero has a class feature or racial trait (*Has feature*).
+    fn hero_has_feature(&mut self, _feature: &str) -> bool {
+        false
+    }
     /// An event's *Ability check* (`save`: a saving throw) by whoever set it off: a member's by its own stat block, the
     /// hero's own, or for an event nobody set off the leader's check (a saving throw: the hero's). Whether it passed.
     fn event_check(&mut self, ctx: &ActionCtx, what: &str, save: bool, dc: i32, mode: crate::srd::Mode) -> bool {
         let w = self.world();
         let rec = match ctx.subject {
             _ if save => w.check(what, dc, mode, true),
-            Subject::Hero => w.check(what, dc, mode, false),
+            Some(Who::HERO) => w.check(what, dc, mode, false),
             _ => w.lead_check(what, dc, mode),
         };
         rec.is_some_and(|r| r.success == Some(true))
@@ -221,7 +212,7 @@ impl ActionRunner {
                     w.set_var(name, v);
                 }
                 Action::GiveItem { item, count } => host.give_event_item(&ctx, item, *count),
-                Action::TakeItem { item, count } => match ctx.subject.member() {
+                Action::TakeItem { item, count } => match ctx.member() {
                     Some(m) => host.take_from_member(m, item, *count),
                     None => {
                         host.world().take_item(item, *count);
@@ -237,7 +228,7 @@ impl ActionRunner {
                 },
             }
         }
-        eprintln!("[events] action runner hit {MAX_STEPS_PER_FRAME} steps in one frame; possible event loop");
+        crate::say!(Events, "action runner hit {MAX_STEPS_PER_FRAME} steps in one frame; possible event loop");
     }
 }
 
@@ -249,8 +240,9 @@ pub fn conditions_met(host: &mut dyn ActionHost, conds: &[Condition], ctx: &Acti
         Cond::Pose { target, pose } => (host.pose(target, ctx) == *pose) != c.negate,
         Cond::FactionStanding { faction, op, value } => op.apply(host.standing(faction) as i64, *value) != c.negate,
         // (Set off by a party member: what it carries, knows and is, 0.44.)
-        cond => match ctx.subject.member().and_then(|m| host.member_condition(m, cond)) {
+        cond => match ctx.member().and_then(|m| host.member_condition(m, cond)) {
             Some(holds) => holds != c.negate,
+            None if matches!(cond, Cond::HasFeature { .. }) => matches!(cond, Cond::HasFeature { feature } if host.hero_has_feature(feature)) != c.negate,
             None => c.eval(host.world(), &mut |_| false),
         },
     })
@@ -348,7 +340,7 @@ mod tests {
     #[test]
     fn checks_branch_and_are_remembered() {
         let mut host = Host::default();
-        host.world.abilities = crate::srd::Abilities([10, 10, 10, 10, 10, 30]);
+        host.world.person.abilities = crate::srd::Abilities([10, 10, 10, 10, 10, 30]);
         host.world.set_proficient("persuasion", true);
         let mut r = ActionRunner::default();
         let check = |dc| Action::Check {
@@ -369,7 +361,7 @@ mod tests {
         r.update(&mut host, 0.016);
         assert_eq!(host.log.last().unwrap(), "emit:lost");
         assert!(!Condition::new(Cond::CheckPassed { by: 0 }).eval(&host.world, &mut |_| false));
-        let log: Vec<String> = host.world.rolls.iter().map(|r| r.status()).collect();
+        let log: Vec<String> = host.world.dice.rolls.iter().map(|r| r.status()).collect();
         assert_eq!(log.len(), 3, "{log:?}");
         assert!(log[0].starts_with("persuasion:") && log[0].contains(":ok") && log[1].starts_with("2d6"), "{log:?}");
     }
@@ -379,9 +371,9 @@ mod tests {
     #[test]
     fn the_leader_makes_ability_checks() {
         let mut host = Host::default();
-        host.world.abilities = crate::srd::Abilities([1, 1, 1, 1, 1, 1]);
+        host.world.person.abilities = crate::srd::Abilities([1, 1, 1, 1, 1, 1]);
         let block = crate::srd::StatBlock { abilities: crate::srd::Abilities([10, 10, 10, 10, 10, 30]), proficiencies: vec!["persuasion".into()], cr: "20".into(), ..Default::default() };
-        host.world.leading = Some(crate::state::Leading { name: "Dagny".into(), block, effects: Vec::new() });
+        host.world.party.leading = Some(crate::state::Leading { name: "Dagny".into(), block, effects: Vec::new() });
         let mut r = ActionRunner::default();
         let check = |save: bool, what: &str| Action::Check {
             what: what.into(),
@@ -395,8 +387,8 @@ mod tests {
         r.push(&[check(false, "persuasion"), check(true, "cha")], &ActionCtx::default());
         r.update(&mut host, 0.016);
         assert_eq!(host.log, vec!["emit:won", "emit:lost"]);
-        assert_eq!(host.world.rolls[0].label, "Dagny: Persuasion");
-        assert!(!host.world.rolls[1].label.contains("Dagny"), "{:?}", host.world.rolls[1]);
+        assert_eq!(host.world.dice.rolls[0].label, "Dagny: Persuasion");
+        assert!(!host.world.dice.rolls[1].label.contains("Dagny"), "{:?}", host.world.dice.rolls[1]);
         assert_eq!(host.world.lead_passive("persuasion"), Some(26));
         assert_eq!(host.world.passive("persuasion"), Some(5));
         assert!(host.world.lead_proficient("persuasion") && !host.world.lead_proficient("save:cha"));
@@ -528,7 +520,7 @@ mod tests {
                 otherwise: vec![],
             },
         ];
-        r.push(&acts, &ActionCtx { subject: Subject::Member(7), ..Default::default() });
+        r.push(&acts, &ActionCtx { subject: Some(Who::of(7)), ..Default::default() });
         r.update(&mut host, 0.0);
         assert_eq!(host.bag.get("torch"), Some(&2));
         assert_eq!(host.inner.world.item_count("torch"), 0, "the hero got nothing");

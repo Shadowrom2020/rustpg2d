@@ -47,16 +47,13 @@ Files:
   magic_ward.wav           scripts/sounds/make_sounds.py
   meow.wav                 0.10 example generator
   moo.wav                  0.10 example generator
-  music_battle.ogg         scripts/sounds/music [Steel in the Woods]
   music_boss.ogg           scripts/sounds/music [Grumbold's Wrath]
   music_clash_of_silk.ogg  AI generated, CC0 1.0 [Clash of Silk]
   music_dungeon.ogg        scripts/sounds/music [The Old Mine]
   music_elden_meadow.ogg   AI generated, CC0 1.0 [Elden Meadow]
   music_elden_meadow_theme.ogg  AI generated, CC0 1.0 [Elden Meadow Theme]
-  music_forest.ogg         scripts/sounds/music [Whisperwood]
   music_night.ogg          scripts/sounds/music [Lanterns at Night]
   music_tavern.ogg         scripts/sounds/music [The Copper Kettle]
-  music_travel.ogg         scripts/sounds/music [The Open Road]
   music_verdant_realm.ogg  AI generated, CC0 1.0 [Verdant Realm]
   music_village.ogg        scripts/sounds/music [Market Day]
   page.wav                 scripts/sounds/make_sounds.py

@@ -1,4 +1,4 @@
-//! The export's project check (`rustpg_engine::release::check`) as the editor asks it after
+//! The export's project check (`rustpg_content::release::check`) as the editor asks it after
 //! every write of an agent, every refresh of *Problems* and every `project_info`: answered again
 //! only when something it reads changed. The check reads the project's settings, the files the
 //! definitions name, the translations and plugins it offers, the list of maps, and loads the
@@ -9,13 +9,12 @@
 //! open in the editor or else its file's stamp …): the same key, the same answer, so what an agent
 //! reads back is never older than the project.
 
-use std::time::SystemTime;
+use rustpg_content::release::Check;
 
-use rustpg_engine::release::Check;
-
+use crate::filestamp::FileStamp;
 use crate::workspace::Workspace;
 
-/// Everything [`rustpg_engine::release::check`]'s errors and warnings depend on.
+/// Everything [`rustpg_content::release::check`]'s errors and warnings depend on.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct CheckKey {
     /// `project.ron` as it is in the editor (start map and spawn, player, tile size, languages,
@@ -35,7 +34,7 @@ pub struct CheckKey {
     /// The offered languages' files: there or not.
     langs: Vec<bool>,
     /// The enabled plugins: their folder's and `plugin.ron`'s stamps.
-    plugins: Vec<(Stamp, Stamp)>,
+    plugins: Vec<(FileStamp, FileStamp)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -43,14 +42,7 @@ enum StartMap {
     #[default]
     None,
     Open(bool),
-    File(Stamp),
-}
-
-/// A file's (or folder's) modification time and length; `None` when it isn't there.
-type Stamp = Option<(SystemTime, u64)>;
-
-fn stamp(path: &std::path::Path) -> Stamp {
-    std::fs::metadata(path).ok().map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()))
+    File(FileStamp),
 }
 
 /// The last check and what it was asked of.
@@ -75,7 +67,7 @@ impl Workspace {
         let start = match in_memory {
             _ if !maps.contains(&cfg.start_map) => StartMap::None,
             Some(d) if !d.is_dirty() && self.watch.as_known(&file) => StartMap::Open(d.map.zones.iter().any(|z| z.name == cfg.start_spawn)),
-            _ => StartMap::File(stamp(&file)),
+            _ => StartMap::File(FileStamp::of(&file)),
         };
         let models = db.models.iter().flat_map(|d| d.files());
         let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| &m.file));
@@ -91,7 +83,7 @@ impl Workspace {
             langs: cfg.languages.iter().map(|code| root.join(format!("lang/{code}.ron")).exists()).collect(),
             plugins: cfg.plugins.iter().filter(|r| r.enabled).map(|r| {
                 let dir = root.join(rustpg_engine::plugins::PLUGINS_DIR).join(&r.id);
-                (stamp(&dir), stamp(&dir.join("plugin.ron")))
+                (FileStamp::of(&dir), FileStamp::of(&dir.join("plugin.ron")))
             }).collect(),
         }
     }
@@ -106,7 +98,7 @@ impl Workspace {
                 return Check { errors: errors.clone(), warnings: warnings.clone() };
             }
         }
-        let (_, check) = rustpg_engine::release::check(&self.project);
+        let (_, check) = rustpg_content::release::check(&self.project);
         self.problems.check_memo.runs += 1;
         self.problems.check_memo.last = Some((key, check.errors.clone(), check.warnings.clone()));
         check
@@ -130,7 +122,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        let fresh = |ws: &Workspace| said(&rustpg_engine::release::check(&ws.project).1);
+        let fresh = |ws: &Workspace| said(&rustpg_content::release::check(&ws.project).1);
         assert_eq!(said(&ws.project_check()), fresh(&ws));
         assert_eq!(said(&ws.project_check()), fresh(&ws));
         assert_eq!((ws.problems.check_memo.runs, ws.problems.check_memo.reused), (1, 1), "nothing changed: answered from memory");
@@ -145,13 +137,13 @@ mod tests {
         ws.run_line(&format!("map.delete z{uid}")).unwrap();
         assert!(ws.doc.as_ref().unwrap().is_dirty());
         assert_eq!(said(&ws.project_check()), fresh(&ws));
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.watch_resnapshot();
         let now = said(&ws.project_check());
         assert_eq!(now, fresh(&ws));
         assert!(now.1.iter().any(|w| w.contains("no spawn point")), "{now:?}");
         let runs = ws.problems.check_memo.runs;
-        ws.save_all();
+        ws.save_all().unwrap();
         assert_eq!(said(&ws.project_check()), fresh(&ws));
         assert_eq!(ws.problems.check_memo.runs, runs, "the open start map as saved: no second check");
 
@@ -170,6 +162,27 @@ mod tests {
         let runs = ws.problems.check_memo.runs;
         assert_eq!(said(&ws.project_check()), fresh(&ws));
         assert_eq!(ws.problems.check_memo.runs, runs, "the same project: no second check");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The start map's file written twice within a step of the clock, as long the second time but its spawn point under
+    /// another name: checked again.
+    #[test]
+    fn a_start_map_written_again_at_once_is_checked_again() {
+        crate::filestamp::tests::coarse_clock();
+        let dir = std::env::temp_dir().join(format!("rustpg_projectcheck_again_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let start = ws.project.config.start_map.clone();
+        let mut map = ws.project.load_map(&start).unwrap();
+        map.zones.retain(|z| z.name == ws.project.config.start_spawn);
+        ws.project.save_map(&map).unwrap();
+        ws.doc = None;
+        assert!(!said(&ws.project_check()).1.iter().any(|w| w.contains("no spawn point")));
+        crate::filestamp::tests::rename_zone_at_once(&ws, &start);
+        let now = said(&ws.project_check());
+        assert!(now.1.iter().any(|w| w.contains("no spawn point")), "{now:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

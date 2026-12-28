@@ -1,0 +1,30 @@
+# The party to level 5 (the hero a fighter, Fenwick a wizard, Edda a cleric, Milo a rogue) and their sheets;
+# Fenwick prepares Shield for stage 39.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@save 38-level5
+@timeout 200
+seed 9; wait 1; press f9; wait 4
+console xp 14000; wait 3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+status; press c; wait 1; wintab sheet; wait 1; shot {shots}/sheet.png; press escape; wait 1
+select fenwick; press c; wait 1; wintab spells; wait 1; status; shot {shots}/fenwick-spells.png; press escape; wait 1; select party
+select fenwick; press c; wait 1; wintab spells; wait 1; press down; press down; press down; press down; press down; press p; wait 0.5; press down; press down; press down; press down; press down; press down; press down; press down; press p; wait 0.5; status; shot {shots}/shield-prepared.png; press escape; wait 1; select party
+press f5; wait 1; quit
+@expect * levelup=-
+@expect * level=5

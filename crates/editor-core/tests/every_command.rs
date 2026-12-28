@@ -380,7 +380,7 @@ fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
         ws.doc.as_mut().unwrap().mark_changed();
     }
     ws.defs_dirty = true;
-    ws.save_all();
+    ws.save_all().unwrap();
     ws.run_line("map.open village").unwrap();
     ws.history_frame(None);
     assert!(!ws.is_dirty());
@@ -395,21 +395,21 @@ fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
                 continue;
             }
         }
-        ws.save_all();
+        ws.save_all().unwrap();
         let before = snapshot(&dir);
         let steps = ws.timeline.done.len();
         if let Err(e) = run(&mut ws, cmd).remove(0) {
             failures.push(format!("{id}: {e}"));
             continue;
         }
-        ws.save_all();
+        ws.save_all().unwrap();
         let applied = snapshot(&dir);
         if differs(&before, &applied).is_empty() {
             failures.push(format!("{id}: `{}` changed no file", cmd.trim()));
         }
         while ws.timeline.done.len() > steps && ws.undo().is_some() {}
         ws.history_frame(None);
-        ws.save_all();
+        ws.save_all().unwrap();
         let undone = snapshot(&dir);
         let wrong = differs(&before, &undone);
         if !wrong.is_empty() {
@@ -418,7 +418,7 @@ fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
         // The setup undone too: the example as it was, for the next.
         while ws.timeline.done.len() > start && ws.undo().is_some() {}
         ws.history_frame(None);
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.sel = Selection::None;
         if ws.doc.as_ref().is_none_or(|d| d.map.name != "village") {
             ws.run_line("map.open village").unwrap();
@@ -430,7 +430,7 @@ fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
     }
     for (id, lines) in UNCHANGED {
         let _ = run(&mut ws, lines);
-        ws.save_all();
+        ws.save_all().unwrap();
         let wrong = differs(&original, &snapshot(&dir));
         if !wrong.is_empty() {
             failures.push(format!("{id} changed files: {}", wrong.join(", ")));

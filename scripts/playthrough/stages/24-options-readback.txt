@@ -1,0 +1,10 @@
+# The options changed by 23, read back after a restart.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@timeout 200
+seed 9; wait 1; press f9; wait 4; status
+press escape; wait 1; press down; press down; press down; press down; wait 0.3; press e; wait 1; status; shot {shots}/graphics.png
+wintab sound; wait 0.5; shot {shots}/sound.png; wintab accessibility; wait 0.5; shot {shots}/accessibility.png; wintab gameplay; wait 0.5; status; shot {shots}/gameplay.png
+quit
+@reject 1 lang=en
+@reject 1 view_size=normal

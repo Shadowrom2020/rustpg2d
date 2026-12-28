@@ -1,0 +1,25 @@
+# Every window of exploring: character, sheet, spells, journal, map, formation, companion, rest, crafting.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@timeout 200
+seed 9; wait 1; press f9; wait 4
+console teleport("house", "entrance"); waitmap house; wait 3
+press c; wait 2; status; shot {shots}/character.png
+wintab sheet; wait 1; shot {shots}/sheet.png
+wintab spells; wait 1; status; shot {shots}/spells.png
+press escape; wait 1
+press j; wait 1; wintab rolls; wait 1; status; shot {shots}/journal-rolls.png
+press escape; wait 1; press m; wait 2; status; shot {shots}/map.png
+press escape; wait 1; formwin open; wait 1; status; shot {shots}/formation.png
+formwin pick wedge; wait 1; shot {shots}/formation-wedge.png; formwin close; wait 1
+partyrow edda right; wait 2; status; shot {shots}/companion.png
+lead; wait 2; status; lead; wait 1; status
+press escape; wait 2; status; partyrow fenwick right; wait 2; status; shot {shots}/companion-fenwick.png; press escape; wait 1
+bar rest; barpick 0; wait 2; status; shot {shots}/rest.png; press escape; wait 1
+bar class; wait 1; status; shot {shots}/class-bar.png; press escape; wait 1
+console teleport("apothecary", "entrance"); waitmap apothecary; wait 3; console give("herb", 6); rclick 5 3; wait 6; status; shot {shots}/alchemy.png
+craft 0; wait 2; status; shot {shots}/crafted.png; press escape; wait 1
+quit
+@expect 1 window=
+@reject 1 window=closed
+@expect * crafting=Some("alchemy 

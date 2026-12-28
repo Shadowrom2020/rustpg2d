@@ -18,8 +18,8 @@ fn every_creature_of_the_starter_library_fits_its_frame() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library");
     let project = Project::load(&root).expect("the starter library loads as a project");
     let db = &project.db;
-    let read = |rel: &str| std::fs::read(root.join(rel));
-    let models = Models::load(db, &read);
+    // (A model is read when its creature is sketched: the library's other models are none of this test's.)
+    let models = Models::on_demand(db, std::sync::Arc::new(move |rel: &str| std::fs::read(root.join(rel))), std::sync::Arc::new(|_: &str| None));
     let out = std::env::var("RUSTPG_SKETCHES").ok();
     let only: Option<Vec<String>> = std::env::var("RUSTPG_SKETCH_ONLY").ok().map(|s| s.split(',').map(str::to_string).collect());
     // One sketch per model and what it holds (the colours don't change the pose's bounds).

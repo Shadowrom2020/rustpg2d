@@ -41,7 +41,7 @@ fn the_cursor_stays_on_the_hero_at_the_first_turn_until_the_pointer_moves() {
     rustpg_engine::map::io::save(&m, &root.join("maps/cursortest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"cursortest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"cursortest\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     // (The example's guard as a foe.)

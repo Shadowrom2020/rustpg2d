@@ -6,9 +6,9 @@
 //! the history (`Extra::Written` puts the file back on undo); a deleted file is also copied into
 //! `editor/backup/<time>/` first, as `map.delete_map` does.
 
+use rustpg_content::unused::ASSET_DIRS;
 use rustpg_engine::defs::Def;
 use rustpg_engine::refactor::RefKind;
-use rustpg_engine::unused::ASSET_DIRS;
 use serde_json::Value;
 
 use crate::history::{Extra, Written};
@@ -120,8 +120,8 @@ impl Workspace {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         }
         std::fs::rename(&from, &to).map_err(|e| format!("{old} can't be renamed: {e}"))?;
-        rustpg_engine::render::shared::forget(&from);
-        rustpg_engine::render::shared::forget(&to);
+        rustpg_engine::sys::file_changed(&from);
+        rustpg_engine::sys::file_changed(&to);
         self.begin(&format!("Rename the file {old} to {new}"));
         for (kind, id) in &users.defs {
             if let Some(mut v) = self.def_value(*kind, id) {
@@ -158,12 +158,12 @@ impl Workspace {
             return Err(format!("{rel} is used by {}: delete or change those first, or delete it anyway with force", users.said(8)));
         }
         let bytes = std::fs::read(&path).map_err(|e| format!("{rel} can't be read: {e}"))?;
-        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_content::starter_update::utc_now();
         let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join(&rel);
-        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| std::fs::write(&kept, &bytes)).map_err(|e| format!("a copy of {rel} can't be kept in {}: {e}", kept.display()))?;
+        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {rel} can't be kept in {}: {e}", kept.display()))?;
         std::fs::remove_file(&path).map_err(|e| format!("{rel} can't be deleted: {e}"))?;
-        rustpg_engine::render::shared::forget(&path);
+        rustpg_engine::sys::file_changed(&path);
         self.begin(&format!("Delete the file {rel}"));
         self.db_hist.record(Extra::Written(Box::new(Written { files: vec![(path, Some(bytes))], docs: Vec::new() })));
         self.after_file_change();
@@ -199,7 +199,7 @@ mod tests {
         std::fs::write(dir.join("sounds/stray.ogg"), b"stray").unwrap();
         ws.project.db.sounds.push(rustpg_engine::defs::SoundDef { id: "bell".into(), file: "sounds/bell.ogg".into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 });
         ws.project.db.reindex();
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.history_frame(None);
         (dir, ws)
     }
@@ -213,7 +213,7 @@ mod tests {
         assert!(said.contains("followed in sound bell"), "{said}");
         assert_eq!(ws.project.db.sound("bell").unwrap().file, "sounds/chimes/bell.ogg");
         assert!(dir.join("sounds/chimes/bell.ogg").is_file() && !dir.join("sounds/bell.ogg").exists());
-        ws.save_all();
+        ws.save_all().unwrap();
         assert!(std::fs::read_to_string(dir.join("defs/sounds.ron")).unwrap().contains("sounds/chimes/bell.ogg"), "saved");
         ws.undo();
         assert_eq!(ws.project.db.sound("bell").unwrap().file, "sounds/bell.ogg");

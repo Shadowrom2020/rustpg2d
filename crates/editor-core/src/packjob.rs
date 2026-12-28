@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use rustpg_engine::library::AssetRef;
-use rustpg_engine::packs::Pack;
+use rustpg_content::library::AssetRef;
+use rustpg_content::packs::Pack;
 use rustpg_engine::project::Project;
 
 use crate::packs::{Preview, SameId};
@@ -202,7 +202,7 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg_engine::packs::PackManifest;
+    use rustpg_content::packs::PackManifest;
     use rustpg_engine::refactor::RefKind;
 
     /// A project's chest as a pack, and an empty library of its own.

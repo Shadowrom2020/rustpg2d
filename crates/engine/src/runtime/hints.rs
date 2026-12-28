@@ -1,45 +1,11 @@
 //! Hint lines that name the player's keys. A hint is a template with action tokens,
 //! `"{key:cancel}: close"`: translated as a whole (`lang::tr_ui`), then every token is drawn as
-//! the action's first key ("Esc"). Content texts use the same tokens ([`key_text`],
+//! the action's first key ("Esc"). Content texts use the same tokens ([`crate::keys::key_text`],
 //! `WorldState::expand_text`).
 
 use gfx::prelude::*;
 
-use super::input::{self, Act};
-
-/// The action an `{key:ID}` token names (`interact` is *confirm*).
-fn token_act(id: &str) -> Option<Act> {
-    match id.trim() {
-        "interact" | "talk" => Some(Act::Confirm),
-        id => Act::from_id(id),
-    }
-}
-
-/// What an action is pressed with now, as text: its first key ("E"; "-" without one). None for an
-/// unknown action.
-pub fn key_text(act_id: &str) -> Option<String> {
-    let a = token_act(act_id)?;
-    // The name in the current language ("Leertaste").
-    Some(input::keys_of(a).first().map_or_else(|| "-".to_string(), |k| crate::lang::tr_ui(&input::key_label(*k)).to_string()))
-}
-
-/// A text with its `{key:ACTION}` tokens as plain key names (item descriptions, which
-/// don't go through `WorldState::expand_text`).
-pub fn expand_keys(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(i) = rest.find("{key:") {
-        let Some(j) = rest[i..].find('}') else { break };
-        out.push_str(&rest[..i]);
-        match key_text(&rest[i + 5..i + j]) {
-            Some(k) => out.push_str(&k),
-            None => out.push_str(&rest[i..i + j + 1]),
-        }
-        rest = &rest[i + j + 1..];
-    }
-    out.push_str(rest);
-    out
-}
+use crate::keys::{key_text, token_act};
 
 /// A hint template, translated, with its tokens as key names: the pieces of the line.
 fn segments(template: &str) -> Vec<String> {

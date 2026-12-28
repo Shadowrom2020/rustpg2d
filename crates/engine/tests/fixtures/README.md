@@ -1,9 +1,9 @@
 # Test fixtures
 
-Files the tests and the smoke run load. Files of versions before 0.41.0 are not read any more
-(the maintainer's decision of 2026-12-15): projects without `engine_version`, saves below
-`SAVE_VERSION` 3, maps below format 4 and packs below format 2 are refused with the one message
-`project::MADE_BEFORE_041`, so no file of an earlier version is kept here.
+Files the tests and the smoke run load. Files of versions before 0.45.0 are not read any more
+(the maintainer's decision of 2026-12-24): projects below `format` 2 (or without one), saves below
+`SAVE_VERSION` 4, maps below format 5 and packs below format 3 are refused with the one message
+`project::MADE_BEFORE_045`, so no file of an earlier version is kept here.
 
 | Fixture | What it is for |
 |---|---|
@@ -15,7 +15,7 @@ Files the tests and the smoke run load. Files of versions before 0.41.0 are not 
 variables that keep the run off the real settings:
 
 ```sh
-HOME=$S/home RUSTPG_SETTINGS_DIR=$S/settings RUSTPG_MUTE=1 RUSTPG_AUTOPLAY='wait 2;
+HOME=$S/home RUSTPG_SETTINGS_DIR=$S/settings RUSTPG_MUTE=1 RUSTPG_OFFSCREEN=1280x720 RUSTPG_AUTOPLAY='wait 2;
   console flag fixture_flag; console var fixture_var 7; console give potion 2; wait 1;
   press f5; wait 2; status; quit' \
   target/debug/rustpg-game $S/proj --no-title --dev --map house --spawn start

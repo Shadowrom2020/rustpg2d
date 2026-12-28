@@ -1,0 +1,18 @@
+# The title screen, then New game through every step of the character creator (a human fighter).
+@args
+@settings fresh
+seed 7; wait 3; status; shot {shots}/title.png
+press e; wait 2; status; shot {shots}/creator-who.png
+press enter; wait 1; status; shot {shots}/creator-class.png
+press enter; wait 1; status; shot {shots}/creator-background.png
+press enter; wait 1; status; shot {shots}/creator-feats.png
+press enter; wait 1; status; shot {shots}/creator-beliefs.png
+press enter; wait 1; status; shot {shots}/creator-store.png
+press up; press up; press enter; wait 2; status; shot {shots}/party-builder.png
+quit
+@expect 1 menu=title
+@expect 2 p1/
+@expect 3 class
+@expect 4 background
+@expect 7 store
+@expect 8 party 1/4

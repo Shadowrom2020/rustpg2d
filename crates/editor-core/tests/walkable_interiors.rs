@@ -175,7 +175,7 @@ fn report() -> bool {
 #[test]
 fn every_floor_tile_of_the_floor_plans_can_be_walked_to() {
     let repo = repo();
-    let pack = rustpg_engine::packs::starter_from_dir(&repo.join(rustpg_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library");
+    let pack = rustpg_content::packs::starter_from_dir(&repo.join(rustpg_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library");
     let db = pack.assets.db;
     let mut bad = Vec::new();
     let mut n = 0;

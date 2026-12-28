@@ -1,0 +1,18 @@
+# A member made on the step Your party is kept in the party, has its own name in the journal and a bag, and answers a talk.
+@args --dev
+@timeout 290
+@settings fresh
+seed 7; wait 3; press e; wait 2
+press enter; press enter; press enter; press enter; press enter; wait 1
+press up; press up; press enter; wait 2; status
+builder create; wait 1; type Rosa
+press enter; press enter; press enter; press enter; press enter; wait 1; press up; press up; press enter; wait 2; status; shot {shots}/own-added.png
+builder begin; wait 3
+keydown space; wait 25; keyup space
+answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2
+status; shot {shots}/after-intro.png
+partyrow Rosa right; wait 2; status; shot {shots}/rosa.png; press escape; wait 1
+settime 11; console teleport("tavern", "entrance"); waitmap tavern; wait 3; select Rosa; talkto greta; wait 8; status; shot {shots}/talk.png; press escape; wait 1; answer; wait 1
+press f5; wait 1; quit
+@expect * own=Rosa[
+@expect * dialog_by=Rosa

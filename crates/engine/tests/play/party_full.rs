@@ -1,4 +1,4 @@
-//! Party members are characters of their own outside fights too (0.44, `runtime/member_use.rs`, `Game::actor`): on a
+//! Party members are characters of their own outside fights too (0.44, `runtime/item_use.rs`, `Game::actor`): on a
 //! scratch copy of the example in a test room, the hero (a cleric with Bless prepared) and Fenwick, the example's gnome
 //! wizard (`party_wizard`), joined. Walked alone, Fenwick is the one who acts: the action bar's Cast list and the Spells
 //! tab are his (Mage Armor cast spends his slot, not the hero's; the hero's Bless isn't offered); he unpacks the
@@ -33,7 +33,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/fullroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"fullroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"fullroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -46,14 +46,14 @@ fn room(tmp: &Scratch) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "fullroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 1;
-    game.world.prepared = vec!["bless".into()];
-    game.world.hero_own.max_hp = 40;
-    game.world.player_hp = Some(40);
+    game.world.hero.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 1;
+    game.world.hero.prepared = vec!["bless".into()];
+    game.world.person.own.max_hp = 40;
+    game.world.hero.hp = Some(40);
     game.console_command(r#"join_party("fen")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
     frames(&mut game, 4);
     // His joining line (the hook `party_join`) is read away.
     for _ in 0..6 {
@@ -76,7 +76,7 @@ fn press(game: &mut Game, key: KeyCode) {
 
 /// Fenwick's saved record.
 fn fen(game: &Game) -> &rustpg_engine::state::Companion {
-    game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member")
+    game.world.party.members.iter().find(|c| c.name == "fen").expect("Fenwick is a member")
 }
 
 /// What Fenwick carries in his bag: item ids with counts.
@@ -112,9 +112,9 @@ fn a_member_walked_alone_casts_its_own_spells() {
     assert_eq!(field(&game, "actor"), "player", "the hero acts first: {}", game.status());
     assert!(skills_part(&game, "spellbook").starts_with("player["), "the hero's spells: {}", skills_part(&game, "spellbook"));
     // (Mage Armor prepared: his definition prepares four others of his spellbook.)
-    for c in game.world.companions.iter_mut().filter(|c| c.name == "fen") {
-        if !c.prepared.iter().any(|p| p == "mage-armor") {
-            c.prepared.push("mage-armor".into());
+    for c in game.world.party.members.iter_mut().filter(|c| c.name == "fen") {
+        if !c.sheet.prepared.iter().any(|p| p == "mage-armor") {
+            c.sheet.prepared.push("mage-armor".into());
         }
     }
     game.walk_alone("fen").expect("Fenwick walks alone");
@@ -126,11 +126,11 @@ fn a_member_walked_alone_casts_its_own_spells() {
     let list = bar_list(&game);
     assert!(list.contains("Mage Armor") && !list.contains("Bless"), "Fenwick's spells, not the hero's: {list}");
     let k = list.split("open=cast[").nth(1).unwrap_or_default().split('|').position(|r| r.contains("Mage Armor")).unwrap_or_else(|| panic!("a Mage Armor row: {list}"));
-    let hero_slots = game.world.slots_spent;
+    let hero_slots = game.world.hero.slots_spent;
     assert!(game.bar_pick_row(k), "Mage Armor picked: {list}");
     frames(&mut game, 5);
-    assert_eq!(fen(&game).slots_spent[0], 1, "Fenwick's level 1 slot is spent: {:?}", fen(&game).slots_spent);
-    assert_eq!(game.world.slots_spent, hero_slots, "the hero's slots stay");
+    assert_eq!(fen(&game).sheet.slots_spent[0], 1, "Fenwick's level 1 slot is spent: {:?}", fen(&game).sheet.slots_spent);
+    assert_eq!(game.world.hero.slots_spent, hero_slots, "the hero's slots stay");
     assert!(field(&game, "npc_effects").contains("mage"), "Fenwick wears Mage Armor: {}", field(&game, "npc_effects"));
     assert!(skills_part(&game, "spellbook").ends_with("1:1/2"), "his slots in the tab: {}", skills_part(&game, "spellbook"));
 
@@ -161,7 +161,7 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
     assert!(until(&mut game, 60, |g| field(g, "compwin").contains("small_backpack")), "the pack is unpacked in his bag: {}", field(&game, "compwin"));
     let win = field(&game, "compwin");
     assert!(!win.contains("explorers-pack") && win.contains("bedroll") && win.contains("torchx"), "what the pack held: {win}");
-    assert_eq!(game.world.inventory.count("small_backpack") + game.world.inventory.count("bedroll"), 0, "the hero got nothing: {}", fen_bag(&game));
+    assert_eq!(game.world.hero.inventory.count("small_backpack") + game.world.hero.inventory.count("bedroll"), 0, "the hero got nothing: {}", fen_bag(&game));
 
     // Enter on the backpack: worn, the bag grows by its six slots.
     let k = win.split('[').nth(1).unwrap_or_default().split(',').position(|s| s.starts_with("small_backpack")).expect("the backpack in his bag");
@@ -182,12 +182,10 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
     assert_eq!(used_of(&game), base + 2, "two slots more than the base size: {}", field(&game, "memberbags"));
     game.console_command(r#"open_companion("fen")"#);
     assert!(until(&mut game, 30, |g| field(g, "compwin").starts_with("fen")), "his window opens: {}", game.status());
-    // (Tab to the gear, down to the back's slot, Enter takes it off: refused.)
+    // (Tab to the gear, above the clothing the back's slot, Enter takes it off: refused.)
     press(&mut game, KeyCode::Tab);
     press(&mut game, KeyCode::Tab);
-    for _ in 0..3 {
-        press(&mut game, KeyCode::Down);
-    }
+    press(&mut game, KeyCode::Up);
     press(&mut game, KeyCode::Enter);
     frames(&mut game, 3);
     assert!(field(&game, "memberbags").contains("+small_backpack"), "the full backpack stays on: {}", field(&game, "memberbags"));
@@ -204,7 +202,7 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
 
     // His potions: walked alone he drinks one (the choice opens on the one hurt most: him), then gives one to the hero.
     game.console_command(r#"heal_character("fen", -4)"#);
-    game.world.player_hp = Some(30);
+    game.world.hero.hp = Some(30);
     game.walk_alone("fen").expect("Fenwick walks alone");
     frames(&mut game, 3);
     let fen_hp = |g: &Game| field(g, "companions").split("fen:").nth(1).and_then(|s| s.split('/').next()).and_then(|n| n.parse::<i32>().ok()).unwrap_or(-1);
@@ -214,12 +212,12 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
     press(&mut game, KeyCode::E);
     assert!(until(&mut game, 60, |g| fen_hp(g) > hurt), "Fenwick drank it: {}", field(&game, "companions"));
     game.console_command(r#"heal_character("fen", 100)"#);
-    game.world.player_hp = Some(10);
+    game.world.hero.hp = Some(10);
     frames(&mut game, 3);
     assert_eq!(game.item_command("use", "potion"), "used");
     assert!(until(&mut game, 30, |g| field(g, "aim") == "heal:player"), "the choice opens on the hero: {}", game.status());
     press(&mut game, KeyCode::E);
-    assert!(until(&mut game, 60, |g| g.world.player_hp.unwrap_or(0) > 10), "the hero was healed: {:?}", game.world.player_hp);
+    assert!(until(&mut game, 60, |g| g.world.hero.hp.unwrap_or(0) > 10), "the hero was healed: {:?}", game.world.hero.hp);
     frames(&mut game, 5);
     assert!(!field(&game, "npcs").contains("potion"), "both potions came out of his bag: {}", field(&game, "npcs"));
 }

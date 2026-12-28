@@ -65,7 +65,7 @@ fn room(tmp: &Scratch, def: &str, who: &str, class: &str, level: u32, edit: impl
     rustpg_engine::map::io::save(&m, &root.join("maps/memberroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"memberroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"memberroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -82,17 +82,17 @@ fn room(tmp: &Scratch, def: &str, who: &str, class: &str, level: u32, edit: impl
     edit(&mut project);
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "memberroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 3;
-    game.world.hero_own.max_hp = 200;
-    game.world.player_hp = Some(200);
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 3;
+    game.world.person.own.max_hp = 200;
+    game.world.hero.hp = Some(200);
     game.console_command(&format!(r#"follow("{who}")"#));
     frames(&mut game, 3);
     assert!(companions(&game).contains(&format!("{who}:")), "{who} follows: {}", companions(&game));
-    for c in game.world.companions.iter_mut() {
-        c.class = Some(HeroClass { class: class.into(), ..Default::default() });
-        c.level = level;
+    for c in game.world.party.members.iter_mut() {
+        c.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        c.sheet.level = level;
     }
     frames(&mut game, 2);
     game
@@ -125,10 +125,10 @@ fn a_members_reaction_asks_the_player() {
     }
     let tmp = Scratch::new("party_members_react");
     let mut game = room(&tmp, "guard_f", "lin", "wizard", 3, |_| {});
-    for c in game.world.companions.iter_mut() {
-        c.spells = vec!["shield".into()];
-        c.prepared = vec!["shield".into()];
-        c.slots_spent = [0; 9];
+    for c in game.world.party.members.iter_mut() {
+        c.sheet.spells = ["shield".to_string()].into();
+        c.sheet.prepared = vec!["shield".into()];
+        c.sheet.slots_spent = [0; 9];
     }
     game.console_command(r#"give_item_to("lin", "component-pouch", 1)"#);
     frames(&mut game, 2);
@@ -141,7 +141,7 @@ fn a_members_reaction_asks_the_player() {
         }
     }
     fight(&mut game);
-    let slots = |g: &Game| g.world.companions.iter().find(|c| c.name == "lin").expect("Lin").slots_spent[0];
+    let slots = |g: &Game| g.world.party.members.iter().find(|c| c.name == "lin").expect("Lin").sheet.slots_spent[0];
     let mut answers = vec![("pass", 1usize), ("shield", 0usize)];
     for _ in 0..200 {
         // A reaction asked, or a turn the player plays.
@@ -175,9 +175,9 @@ fn a_members_reaction_asks_the_player() {
     assert!(answers.is_empty(), "both answers were given: {answers:?}");
 }
 
-/// Arrows a member carries (its ammunition slot and bag), from its saved items.
+/// Arrows a member carries (its ammunition slot and bag).
 fn arrows(game: &Game) -> u32 {
-    game.world.npc_items.values().flat_map(|m| m.values()).map(|it| it.equipment.ammo.iter().chain(&it.inventory).filter(|s| s.item == "arrows").map(|s| s.count).sum::<u32>()).sum()
+    game.world.party.members.iter().map(|c| c.sheet.equipment.ammo.iter().chain(c.sheet.inventory.slots.iter().flatten()).filter(|s| s.item == "arrows").map(|s| s.count).sum::<u32>()).sum()
 }
 
 #[test]
@@ -227,6 +227,66 @@ fn a_members_bow_uses_its_own_arrows_and_a_human_member_is_inspired() {
 }
 
 #[test]
+fn a_member_throws_a_flask_of_alchemists_fire() {
+    if !crate::common::start("party_members::a_member_throws_a_flask_of_alchemists_fire", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_members_flask");
+    let mut game = room(&tmp, "guard_f", "kit", "fighter", 1, |p| {
+        let goblin = p.db.characters.iter_mut().find(|c| c.id == "goblin").unwrap().stats.as_mut().unwrap();
+        (goblin.ac, goblin.abilities) = (1, rustpg_engine::srd::Abilities([1; 6]));
+    });
+    fight(&mut game);
+    until_turn_of(&mut game, "kit", 8);
+    // (Drawing it is the turn's free use of an object.)
+    game.console_command(r#"equip("kit", "alchemists-fire-flask")"#);
+    let held = |g: &Game| g.world.party.members[0].sheet.equipment.weapon.as_ref().map(|s| s.item.clone());
+    assert!(until(&mut game, 60, |g| held(g).as_deref() == Some("alchemists-fire-flask")), "{:?} {}", held(&game), game.status());
+    // A plain attack throws it, and it is gone; what it hits saves with Dexterity.
+    assert_eq!(game.turn_command("attack Gob"), "ok", "{}", game.turn_command("log 6"));
+    frames(&mut game, 6);
+    let log = game.turn_command("log 8");
+    assert!(log.contains("throws the"), "{log}");
+    assert!(log.contains("DEX") || log.contains("miss"), "{log}");
+    assert!(game.world.party.members[0].sheet.equipment.weapon.is_none(), "it shattered: {log}");
+}
+
+#[test]
+fn a_member_throws_holy_water_at_the_undead() {
+    if !crate::common::start("party_members::a_member_throws_holy_water_at_the_undead", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    for (kind, harmed) in [("undead", true), ("humanoid", false)] {
+        let tmp = Scratch::new("party_members_holy");
+        let mut game = room(&tmp, "guard_f", "kit", "fighter", 1, |p| {
+            let goblin = p.db.characters.iter_mut().find(|c| c.id == "goblin").unwrap().stats.as_mut().unwrap();
+            (goblin.ac, goblin.abilities, goblin.creature_type) = (1, rustpg_engine::srd::Abilities([1; 6]), kind.into());
+            goblin.attacks.clear();
+        });
+        fight(&mut game);
+        let held = |g: &Game| g.world.party.members[0].sheet.equipment.weapon.as_ref().map(|s| s.item.clone());
+        let mut hits = 0;
+        for _ in 0..4 {
+            until_turn_of(&mut game, "kit", 8);
+            game.console_command(r#"equip("kit", "holy-water-flask")"#);
+            assert!(until(&mut game, 60, |g| held(g).as_deref() == Some("holy-water-flask")), "{:?} {}", held(&game), game.status());
+            let before = goblin_hp(&game);
+            assert_eq!(game.turn_command("attack Gob"), "ok", "{}", game.turn_command("log 6"));
+            frames(&mut game, 6);
+            let (log, dealt) = (game.turn_command("log 3"), before - goblin_hp(&game));
+            assert!(held(&game).is_none(), "it shattered: {log}");
+            if !log.contains("miss") {
+                hits += 1;
+                assert_eq!((log.contains("DEX"), log.contains("no effect"), dealt > 0), (harmed, !harmed, harmed), "{kind} {dealt} {log}");
+            }
+            assert_eq!(game.turn_command("end"), "ok");
+            frames(&mut game, 2);
+        }
+        assert!(hits > 0, "{kind}: {}", game.turn_command("log 40"));
+    }
+}
+
+#[test]
 fn a_dragonborn_member_breathes() {
     if !crate::common::start("party_members::a_dragonborn_member_breathes", 640, 360, 1.0 / 20.0) {
         return;
@@ -238,8 +298,8 @@ fn a_dragonborn_member_breathes() {
         (d.id, d.race) = ("drake_f".into(), "dragonborn".into());
         p.db.characters.push(d);
     });
-    for c in game.world.companions.iter_mut() {
-        c.class.as_mut().unwrap().picks.insert("draconic-ancestry".into(), vec!["draconic-ancestry-red".into()]);
+    for c in game.world.party.members.iter_mut() {
+        c.sheet.class.as_mut().unwrap().picks.insert("draconic-ancestry".into(), vec!["draconic-ancestry-red".into()]);
     }
     frames(&mut game, 2);
     // Its race's traits as the hero's: darkvision and fire resistance on its stat block, Breath Weapon among its actions.
@@ -269,7 +329,7 @@ fn a_druid_member_takes_a_beasts_shape() {
     }
     let tmp = Scratch::new("party_members_shape");
     let mut game = room(&tmp, "guard_f", "dru", "druid", 2, |_| {});
-    game.world.bestiary.insert("wolf".into(), 1);
+    game.world.story.bestiary.insert("wolf".into(), 1);
     let own_max = member_hp(&game, "dru");
     fight(&mut game);
     // Its turn: Wild Shape (a bonus action) opens the beasts the party knows; the wolf.
@@ -323,12 +383,12 @@ fn a_druid_member_takes_a_beasts_shape() {
     game.console_command(r#"leave_party("dru")"#);
     assert!(until(&mut game, 100, |g| !companions(g).contains("dru:")), "Dru left: {}", companions(&game));
     assert!(!shapes(&game).contains("dru>") && !shapes(&game).contains(">wolf"), "no wolf left behind: {}", shapes(&game));
-    assert!(game.world.companions.is_empty(), "no member's shape kept");
+    assert!(game.world.party.members.is_empty(), "no member's shape kept");
     // Joined again and a wolf for a little longer: its time runs outside fights; once it is over, itself again.
     game.console_command(r#"follow("dru")"#);
     assert!(until(&mut game, 100, |g| companions(g).contains("dru:")), "Dru follows again: {}", companions(&game));
-    for c in game.world.companions.iter_mut() {
-        c.shape = Some(rustpg_engine::state::HeroShape { form: "wolf".into(), source: "wild-shape".into(), seconds: 1.0, own_hp: true, ..Default::default() });
+    for c in game.world.party.members.iter_mut() {
+        c.sheet.shape = Some(rustpg_engine::state::HeroShape { form: "wolf".into(), source: "wild-shape".into(), seconds: 1.0, ..Default::default() });
     }
     frames(&mut game, 2);
     assert!(shapes(&game).contains("dru>wolf"), "a wolf for a second: {}", shapes(&game));
@@ -357,7 +417,7 @@ fn a_member_far_away_told_to_stay_joins_the_fight() {
     rustpg_engine::map::io::save(&m, &root.join("maps/farroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"farroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"farroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -371,8 +431,8 @@ fn a_member_far_away_told_to_stay_joins_the_fight() {
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "farroom" && !g.fading()), "the field: {}", game.status());
-    game.world.hero_own.max_hp = 200;
-    game.world.player_hp = Some(200);
+    game.world.person.own.max_hp = 200;
+    game.world.hero.hp = Some(200);
     // Lin joins and is told to stay where she is, far from the hero.
     game.console_command(r#"follow("lin"); order("lin", "stay")"#);
     assert!(until(&mut game, 50, |g| companions(g).contains(":stay")), "Lin stays: {}", companions(&game));

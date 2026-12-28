@@ -2,8 +2,8 @@
 # 1280 x 400 and puts the title over it)
 #args --no-title
 #save fighter.ron
-#set player_pos (1040.0, 880.0)
-#set hour 9.5
+#set place.pos (1040.0, 880.0)
+#set clock.hour 9.5
 wait 1
 press f9
 wait 4

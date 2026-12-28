@@ -1,292 +1,308 @@
 (
-    version: 3,
-    flags: [
-        "calendar_on",
-    ],
-    vars: {},
-    inventory: (
-        slots: [
-            Some((
-                item: "potion",
-                count: 2,
-            )),
-            Some((
-                item: "calligraphers-supplies",
+    version: 4,
+    saved_at: 1797444634,
+    place: (
+        map: "village",
+        pos: (176.0, 991.0),
+        facing: Right,
+    ),
+    clock: (
+        hour: 8.073531,
+        day: 0,
+        last_dawn: Some(0),
+        play_time: 32.950064320117235,
+    ),
+    hero: (
+        hp: Some(37),
+        spells: [
+            "acid-splash",
+            "color-spray",
+            "dancing-lights",
+            "detect-magic",
+            "false-life",
+            "fireball",
+            "fog-cloud",
+            "grease",
+            "hold-person",
+            "mage-armor",
+            "magic-missile",
+            "misty-step",
+            "ray-of-frost",
+            "scorching-ray",
+            "shield",
+            "shocking-grasp",
+            "sleep",
+            "thunderwave",
+        ],
+        prepare_swaps: 98,
+        inventory: (
+            slots: [
+                Some((
+                    item: "potion",
+                    count: 2,
+                )),
+                Some((
+                    item: "calligraphers-supplies",
+                    count: 1,
+                )),
+                Some((
+                    item: "book",
+                    count: 1,
+                )),
+                Some((
+                    item: "parchment-one-sheet",
+                    count: 8,
+                )),
+                Some((
+                    item: "robes",
+                    count: 1,
+                )),
+                Some((
+                    item: "dagger",
+                    count: 1,
+                )),
+                Some((
+                    item: "dagger",
+                    count: 1,
+                )),
+                Some((
+                    item: "quarterstaff",
+                    count: 1,
+                )),
+                Some((
+                    item: "scholars-pack",
+                    count: 1,
+                )),
+                Some((
+                    item: "spellbook",
+                    count: 1,
+                )),
+                Some((
+                    item: "component-pouch",
+                    count: 1,
+                )),
+                Some((
+                    item: "bread",
+                    count: 2,
+                )),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ],
+        ),
+        equipment: (
+            clothing: Some((
+                item: "tunic_blue",
                 count: 1,
             )),
-            Some((
-                item: "book",
-                count: 1,
-            )),
-            Some((
-                item: "parchment-one-sheet",
-                count: 8,
-            )),
-            Some((
-                item: "robes",
-                count: 1,
-            )),
-            Some((
-                item: "dagger",
-                count: 1,
-            )),
-            Some((
-                item: "dagger",
-                count: 1,
-            )),
-            Some((
+            head: None,
+            body: None,
+            weapon: Some((
                 item: "quarterstaff",
                 count: 1,
             )),
-            Some((
-                item: "scholars-pack",
-                count: 1,
-            )),
-            Some((
-                item: "spellbook",
-                count: 1,
-            )),
-            Some((
-                item: "component-pouch",
-                count: 1,
-            )),
-            Some((
-                item: "bread",
-                count: 2,
-            )),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        ],
-    ),
-    entities: {
-        "village": {
-            121: (
-                active: true,
-                x: 378.6665,
-                y: 991.0,
-                facing: Left,
-                count: None,
-                unlocked: false,
-                state: None,
-                patrol: Some((
-                    index: 1,
-                    back: false,
-                    stopped: false,
-                    route: None,
-                )),
-                carrying: Some(""),
-            ),
-        },
-    },
-    fired: [
-        "village/map/0",
-        "village/map/1",
-    ],
-    current_map: "village",
-    player_pos: (176.0, 991.0),
-    player_facing: Right,
-    player_hp: Some(37),
-    equipment: (
-        clothing: Some((
-            item: "tunic_blue",
-            count: 1,
+            offhand: None,
+        ),
+        class: Some((
+            class: "wizard",
+            subclass: "evocation",
+            picks: {
+                "scholar": [
+                    "arcana",
+                ],
+                "wizard-ability-score-improvement-1": [
+                    "feat:ability-score-improvement",
+                    "ability:int",
+                    "ability:con",
+                ],
+            },
         )),
-        head: None,
-        body: None,
-        weapon: Some((
-            item: "quarterstaff",
-            count: 1,
-        )),
-        offhand: None,
+        levelled_class: "wizard",
+        xp: 6500,
+        level: 5,
+        hp_rolls: [
+            4,
+            4,
+            4,
+            4,
+        ],
+        prepared: [
+            "magic-missile",
+            "sleep",
+            "color-spray",
+            "grease",
+            "detect-magic",
+            "false-life",
+            "fog-cloud",
+            "mage-armor",
+            "burning-hands",
+            "fireball",
+        ],
+        survival: (
+            food: 0.0,
+            water: 0.0,
+            unfed: 0.0,
+            day: Some(0),
+            march: 0.0,
+            march_saves: 0,
+            fed_before: false,
+        ),
     ),
-    saved_at: 1797444634,
-    play_time: 32.950064320117235,
-    hour: 8.073531,
-    day: 0,
-    spawner_kills: {},
-    containers: {},
-    shops: {},
-    quests: {},
-    player_name: "Alex",
-    player_sex: Male,
-    player_race: "human",
-    player_background: "sage",
-    languages: [
-        "common",
-        "common-sign-language",
-        "draconic",
-    ],
-    choices: {
-        "background-abilities": [
-            "int",
-            "int",
-            "con",
-        ],
-        "human-size": [
-            "Medium",
-        ],
-        "languages": [
+    person: (
+        name: "Alex",
+        sex: Male,
+        race: "human",
+        background: "sage",
+        appearance: Some((
+            model: "hero",
+        )),
+        languages: [
+            "common",
             "common-sign-language",
             "draconic",
         ],
-        "skillful": [
-            "acrobatics",
-        ],
-        "versatile": [
-            "alert",
-        ],
-    },
-    dropped: {},
-    next_drop: 0,
-    known_places: {
-        "emberbrook_region": [
-            "village",
-        ],
-    },
-    world_place: Some((
-        world: "emberbrook_region",
-        place: "village",
-    )),
-    upkeep_day: Some(0),
-    next_furniture: 0,
-    abilities: (8, 13, 16, 18, 12, 10),
-    proficiencies: [
-        "acrobatics",
-        "arcana",
-        "athletics",
-        "calligraphers-supplies",
-        "history",
-        "perception",
-        "persuasion",
-        "save:int",
-        "save:wis",
-        "simple-weapons",
-        "thieves-tools",
-    ],
-    spells: [
-        "acid-splash",
-        "color-spray",
-        "dancing-lights",
-        "detect-magic",
-        "false-life",
-        "fireball",
-        "fog-cloud",
-        "grease",
-        "hold-person",
-        "mage-armor",
-        "magic-missile",
-        "misty-step",
-        "ray-of-frost",
-        "scorching-ray",
-        "shield",
-        "shocking-grasp",
-        "sleep",
-        "thunderwave",
-    ],
-    player_appearance: Some((
-        model: "hero",
-    )),
-    dressed: true,
-    xp: 6500,
-    level: 5,
-    hp_rolls: [
-        4,
-        4,
-        4,
-        4,
-    ],
-    class: Some((
-        class: "wizard",
-        subclass: "evocation",
-        picks: {
-            "scholar": [
-                "arcana",
+        choices: {
+            "background-abilities": [
+                "int",
+                "int",
+                "con",
             ],
-            "wizard-ability-score-improvement-1": [
-                "feat:ability-score-improvement",
-                "ability:int",
-                "ability:con",
+            "human-size": [
+                "Medium",
+            ],
+            "languages": [
+                "common-sign-language",
+                "draconic",
+            ],
+            "skillful": [
+                "acrobatics",
+            ],
+            "versatile": [
+                "alert",
             ],
         },
-    )),
-    levelled_class: "wizard",
-    feats: [
-        (
-            id: "magic-initiate",
-            picks: [
-                "list:wizard",
-                "casting:int",
-                "spell:light",
-                "spell:fire-bolt",
-                "spell:burning-hands",
-            ],
-        ),
-        (
-            id: "alert",
-        ),
-    ],
-    prepared: [
-        "magic-missile",
-        "sleep",
-        "color-spray",
-        "grease",
-        "detect-magic",
-        "false-life",
-        "fog-cloud",
-        "mage-armor",
-        "burning-hands",
-        "fireball",
-    ],
-    prepare_swaps: 98,
-    last_dawn: Some(0),
-    survival: (
-        food: 0.0,
-        water: 0.0,
-        unfed: 0.0,
-        day: Some(0),
-        march: 0.0,
-        march_saves: 0,
-        fed_before: false,
+        abilities: (8, 13, 16, 18, 12, 10),
+        proficiencies: [
+            "acrobatics",
+            "arcana",
+            "athletics",
+            "calligraphers-supplies",
+            "history",
+            "perception",
+            "persuasion",
+            "save:int",
+            "save:wis",
+            "simple-weapons",
+            "thieves-tools",
+        ],
+        feats: [
+            (
+                id: "magic-initiate",
+                picks: [
+                    "list:wizard",
+                    "casting:int",
+                    "spell:light",
+                    "spell:fire-bolt",
+                    "spell:burning-hands",
+                ],
+            ),
+            (
+                id: "alert",
+            ),
+        ],
+        dressed: true,
     ),
-    money: 2800,
-    dialog_log: [
-        (
-            speaker: "Guard",
-            text: "Halt, traveller! ... Alex? Thank the stars, you came!",
-        ),
-        (
-            speaker: "Alex",
-            text: "I came as fast as I could. What is going on?",
-        ),
-        (
-            speaker: "Guard",
-            text: "Something is not right in Whisperwood, east of town. Strange lights flicker between the trees at night, and the giant rats grow bolder every day.",
-        ),
-        (
-            speaker: "Guard",
-            text: "Please, talk to Elder Rowan at once - he is waiting by the well in the middle of town.",
-        ),
-        (
-            text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
-        ),
-    ],
-    weather: {
-        "village": (
-            kind: Fog,
-            intensity: 0.35,
-        ),
-    },
-    texts: {
-        "calendar_text": "Moonday, Spring 1",
-    },
+    party: (
+        money: 2800,
+    ),
+    story: (
+        flags: [
+            "calendar_on",
+        ],
+        vars: {},
+        texts: {
+            "calendar_text": "Moonday, Spring 1",
+        },
+        fired: [
+            "village/map/0",
+            "village/map/1",
+        ],
+        quests: {},
+        dialog_log: [
+            (
+                speaker: "Guard",
+                text: "Halt, traveller! ... Alex? Thank the stars, you came!",
+            ),
+            (
+                speaker: "Alex",
+                text: "I came as fast as I could. What is going on?",
+            ),
+            (
+                speaker: "Guard",
+                text: "Something is not right in Whisperwood, east of town. Strange lights flicker between the trees at night, and the giant rats grow bolder every day.",
+            ),
+            (
+                speaker: "Guard",
+                text: "Please, talk to Elder Rowan at once - he is waiting by the well in the middle of town.",
+            ),
+            (
+                text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
+            ),
+        ],
+    ),
+    travel: (
+        known_places: {
+            "emberbrook_region": [
+                "village",
+            ],
+        },
+        place: Some((
+            world: "emberbrook_region",
+            place: "village",
+        )),
+        upkeep_day: Some(0),
+    ),
+    maps: (
+        entities: {
+            "village": {
+                121: (
+                    active: true,
+                    x: 378.6665,
+                    y: 991.0,
+                    facing: Left,
+                    count: None,
+                    unlocked: false,
+                    state: None,
+                    patrol: Some((
+                        index: 1,
+                        back: false,
+                        stopped: false,
+                        route: None,
+                    )),
+                    carrying: Some(""),
+                ),
+            },
+        },
+        containers: {},
+        shops: {},
+        dropped: {},
+        next_drop: 0,
+        spawner_kills: {},
+        next_furniture: 0,
+        weather: {
+            "village": (
+                kind: Fog,
+                intensity: 0.35,
+            ),
+        },
+    ),
 )

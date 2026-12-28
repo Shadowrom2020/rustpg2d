@@ -217,19 +217,19 @@ pub fn prop_middle(p: &PropDef, feet: Vec2, facing: Facing, _flip: bool) -> Vec2
 
 /// Light `l` of something standing on a deck `h` world pixels high: its circle where the deck's
 /// top shows it, its lamp that much higher.
-pub fn raised_light(l: crate::render::lighting::Light, h: f32) -> crate::render::lighting::Light {
+pub fn raised_light(l: crate::light::Light, h: f32) -> crate::light::Light {
     if h == 0.0 {
         return l;
     }
-    crate::render::lighting::Light { pos: l.pos + lift(h), height: l.height + h, ..l }
+    crate::light::Light { pos: l.pos + lift(h), height: l.height + h, ..l }
 }
 
 /// How far a point `h` world pixels above the ground shows from that ground point, as a step on
 /// the ground (world pixels): the ground point the screen shows at the same place is this far
-/// toward the north-west. (Upright things rise [`crate::render::iso::HEIGHT`] of their height on the
+/// toward the north-west. (Upright things rise [`crate::grid::HEIGHT`] of their height on the
 /// screen, at the upright scale: √2 times the ground's.)
 pub fn lift(h: f32) -> Vec2 {
-    let d = h * crate::render::iso::HEIGHT * crate::render::iso::UPRIGHT;
+    let d = h * crate::grid::HEIGHT * crate::grid::UPRIGHT;
     vec2(-d, -d)
 }
 

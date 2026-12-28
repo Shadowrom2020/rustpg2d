@@ -3,11 +3,14 @@
 //! weights per vertex), the node tree with the skin's joints, the animation clips (more can come
 //! from other files of the same rig: [`Model::add_clips`]) and the base-colour texture, downsized
 //! for the pixel look. [`Model::pose`] samples a clip into node transforms (root motion removed),
-//! [`Model::skin`] deforms the mesh. Drawing is `render/model.rs`.
+//! [`Model::skin`] deforms the mesh. Drawing is `render/model/`.
 
 use anyhow::{anyhow, bail, Context, Result};
 use gfx::math::{Mat4, Quat, Vec2, Vec3};
 use gfx::texture::{Image, Wrap};
+
+/// The model characters without one of their own are drawn as (a project may have its own).
+pub const MANNEQUIN: &str = "mannequin";
 
 /// One vertex of the skinned mesh in its bind pose.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -392,6 +395,15 @@ impl Model {
         animated.dedup();
         let matched = animated.iter().filter(|n| !n.is_empty() && self.nodes.iter().any(|m| m.name == **n)).count();
         Ok((matched, animated.len()))
+    }
+
+    /// One more joint of the skin: `name` under node `parent` (at `parent_rest` at rest), at `at` and upright at rest.
+    pub fn add_joint(&mut self, name: &str, parent: usize, parent_rest: Mat4, at: Vec3) {
+        let (s, r, t) = (parent_rest.inverse() * Mat4::from_translation(at)).to_scale_rotation_translation();
+        self.nodes.push(Node { name: name.to_string(), parent: Some(parent), t, r, s });
+        self.order.push(self.nodes.len() - 1);
+        self.joints.push(self.nodes.len() - 1);
+        self.inverse_bind.push(Mat4::from_translation(-at));
     }
 
     pub fn clip(&self, name: &str) -> Option<&Clip> {

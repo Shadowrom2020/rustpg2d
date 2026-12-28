@@ -279,7 +279,7 @@ pub fn category(d: &ItemDef, ammo: &HashSet<String>) -> ItemCat {
             ItemCat::Rings
         } else if id.starts_with("wand") || !m.spells.is_empty() {
             ItemCat::Wands
-        } else if d.consumable && (!m.use_parts.is_empty() || ["potion", "oil", "philter", "elixir"].iter().any(|p| id.starts_with(p))) {
+        } else if d.consumable && ((!m.use_parts.is_empty() && m.use_feet == 0) || ["potion", "oil", "philter", "elixir"].iter().any(|p| id.starts_with(p))) {
             ItemCat::Potions
         } else if !d.teaches.is_empty() {
             ItemCat::Scrolls

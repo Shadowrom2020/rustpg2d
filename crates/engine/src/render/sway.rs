@@ -362,6 +362,35 @@ impl PoseSway {
         self.chains.iter().map(|c| c.settled.clone()).collect()
     }
 
+    /// Part `t` of the way from this pose of the chains to `o`.
+    pub fn mix(&self, o: &PoseSway, t: f32) -> PoseSway {
+        let points = |a: &[Vec3], b: &[Vec3]| a.iter().zip(b).map(|(a, b)| a.lerp(*b, t)).collect();
+        PoseSway {
+            chains: self
+                .chains
+                .iter()
+                .zip(&o.chains)
+                .map(|(a, b)| PoseChain { bones: b.bones.clone(), kin: points(&a.kin, &b.kin), settled: points(&a.settled, &b.settled), kin_bones: a.kin_bones.iter().zip(&b.kin_bones).map(|(a, b)| super::cloth::mix_mat(a, b, t)).collect() })
+                .collect(),
+            caps: self.caps.iter().zip(&o.caps).map(|(a, b)| Capsule { a: a.a.lerp(b.a, t), b: a.b.lerp(b.b, t), r: b.r }).collect(),
+            sway: o.sway.clone(),
+            height: o.height,
+            yaw: o.yaw,
+        }
+    }
+
+    /// Turned about the vertical by `m`, `by` radians.
+    pub fn turned(&self, m: &Mat4, by: f32) -> PoseSway {
+        let points = |v: &[Vec3]| v.iter().map(|p| m.transform_point3(*p)).collect();
+        PoseSway {
+            chains: self.chains.iter().map(|c| PoseChain { bones: c.bones.clone(), kin: points(&c.kin), settled: points(&c.settled), kin_bones: c.kin_bones.iter().map(|b| *m * *b).collect() }).collect(),
+            caps: self.caps.iter().map(|c| c.mapped(m, 1.0)).collect(),
+            yaw: self.yaw + by,
+            sway: self.sway.clone(),
+            height: self.height,
+        }
+    }
+
     /// The bones of the chains with their points at `points` (this pose's space): (bone, matrix).
     pub fn bones_at(&self, points: &Points) -> Vec<(usize, Mat4)> {
         let mut out = Vec::new();
@@ -407,9 +436,19 @@ struct Live {
     left: f32,
 }
 
+/// The swinging cloth of a game's figures, by owner and piece.
+#[derive(Default)]
+pub struct Cloth(HashMap<(u64, u64), Live>);
+
+/// Puts `c` in place on this thread and the cloth that was there into `c`: each game has its own
+/// (`runtime::look`), the hero of one is not the hero of another.
+pub fn exchange(c: &mut Cloth) {
+    LIVE.with_borrow_mut(|l| std::mem::swap(l, c));
+}
+
 thread_local! {
     static OWNER: Cell<Option<u64>> = const { Cell::new(None) };
-    static LIVE: RefCell<HashMap<(u64, u64), Live>> = RefCell::new(HashMap::new());
+    static LIVE: RefCell<Cloth> = RefCell::new(Cloth::default());
     static STEPS: Cell<u64> = const { Cell::new(0) };
 }
 
@@ -435,12 +474,12 @@ pub fn current_owner() -> Option<u64> {
 
 /// Forgets the chains of figures not drawn since `now - FORGET` (seconds of the frame clock).
 pub fn forget_old(now: f32) {
-    LIVE.with(|l| l.borrow_mut().retain(|_, s| now - s.time <= FORGET && s.time <= now));
+    LIVE.with(|l| l.borrow_mut().0.retain(|_, s| now - s.time <= FORGET && s.time <= now));
 }
 
 /// Figures whose chains are kept, and steps simulated in all (`status`).
 pub fn counts() -> (usize, u64) {
-    (LIVE.with(|l| l.borrow().len()), STEPS.with(|s| s.get()))
+    (LIVE.with(|l| l.borrow().0.len()), STEPS.with(|s| s.get()))
 }
 
 fn wrap(a: f32) -> f32 {
@@ -460,7 +499,7 @@ pub fn live_bones(owner: u64, piece: u64, pose: &PoseSway, m: Mat4, ground: f32,
     let points = LIVE.with(|l| {
         let mut l = l.borrow_mut();
         let fresh = |sim: Sim| Live { sim, kin: kin.clone(), caps: caps.clone(), yaw: pose.yaw, mirrored, time: now, left: 0.0 };
-        let s = l.entry((owner, piece)).or_insert_with(|| fresh(Sim::at(&map(&pose.settled()))));
+        let s = l.0.entry((owner, piece)).or_insert_with(|| fresh(Sim::at(&map(&pose.settled()))));
         let same_shape = s.kin.len() == kin.len() && s.kin.iter().zip(&kin).all(|(a, b)| a.len() == b.len());
         let jumped = !same_shape || s.kin.iter().zip(&kin).any(|(a, b)| a[0].distance(b[0]) > JUMP * height);
         if jumped || now - s.time > FORGET || now < s.time || s.mirrored != mirrored {

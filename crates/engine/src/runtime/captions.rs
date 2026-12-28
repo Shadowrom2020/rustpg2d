@@ -38,7 +38,7 @@ struct Line {
 impl Game {
     /// Plays sound effect `id` heard from `from` (world pixels): its caption names the side.
     pub(super) fn sound_from(&mut self, id: &str, from: Vec2) {
-        let dx = (from.x - self.player.pos.x) / self.ts();
+        let dx = (from.x - self.player().pos.x) / self.ts();
         let side = if dx < -SIDE { -1 } else if dx > SIDE { 1 } else { 0 };
         self.captions.sides.insert(id.to_string(), side);
         self.audio.play(id);

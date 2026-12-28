@@ -1,9 +1,9 @@
 # A barbarian's turn on a meadow of the wilds as two wolves close in: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack
 #args --no-title
 #save barbarian.ron
-#set current_map "wilds"
-#set player_pos (13776.0, 5264.0)
-#set hour 10.25
+#set place.map "wilds"
+#set place.pos (13776.0, 5264.0)
+#set clock.hour 10.25
 seed 3
 wait 1
 press f9

@@ -1,0 +1,21 @@
+# The harbour, its houses, the ship, the island. Each map is teleported to from a fresh game (console, --dev): a look and status, not a walk through its exits.
+@args --dev --no-title --map house --spawn entrance
+@timeout 250
+seed 9; wait 2; settime 11
+console teleport("harbour", "arrive"); waitmap harbour 60; wait 3; status; shot {shots}/01-harbour-arrive.png
+console teleport("dock_tavern", "entrance"); waitmap dock_tavern 60; wait 3; status; shot {shots}/02-dock_tavern-entrance.png
+console teleport("lighthouse", "entrance"); waitmap lighthouse 60; wait 3; status; shot {shots}/03-lighthouse-entrance.png
+console teleport("tide_temple", "entrance"); waitmap tide_temple 60; wait 3; status; shot {shots}/04-tide_temple-entrance.png
+console teleport("ship_deck", "party"); waitmap ship_deck 60; wait 3; status; shot {shots}/05-ship_deck-party.png
+console teleport("cog_hold", "from_deck"); waitmap cog_hold 60; wait 3; status; shot {shots}/06-cog_hold-from_deck.png
+console teleport("grey_heron_cabin", "from_deck"); waitmap grey_heron_cabin 60; wait 3; status; shot {shots}/07-grey_heron_cabin-from_deck.png
+console teleport("gull_isle", "arrive"); waitmap gull_isle 60; wait 3; status; shot {shots}/08-gull_isle-arrive.png
+quit
+@expect 1 map=harbour 
+@expect 2 map=dock_tavern 
+@expect 3 map=lighthouse 
+@expect 4 map=tide_temple 
+@expect 5 map=ship_deck 
+@expect 6 map=cog_hold 
+@expect 7 map=grey_heron_cabin 
+@expect 8 map=gull_isle 

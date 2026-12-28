@@ -64,10 +64,10 @@ fn leave_by_the_door(game: &mut Game) {
 /// To the harbour on the world map and back.
 fn out_and_back_by_travel(game: &mut Game) {
     game.run_script("intro_harbour");
-    assert!(until(game, 120, |g| g.world.journey.is_some()), "the journey starts: {}", game.status());
+    assert!(until(game, 120, |g| g.world.travel.journey.is_some()), "the journey starts: {}", game.status());
     settled(game, "harbour");
     game.run_script("intro_village");
-    assert!(until(game, 120, |g| g.world.journey.is_some()), "the journey back starts: {}", game.status());
+    assert!(until(game, 120, |g| g.world.travel.journey.is_some()), "the journey back starts: {}", game.status());
     settled(game, "village");
 }
 
@@ -155,8 +155,8 @@ fn a_save_loaded_at_once_doesnt_play_the_new_games_intro() {
     let tmp = Scratch::new("intro_load");
     let mut game = start(&tmp, None);
     let minimal = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/saves/minimal.ron")).expect("the smallest save");
-    let save = minimal.replace("player_pos: (100.0, 200.0)", "player_pos: (720.0, 560.0)");
-    assert!(save.contains("current_map: \"village\"") && save.contains("(720.0, 560.0)"));
+    let save = minimal.replace("pos: (100.0, 200.0)", "pos: (720.0, 560.0)");
+    assert!(save.contains("map: \"village\"") && save.contains("(720.0, 560.0)"));
     std::fs::create_dir_all(tmp.join("proj/saves")).unwrap();
     std::fs::write(tmp.join("proj/saves/before.ron"), save).unwrap();
     game.load_game("before").expect("the save loads");

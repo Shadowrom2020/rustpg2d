@@ -1,7 +1,7 @@
 //! The hero's alignment and god at runtime (0.42; `alignment.rs` and `gods.rs` have the types):
 //! the actions *Set alignment* and *Set god*, the autoplay commands `alignment` and `god`, the
 //! `alignment=` and `god=` status fields, and the lines the character sheet shows. The creator's
-//! step is in `creator.rs`, a god asked for when a class that must have one is taken later in
+//! step is in `creator/`, a god asked for when a class that must have one is taken later in
 //! `levelup.rs`.
 
 use super::Game;
@@ -13,8 +13,8 @@ pub(super) const GOD_PICK: &str = "god";
 impl Game {
     /// The action *Set alignment*: an axis left None stays; both None: unaligned.
     pub(super) fn set_alignment_axes(&mut self, law: Option<Law>, morality: Option<Morality>) {
-        let a = self.world.alignment;
-        self.world.alignment = match (law, morality) {
+        let a = self.world.person.alignment;
+        self.world.person.alignment = match (law, morality) {
             (None, None) => Alignment::Unaligned,
             (Some(l), None) => a.with_law(l),
             (None, Some(m)) => a.with_morality(m),
@@ -26,10 +26,10 @@ impl Game {
     pub(super) fn set_god(&mut self, id: &str) {
         let id = id.trim();
         if !id.is_empty() && self.project.db.god(id).is_none() {
-            eprintln!("[events] Set god: no god '{id}'");
+            crate::say!(Events, "Set god: no god '{id}'");
             return;
         }
-        self.world.god = id.to_string();
+        self.world.person.god = id.to_string();
     }
 
     /// Whether a hero of class `class` must choose a god (`CharacterCreation::god_classes`) in a
@@ -40,7 +40,7 @@ impl Game {
 
     /// The god's line of the character sheet: "Hestra, the Hearthmother" ("" = none).
     pub(super) fn god_shown(&self) -> String {
-        match self.project.db.god(&self.world.god) {
+        match self.project.db.god(&self.world.person.god) {
             Some(g) if g.title.is_empty() => crate::lang::tr(&g.name),
             Some(g) => format!("{}, {}", crate::lang::tr(&g.name), crate::lang::tr(&g.title)),
             None => String::new(),
@@ -50,6 +50,7 @@ impl Game {
     /// The autoplay commands: `alignment WORDS` (`lawful good`, `chaotic`, `evil`: one axis,
     /// `none`; alone: the field), `god ID|none` (alone: the field).
     pub fn faith_command(&mut self, cmd: &str, arg: &str) -> String {
+        let _in = self.put_in_place();
         let arg = arg.trim();
         match cmd {
             "alignment" if arg.is_empty() => format!("ok {}", self.alignment_status()),
@@ -60,7 +61,7 @@ impl Game {
                     self.set_alignment_axes(None, Some(m));
                 } else {
                     match Alignment::parse(arg) {
-                        Some(a) => self.world.alignment = a,
+                        Some(a) => self.world.person.alignment = a,
                         None => return format!("no alignment '{arg}'"),
                     }
                 }
@@ -82,7 +83,7 @@ impl Game {
     /// `alignment=`: the hero's alignment as words with its abbreviation (`lawful good:LG`), `-`
     /// when the hero has none.
     pub(super) fn alignment_status(&self) -> String {
-        match self.world.alignment {
+        match self.world.person.alignment {
             Alignment::Unaligned => "-".into(),
             a => format!("{}:{}", a.id().replace(' ', "-"), a.short()),
         }
@@ -90,10 +91,10 @@ impl Game {
 
     /// `god=`: the god the hero worships with the god's alignment (`hestra:LG`), `-` for none.
     pub(super) fn god_status(&self) -> String {
-        match self.project.db.god(&self.world.god) {
+        match self.project.db.god(&self.world.person.god) {
             Some(g) => format!("{}:{}", g.id, g.alignment.short()),
-            None if self.world.god.is_empty() => "-".into(),
-            None => format!("{}:?", self.world.god),
+            None if self.world.person.god.is_empty() => "-".into(),
+            None => format!("{}:?", self.world.person.god),
         }
     }
 }

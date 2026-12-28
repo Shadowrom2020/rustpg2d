@@ -278,7 +278,7 @@ mod ui_tests {
         ws.open_map("start");
         let ts = ws.ts();
         ws.place_entity(rustpg_engine::entity::EntityKind::Character, "mara", gfx::prelude::vec2(4.5 * ts, 4.5 * ts)).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.history_frame(None);
         ws.refresh_refs();
         (dir, ws)
@@ -330,7 +330,7 @@ mod ui_tests {
         ws.open_map("start");
         let door = ws.add_zone(rustpg_engine::map::ZoneKind::Transition { target_map: "cave".into(), target_zone: "in".into() }, (2, 2, 1, 2)).unwrap();
         ws.create_map("loft", 6, 6, None).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.history_frame(None);
         assert!(DefAsk::delete(&ws, RefKind::Map, "loft").is_none(), "nothing leads to the loft: deleted at once");
         assert_eq!(delete_line(RefKind::Map, "loft", false), "map.delete_map loft");

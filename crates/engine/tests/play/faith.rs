@@ -143,15 +143,14 @@ fn a_cleric_must_choose_a_god() {
     }
     assert!(creator(&game).contains("class:cleric("), "{}", creator(&game));
     on_to(&mut game, "spells", 4);
-    // The cleric's cantrips row by row until one is refused (the example's cleric prepares its
-    // spells later: cantrips are all it chooses here), then up to Start (the rows wrap: above the
-    // first are Back and Start).
+    // The cleric's cantrips row by row until all three are chosen, past those the acolyte's feat gave already (the example's
+    // cleric prepares its spells later: cantrips are all it chooses here), then up to Start (the rows wrap: above the first are
+    // Back and Start).
     let chosen = |g: &Game| after(&creator(g), " spells[").trim_end_matches(']').split(',').filter(|s| !s.is_empty()).count();
     let mut row = 0;
     loop {
-        let before = chosen(&game);
         press(&mut game, "right");
-        if chosen(&game) == before {
+        if chosen(&game) == 3 {
             break;
         }
         assert!(row < 50, "{}", creator(&game));

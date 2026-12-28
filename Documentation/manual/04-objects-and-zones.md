@@ -188,7 +188,8 @@ on a map (not by a spawner) stay dead once defeated.
 
 An **Encounter** zone spawns a group of monsters when the map is entered, on random walkable tiles
 inside it (never right next to the player), and respawns them like a spawner (*Never*, *Each time
-the map is entered*, *After time* in minutes of the game's clock). It lists **monsters** with counts and has a **difficulty**:
+the map is entered*, *After time* in minutes of the game's clock). A saved game brings back who stood when it was
+saved: loading isn't entering the map. It lists **monsters** with counts and has a **difficulty**:
 
 - **Fixed group:** the listed monsters, as many as listed (2 wolves and a giant rat).
 - **Low, Moderate, High:** the SRD 5.2.1's three encounter difficulties (since 0.42). The list is a
@@ -227,9 +228,7 @@ tactics and some luck.
 | 20 | 6,400 XP | 13,200 XP | 22,000 XP |
 
 The figures are per member: a companion doubles the budget, two triple it (a level 3 hero with two
-companions, Moderate: 3 x 225 = 675 XP). Zones made before 0.42 named the levels Easy, Medium, Hard
-and Deadly with a budget of the engine's own; they are read as Low (Easy and Medium), Moderate
-(Hard) and High (Deadly) and saved under the new names.
+companions, Moderate: 3 x 225 = 675 XP).
 
 ### How hard it is for the party
 
@@ -245,7 +244,8 @@ of level 1 (Low up to 200, Moderate up to 300, High up to 400 XP), Deadly for a 
 A zone with a fixed group is rated by its group; a zone with a difficulty by the group the game would
 pick for that party (the same pick as the game's), and the block says when its list can't fill the
 budget ("its monsters can't fill it (at most 150 XP)"). Monsters placed near the zone by hand (a
-camp's chief) aren't counted: they are no part of the zone.
+camp's chief) aren't counted: they are no part of the zone. A monster with a class (*since 0.46*, [a class for a
+foe](06-characters.md#a-class-for-a-foe)) counts for more than its own XP, in the game's pick too, and its line says by how much.
 
 **Scale to the party:** pick the difficulty to aim at and press *Propose*: the zone's own monsters get
 new numbers (never other kinds, at least one of each): the mix as it is, every number times the

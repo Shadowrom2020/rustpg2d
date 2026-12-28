@@ -492,7 +492,7 @@ pub fn along(line: &[Point], t: f32) -> Point {
     *line.last().unwrap_or(first)
 }
 
-/// Where the party is on a world map (`WorldState::world_place`).
+/// Where the party is on a world map (`WorldState.travel.place`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WorldPlace {
@@ -502,7 +502,7 @@ pub struct WorldPlace {
     pub place: String,
 }
 
-/// A journey under way (`WorldState::journey`): saved, so a game loaded in the middle of one goes
+/// A journey under way (`WorldState.travel.journey`): saved, so a game loaded in the middle of one goes
 /// on with it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

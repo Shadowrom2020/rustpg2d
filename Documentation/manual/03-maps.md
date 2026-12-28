@@ -18,7 +18,7 @@ collision overrides, route planning, zones and positions in events and scripts.
   left where it is; one step, undone as one) and its settings: the **Title** (the name players see
   on the map screen, at its exits and in the save list; empty = the map's name with a capital,
   e.g. *Tavern*), the **Background** colour shown outside the map and where no ground is painted,
-  the light and weather, the map's **Music** (a looping sound; empty keeps whatever is playing),
+  the light and weather, the map's **Music** (a looping sound; empty keeps whatever is playing; a saved game remembers the track, since 0.45),
   its **Battle music** (*Project's*: the one on the *Sound* page; *None*: the map's music plays on
   in fights; or a track of its own), what lies beyond its edges and its events. **Rename** a map
   with *Edit › Rename*, or *Rename…* in its menu in the Project browser (a right click on it under
@@ -174,6 +174,11 @@ scenery the panel offers:
 - **Along a line**: any prop dragged along a line, each piece turned to it ([Along a line](#along-a-line));
 - **Shift** places off the grid, where the pointer is; **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
 
+**A house's door that can be locked.** A house draws its own doors, and a *portal* zone behind one leads inside. To lock such a
+door, put the starter library's *Arched front door* on that doorway (on a house whose door is the arched stone one, such as *Small
+stone house*): it covers the drawn door and looks like it, takes a key and a difficulty for picking, and stands open once unlocked.
+Another door prop there (*Front Door* is for the walls of rooms) would show as a second door.
+
 ### Placed freely
 
 Since 0.42 furniture stands where it would really stand: a shelf flush against a wall, a table turned
@@ -236,7 +241,8 @@ game it is drawn, lit, shadowed, outlined under the pointer and clicked as it st
 the angles of what is in them; copying and pasting do too.
 
 A **scatter set** is brushed on: its props at random, keeping their spacing (*Forest*, *Rocks*,
-*Wild plants*; [Definitions › Scatter sets](05-database.md#scatter-sets)); *Brush width* sets its size.
+*Wild plants*; [Definitions › Scatter sets](05-database.md#scatter-sets)); *Brush width* sets its size. A set that stands
+*against walls* (since 0.46: *Clutter before houses*) dresses only the walls of the buildings under the brush, doors left free.
 Each click or stroke is one step. Scenery is selected like anything else (a click, a box with the
 Select tool) and deleted with **Delete**; *Make interactive* in its Inspector turns a piece into an
 object (a name, events, states), *Make scenery* an object back into scenery. With *Blocked tiles*
@@ -382,7 +388,8 @@ along the wall, on the tile's middle (a house's west and north walls are not off
 a roof alone; a wall piece under the click goes first). It gives light a little in front of the wall,
 doesn't block the floor, its *out* state is burnt out, and like a window it goes down with a wall piece
 that is cut down in front of the hero (its light stays). **Shift** while clicking puts it where the pointer
-is instead.
+is instead. What hangs on a house is drawn on the wall as it stands there (since 0.46): out with an upper storey that
+stands over the street, and with a wall that leans or bulges; its place on the map stays the one on the wall's line.
 **Shop signs** (*Tavern Sign*, *Bakery Sign*, *Smithy Sign*, *Apothecary Sign*, library content) are
 hanging signs: an arm comes out of the wall and the board hangs under it, above head height, with its emblem
 on both faces. They hang on walls as the torch does: with the **Place** tool one click on the tile in front of
@@ -436,7 +443,7 @@ AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapt
 
 ## Maps from older versions
 
-Maps are read when R(ust)PG 0.41.0 or later wrote them (map format 4). A map of an earlier version
+Maps are read when R(ust)PG 0.45.0 or later wrote them (map format 5). A map of an earlier version
 is refused with one message, as its project is ([Older projects](01-getting-started.md#older-projects)).
 
 ## Collision
@@ -698,6 +705,7 @@ volume*); snow drifts down; fog drifts over the map in soft clouds. Particles ar
 scene, dimmer at night, with lamps showing through. **Weather** in the map's bar shows it in the
 editor. The *Set weather* action and the scripts `set_weather` /
 `set_map_weather` change it during the game; the change is kept in save games.
+Rain puts out [fires](09-gameplay.md#burning) on creatures and things after a round (since 0.46); snow and fog don't.
 
 **Wind** (since 0.42): which way it blows (*Blows toward*, degrees on the map: 0 north, 90 east,
 180 south, 270 west) and its **Strength** (0 calm, 0.25 a breeze, the default, 0.6 a strong wind,
@@ -1129,8 +1137,10 @@ is built from three pieces (the SRD's movement rules):
 - **Jumps:** running (Shift) at a drop, or walking 10 ft up to it, the hero leaps it when it is no
   wider than their Strength score in feet (half from standing): a hop over to the first free tile
   past it, or one beside it. A wider gap is a fall. A **click** (left or right) on the far side of a
-  drop the hero can't walk round plans the jump too: the path runs three tiles straight at the gap
-  and over it, then on to the clicked spot; a gap too wide for the hero is "Can't get there."
+  drop the hero can't walk round plans the jump too: the path runs up to the gap straight (two tiles and the edge) and
+  over it, then on to the clicked spot; without room for that a standing jump, half as far; a gap too wide is "Can't get there."
+  Give each side three tiles of floor before the gap, walls and solid things not counted (a vein or a rock may be wider
+  than its tile), or a way round for the weak.
 - **In fights** nobody steps into a drop, but walkers long-jump it as part of their move (the same
   distances, a run-up of two tiles walked straight at it this turn), and a fight ends when no foe
   can get at the party any more ([Gameplay › Fights](09-gameplay.md)).

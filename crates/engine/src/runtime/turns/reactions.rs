@@ -4,7 +4,7 @@
 //! round) or a monster's Parry (+AC against a melee hit) when that turns the hit into a miss,
 //! Uncanny Dodge (half damage), Deflect Missiles. After the hero was hurt: *Hellish Rebuke* at the
 //! attacker. An asked reaction holds the attack (`PendingReact`) until the window's answer
-//! resumes it; opportunity attacks are reactions too, made by rule (`turns/mod.rs`).
+//! resumes it; opportunity attacks are reactions too, made by rule (`turns/walking.rs`).
 
 use super::menu::{MenuKind, MenuPick, MenuRow};
 use super::{AttackSpec, Game, Who};
@@ -27,6 +27,8 @@ pub(in crate::runtime) enum ReactChoice {
     /// A smite spell (`SpellCast::AfterHit`: Divine Smite, Shining Smite) after the hero's melee
     /// hit: the offered one of this index ([`super::Combat::smite_spells`]).
     SmiteSpell(u8),
+    /// Superior Hunter's Defense: resistance to a type of the damage until the turn ends.
+    HuntersDefense,
 }
 
 impl ReactChoice {
@@ -41,6 +43,7 @@ impl ReactChoice {
             ReactChoice::Counterspell => "Counterspell",
             ReactChoice::Smite => "Divine Smite",
             ReactChoice::SmiteSpell(_) => "Smite spell",
+            ReactChoice::HuntersDefense => "Superior Hunter's Defense",
         }
     }
 
@@ -56,6 +59,7 @@ impl ReactChoice {
             ReactChoice::Counterspell => "counterspell",
             ReactChoice::Smite => "smite",
             ReactChoice::SmiteSpell(_) => "smite_spell",
+            ReactChoice::HuntersDefense => "hunters_defense",
         }
     }
 
@@ -65,6 +69,7 @@ impl ReactChoice {
             ReactChoice::Shield => "+5 AC until your next turn: the hit misses",
             ReactChoice::Parry => "+AC against this melee attack",
             ReactChoice::UncannyDodge => "Half the damage",
+            ReactChoice::HuntersDefense => "Resistance to the damage until the turn ends",
             ReactChoice::Deflect => "Less damage from the missile",
             ReactChoice::HellishRebuke => "Fire at the attacker, DEX save for half",
             ReactChoice::Counterspell => "Stop the spell being cast (a slot)",
@@ -103,6 +108,8 @@ pub(in crate::runtime) struct PendingCast {
     pub(super) slot: u32,
     pub(super) targets: Vec<Who>,
     pub(super) point: crate::path::TilePos,
+    /// The mode it is cast in (`SpellPart::Mode`).
+    pub(super) mode: usize,
 }
 
 /// An attack held for the hero's answer.
@@ -139,12 +146,12 @@ impl Game {
     /// Whether the player decides `who`'s reactions (when asked at all): the hero, or a party member the player plays
     /// (0.44; not a summoned creature, nor one whose turns autoplay's `turn ai NAME on` gave to the AI, the hero's too).
     fn players_reactor(&self, who: Who) -> bool {
-        (who == Who::Player && !self.hero_ai) || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
+        (who == Who::HERO && !self.turns.hero_ai) || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
     }
 
     /// `who` can react now: its reaction unused, standing, able to act.
     fn reaction_free(&self, who: Who) -> bool {
-        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(who))
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| self.may_react(f) && !f.down && !f.out) && conditions::can_act(self.who_conditions(who))
     }
 
     /// The lowest slot `who` can cast spell `id` with now (None = it can't).
@@ -220,18 +227,22 @@ impl Game {
         if !natural && roll.total < roll.ac + 5 && self.reaction_slot(target, "shield").is_some() {
             options.push(ReactChoice::Shield);
         }
-        let parry = if target == Who::Player { 0 } else { self.who_block(target).map_or(0, |b| b.parry()) };
+        let parry = if target == Who::HERO { 0 } else { self.who_block(target).map_or(0, |b| b.parry()) };
         if parry > 0 && !spec.ranged && !spec.spell && !natural && roll.total < roll.ac + parry && self.can_see(target, who) {
             options.push(ReactChoice::Parry);
         }
-        if !spec.spell {
+        if !spec.spell && spec.ranged && self.who_rider(target, |e| matches!(e, FeatureEffect::ReactionReduceRanged { .. }).then_some(())).is_some() {
+            options.push(ReactChoice::Deflect);
+        }
+        // (Any attack roll that hits, a spell's too.)
+        if self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_some() {
             let seen = !self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden) && !conditions::rules(self.who_conditions(who)).invisible;
-            if spec.ranged && self.who_rider(target, |e| matches!(e, FeatureEffect::ReactionReduceRanged { .. }).then_some(())).is_some() {
-                options.push(ReactChoice::Deflect);
-            }
-            if seen && self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_some() {
+            if seen {
                 options.push(ReactChoice::UncannyDodge);
             }
+        }
+        if self.who_rider(target, |e| (*e == FeatureEffect::ReactionResistDamage).then_some(())).is_some() {
+            options.push(ReactChoice::HuntersDefense);
         }
         if options.is_empty() {
             return ReactNow::None;
@@ -306,7 +317,7 @@ impl Game {
             }
             ReactWhen::Cast => {
                 let Some(cast) = p.cast else { return };
-                let Some(d) = self.project.db.spell(&cast.spell).cloned() else { return };
+                let Some(d) = self.project.db.spell(&cast.spell).map(|d| d.in_mode(cast.mode)) else { return };
                 let countered = c == ReactChoice::Counterspell && self.do_counter(p.target, p.who, &d, cast.slot);
                 if !countered {
                     self.resolve_spell(p.who, &d, cast.slot, &cast.targets, Some(cast.point));
@@ -381,6 +392,9 @@ impl Game {
     /// casting a spell, `ActEffect::Spell`, with a resource: Paladin's Smite, Magic Initiate),
     /// with the action's id.
     pub(super) fn free_casts(&self, who: Who) -> Vec<(String, String)> {
+        if self.raging(who) {
+            return Vec::new();
+        }
         self.who_traits(who)
             .map_or(Vec::new(), |t| t.acts)
             .into_iter()
@@ -443,9 +457,9 @@ impl Game {
     pub(super) fn smite_spell_rest(&mut self, who: Who, target: Who, id: &str, slot: u32) {
         let Some(d) = self.project.db.spell(id).cloned() else { return };
         // (Its damage came with the hit; a `Repeat`'s burning still reads it, Searing Smite.)
-        self.smite_rest = true;
+        self.resolving.smite_rest = true;
         self.resolve_spell(who, &d, slot, &[target], None);
-        self.smite_rest = false;
+        self.resolving.smite_rest = false;
     }
 
     /// The counterspell `who` can cast now: its id and lowest slot.
@@ -470,7 +484,7 @@ impl Game {
                 continue;
             }
             if self.players_reactor(w) && self.asks_reactions() {
-                let cast = PendingCast { spell: d.id.clone(), slot, targets: targets.to_vec(), point };
+                let cast = PendingCast { spell: d.id.clone(), slot, targets: targets.to_vec(), point, mode: self.resolving.mode };
                 self.ask_reaction(PendingReact { when: ReactWhen::Cast, who: caster, target: w, spec: AttackSpec::default(), roll: None, logged: String::new(), options: Vec::new(), cast: Some(cast), react: None }, &[ReactChoice::Counterspell]);
                 return true;
             }
@@ -496,9 +510,9 @@ impl Game {
         // (SRD 5.2.1: the caster makes a Constitution save against the counterspeller's DC; on a
         // failure the spell dissipates and its slot isn't spent.)
         let dc = self.spell_dc(w);
-        self.magic_save = true;
+        self.resolving.magic_save = true;
         let saved = self.who_check(caster, "con", dc, true).is_some_and(|r| r.success == Some(true));
-        self.magic_save = false;
+        self.resolving.magic_save = false;
         let stopped = !saved;
         let name = self.who_name(caster);
         let spell = crate::lang::tr(&d.name).to_string();
@@ -519,7 +533,7 @@ impl Game {
     /// The Reaction window's title: "Reaction", with the party member's name when it isn't the hero's (0.44).
     pub(in crate::runtime) fn reaction_title(&self) -> String {
         match self.reactor() {
-            Some(w @ Who::Npc(_)) => tr_ui("Reaction: {}").replacen("{}", &self.who_name(w), 1),
+            Some(w) if !w.is_hero() => tr_ui("Reaction: {}").replacen("{}", &self.who_name(w), 1),
             _ => tr_ui("Reaction").into_owned(),
         }
     }
@@ -530,7 +544,7 @@ impl Game {
         let Some(p) = self.fight.as_ref().and_then(|c| c.pending_react.as_ref()) else { return "-".into() };
         let rows = p.options.iter().map(|c| c.id()).chain(["pass"]).collect::<Vec<_>>().join("|");
         match self.reactor() {
-            Some(w @ Who::Npc(_)) => format!("{rows}@{}", self.who_key(w)),
+            Some(w) if !w.is_hero() => format!("{rows}@{}", self.who_key(w)),
             _ => rows,
         }
     }

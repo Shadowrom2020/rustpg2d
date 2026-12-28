@@ -14,8 +14,8 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
-use rustpg_engine::library::Bundle;
-use rustpg_engine::starter_update::{starter_bundle, StarterHistory};
+use rustpg_content::library::Bundle;
+use rustpg_content::starter_update::{starter_bundle, StarterHistory};
 
 const FOLDER: &str = "assets/starter_library";
 const OUT: &str = "assets/starter_history.ron";

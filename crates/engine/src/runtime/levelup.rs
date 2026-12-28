@@ -1,5 +1,5 @@
 //! The level-up window: when the hero or a party member with a class reaches a level that asks
-//! for choices (`WorldState::levelups`), it opens between fights and dialogs: the new features
+//! for choices (`WorldState.party.levelups`), it opens between fights and dialogs: the new features
 //! with their texts, and a row per choice: the subclass, a feat (Ability Score Improvement, a
 //! fighting style, an epic boon: only those the character qualifies for, with rows for what the
 //! feat asks: its ability score increase, Skilled's skills), expertise, skills. *Done* stores
@@ -68,9 +68,9 @@ impl Game {
     /// Who a pending level-up is for: its name, ability scores and proficiencies.
     fn levelup_subject(&self, who: &str) -> Option<(String, crate::srd::Abilities, Vec<String>)> {
         if who == "player" {
-            self.world.class.as_ref()?;
-            let profs = self.world.proficiencies.iter().cloned().collect();
-            return Some((self.world.player_name.clone(), self.world.abilities, profs));
+            self.world.hero.class.as_ref()?;
+            let profs = self.world.person.proficiencies.iter().cloned().collect();
+            return Some((self.world.person.name.clone(), self.world.person.abilities, profs));
         }
         let uid = self.member_uid(who)?;
         self.member_class(uid)?;
@@ -90,7 +90,7 @@ impl Game {
         let went = if p.class.is_empty() { first.clone() } else { p.class.clone() };
         let c = self.project.db.class(id)?.clone();
         let (hc, now) = classes.iter().find(|(hc, _)| hc.class == id).map_or((HeroClass { class: id.into(), ..Default::default() }, 0), |(hc, l)| (hc.clone(), *l));
-        let later = self.world.levelups.iter().skip(1).filter(|q| q.who == p.who && (if q.class.is_empty() { &first } else { &q.class }) == id).count() as u32;
+        let later = self.world.party.levelups.iter().skip(1).filter(|q| q.who == p.who && (if q.class.is_empty() { &first } else { &q.class }) == id).count() as u32;
         let level = now.saturating_sub(later) + if went == id { 0 } else { 1 };
         Some((c, hc, level.max(1)))
     }
@@ -131,7 +131,7 @@ impl Game {
             }
         }
         // (A class that must have a god, taken by a hero who has none: the god, chosen now.)
-        if p.who == "player" && level == 1 && self.world.god.is_empty() && self.must_have_god(&class) {
+        if p.who == "player" && level == 1 && self.world.person.god.is_empty() && self.must_have_god(&class) {
             let opts = crate::gods::in_order(&self.project.db.gods).into_iter().map(|g| (g.id.clone(), g.name.clone())).collect();
             rows.push(ChoiceRow { feature: super::faith::GOD_PICK.into(), label: "God".into(), options: opts });
         }
@@ -156,7 +156,7 @@ impl Game {
             }
         }
         if who == "player" {
-            v.extend(self.world.feats.iter().map(|f| f.id.clone()));
+            v.extend(self.world.person.feats.iter().map(|f| f.id.clone()));
         }
         v
     }
@@ -330,37 +330,37 @@ impl Game {
     /// Opens the window for the next pending level-up when nothing else is going on; handles it
     /// while open. Returns true while it is open (it pauses the world).
     pub(super) fn update_levelup(&mut self) -> bool {
-        if self.levelup.is_none() {
-            let calm = self.fight.is_none() && !self.runner.busy() && !self.ui.dialog_open() && self.game_over.is_none() && !self.on_title() && self.creator.is_none();
-            if !calm || self.world.levelups.is_empty() {
+        if self.windows.levelup.is_none() {
+            let calm = self.fight.is_none() && !self.events.runner.busy() && !self.ui.dialog_open() && self.game_over.is_none() && !self.on_title() && self.creator.is_none();
+            if !calm || self.world.party.levelups.is_empty() {
                 return false;
             }
             // Drop entries nothing can be chosen for any more (a class removed, a member who left
             // the party); a member elsewhere (told to stay on another map) waits for its turn, and a dead one until it is
             // brought back.
             let gone = |g: &Game, who: &str| {
-                let member = who != "player" && !g.world.companions.iter().any(|m| format!("{}:{}", m.map, m.uid) == who) && !g.world.dead.iter().any(|d| d.key() == who);
+                let member = who != "player" && !g.world.party.members.iter().any(|m| format!("{}:{}", m.map, m.uid) == who) && !g.world.party.dead.iter().any(|d| d.key() == who);
                 member || (who == "player" && g.hero_class().is_none())
             };
-            let keep: Vec<bool> = self.world.levelups.iter().map(|p| !gone(self, &p.who)).collect();
+            let keep: Vec<bool> = self.world.party.levelups.iter().map(|p| !gone(self, &p.who)).collect();
             let mut keep = keep.into_iter();
-            self.world.levelups.retain(|_| keep.next().unwrap_or(true));
-            let Some(k) = self.world.levelups.iter().position(|p| self.levelup_subject(&p.who).is_some()) else { return false };
+            self.world.party.levelups.retain(|_| keep.next().unwrap_or(true));
+            let Some(k) = self.world.party.levelups.iter().position(|p| self.levelup_subject(&p.who).is_some()) else { return false };
             // (The one that can be chosen now goes first: Done removes the first.)
-            let p = self.world.levelups.remove(k);
-            self.world.levelups.insert(0, p);
-            self.levelup = Some(LevelUpWin::default());
+            let p = self.world.party.levelups.remove(k);
+            self.world.party.levelups.insert(0, p);
+            self.windows.levelup = Some(LevelUpWin::default());
         }
-        let Some(p) = self.world.levelups.first().cloned() else {
-            self.levelup = None;
+        let Some(p) = self.world.party.levelups.first().cloned() else {
+            self.windows.levelup = None;
             return false;
         };
         let Some((rows, ..)) = self.levelup_window_rows(&p) else {
-            self.levelup = None;
+            self.windows.levelup = None;
             return false;
         };
         let n = rows.len() + 1;
-        let w = self.levelup.as_mut().unwrap();
+        let w = self.windows.levelup.as_mut().unwrap();
         // (A new row, or a feat's rows changed with the feat: rows of the same choice start on different options.)
         for k in w.picks.len()..rows.len() {
             w.picks.push(default_pick(&rows, k));
@@ -409,14 +409,14 @@ impl Game {
     /// The window's rows with the options picked in it so far (and the class, its choices, the
     /// class level they are for).
     fn levelup_window_rows(&self, p: &crate::state::PendingLevel) -> Option<(Vec<ChoiceRow>, ClassDef, HeroClass, u32)> {
-        let picks = self.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
+        let picks = self.windows.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
         let pick = |rows: &[ChoiceRow], k: usize| picks.get(k).copied().unwrap_or_else(|| default_pick(rows, k)) % rows[k].options.len().max(1);
         self.levelup_rows(p, &pick)
     }
 
     /// Stores the window's picks for the pending level-up and closes it (the next one opens).
     fn levelup_done(&mut self, p: &crate::state::PendingLevel, rows: &[ChoiceRow]) {
-        let picks = self.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
+        let picks = self.windows.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
         let mut chosen: std::collections::BTreeMap<String, Vec<String>> = Default::default();
         for (row, k) in rows.iter().zip(picks) {
             if let Some((id, _)) = row.options.get(k) {
@@ -424,7 +424,7 @@ impl Game {
             }
         }
         self.finish_levelup(p, chosen);
-        self.levelup = None;
+        self.windows.levelup = None;
     }
 
     /// A pending level-up's picks taken (the window's, `levelup`'s): the level goes to the class
@@ -438,7 +438,7 @@ impl Game {
             }
             None => p.class.clone(),
         };
-        self.world.levelups.remove(0);
+        self.world.party.levelups.remove(0);
         if let Some(god) = chosen.remove(super::faith::GOD_PICK).and_then(|v| v.into_iter().next()) {
             self.set_god(&god);
         }
@@ -453,13 +453,8 @@ impl Game {
         let Some(first) = self.who_classes(w).first().map(|x| x.0.class.clone()) else { return };
         let from = if p.class.is_empty() { first.clone() } else { p.class.clone() };
         if from == to {
-            match w {
-                super::turns::Who::Player => self.world.levelled_class = to.to_string(),
-                super::turns::Who::Npc(uid) => {
-                    if let Some(k) = self.member_save_index(uid) {
-                        self.world.companions[k].levelled_class = to.to_string();
-                    }
-                }
+            if let Some(s) = self.sheet_mut(w) {
+                s.levelled_class = to.to_string();
             }
             return;
         }
@@ -486,36 +481,17 @@ impl Game {
                 }
             }
         };
-        let before = if w == super::turns::Who::Player { self.player_max_hp() } else { 0 };
-        match w {
-            super::turns::Who::Player => {
-                shift(&mut self.world.more_classes);
-                self.world.levelled_class = to.to_string();
-                if old != new && p.level > 1 {
-                    if let Some(r) = self.world.hp_rolls.get_mut(at) {
-                        *r = roll;
-                    }
-                }
-                // (As much healed or lost as the maximum changed.)
-                let after = self.player_max_hp();
-                if let Some(hp) = self.world.player_hp {
-                    self.world.player_hp = Some((hp + after - before).clamp(1, after.max(1)));
-                }
-                self.refresh_training();
-            }
-            super::turns::Who::Npc(uid) => {
-                let Some(k) = self.member_save_index(uid) else { return };
-                let m = &mut self.world.companions[k];
-                shift(&mut m.more_classes);
-                m.levelled_class = to.to_string();
-                if old != new && p.level > 1 {
-                    if let Some(r) = m.hp_rolls.get_mut(at) {
-                        *r = roll;
-                    }
-                }
-                self.refresh_member(uid);
+        let before = self.who_hp(w).1;
+        let Some(m) = self.sheet_mut(w) else { return };
+        shift(&mut m.more_classes);
+        m.levelled_class = to.to_string();
+        if old != new && p.level > 1 {
+            if let Some(r) = m.hp_rolls.get_mut(at) {
+                *r = roll;
             }
         }
+        self.max_hp_changed(w, before);
+        self.refresh_training();
     }
 
     /// Applies level-up picks to class `class` of `who` ("" = its first): the subclass, the
@@ -549,32 +525,32 @@ impl Game {
         };
         if who == "player" {
             let mut abilities = *self.world.base_abilities_mut();
-            match self.world.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
+            match self.world.hero.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
                 Some(hc) => apply(hc, Some(&mut abilities)),
                 None => {
-                    if let Some(hc) = self.world.class.as_mut() {
+                    if let Some(hc) = self.world.hero.class.as_mut() {
                         apply(hc, Some(&mut abilities));
                     }
                 }
             }
-            self.world.abilities = abilities;
+            self.world.person.abilities = abilities;
             self.refresh_training();
             return;
         }
         let Some(uid) = self.member_uid(who) else { return };
         let Some((hc, level)) = self.member_class(uid) else { return };
         let Some(link) = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map(|l| (l.map.clone(), l.uid)) else { return };
-        if let Some(comp) = self.world.companions.iter_mut().find(|c| c.map == link.0 && c.uid == link.1) {
-            match comp.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
+        if let Some(comp) = self.world.party.members.iter_mut().find(|c| c.map == link.0 && c.uid == link.1) {
+            match comp.sheet.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
                 Some(more) => apply(more, None),
                 None => {
-                    let mut hc = comp.class.clone().unwrap_or(hc);
+                    let mut hc = comp.sheet.class.clone().unwrap_or(hc);
                     apply(&mut hc, None);
-                    comp.class = Some(hc);
+                    comp.sheet.class = Some(hc);
                 }
             }
-            if comp.level == 0 {
-                comp.level = level;
+            if comp.sheet.level == 0 {
+                comp.sheet.level = level;
             }
         }
         self.refresh_member(uid);
@@ -587,7 +563,8 @@ impl Game {
     /// `levelup` alone takes the first options, as do the rows of features not given and those a
     /// feature given lacks values for.
     pub fn levelup_command(&mut self, line: &str) -> String {
-        let Some(p) = self.world.levelups.first().cloned() else { return "no level-up".into() };
+        let _in = self.put_in_place();
+        let Some(p) = self.world.party.levelups.first().cloned() else { return "no level-up".into() };
         let mut chosen: std::collections::BTreeMap<String, Vec<String>> = Default::default();
         let words: Vec<&str> = line.split_whitespace().collect();
         for pair in words.chunks(2) {
@@ -622,23 +599,32 @@ impl Game {
             }
         }
         self.finish_levelup(&p, chosen.clone());
-        self.levelup = None;
+        self.windows.levelup = None;
         format!("{}:{} {:?}{}", p.who, p.level, chosen, if ignored.is_empty() { String::new() } else { format!(" (not offered: {})", ignored.join(", ")) })
     }
 
     /// `levelup=`: `closed`, or the pending ones (`player:4 3:2`) with the open window's rows.
     pub(super) fn levelup_status(&self) -> String {
         // (Party members by name: `player:4 finn:3`.)
-        let name = |who: &str| self.world.companions.iter().find(|m| format!("{}:{}", m.map, m.uid) == who).map_or(who.to_string(), |m| m.name.clone());
-        let pending: Vec<String> = self.world.levelups.iter().map(|p| format!("{}:{}", name(&p.who), p.level)).collect();
+        let name = |who: &str| self.world.party.members.iter().find(|m| format!("{}:{}", m.map, m.uid) == who).map_or(who.to_string(), |m| m.name.clone());
+        let pending: Vec<String> = self.world.party.levelups.iter().map(|p| format!("{}:{}", name(&p.who), p.level)).collect();
         if pending.is_empty() {
             return "-".into();
         }
-        format!("{}{}", pending.join(" "), if self.levelup.is_some() { "(open)" } else { "" })
+        format!("{}{}", pending.join(" "), if self.windows.levelup.is_some() { "(open)" } else { "" })
+    }
+
+    /// The open level-up window's line about the level's features the game doesn't play out (None: it has none, or no
+    /// window is open); for tests.
+    pub fn levelup_story_line(&self) -> Option<String> {
+        let _in = self.put_in_place();
+        self.windows.levelup.as_ref()?;
+        let (_, c, hc, level) = self.levelup_window_rows(self.world.party.levelups.first()?)?;
+        story_line(&c, &level_features(&c, &hc, level))
     }
 
     pub(super) fn draw_levelup(&self) {
-        let (Some(w), Some(p)) = (&self.levelup, self.world.levelups.first()) else { return };
+        let (Some(w), Some(p)) = (&self.windows.levelup, self.world.party.levelups.first()) else { return };
         let Some((name, ..)) = self.levelup_subject(&p.who) else { return };
         let _font = super::text::role(super::text::Role::Dialog);
         let Some((rows, c, hc, level)) = self.levelup_window_rows(p) else { return };
@@ -654,14 +640,17 @@ impl Game {
         };
         draw_plain(&title, panel.x + 24.0, panel.y + 40.0, 26.0, skin::highlight());
         // The level's features (the class's and the subclass's).
-        let mut feats: Vec<String> = c.levels.get(level as usize - 1).map(|l| l.features.clone()).unwrap_or_default();
-        if let Some(sc) = c.subclass(&hc.subclass) {
-            feats.extend(sc.levels.iter().filter(|(l, _)| *l == level).flat_map(|(_, f)| f.clone()));
-        }
+        let feats = level_features(&c, &hc, level);
         let names: Vec<String> = feats.iter().filter_map(|f| c.feature(f)).map(|f| crate::lang::tr(&f.name)).collect();
         let mut y = panel.y + 70.0;
         for line in super::text::wrap(&names.join(", "), 18.0, W - 48.0).into_iter().take(2) {
             draw_plain(&line, panel.x + 24.0, y, 18.0, skin::normal());
+            y += 22.0;
+        }
+        // Those of them the game doesn't play out, by name (the text below is the selected row's alone).
+        if let Some(line) = story_line(&c, &feats) {
+            let size = super::text::fit_size(&line, 16.0, W - 48.0, 13.0);
+            draw_plain(&super::text::fit_plain(&line, size, W - 48.0), panel.x + 24.0, y, size, skin::dim());
             y += 22.0;
         }
         // The selected row's feature text.
@@ -669,12 +658,13 @@ impl Game {
         let text = rows
             .get(w.sel)
             .and_then(|r| r.options.get(w.picks.get(w.sel).copied().unwrap_or(0)))
-            .and_then(|(id, _)| c.feature(id).map(|f| crate::lang::tr(&f.text)).or_else(|| c.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.project.db.spell(id).map(|d| crate::lang::tr(&d.description))).or_else(|| self.feat_text(id)).or_else(|| self.project.db.class(id).map(|x| crate::lang::tr(&x.description))))
-            .or_else(|| c.feature(&sel_feature).map(|f| crate::lang::tr(&f.text)))
+            .and_then(|(id, _)| c.feature(id).map(|f| told(f.text_only, crate::lang::tr(&f.text))).or_else(|| c.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.project.db.spell(id).map(|d| crate::lang::tr(&d.description))).or_else(|| self.feat_text(id)).or_else(|| self.project.db.class(id).map(|x| crate::lang::tr(&x.description))))
+            .or_else(|| c.feature(&sel_feature).map(|f| told(f.text_only, crate::lang::tr(&f.text))))
             .unwrap_or_default();
-        // Five lines of it; a longer one scrolls (another pick's text from the top).
-        let room = Rect::new(panel.x + 24.0, y - 16.0, W - 48.0, 4.0 * 19.0 + 22.0);
-        self.scrolls.text("levelup", &text, room, panel.x + 24.0, y, y + 4.0 * 19.0, W - 48.0, &text, 16.0, 19.0, skin::dim());
+        // Five lines of it, or as many as fit above the rows; a longer one scrolls (another pick's text from the top).
+        let more = ((panel.y + 200.0 - y) / 19.0).floor().clamp(1.0, 4.0);
+        let room = Rect::new(panel.x + 24.0, y - 16.0, W - 48.0, more * 19.0 + 22.0);
+        self.windows.scrolls.text("levelup", &text, room, panel.x + 24.0, y, y + more * 19.0, W - 48.0, &text, 16.0, 19.0, skin::dim());
         for (k, (row, r)) in rows.iter().zip(&rects).enumerate() {
             let active = k == w.sel;
             // (Smaller, then cut, when it would reach the value box: "Valeur de caractéristique".)
@@ -691,13 +681,44 @@ impl Game {
             draw_plain(&format!("<  {value}  >"), r.x + 12.0, r.y + 24.0, 20.0, skin::normal());
         }
         let active = w.sel >= rows.len();
-        draw_rectangle(done.x, done.y, done.w, done.h, skin::button_fill(active, Color::new(0.12, 0.12, 0.18, 0.9)));
-        if active {
-            skin::cursor(done, Color::new(1.0, 0.86, 0.45, 1.0));
+        if !skin::button_picture(done, active || done.contains(input::mouse_pos())) {
+            draw_rectangle(done.x, done.y, done.w, done.h, skin::button_fill(active, Color::new(0.12, 0.12, 0.18, 0.9)));
+            if active {
+                skin::cursor(done, Color::new(1.0, 0.86, 0.45, 1.0));
+            }
         }
-        draw_text("Done", done.x + 20.0, done.y + 26.0, 22.0, skin::normal());
+        let w = super::text::measure_text("Done", None, 22, 1.0).width;
+        draw_text("Done", done.x + (done.w - w) / 2.0, done.y + 26.0, 22.0, if active { skin::highlight() } else { skin::normal() });
         super::hints::draw_hint_in("{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done", panel.x + 24.0, skin::hint_baseline(panel.bottom()), 16.0, W - 48.0, skin::disabled());
     }
+}
+
+/// What the player's windows say of a feature, a trait or a feat the game doesn't play out (`text_only`).
+const TEXT_ONLY: &str = "Not played out by the game: for the story only.";
+
+/// `text` (a feature's, in the player's language) as the player's windows show it: [`TEXT_ONLY`] before that of one the
+/// game doesn't play out, so it is seen where only the first lines are.
+pub(super) fn told(text_only: bool, text: String) -> String {
+    if text_only {
+        format!("{}\n{text}", crate::lang::tr_ui(TEXT_ONLY))
+    } else {
+        text
+    }
+}
+
+/// The features a class gives at `level`, its subclass's too.
+fn level_features(c: &crate::classes::ClassDef, hc: &crate::classes::HeroClass, level: u32) -> Vec<String> {
+    let mut feats: Vec<String> = c.levels.get(level as usize - 1).map(|l| l.features.clone()).unwrap_or_default();
+    if let Some(sc) = c.subclass(&hc.subclass) {
+        feats.extend(sc.levels.iter().filter(|(l, _)| *l == level).flat_map(|(_, f)| f.clone()));
+    }
+    feats
+}
+
+/// The names of those of `feats` the game doesn't play out, in a line of the player's language (None: it plays them all).
+fn story_line(c: &crate::classes::ClassDef, feats: &[String]) -> Option<String> {
+    let story: Vec<String> = feats.iter().filter_map(|f| c.feature(f)).filter(|f| f.text_only).map(|f| crate::lang::tr(&f.name)).collect();
+    (!story.is_empty()).then(|| format!("{} {}", crate::lang::tr_ui("Not played out by the game, for the story only:"), story.join(", ")))
 }
 
 impl Game {
@@ -707,7 +728,7 @@ impl Game {
         let f = self.project.db.feat(pick.strip_prefix(crate::feats::PICK)?)?;
         let pre = f.prerequisite_text();
         let head = if pre.is_empty() { crate::lang::tr_ui(f.category.label()).into_owned() } else { format!("{} ({}: {})", crate::lang::tr_ui(f.category.label()), crate::lang::tr_ui("Prerequisite"), Self::prerequisite_shown(f)) };
-        Some(format!("{head}. {}", crate::lang::tr(&f.description)))
+        Some(told(f.text_only, format!("{head}. {}", crate::lang::tr(&f.description))))
     }
 
     /// A feat's prerequisite in the player's language ("Level 4+, Strength or Dexterity 13+").

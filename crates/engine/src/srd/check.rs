@@ -213,6 +213,11 @@ impl Spec {
 
     /// Rolls it against `dc`.
     pub fn roll(&self, r: &Roller, dc: i32, mode: Mode) -> RollRecord {
+        self.roll_at_least(r, dc, mode, 0)
+    }
+
+    /// [`Self::roll`] with a d20 that counts `floor` at least on an ability check (Glibness).
+    pub fn roll_at_least(&self, r: &Roller, dc: i32, mode: Mode, floor: i32) -> RollRecord {
         // (Danger Sense: advantage on the save.)
         let mode = if self.save && r.training.is_some_and(|t| t.save_advantage.contains(&self.ability)) { mode.combine(Mode::Advantage) } else { mode };
         // (Boots of Elvenkind: advantage on Stealth.)
@@ -225,6 +230,9 @@ impl Spec {
         // Reliable Talent: a proficient check's d20 is at least 10.
         if !self.save && self.proficient(r) && r.training.is_some_and(|t| t.reliable) && d.kept < 10 {
             d.kept = 10;
+        }
+        if !self.save && d.kept < floor as u32 {
+            d.kept = floor as u32;
         }
         let modifier = self.modifier(r);
         let total = d.kept as i64 + modifier;

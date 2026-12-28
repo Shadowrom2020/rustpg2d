@@ -1,8 +1,20 @@
-//! Messages for the terminal.
+//! Messages for the terminal, and for whoever listens (the engine keeps them: its `say.rs`).
+
+use std::sync::OnceLock;
+
+static LISTENER: OnceLock<fn(&str)> = OnceLock::new();
+
+/// Hands every warning and error to `f` too, after it was printed (once per process; later calls change nothing).
+pub fn listen(f: fn(&str)) {
+    let _ = LISTENER.set(f);
+}
 
 pub fn write(level: &str, text: &str) {
     if level == "error" || level == "warn" {
-        eprintln!("{text}");
+        eprintln!("{text}"); // (Printed: this is what prints them.)
+        if let Some(f) = LISTENER.get() {
+            f(text);
+        }
     } else {
         println!("{text}");
     }

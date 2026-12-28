@@ -244,12 +244,12 @@ impl Material {
     /// `Mat4` or the like, of exactly the declared size.
     pub fn set_uniform<T: bytemuck::NoUninit>(&self, name: &str, uniform: T) {
         let Some(slot) = self.0.slots.iter().find(|s| s.name == name) else {
-            eprintln!("[gfx] the material has no uniform {name}");
+            crate::logging::warn!("[gfx] the material has no uniform {name}");
             return;
         };
         let bytes = bytemuck::bytes_of(&uniform);
         if bytes.len() != slot.kind.size() {
-            eprintln!("[gfx] uniform {name} takes {} bytes, got {}", slot.kind.size(), bytes.len());
+            crate::logging::warn!("[gfx] uniform {name} takes {} bytes, got {}", slot.kind.size(), bytes.len());
             return;
         }
         let mut v = self.0.values.lock().unwrap_or_else(|e| e.into_inner());
@@ -263,7 +263,7 @@ impl Material {
     /// Sets one of the textures declared in [`MaterialParams::textures`].
     pub fn set_texture(&self, name: &str, texture: Texture2D) {
         let Some(k) = self.0.texture_names.iter().position(|n| n == name) else {
-            eprintln!("[gfx] the material has no texture {name} (it has {:?})", self.0.texture_names);
+            crate::logging::warn!("[gfx] the material has no texture {name} (it has {:?})", self.0.texture_names);
             return;
         };
         let mut v = self.0.values.lock().unwrap_or_else(|e| e.into_inner());
@@ -371,6 +371,19 @@ pub fn load_material(shader: ShaderSource, params: MaterialParams) -> Result<Mat
     })))
 }
 
+/// Whether a material's shader reads and validates with what `params` declares, without a graphics
+/// device (tests).
+pub fn check_material(source: &str, params: &MaterialParams) -> Result<(), String> {
+    check_wgsl(&shader_source(&params.uniforms, &params.textures, source))
+}
+
+/// Whether a whole WGSL source reads and validates, without a graphics device (tests).
+pub fn check_wgsl(text: &str) -> Result<(), String> {
+    let module = wgpu::naga::front::wgsl::parse_str(text).map_err(|e| e.emit_to_string(text))?;
+    let mut validator = wgpu::naga::valid::Validator::new(wgpu::naga::valid::ValidationFlags::all(), wgpu::naga::valid::Capabilities::default());
+    validator.validate(&module).map(|_| ()).map_err(|e| e.emit_to_string(text))
+}
+
 /// What is drawn from here on goes through `material`.
 pub fn gl_use_material(material: &Material) {
     get_context().gl.pipeline(Some(material.clone()));
@@ -385,4 +398,21 @@ pub fn gl_use_default_material() {
 /// for a moment puts this one back after it.
 pub fn gl_current_material() -> Option<Material> {
     get_context().gl.current_pipeline()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// This crate's shaders (`shaders/*.wgsl`) read and validate: plain drawing's and the window's.
+    #[test]
+    fn every_shader_file_validates() {
+        check_material(DEFAULT_SHADER, &MaterialParams::default()).unwrap_or_else(|e| panic!("default: {e}"));
+        let present = include_str!("shaders/present.wgsl");
+        check_wgsl(present).unwrap_or_else(|e| panic!("present: {e}"));
+        for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/shaders")).unwrap().flatten() {
+            let text = std::fs::read_to_string(f.path()).unwrap().replace("\r\n", "\n");
+            assert!([DEFAULT_SHADER, present].contains(&text.as_str()), "{} is not checked here", f.path().display());
+        }
+    }
 }

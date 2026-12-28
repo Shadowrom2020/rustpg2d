@@ -340,6 +340,7 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut M
             }
             ui.push_id(k, |ui| {
                 let name = item.get("name").and_then(Value::as_str).filter(|n| !n.trim().is_empty()).unwrap_or(id.as_str()).to_string();
+                let text_only = item.get("text_only").and_then(Value::as_bool).unwrap_or(false);
                 let mut state = CollapsingState::load_with_default_open(ui.ctx(), ui.make_persistent_id("feature"), false);
                 let asked = open.as_deref() == Some(id.as_str());
                 if asked || crate::findsetting::group_open() {
@@ -352,6 +353,9 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut M
                             r.scroll_to_me(Some(egui::Align::Center));
                         }
                         ui.weak(whose.as_str());
+                        if text_only {
+                            ui.weak("(text only)").on_hover_text("The game doesn't play it out: the player's windows say so with its text.");
+                        }
                         let del = ui.add_enabled(*unused, egui::Button::new("Delete").small());
                         form::name(&del, format!("Delete feature {name}"));
                         let del = del.on_hover_text("Deletes the feature: nothing uses it.").on_disabled_hover_text("Used: take it out of the levels, choices and features that name it first.");

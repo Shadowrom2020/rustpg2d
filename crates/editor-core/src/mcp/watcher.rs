@@ -1,6 +1,6 @@
 //! The project file watcher: agents (and other programs) may change `project.ron`, `defs/*.ron`,
 //! `maps/*.map`, `scripts/*.rhai` and `lang/*.ron` on disk while the editor is open. Once a
-//! second the files' modification times and sizes are compared with the last snapshot; clean
+//! second the files are compared with the last snapshot (their [`FileStamp`]s); clean
 //! documents reload at once, unsaved ones make a banner ask (Reload / Keep mine). The editor
 //! never reacts to itself: its saves note the files they wrote ([`Workspace::watch_note`]), agent
 //! writes re-snapshot, and a changed open map or script that holds exactly what the editor has is
@@ -8,13 +8,13 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::SystemTime;
 
+use crate::filestamp::FileStamp;
 use crate::workspace::Workspace;
 
 #[derive(Default)]
 pub struct Watch {
-    stamps: BTreeMap<PathBuf, (SystemTime, u64)>,
+    stamps: BTreeMap<PathBuf, FileStamp>,
     last_check: f64,
     /// Files changed on disk that wait for the person's answer (relative names).
     pub changed: Vec<String>,
@@ -34,7 +34,7 @@ impl Watch {
 
     /// Whether `path` is as the editor last wrote or read it (its stamp is the snapshot's).
     pub fn as_known(&self, path: &std::path::Path) -> bool {
-        self.ready && std::fs::metadata(path).is_ok_and(|m| self.stamps.get(path) == Some(&(m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len())))
+        self.ready && self.stamps.get(path).is_some_and(|s| s.still(path))
     }
 }
 
@@ -48,13 +48,12 @@ enum Changed {
     Lang,
 }
 
-fn stamps(root: &std::path::Path) -> BTreeMap<PathBuf, (SystemTime, u64)> {
+fn stamps(root: &std::path::Path) -> BTreeMap<PathBuf, FileStamp> {
     let mut out = BTreeMap::new();
     let mut add = |p: PathBuf| {
-        if let Ok(m) = std::fs::metadata(&p) {
-            if m.is_file() {
-                out.insert(p, (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
-            }
+        if p.is_file() {
+            let stamp = FileStamp::of(&p);
+            out.insert(p, stamp);
         }
     };
     add(root.join("project.ron"));
@@ -99,13 +98,10 @@ impl Workspace {
         if !self.watch.ready {
             return;
         }
-        match std::fs::metadata(path) {
-            Ok(m) if m.is_file() => {
-                self.watch.stamps.insert(path.to_path_buf(), (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
-            }
-            _ => {
-                self.watch.stamps.remove(path);
-            }
+        if path.is_file() {
+            self.watch.stamps.insert(path.to_path_buf(), FileStamp::of(path));
+        } else {
+            self.watch.stamps.remove(path);
         }
     }
 
@@ -141,8 +137,8 @@ impl Workspace {
         }
         let fresh = stamps(&self.project.root);
         let mut changes = Vec::new();
-        for (p, s) in &fresh {
-            if self.watch.stamps.get(p) != Some(s) {
+        for p in fresh.keys() {
+            if !self.watch.stamps.get_mut(p).is_some_and(|s| s.still_kept(p)) {
                 if let Some(c) = classify(&self.project.root, p) {
                     changes.push(c);
                 }
@@ -175,6 +171,8 @@ impl Workspace {
         let mut reloaded = Vec::new();
         let open_map = self.doc.as_ref().map(|d| d.map.name.clone());
         let mut map_list = false;
+        // (Before the files are read: what is written while they are is found the next time.)
+        let snapshot = stamps(&self.project.root);
         for c in changes {
             match c {
                 Changed::Config | Changed::Defs => {
@@ -264,7 +262,7 @@ impl Workspace {
         blocked.dedup();
         self.watch.changed = blocked;
         if self.watch.changed.is_empty() {
-            self.watch.stamps = stamps(&self.project.root);
+            self.watch.stamps = snapshot;
         }
     }
 
@@ -367,7 +365,7 @@ mod tests {
         // What the editor saves itself is no change from outside: the map keeps its undo steps.
         ws.resize_map(5, 5).unwrap();
         ws.history_frame(None);
-        ws.save_all();
+        ws.save_all().unwrap();
         look(&mut ws);
         assert_eq!((size(&ws, "cellar"), ws.watch.status().as_str()), ((5, 5), "clean"));
         assert!(ws.can_undo(), "saving doesn't cost the history");
@@ -390,7 +388,7 @@ mod tests {
         ws.project.config.name = "A game with a longer name".into();
         ws.resize_map(9, 9).unwrap();
         ws.history_frame(None);
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.project.config.name = "Short".into();
         ws.resize_map(4, 4).unwrap();
         ws.history_frame(None);
@@ -404,6 +402,49 @@ mod tests {
         std::fs::write(&path, text).unwrap();
         look(&mut ws);
         assert_eq!(ws.watch.status(), "changed:project.ron");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Files another program writes within a step of the clock after the editor looked at them, as long as before: a script
+    /// open in the editor, the settings, a map (open, and beside it on the list). The editor's own writes stay none.
+    #[test]
+    fn a_file_written_again_at_once_is_noticed() {
+        use crate::filestamp::tests::{coarse_clock, rename_zone_at_once, rewrite_at_once};
+        coarse_clock();
+        let dir = std::env::temp_dir().join(format!("rustpg_watcher_again_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.open_map("start");
+        let script = ws.project.scripts_dir().join("ours.rhai");
+        std::fs::write(&script, "fn ours_a() { 1 }").unwrap();
+        ws.db.script_file = Some(script.clone());
+        ws.db.script_text = "fn ours_a() { 1 }".into();
+        ws.watch_resnapshot();
+        look(&mut ws);
+        assert_eq!((ws.watch.status().as_str(), ws.status.0.contains("Changed on disk")), ("clean", false));
+        rewrite_at_once(&script, b"fn ours_b() { 1 }");
+        look(&mut ws);
+        assert_eq!(ws.db.script_text, "fn ours_b() { 1 }", "{}", ws.status.0);
+        // The settings: read again.
+        let settings = dir.join("project.ron");
+        let text = std::fs::read_to_string(&settings).unwrap();
+        let name = ws.project.config.name.clone();
+        let other: String = name.chars().rev().collect();
+        assert_ne!(name, other);
+        rewrite_at_once(&settings, text.replace(&format!("name: \"{name}\""), &format!("name: \"{other}\"")).as_bytes());
+        look(&mut ws);
+        assert_eq!(ws.project.config.name, other, "{}", ws.status.0);
+        // The open map, noted as the editor's own write a moment before.
+        ws.watch_note(&ws.project.map_path("start"));
+        assert!(ws.watch.as_known(&ws.project.map_path("start")));
+        let zone = rename_zone_at_once(&ws, "start");
+        assert!(!ws.watch.as_known(&ws.project.map_path("start")));
+        look(&mut ws);
+        assert!(ws.doc.as_ref().unwrap().map.zones.iter().any(|z| z.name == zone), "{}", ws.status.0);
+        ws.set_status("");
+        look(&mut ws);
+        assert_eq!(ws.status.0, "", "nothing more to read");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

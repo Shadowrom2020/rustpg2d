@@ -1,0 +1,20 @@
+# Bread for the Festival to the end: the outlaws at the raided cart (AI), three sacks (two lie there, one the outlaw
+# carries), Bram's egg and honey, the loaf baked at his oven, Bram again.
+@args --dev --no-title --map house --spawn entrance
+@from 29-remedy
+@save 30-bread
+@timeout 290
+# (Room in the bag first: what does not fit is dropped, and how full it is differs from run to run.)
+seed 9; wait 1; press f9; wait 4; console take javelin 8; console take parchment-one-sheet 10
+# (The two outlaws of the cart were swept off in stage 29: what they carried lies on the ground, the third sack with it.)
+settime 9; console teleport("forest", "west"); waitmap forest; wait 3; answer; wait 1; select player; click 14 24; wait 5; click 18 30; wait 6; press e; wait 2; answer; wait 1; status
+click 23 31; wait 5; press e; wait 2; answer; wait 1; status; click 20 33; wait 5; press e; wait 2; status; shot {shots}/flour.png; select party
+settime 10; console teleport("bakery", "entrance"); waitmap bakery; wait 3; talkto bram; wait 8; status; shot {shots}/bram.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; press escape; wait 1
+rclick 10 3; wait 6; status; shot {shots}/oven-menu.png; answer; wait 2; status; shot {shots}/oven.png
+craft 3; wait 2; status; craft 4; wait 2; status; craft 5; wait 2; status; shot {shots}/baked.png; press escape; wait 1; status
+talkto bram; wait 8; status; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; shot {shots}/thanks.png
+press f5; wait 1; quit
+@expect * "flour": 3
+@expect * festival_bread:1:Active
+@expect * festival_bread:1:Completed

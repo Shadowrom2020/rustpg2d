@@ -1,6 +1,7 @@
 (
     name: "R(ust)PG example",
     engine_version: "0.44.0-beta.1",
+    format: 2,
     tile_size: 32,
     start_map: "village",
     start_spawn: "start",
@@ -71,10 +72,12 @@
             (
                 id: "wild",
                 name: "Wild beasts",
+                kills_dont_matter: true,
             ),
             (
                 id: "monsters",
                 name: "Monsters",
+                kills_dont_matter: true,
             ),
         ],
         relations: [
@@ -155,6 +158,8 @@
             ),
         ],
     ),
+    kill_standing: 1,
+    kill_standing_seen: 5,
     hooks: [
         (
             hook: "buy",
@@ -201,12 +206,7 @@
     ),
     rules: (
         abilities: (15, 14, 13, 10, 12, 8),
-        proficiencies: [
-            "athletics",
-            "perception",
-            "persuasion",
-            "thieves-tools",
-        ],
+        proficiencies: [],
         show_checks: true,
         food_water: false,
         forced_march: false,

@@ -1,0 +1,16 @@
+# An Offering for the Shrine to the end: honey from a beehive, left at the shrine, told to the elder.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@save 27-offering
+@timeout 250
+seed 9; wait 1; press f9; wait 4
+settime 9; console teleport("village", "signpost_square"); waitmap village; wait 2; click 56 12; wait 10; status; shot {shots}/at-hive.png
+rclick 57 11; wait 6; status; shot {shots}/gathered.png
+console teleport("forest", "signpost_whisperwood"); waitmap forest; wait 3; answer; wait 2; answer; wait 2; status; talkto shrine; wait 8; status; shot {shots}/shrine.png
+press e; wait 2; press e; wait 2; status
+console teleport("village", "signpost_square"); waitmap village; wait 3; talkto elder; wait 10; status; shot {shots}/tell.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; shot {shots}/after.png
+press f5; wait 1; quit
+@expect * shrine_offering:1:Active
+@expect * shrine_offering:2:Active
+@expect * shrine_offering:2:Completed

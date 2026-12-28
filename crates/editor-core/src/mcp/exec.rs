@@ -118,7 +118,7 @@ impl Workspace {
         }
         // (`RUSTPG_PERF`: what a write tool costs after its change, `[perf] editor step=after_write_PART`.)
         let mut watch = rustpg_engine::perf::Watch::start();
-        self.save_all();
+        let saved = self.save_all();
         watch.step("editor", "after_write_save", "");
         self.refresh_refs();
         watch.step("editor", "after_write_refs", "");
@@ -126,8 +126,8 @@ impl Workspace {
         self.watch_resnapshot();
         watch.step("editor", "after_write_watch", "");
         let mut out = done;
-        if self.doc.as_ref().is_some_and(|d| d.is_dirty()) || self.defs_dirty {
-            out.push_str("\nWarning: saving failed, see the editor's status line.");
+        if let Err(e) = saved {
+            out.push_str(&format!("\nWarning: not everything could be saved: {e}"));
         }
         let check = self.project_check();
         watch.step("editor", "after_write_check", "");
@@ -205,6 +205,9 @@ impl Workspace {
         if let Some(pf) = &self.project_file {
             s += &format!("Its files (the working copy the editor writes into the project file whenever they change): {}\n", pf.work.display());
         }
+        if let Some(saves) = self.play_saves() {
+            s += &format!("Play-tests save in (not in the project file): {}\n", saves.display());
+        }
         s += &format!(
             "Start: map \"{}\", spawn \"{}\"; player character: \"{}\"; language: {}{}; day length {} min, start hour {}\n",
             cfg.start_map,
@@ -252,7 +255,7 @@ impl Workspace {
                 .collect();
             s += &format!("Scripts: {}\n", parts.join(", "));
         }
-        s += &format!("Asset library: {} (library_list)\n", rustpg_engine::library::library_dir().display());
+        s += &format!("Asset library: {} (library_list)\n", rustpg_content::library::library_dir().display());
         s += &self.mcp_state_line();
         let check = self.project_check();
         if check.errors.is_empty() && check.warnings.is_empty() {
@@ -312,8 +315,9 @@ impl Workspace {
     pub(crate) fn mcp_save(&mut self) -> Result<Reply, String> {
         self.mcp_writable()?;
         let before = (self.open_maps().iter().any(|d| d.is_dirty()), self.defs_dirty, false);
-        self.save_all();
+        let saved = self.save_all();
         self.watch_resnapshot();
+        saved?;
         let mut done = Vec::new();
         if before.0 {
             done.push("map");
@@ -324,12 +328,7 @@ impl Workspace {
         if before.2 {
             done.push("pixel art");
         }
-        let still = self.doc.as_ref().is_some_and(|d| d.is_dirty()) || self.defs_dirty;
-        text(format!(
-            "Saved: {}.{}",
-            if done.is_empty() { "nothing was unsaved".to_string() } else { done.join(", ") },
-            if still { " Something could not be saved: see the editor's status line." } else { "" }
-        ))
+        text(format!("Saved: {}.", if done.is_empty() { "nothing was unsaved".to_string() } else { done.join(", ") }))
     }
 
     pub(crate) fn mcp_undo(&mut self, p: UndoParams, redo: bool) -> Result<Reply, String> {
@@ -378,7 +377,7 @@ impl Workspace {
         };
         self.project.config = new;
         self.defs_dirty = true;
-        self.mcp_after_write(format!("Project settings changed: {}.", if changed.is_empty() { "nothing differs".to_string() } else { changed.join(", ") }))
+        self.mcp_after_write(format!("Project settings changed: {}.{}", if changed.is_empty() { "nothing differs".to_string() } else { changed.join(", ") }, crate::unknownfields::warnings(crate::schema::project(), &p.patch)))
     }
 
     /// The map `name`: the open document's, or one the editor has open behind it (with unsaved

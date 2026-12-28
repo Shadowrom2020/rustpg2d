@@ -3,7 +3,7 @@
 //! Each faction has an id and a name; an attitude table says how two factions treat each other
 //! (hostile, neutral — the default — or friendly; a faction is friendly to itself). Characters
 //! belong to their own *Faction* or else their race's. Characters of hostile factions fight each
-//! other. The player has a standing with every faction (`WorldState::standing`), starting from the
+//! other. The player has a standing with every faction (`WorldState.story.standing`), starting from the
 //! attitude between the player's faction (their race's, else the player character's) and that
 //! faction; a faction whose standing is at [`HOSTILE_AT`] or below is hostile to the player.
 //! *Hostile* on a character makes it attack the player unless the player is a friend of its faction
@@ -49,11 +49,14 @@ pub const FRIENDLY_AT: i32 = 20;
 /// The player's standing with their own faction.
 pub const OWN_STANDING: i32 = 100;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Faction {
     pub id: String,
     pub name: String,
+    /// Killing one of its characters never costs the player standing with it, seen or not (wild beasts, mindless monsters).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kills_dont_matter: bool,
 }
 
 /// Whether a character attacks the player: `marked` = its *Hostile* box, `standing` = the
@@ -178,7 +181,7 @@ mod tests {
     use super::*;
 
     fn sample() -> Factions {
-        let mut f = Factions { list: ["village", "orcs", "elves"].iter().map(|id| Faction { id: id.to_string(), name: id.to_string() }).collect(), relations: vec![] };
+        let mut f = Factions { list: ["village", "orcs", "elves"].iter().map(|id| Faction { id: id.to_string(), name: id.to_string(), ..Default::default() }).collect(), relations: vec![] };
         f.set_attitude("village", "orcs", Attitude::Hostile);
         f.set_attitude("elves", "orcs", Attitude::Hostile);
         f.set_attitude("village", "elves", Attitude::Friendly);

@@ -4,6 +4,9 @@
 //! exactly on a tile boundary belongs to the tile above it (where the picture's bottom row is).
 //! The editor writes every placed entity at `feet_spot` (or [`snap_feet`] for wide props), so
 //! these functions give exactly the tile the editor shows.
+//!
+//! And how the isometric view shows the world ([`project`], [`UPRIGHT`], [`HEIGHT`]): the renderer's
+//! (`render::iso`, which has the cameras) and what is measured before it is drawn (decks, buildings).
 
 use gfx::prelude::{vec2, Rect, Vec2};
 
@@ -329,6 +332,30 @@ impl Turned {
             .filter(|&(x, y)| self.overlaps(Rect::new(x as f32 * ts + TILE_INSET, y as f32 * ts + TILE_INSET, ts - 2.0 * TILE_INSET, ts - 2.0 * TILE_INSET)))
             .collect()
     }
+}
+
+// ------------------------------------------------------------------ the view
+
+/// Screen pixels (at zoom 1) of one world pixel of something upright: a tile's edge is √2 long on
+/// screen, and figures, props and pictures keep their size against it.
+pub const UPRIGHT: f32 = std::f32::consts::SQRT_2;
+
+/// How much higher on the screen (at zoom 1, in upright pixels) a point `h` world pixels above the
+/// ground is: the figure renderer's camera looks from 30° above, so heights shrink by its cosine.
+pub const HEIGHT: f32 = 0.866_025_4;
+
+/// The height a block in front of the hero is cut down to (world pixels): a stub that shows
+/// where the wall runs.
+pub const STUB: f32 = 6.0;
+
+/// Screen offset (zoom 1) of world point `p`: (x − y, (x + y) / 2).
+pub fn project(p: Vec2) -> Vec2 {
+    vec2(p.x - p.y, (p.x + p.y) * 0.5)
+}
+
+/// The world point that [`project`] puts at screen offset `s`.
+pub fn unproject(s: Vec2) -> Vec2 {
+    vec2(s.x * 0.5 + s.y, -s.x * 0.5 + s.y)
 }
 
 #[cfg(test)]

@@ -1,116 +1,90 @@
-//! What NPCs wear, hold and carry: the weapon in hand from their equipment, dropping it all when
-//! defeated, and changes by actions / scripts (saved per NPC in `WorldState::npc_items`).
+//! What characters who aren't in the party wear, hold and carry (a member's are in its sheet: `things.rs`): changes by
+//! actions / scripts (saved per NPC in `WorldState.maps.npc_items`), and dropping it all when defeated.
 
 use gfx::prelude::*;
 
-use super::{Game, RtEntity};
-use crate::defs::{Database, EquipSlot};
+use super::Game;
+use crate::defs::EquipSlot;
 use crate::inventory::ItemStack;
-use crate::state::NpcItems;
 
-/// The weapon in an NPC's hand: its equipped weapon's (fights take its look; its attacks are
-/// its stat block's).
-pub(super) fn apply_gear(db: &Database, e: &mut RtEntity) {
-    e.weapon = e.equipment.item(EquipSlot::Weapon).and_then(|id| db.item(id)?.weapon.clone());
-}
-
-/// Adds `count` of `item` to a list of stacks.
-fn add(list: &mut Vec<ItemStack>, item: &str, count: u32) {
-    match list.iter_mut().find(|s| s.item == item) {
-        Some(s) => s.count += count,
-        None => list.push(ItemStack::new(item, count)),
+/// Adds `stack` to a list of stacks: to the one of its item (one with used charges stays apart).
+pub(super) fn add_to(list: &mut Vec<ItemStack>, stack: ItemStack) {
+    match list.iter_mut().find(|s| s.item == stack.item && s.spent == 0 && stack.spent == 0) {
+        Some(s) => s.count += stack.count,
+        None => list.push(stack),
     }
 }
 
 /// Removes up to `count`; returns how many were removed.
-fn remove(list: &mut Vec<ItemStack>, item: &str, count: u32) -> u32 {
-    let Some(k) = list.iter().position(|s| s.item == item) else { return 0 };
-    let n = list[k].count.min(count);
-    list[k].count -= n;
-    if list[k].count == 0 {
-        list.remove(k);
+pub(super) fn take_from(list: &mut Vec<ItemStack>, item: &str, count: u32) -> u32 {
+    let mut taken = 0;
+    for s in list.iter_mut().filter(|s| s.item == item) {
+        let n = s.count.min(count - taken);
+        s.count -= n;
+        taken += n;
     }
-    n
+    list.retain(|s| s.count > 0);
+    taken
 }
 
 impl Game {
-    /// Saves NPC `i`'s items (spawned characters are not saved individually).
+    /// Saves NPC `i`'s items (spawned and summoned characters are not saved individually, a member's are its sheet's).
     pub(super) fn persist_npc_items(&mut self, i: usize) {
         let e = &self.loaded.entities[i];
-        if e.spawned_by.is_some() {
+        if e.spawned_by.is_some() || e.companion.is_some() {
             return;
         }
-        let items = NpcItems { equipment: e.equipment.clone(), inventory: e.inventory.clone() };
-        // A companion's items are kept where it is placed.
-        let (map, uid) = match &e.companion {
-            Some(l) => (l.map.clone(), l.uid),
-            None => (self.loaded.map.name.clone(), e.uid),
-        };
-        self.world.npc_items.entry(map).or_default().insert(uid, items);
+        let (uid, things) = (e.uid, e.person.things.clone());
+        self.world.maps.npc_items.entry(self.loaded.map.name.clone()).or_default().insert(uid, things);
     }
 
-    /// Puts `item` into its slot on NPC `i`; what it wore there goes to its carried items.
-    /// Into `slot` when given (a light weapon into the left hand, a ring into the second ring
-    /// slot), else its own; a two-handed weapon and something in the left hand don't go
-    /// together: the other one goes to its carried items.
+    /// Puts `item` on character `i` (events, scripts): into `slot` when given and it may be held there, else its own.
+    /// One who isn't in the party gets the item if it has none; what it wore there goes to its carried items. A party
+    /// member puts it on as the hero does (given one, when it has none, if its bag has room).
     pub(super) fn npc_equip_to(&mut self, i: usize, item: &str, slot: Option<EquipSlot>) -> bool {
         let db = &self.project.db;
-        let slot = match slot {
-            Some(s) => match crate::hands::slot_refusal(db, s, item) {
-                None => s,
-                Some(why) => {
-                    eprintln!("[game] equip: {why}");
-                    return false;
-                }
-            },
-            None => match db.item(item).and_then(|d| d.equip_slot()) {
-                Some(s) => s,
-                None => {
-                    eprintln!("[game] equip: '{item}' can't be worn or held");
-                    return false;
-                }
-            },
+        if let Some(why) = slot.and_then(|s| crate::hands::slot_refusal(db, s, item)) {
+            crate::say!(Game, "equip: {why}");
+            return false;
+        }
+        let Some(into) = slot.or_else(|| db.slot_of(item)) else {
+            crate::say!(Game, "equip: '{item}' can't be worn or held");
+            return false;
         };
-        if let Some(other) = crate::hands::hand_conflict(db, &self.loaded.entities[i].equipment, item, slot) {
-            let e = &mut self.loaded.entities[i];
-            if let Some(old) = e.equipment.slot_mut(other).take() {
-                add(&mut e.inventory, &old.item, old.count);
+        let who = self.loaded.entities[i].who();
+        if self.sheet(who).is_some() {
+            if self.carried_count(who, item) == 0 {
+                self.bag_add(who, ItemStack::new(item, 1));
             }
+            return self.equip_item_to(who, item, slot);
         }
         let e = &mut self.loaded.entities[i];
+        let things = &mut e.person.things;
+        let (gear, list) = (&mut things.equipment, &mut things.inventory);
         // Take it from what the NPC carries if it has one.
-        remove(&mut e.inventory, item, 1);
-        if let Some(old) = e.equipment.slot_mut(slot).replace(ItemStack::new(item, 1)) {
-            add(&mut e.inventory, &old.item, old.count);
+        take_from(list, item, 1);
+        // (A two-handed weapon and something in the left hand don't go together.)
+        let other = crate::hands::hand_conflict(&self.project.db, gear, item, into).and_then(|s| gear.slot_mut(s).take());
+        let old = gear.slot_mut(into).replace(ItemStack::new(item, 1));
+        for s in other.into_iter().chain(old) {
+            add_to(list, s);
         }
-        apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-        self.persist_npc_items(i);
+        self.things_changed(who);
         true
     }
 
-    /// Takes off what NPC `i` wears in `slot` (into its carried items).
+    /// Takes off what character `i` wears in `slot`, into its carried items (events, scripts).
     pub(super) fn npc_unequip(&mut self, i: usize, slot: EquipSlot) {
-        let e = &mut self.loaded.entities[i];
-        if let Some(old) = e.equipment.slot_mut(slot).take() {
-            add(&mut e.inventory, &old.item, old.count);
+        let who = self.loaded.entities[i].who();
+        if self.sheet(who).is_some() {
+            self.unequip(who, slot, None);
+            return;
         }
-        apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-        self.persist_npc_items(i);
-    }
-
-    /// Adds to (`count` > 0) or takes from NPC `i`'s carried items.
-    pub(super) fn npc_give(&mut self, i: usize, item: &str, count: i64) {
-        let e = &mut self.loaded.entities[i];
-        if count >= 0 {
-            add(&mut e.inventory, item, count as u32);
-        } else {
-            remove(&mut e.inventory, item, (-count) as u32);
+        let t = &mut self.loaded.entities[i].person.things;
+        if let Some(old) = t.equipment.slot_mut(slot).take() {
+            add_to(&mut t.inventory, old);
         }
-        self.persist_npc_items(i);
-        // A scroll or spell book given to a companion teaches it the spell.
-        if count > 0 {
-            self.npc_received(i, item);
-        }
+        self.things_changed(who);
     }
 
     /// A defeated NPC without a corpse (knocked out, or a project without corpses) drops
@@ -118,9 +92,9 @@ impl Game {
     pub(super) fn drop_npc_items(&mut self, i: usize) {
         let e = &mut self.loaded.entities[i];
         let feet = e.body.pos;
-        let mut stacks: Vec<ItemStack> = e.equipment.stacks().cloned().collect();
-        stacks.append(&mut e.inventory);
-        e.equipment = Default::default();
+        let things = std::mem::take(&mut e.person.things);
+        let mut stacks: Vec<ItemStack> = things.equipment.stacks().cloned().collect();
+        stacks.extend(things.inventory);
         if stacks.is_empty() {
             return;
         }
@@ -132,17 +106,27 @@ impl Game {
         }
     }
 
-    /// NPC items for `Game::status()`: "name:clothing,weapon|carried".
+    /// NPC items for `Game::status()`: "name:clothing,weapon|carried" (all of an item in one).
     pub(super) fn npc_items_status(&self) -> Vec<String> {
         self.loaded
             .entities
             .iter()
-            .filter(|e| e.active && (!e.equipment.is_empty() || !e.inventory.is_empty()))
-            .map(|e| {
-                let worn: Vec<&str> = e.equipment.stacks().map(|s| s.item.as_str()).collect();
-                let carried: Vec<String> = e.inventory.iter().map(|s| format!("{}x{}", s.item, s.count)).collect();
+            .filter(|e| e.active)
+            .filter_map(|e| {
+                let worn: Vec<&str> = self.gear_of(e).stacks().map(|s| s.item.as_str()).collect();
+                let mut bag: Vec<(&str, u32)> = Vec::new();
+                for s in self.bag_of(e) {
+                    match bag.iter_mut().find(|b| b.0 == s.item) {
+                        Some(b) => b.1 += s.count,
+                        None => bag.push((&s.item, s.count)),
+                    }
+                }
+                if worn.is_empty() && bag.is_empty() {
+                    return None;
+                }
+                let carried: Vec<String> = bag.iter().map(|(item, n)| format!("{item}x{n}")).collect();
                 let name = if e.name.is_empty() { &e.def } else { &e.name };
-                format!("{name}:{}|{}", worn.join(","), carried.join(","))
+                Some(format!("{name}:{}|{}", worn.join(","), carried.join(",")))
             })
             .collect()
     }

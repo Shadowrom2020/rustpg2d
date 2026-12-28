@@ -1,0 +1,19 @@
+# Stealth, a search, a hidden pit walked into, the dart plate sprung, found and made safe, one chest's lock forced and
+# another's picked.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@timeout 290
+seed 9; wait 1; press f9; wait 4; console give_item("thieves-tools", 1); console teleport("mine", "entrance"); waitmap mine; wait 3; console defeat_enemies(); wait 2; select player
+press v; wait 2; status; shot {shots}/sneak.png; press v; wait 1
+console place("player", 14, 8); wait 2; bar search; wait 3; status; shot {shots}/search.png; click 14 10; wait 4; status; shot {shots}/pit.png; console heal(100); wait 1
+console place("player", 17, 7); wait 2; click 17 4; wait 4; status; shot {shots}/darts.png; console place("player", 17, 7); wait 1; press e; wait 2; status; shot {shots}/disarmed.png; console heal(100); wait 1
+console place("player", 4, 13); wait 2; hold up 0.1; press e; wait 3; status; lock force; wait 4; status; shot {shots}/forced.png; clickpx 1200 330; wait 1
+console teleport("forest", "west"); waitmap forest; wait 4; answer; wait 1; answer; wait 1; select player; console place("player", 42, 19); wait 2; answer; wait 1.5; rclick 42 18; wait 4; status; lock pick; wait 4; status; shot {shots}/picked.png; answer; wait 1
+select party
+quit
+@expect * sneak=on
+@expect * pit_trap:sprung
+@expect * dart_plate:found
+@expect * dart_plate:disarmed
+@expect * lock_menu=chest#4:pick:12
+@expect * lock_menu=chest#11:pick:10

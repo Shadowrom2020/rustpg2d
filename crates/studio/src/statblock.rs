@@ -18,10 +18,10 @@ const ABILITIES: [(&str, &str); 6] = [("STR", "Strength"), ("DEX", "Dexterity"),
 const NUMBERS: [(&str, &str, &str); 6] = [("ac", "Armor class", ""), ("hp", "Hit points", ""), ("speed_ft", "Speed", " ft"), ("darkvision_ft", "Darkvision", " ft"), ("multiattack", "Attacks per action", ""), ("xp", "Experience", " XP")];
 
 /// The fields this editor lays out itself; the rest come as the form's.
-const OWN: &[&str] = &["template", "name", "abilities", "ac", "hp", "hit_dice", "speed_ft", "darkvision_ft", "multiattack", "xp", "cr", "senses", "attacks", "actions", "features"];
+const OWN: &[&str] = &["template", "name", "abilities", "ac", "hp", "hit_dice", "speed_ft", "darkvision_ft", "multiattack", "xp", "cr", "senses", "attacks", "actions", "auras", "features"];
 
 /// The cards: (field, its title, what one is, its *+ Add*'s name).
-const CARDS: [(&str, &str, &str); 3] = [("attacks", "Attacks", "attack"), ("actions", "Actions with a saving throw", "action"), ("features", "Traits and other actions", "trait")];
+const CARDS: [(&str, &str, &str); 4] = [("attacks", "Attacks", "attack"), ("actions", "Actions with a saving throw", "action"), ("auras", "Bursts and auras", "aura"), ("features", "Traits and other actions", "trait")];
 
 /// "+2", "-1": an ability score's modifier.
 fn modifier(score: i64) -> String {
@@ -57,11 +57,25 @@ fn card_summary(key: &str, v: &Value) -> String {
         "attacks" => {
             let damage = v.get("damage_type").and_then(Value::as_str).map(|d| format!(" {}", d.to_lowercase())).unwrap_or_default();
             let reach = if num("range_ft") > 0 { format!("range {}/{} ft", num("range_ft"), num("long_ft")) } else { format!("reach {} ft", num("reach_ft").max(5)) };
-            format!("{:+} to hit, {}{damage}, {reach}", num("bonus"), text("dice"))
+            // (One without dice only seizes: a roper's Tentacle.)
+            let dealt = if text("dice").is_empty() { "no damage".to_string() } else { format!("{}{damage}", text("dice")) };
+            format!("{:+} to hit, {dealt}, {reach}", num("bonus"))
         }
         "actions" => {
             let save = v.get("save").and_then(Value::as_str).unwrap_or("").to_uppercase();
-            format!("DC {} {save} save", num("dc"))
+            if v.get("no_save").and_then(Value::as_bool).unwrap_or(false) { "no saving throw".to_string() } else { format!("DC {} {save} save", num("dc")) }
+        }
+        "auras" => {
+            let when: Vec<&str> = v.get("when").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+            let when = when.iter().map(|w| when_said(w)).collect::<Vec<_>>().join(", ");
+            let does = v.get("does").unwrap_or(&Value::Null);
+            let feet = does.get("area").and_then(|a| a.get("feet")).and_then(Value::as_i64).unwrap_or(0);
+            let dice = does.get("dice").and_then(Value::as_str).unwrap_or("");
+            let mut said = vec![if when.is_empty() { "always there".to_string() } else { when }, format!("{feet} ft around it")];
+            if !dice.is_empty() || does.get("condition").is_some_and(|c| !c.is_null()) {
+                said.push(card_summary("actions", does));
+            }
+            said.join(", ")
         }
         _ => {
             let t = text("text");
@@ -72,6 +86,22 @@ fn card_summary(key: &str, v: &Value) -> String {
             }
         }
     }
+}
+
+/// When an aura acts, in a card's few words.
+fn when_said(when: &str) -> &'static str {
+    match when {
+        "Dies" => "when it dies",
+        "OwnTurnEnd" => "as its turn ends",
+        "TurnStart" => "as another's turn starts",
+        "TurnEnd" => "as another's turn ends",
+        _ => "on whoever comes in",
+    }
+}
+
+/// Where a card's thing has its name: in itself, an aura in what it does.
+fn named<'a>(key: &str, item: &'a mut Value) -> &'a mut Value {
+    if key == "auras" { &mut item["does"] } else { item }
 }
 
 /// The stat block's editor (`fields`: the schema's fields of `StatBlock`). True when it changed.
@@ -182,7 +212,10 @@ pub fn body(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, dep
         form::inside(key, || {
             ui.horizontal_wrapped(|ui| {
                 for (k, item) in items.iter_mut().enumerate() {
-                    let name = item.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or("(no name)").to_string();
+                    if !item.is_object() {
+                        *item = inner.blank();
+                    }
+                    let name = named(key, item).get("name").and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or("(no name)").to_string();
                     form::inside(&k.to_string(), || {
                         egui::Frame::group(ui.style()).show(ui, |ui| {
                             ui.set_width(300.0);
@@ -226,8 +259,13 @@ pub fn body(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, dep
         form::name(&add, format!("Add {one}"));
         if add.clicked() {
             let mut new = inner.blank();
-            if let Some(m) = new.as_object_mut() {
+            if let Some(m) = named(key, &mut new).as_object_mut() {
                 m.insert("name".into(), Value::String(format!("New {one}")));
+                // (The five feet round it: something to act on from the start.)
+                if key == "auras" {
+                    m.insert("area".into(), serde_json::json!({"shape": "Sphere", "feet": 5}));
+                    m.insert("around".into(), Value::Bool(true));
+                }
             }
             items.push(new);
             cx.said.field(title);
@@ -250,6 +288,10 @@ mod tests {
         let guard = super::npc_template("guard").unwrap();
         let s = super::fills(guard);
         assert!(s.starts_with("AC 16, 11 hit points (2d8+2), speed 30 ft, CR 1/8, 1 attack (Spear)"), "{s}");
+        assert_eq!(super::card_summary("attacks", &serde_json::json!({"name": "Tentacle", "bonus": 7, "reach_ft": 60})), "+7 to hit, no damage, reach 60 ft");
+        assert_eq!(super::card_summary("actions", &serde_json::json!({"name": "Reel", "dc": 14, "save": "Dex", "no_save": true})), "no saving throw");
+        let burst = serde_json::to_value(rustpg_engine::srd::StatAura { when: vec![rustpg_engine::srd::AuraWhen::Dies], does: rustpg_engine::srd::StatAction { name: "Death Burst".into(), dc: 11, dice: "2d6".into(), area: Some(rustpg_engine::skills::Area { shape: rustpg_engine::skills::Shape::Sphere, feet: 10, width: 0 }), ..Default::default() }, ..Default::default() }).unwrap();
+        assert_eq!(super::card_summary("auras", &burst), "when it dies, 10 ft around it, DC 11 DEX save");
     }
 }
 

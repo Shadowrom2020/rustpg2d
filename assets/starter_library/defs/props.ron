@@ -1006,7 +1006,7 @@
     ),
     (
         id: "vgate",
-        name: "Vertical Double Gate",
+        name: "Gate",
         picture: "icons/props/vgate.png",
         solid: true,
         default_state: "closed",
@@ -4225,24 +4225,25 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 72.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.2,
+            overhang: 9.0,
             wall: (
                 texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -4298,24 +4299,25 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 94.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.2,
+            overhang: 8.0,
             wall: (
                 texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -4356,6 +4358,76 @@
                     size: (24.0, 24.0),
                     sill: 20.0,
                 ),
+                (
+                    side: South,
+                    at: 28.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 84.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 140.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 196.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 27.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 133.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
             ],
         )),
     ),
@@ -4371,24 +4443,25 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 94.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.2,
+            overhang: 8.0,
             wall: (
                 texture: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -4449,6 +4522,96 @@
                     size: (24.0, 24.0),
                     sill: 20.0,
                 ),
+                (
+                    side: South,
+                    at: 29.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 88.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 147.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 205.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 264.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 323.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 27.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 133.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
             ],
             chimneys: [
                 (
@@ -4475,24 +4638,25 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 94.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.2,
+            overhang: 8.0,
             wall: (
                 texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -4543,6 +4707,76 @@
                     size: (24.0, 24.0),
                     sill: 20.0,
                 ),
+                (
+                    side: South,
+                    at: 28.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 84.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 140.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 196.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 27.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 133.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
             ],
             chimneys: [
                 (
@@ -4569,24 +4803,21 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 94.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.2,
+            overhang: 8.0,
             wall: (
                 texture: "wall_fieldstone",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -4596,6 +4827,7 @@
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -4637,6 +4869,76 @@
                     size: (24.0, 24.0),
                     sill: 20.0,
                 ),
+                (
+                    side: South,
+                    at: 28.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 84.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 140.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 196.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 27.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 133.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
             ],
             chimneys: [
                 (
@@ -4663,24 +4965,36 @@
         container: None,
         lock: None,
         building: Some((
-            height: 96.0,
+            style: "crooked_storeys",
+            without: [
+                Walls,
+                Storey,
+                Frame,
+                Dormers,
+                Porch,
+            ],
+            height: 106.0,
             roof: Gable,
             ridge: EastWest,
-            pitch: 0.9,
+            pitch: 1.2,
             overhang: 8.0,
             wall: (
-                texture: "wall_ashlar_light",
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
+                frame: 0,
+            ),
+            gable: (
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 12.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -4690,6 +5004,7 @@
                         frame: 0,
                     ),
                     size: (36.0, 54.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -4796,11 +5111,12 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 94.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 1.0,
-            overhang: 10.0,
+            pitch: 1.2,
+            overhang: 8.0,
             wall: (
                 texture: "wall_plaster_cream",
                 frame: 0,
@@ -4813,7 +5129,7 @@
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -4864,6 +5180,76 @@
                     size: (24.0, 24.0),
                     sill: 20.0,
                 ),
+                (
+                    side: South,
+                    at: 28.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 84.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 140.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 196.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 27.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 133.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
             ],
         )),
     ),
@@ -4879,11 +5265,12 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 72.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 1.0,
-            overhang: 10.0,
+            pitch: 1.2,
+            overhang: 9.0,
             wall: (
                 texture: "wall_fieldstone",
                 frame: 0,
@@ -4896,7 +5283,7 @@
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -4906,6 +5293,7 @@
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -4952,24 +5340,25 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 94.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.2,
+            overhang: 8.0,
             wall: (
                 texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -5010,6 +5399,66 @@
                     size: (24.0, 24.0),
                     sill: 20.0,
                 ),
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 160.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 27.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 133.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
             ],
             chimneys: [
                 (
@@ -5036,11 +5485,12 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 72.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 1.0,
-            overhang: 10.0,
+            pitch: 1.2,
+            overhang: 9.0,
             wall: (
                 texture: "wall_plaster_cream",
                 frame: 0,
@@ -5053,7 +5503,7 @@
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -5109,24 +5559,21 @@
         container: None,
         lock: None,
         building: Some((
-            height: 64.0,
+            style: "crooked_storeys",
+            height: 94.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.2,
+            overhang: 8.0,
             wall: (
                 texture: "wall_fieldstone",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -5136,6 +5583,7 @@
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -5166,6 +5614,66 @@
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
+                ),
+                (
+                    side: South,
+                    at: 27.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 80.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 133.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 27.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 133.0,
+                    picture: (
+                        texture: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 60.0,
                 ),
             ],
             chimneys: [
@@ -5864,6 +6372,19 @@
         model: "prismatic_light_3d",
     ),
     (
+        id: "ice_wall",
+        name: "Ice Wall",
+        picture: "icons/props/ice_wall.png",
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        model: "ice_wall_3d",
+    ),
+    (
         id: "tsunami_wave",
         name: "Tsunami Wave",
         picture: "icons/props/tsunami_wave.png",
@@ -6162,24 +6683,25 @@
         container: None,
         lock: None,
         building: Some((
-            height: 88.0,
+            style: "crooked_storeys",
+            height: 96.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.15,
+            overhang: 8.0,
             wall: (
                 texture: "wall_plaster_blue",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -6189,6 +6711,7 @@
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -6198,7 +6721,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 30.0,
+                    sill: 23.0,
                 ),
                 (
                     side: South,
@@ -6208,7 +6731,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 30.0,
+                    sill: 23.0,
                 ),
                 (
                     side: South,
@@ -6238,7 +6761,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 30.0,
+                    sill: 23.0,
                 ),
                 (
                     side: East,
@@ -6265,19 +6788,17 @@
         container: None,
         lock: None,
         building: Some((
-            height: 84.0,
+            style: "crooked_storeys",
+            height: 92.0,
             roof: Hip,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.15,
+            overhang: 8.0,
             wall: (
                 texture: "wall_brick",
                 frame: 0,
             ),
-            roof_picture: (
-                texture: "roof_clay",
-                frame: 0,
-            ),
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -6287,6 +6808,7 @@
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -6316,7 +6838,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 58.0,
                 ),
                 (
                     side: South,
@@ -6326,7 +6848,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 58.0,
                 ),
                 (
                     side: South,
@@ -6336,7 +6858,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 58.0,
                 ),
                 (
                     side: East,
@@ -6346,7 +6868,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 58.0,
                 ),
             ],
         )),
@@ -6363,24 +6885,32 @@
         container: None,
         lock: None,
         building: Some((
+            style: "heavy_stone",
+            without: [
+                Walls,
+                Storey,
+                Frame,
+                Turret,
+                Porch,
+            ],
             height: 150.0,
             roof: Hip,
             ridge: Auto,
-            pitch: 1.1,
-            overhang: 6.0,
+            pitch: 1.2,
+            overhang: 10.0,
             wall: (
-                texture: "wall_ashlar_grey",
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -6390,6 +6920,7 @@
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -6808,24 +7339,28 @@
         container: None,
         lock: None,
         building: Some((
-            height: 112.0,
+            style: "crooked_storeys",
+            without: [
+                Walls,
+            ],
+            height: 146.0,
             roof: Cone,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 2.1,
+            overhang: 11.0,
             wall: (
-                texture: "wall_fieldstone",
+                texture: "wall_rough_stone_mossy",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9106,24 +9641,21 @@
         container: None,
         lock: None,
         building: Some((
+            style: "heavy_stone",
             height: 96.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 8.0,
             wall: (
                 texture: "wall_plaster_blue",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9133,6 +9665,7 @@
                         frame: 0,
                     ),
                     size: (26.0, 42.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -9142,7 +9675,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 62.0,
                 ),
                 (
                     side: East,
@@ -9152,7 +9685,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
-                    sill: 50.0,
+                    sill: 62.0,
                 ),
                 (
                     side: East,
@@ -9162,7 +9695,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 30.0,
+                    sill: 27.0,
                 ),
             ],
             chimneys: [
@@ -9190,24 +9723,21 @@
         container: None,
         lock: None,
         building: Some((
-            height: 80.0,
+            style: "heavy_stone",
+            height: 102.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 8.0,
             wall: (
                 texture: "wall_plaster_cream",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9236,7 +9766,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 52.0,
+                    sill: 62.0,
                 ),
                 (
                     side: East,
@@ -9247,6 +9777,46 @@
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
+                ),
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: East,
+                    at: 32.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: East,
+                    at: 96.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
                 ),
             ],
             chimneys: [
@@ -9274,24 +9844,21 @@
         container: None,
         lock: None,
         building: Some((
+            style: "heavy_stone",
             height: 104.0,
             roof: Hip,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 8.0,
             wall: (
                 texture: "wall_brick",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9301,6 +9868,7 @@
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -9350,7 +9918,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
-                    sill: 60.0,
+                    sill: 62.0,
                 ),
                 (
                     side: East,
@@ -9360,7 +9928,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
-                    sill: 60.0,
+                    sill: 62.0,
                 ),
             ],
             chimneys: [
@@ -9397,24 +9965,21 @@
         container: None,
         lock: None,
         building: Some((
-            height: 80.0,
+            style: "heavy_stone",
+            height: 102.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 8.0,
             wall: (
                 texture: "wall_fieldstone",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9424,6 +9989,7 @@
                         frame: 0,
                     ),
                     size: (26.0, 40.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -9443,7 +10009,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
-                    sill: 54.0,
+                    sill: 62.0,
                 ),
                 (
                     side: East,
@@ -9453,7 +10019,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
-                    sill: 40.0,
+                    sill: 62.0,
                 ),
             ],
             chimneys: [
@@ -9481,24 +10047,21 @@
         container: None,
         lock: None,
         building: Some((
+            style: "heavy_stone",
             height: 120.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 1.0,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 8.0,
             wall: (
                 texture: "wall_ashlar_grey",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9508,6 +10071,7 @@
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -9547,7 +10111,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 96.0,
+                    sill: 93.0,
                 ),
                 (
                     side: South,
@@ -9557,7 +10121,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 96.0,
+                    sill: 93.0,
                 ),
                 (
                     side: South,
@@ -9567,7 +10131,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 96.0,
+                    sill: 93.0,
                 ),
                 (
                     side: South,
@@ -9625,24 +10189,25 @@
         container: None,
         lock: None,
         building: Some((
-            height: 88.0,
+            style: "heavy_stone",
+            without: [
+                Storey,
+                Turret,
+            ],
+            height: 96.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
                 texture: "wall_fieldstone",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9728,24 +10293,34 @@
         container: None,
         lock: None,
         building: Some((
-            height: 88.0,
+            style: "heavy_stone",
+            without: [
+                Storey,
+                Frame,
+                Walls,
+            ],
+            height: 96.0,
             roof: Hip,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
-                texture: "wall_ashlar_light",
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
+                frame: 0,
+            ),
+            gable: (
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9832,24 +10407,25 @@
         container: None,
         lock: None,
         building: Some((
-            height: 80.0,
+            style: "heavy_stone",
+            height: 102.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
                 texture: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_shingle",
+                texture: "roof_shingle_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -9888,7 +10464,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 54.0,
+                    sill: 62.0,
                 ),
                 (
                     side: South,
@@ -9898,7 +10474,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 54.0,
+                    sill: 62.0,
                 ),
                 (
                     side: East,
@@ -9909,6 +10485,66 @@
                     ),
                     size: (24.0, 24.0),
                     sill: 20.0,
+                ),
+                (
+                    side: South,
+                    at: 36.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: South,
+                    at: 108.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: South,
+                    at: 180.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: South,
+                    at: 252.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: East,
+                    at: 40.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: East,
+                    at: 120.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
                 ),
             ],
             chimneys: [
@@ -9936,24 +10572,34 @@
         container: None,
         lock: None,
         building: Some((
-            height: 120.0,
+            style: "heavy_stone",
+            without: [
+                Storey,
+                Frame,
+                Walls,
+            ],
+            height: 128.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.9,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
-                texture: "wall_ashlar_light",
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
+                frame: 0,
+            ),
+            gable: (
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -10049,24 +10695,25 @@
         container: None,
         lock: None,
         building: Some((
+            style: "heavy_stone",
             height: 104.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
                 texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -10155,7 +10802,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 62.0,
                 ),
                 (
                     side: East,
@@ -10165,7 +10812,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 62.0,
                 ),
             ],
             chimneys: [
@@ -10202,24 +10849,34 @@
         container: None,
         lock: None,
         building: Some((
-            height: 112.0,
+            style: "heavy_stone",
+            without: [
+                Storey,
+                Frame,
+                Walls,
+            ],
+            height: 120.0,
             roof: Hip,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
-                texture: "wall_ashlar_light",
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
+                frame: 0,
+            ),
+            gable: (
+                texture: "wall_cut_stone",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -10385,24 +11042,29 @@
         container: None,
         lock: None,
         building: Some((
-            height: 88.0,
+            style: "heavy_stone",
+            without: [
+                Storey,
+                Frame,
+            ],
+            height: 96.0,
             roof: Hip,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
                 texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -10412,6 +11074,7 @@
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
+                    arched: true,
                 ),
                 (
                     side: South,
@@ -10461,7 +11124,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: South,
@@ -10471,7 +11134,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: South,
@@ -10481,7 +11144,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: South,
@@ -10491,7 +11154,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: South,
@@ -10501,7 +11164,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: East,
@@ -10558,13 +11221,19 @@
         container: None,
         lock: None,
         building: Some((
-            height: 52.0,
+            style: "heavy_stone",
+            without: [
+                Storey,
+                Turret,
+                Walls,
+            ],
+            height: 60.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 8.0,
             wall: (
-                texture: "wall_timber_frame",
+                texture: "wall_boards_grey",
                 frame: 0,
             ),
             roof_picture: (
@@ -10575,7 +11244,7 @@
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 6.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -10622,24 +11291,30 @@
         container: None,
         lock: None,
         building: Some((
-            height: 80.0,
+            style: "heavy_stone",
+            without: [
+                Storey,
+                Turret,
+                Walls,
+            ],
+            height: 88.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
-                texture: "wall_timber_frame",
+                texture: "wall_boards_tar",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_shingle",
+                texture: "roof_shingle_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -10705,24 +11380,28 @@
         container: None,
         lock: None,
         building: Some((
-            height: 232.0,
+            style: "heavy_stone",
+            without: [
+                Walls,
+            ],
+            height: 256.0,
             roof: Cone,
             ridge: Auto,
-            pitch: 1.2,
-            overhang: 6.0,
+            pitch: 1.7,
+            overhang: 9.0,
             wall: (
-                texture: "wall_ashlar_light",
+                texture: "wall_river_stone",
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 16.0,
+            base_height: 12.0,
             openings: [
                 (
                     side: South,
@@ -10764,7 +11443,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
-                    sill: 200.0,
+                    sill: 193.0,
                     angle: 10.0,
                 ),
                 (
@@ -10775,7 +11454,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
-                    sill: 200.0,
+                    sill: 193.0,
                     angle: 80.0,
                 ),
                 (
@@ -10786,7 +11465,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
-                    sill: 200.0,
+                    sill: 193.0,
                     angle: 300.0,
                 ),
             ],
@@ -10805,24 +11484,21 @@
         container: None,
         lock: None,
         building: Some((
-            height: 88.0,
+            style: "heavy_stone",
+            height: 110.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 8.0,
             wall: (
                 texture: "wall_timber_frame",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_shingle",
                 frame: 0,
             ),
             base: (
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 9.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -10851,7 +11527,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 62.0,
                 ),
                 (
                     side: South,
@@ -10861,7 +11537,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 62.0,
                 ),
                 (
                     side: East,
@@ -10871,7 +11547,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 40.0,
+                    sill: 62.0,
                 ),
             ],
             chimneys: [
@@ -10899,11 +11575,12 @@
         container: None,
         lock: None,
         building: Some((
-            height: 80.0,
+            style: "heavy_stone",
+            height: 102.0,
             roof: Gable,
             ridge: Auto,
-            pitch: 0.8,
-            overhang: 6.0,
+            pitch: 1.05,
+            overhang: 10.0,
             wall: (
                 texture: "wall_timber_frame",
                 frame: 0,
@@ -10916,7 +11593,7 @@
                 texture: "base_stone",
                 frame: 0,
             ),
-            base_height: 14.0,
+            base_height: 7.0,
             openings: [
                 (
                     side: South,
@@ -10968,16 +11645,6 @@
                     sill: 22.0,
                 ),
                 (
-                    side: South,
-                    at: 176.0,
-                    picture: (
-                        texture: "window_leaded",
-                        frame: 0,
-                    ),
-                    size: (24.0, 24.0),
-                    sill: 58.0,
-                ),
-                (
                     side: East,
                     at: 64.0,
                     picture: (
@@ -10996,6 +11663,66 @@
                     ),
                     size: (24.0, 24.0),
                     sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 40.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: South,
+                    at: 120.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: South,
+                    at: 200.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: South,
+                    at: 280.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: East,
+                    at: 48.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: East,
+                    at: 144.0,
+                    picture: (
+                        texture: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (18.0, 20.0),
+                    sill: 62.0,
                 ),
             ],
             chimneys: [
@@ -11849,5 +12576,80 @@
         lock: None,
         snap: 32,
         block: 48.0,
+    ),
+    (
+        id: "lean_to",
+        name: "Lean-to",
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (40.0, 72.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            uneven: Some(0.9),
+            height: 34.0,
+            roof: Shed,
+            ridge: NorthSouth,
+            pitch: 0.5,
+            overhang: 5.0,
+            wall: (
+                texture: "wall_boards_grey",
+                frame: 0,
+            ),
+            roof_picture: (
+                texture: "roof_shingle_old",
+                frame: 0,
+            ),
+            trim: (
+                texture: "timber_dark",
+                frame: 0,
+            ),
+            openings: [
+                (
+                    side: East,
+                    at: 36.0,
+                    picture: (
+                        texture: "door_barn",
+                        frame: 0,
+                    ),
+                    size: (36.0, 28.0),
+                ),
+            ],
+            lit_windows: false,
+        )),
+    ),
+    (
+        id: "house_door_arched",
+        name: "Arched front door",
+        picture: "icons/props/house_door_arched.png",
+        solid: true,
+        default_state: "closed",
+        states: [
+            (
+                name: "open",
+                solid: false,
+                model: "door_house_arched_open_3d",
+            ),
+        ],
+        hitbox: (32.0, 8.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        door: true,
+        object: Some((
+            material: Wood,
+            size: Medium,
+            resilient: true,
+            threshold: 5,
+            force_dc: 15,
+            broken: ToState(
+                state: "open",
+            ),
+        )),
+        snap: 32,
+        model: "door_house_arched_3d",
+        shadow: false,
     ),
 ]

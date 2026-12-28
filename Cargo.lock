@@ -3653,6 +3653,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustpg-checkout"
+version = "0.44.0-beta.1"
+
+[[package]]
+name = "rustpg-checkout-filled"
+version = "0.44.0-beta.1"
+dependencies = [
+ "rustpg-checkout",
+]
+
+[[package]]
+name = "rustpg-content"
+version = "0.44.0-beta.1"
+dependencies = [
+ "anyhow",
+ "ron",
+ "rustpg-engine",
+ "serde",
+ "zip",
+]
+
+[[package]]
 name = "rustpg-editor"
 version = "0.44.0-beta.1"
 dependencies = [
@@ -3663,6 +3685,8 @@ dependencies = [
  "egui_kittest",
  "rfd",
  "rmcp",
+ "rustpg-checkout-filled",
+ "rustpg-content",
  "rustpg-editor-core",
  "rustpg-engine",
  "rustpg-gfx",
@@ -3681,6 +3705,9 @@ dependencies = [
  "rhai",
  "rmcp",
  "ron",
+ "rustpg-checkout",
+ "rustpg-checkout-filled",
+ "rustpg-content",
  "rustpg-engine",
  "rustpg-gfx",
  "rustpg-packaging",
@@ -3704,12 +3731,12 @@ dependencies = [
  "postcard",
  "rhai",
  "ron",
+ "rustpg-checkout-filled",
  "rustpg-gfx",
  "schemars",
  "serde",
  "serde_json",
  "ttf-parser",
- "zip",
 ]
 
 [[package]]
@@ -3718,6 +3745,7 @@ version = "0.44.0-beta.1"
 dependencies = [
  "anyhow",
  "ron",
+ "rustpg-checkout",
  "rustpg-engine",
  "rustpg-gfx",
 ]
@@ -3733,6 +3761,7 @@ dependencies = [
  "kira",
  "pollster",
  "quad-rand",
+ "rustpg-checkout-filled",
  "wgpu",
  "winit",
 ]
@@ -5597,6 +5626,8 @@ name = "xtask"
 version = "0.44.0-beta.1"
 dependencies = [
  "anyhow",
+ "rustpg-checkout",
+ "rustpg-content",
  "rustpg-editor-core",
  "rustpg-engine",
  "rustpg-packaging",

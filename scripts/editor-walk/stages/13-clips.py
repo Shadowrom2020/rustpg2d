@@ -1,7 +1,7 @@
 """Clips made in the model workshop's 3D view: turned, zoomed and panned, a bone picked by a click, a clip begun, posed by the
 ring and by numbers, keyed, a pose copied and pasted mirrored, single changes undone and redone (keys over the view, buttons),
 saved, given to an animation, the save undone and redone in the history; the wolf's foreleg the same way; a hand and a paw dragged,
-the limb after them; the files looked at."""
+the limb after them; the files looked at; a clip kept as made or turned; a gap in what the model lacks made, saved and gone."""
 import json, os, re, struct
 
 
@@ -64,7 +64,9 @@ def stage(t):
     s.check("a number typed is one step", ["model bone Head", "model time 0.5", "model pose 0 30 0", "model key", "model"], has=" undo=5 redo=0 ")
     s.check("a key moved and moved back", ["model movekey 0.5 0.58", "model", "model undo", "model"], has=[" undo=6 redo=0 ", " undo=5 redo=1 "])
     s.check("Save clip", ["clickon Save clip", "wait 0.6", "model"], has=" redo=1 saved")
-    s.check("an animation plays it", ["model plays wave", "wait 0.3", "model"], has="wave=salute@12")
+    s.check("an animation plays it", ["model plays wave", "wait 0.3", "model"], has=["wave=salute@12", " kept=[wave] "])
+    s.check("unticked the game turns it", ["model asmade wave off", "wait 0.2", "model", "model asmade wave on", "wait 0.2", "model"], has=" kept=[wave] ", match=r"anims=\[[^]]*\] missing")
+    s.do("edit.undo", "edit.undo", "wait 0.4")
     s.shot("5-saved-and-mapped")
     s.check("the history undoes the mapping, then the clip", ["edit.undo", "wait 0.4", "model", "edit.undo", "wait 0.6", "model"], has=" edit=salute ", hasnt="wave=salute@12\n", match=r"clips=(\d+)")
     s.check("and redoes both", ["edit.redo", "wait 0.6", "edit.redo", "wait 0.4", "model"], has="wave=salute@12")
@@ -122,3 +124,20 @@ def stage(t):
         f.run()
         a, b = places(f.output, "frontFoot.R").get("frontFoot.R", (0, 0))
         t.expect("the paw is where the pointer let go", abs(a - x - 40) <= 2 and abs(b - y + 30) <= 2, f"{a},{b} for {x + 40},{y - 30}")
+
+    # A gap: the wolf's fall taken away, listed, made, saved, gone. (The wolf has a bought one: Use would take it.)
+    g = t.editor(proj, "gap")
+    g.do("tab def:model:wolf", "wait 3")
+    g.check("the wolf lacks nothing", ["model", "model lacks"], has=[" lacks=0 ", "[model] still lacks: nothing", "bone, right hand: none"])
+    g.check("without its fall it says so", ["model play die -", "wait 0.4", "model", "model lacks"], has=[" lacks=1 ", "[model] still lacks: 1 of 5 animations", "die: not mapped, the clip wolf_dead is there. Defeated it vanishes"])
+    g.do("hover 1200 500", "wheel -420", "wait 0.6")
+    g.shot("12-the-wolf-lacks-its-fall")
+    g.check("Make it begins a clip", ["clickon Make it: Die", "wait 0.5", "model"], has=[" clip=die ", " edit=die ", " lacks=1 "])
+    g.do("model bone Root", "model turn 0 0", "wait 0.3")
+    g.shot("13-made-from-the-standing-pose")
+    g.check("saved, the animation plays it", ["model saveclip", "wait 0.6", "model"], has=["die plays it", "die=die@12", " kept=[die] ", " lacks=0 "])
+    g.check("one step back it is a gap again", ["edit.undo", "wait 0.6", "model"], has=" lacks=1 ", hasnt="die=die@12")
+    g.check("the bought one mapped", ["clickon Use its clip: Die", "wait 0.4", "model"], has=["die=wolf_dead@", " lacks=0 "])
+    g.do("tab def:model:hero", "wait 3")
+    g.check("the hero's list", "model lacks", has=["[model] still lacks: ", "(for "])
+    g.run()

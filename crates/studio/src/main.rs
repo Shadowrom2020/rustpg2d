@@ -59,6 +59,7 @@ mod librarypage;
 mod logpage;
 mod mapview;
 mod menus;
+mod modellacks;
 mod modelshop;
 mod modelview;
 mod namespage;

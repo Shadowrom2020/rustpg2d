@@ -289,11 +289,34 @@ enough. *Mirror the clip* does that to the whole clip. Left and right are found 
 - **The file** is `models/<model's file>_made.glb`: all clips made for that model lie in it, and the model lists it among its clip files. The
   model's own files stay as they are, so when a model is built or bought anew (the figure kit's too) your clips are still there. Saving is one step of
   the project's history: undoing it puts the file back as it was. Until it is saved a clip counts as unsaved work, and *Save all* saves it too.
-- **The facing turn.** The game turns every clip of a person as a whole so that its hips and shoulders face the front on average. A clip whose hips
-  turn to one side is therefore turned back by the average of that turn, and the view shows it that way too, with the degrees said. A pose
-  pasted from another clip faces as it did there. A figure lying on its side has no such front: there a few degrees more of roll can turn the whole clip far round.
+- **Keep as made.** Clips out of a library often stand turned, so the game turns each clip of a person as a whole until its hips and shoulders face the
+  front on average. A clip you make is not turned: it is shown as you pose it, and an animation given to it has **Keep as made** ticked in
+  its row (*Animations*, beside the frames a second), so the game shows the same. A turn of the hips stays a turn, and a figure laid on its side lies as you
+  laid it. Untick it to have the game turn that clip to the front too; the view then says by how many degrees. A copy of a turned clip, and a pose or the standing pose
+  taken from one, look as they did there.
 - *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it).
 - AI agents make clips with `clip_edit` and `clip_key` and look at them with `model_sheet` ([AI agents](13-ai-agents.md)).
+
+### What a model still lacks
+
+The game asks a figure for more than walking and standing: the blow of the weapon in its hand, the work it is seen doing, sitting, lying, falling. The block
+**What this model still lacks** in the model workshop (since 0.47) lists what this project asks of this model and it hasn't got, and how to give it:
+
+- **What is asked.** Every figure: walk, idle, attack, hurt, die. Besides, what your project makes of the characters with this model: the attack, stance and
+  guard of the weapons and shields they hold, their work, seats, beds and loads on the maps, also at the stops of their day. A body the hero can have is
+  asked for every weapon and shield of the project, sneaking, running, bare hands, felling and mining, and what can be sat or lain on. Each gap
+  says who asks and **what the game does meanwhile**: most have a stand-in (a bow without its shot plays the plain attack), a missing `die` has none.
+- **Use …** appears when the model's files hold a clip whose name fits: one click maps it. **Map a clip** picks any other.
+- **Make it** starts a new clip of that name in the 3D view, from the standing pose ([Making an animation](#making-an-animation)); with *Save clip* the
+  animation plays it.
+- **Carry over…** opens *Take clips from another model…* for this animation and shows the models that play it. It works between models with the same skeleton.
+- **Bones** the game looks for by name are listed too: the hands (*RightHand*, *LeftHand*) that hold things, the back (*Spine*, *Chest*) for a backpack and a
+  two-handed weapon, the hips (*Hips*, *Pelvis*) for a weapon put away, the head for portraits. A missing one is said with what isn't shown then; it
+  counts only when somebody with the model holds something. Bones are added in a modelling program.
+
+A model that has everything is one closed line; inside, *Other animations the game knows* are those nothing asks this model for yet. The list is no check: the
+Problems page doesn't have it. Props' models and pieces have none. A model counts as a figure when a character has it, the hero can have it, or its
+skeleton has limbs and no prop is drawn as it.
 
 ### Pieces: hair, outfits and shown equipment
 

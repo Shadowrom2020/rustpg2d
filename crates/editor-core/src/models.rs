@@ -293,7 +293,7 @@ impl Workspace {
         for a in anims {
             let clip = match CLIP_CHOICES.iter().find(|c| c.0 == a) {
                 // The shortest name holding it: Block1, not Block10.
-                Some(c) => names.iter().filter(|n| squash(n).contains(c.2)).min_by_key(|n| n.len()).map(|n| ClipMap { anim: a.clone(), clip: n.clone(), fps: c.3, hit: c.4 }),
+                Some(c) => names.iter().filter(|n| squash(n).contains(c.2)).min_by_key(|n| n.len()).map(|n| ClipMap { anim: a.clone(), clip: n.clone(), fps: c.3, hit: c.4, as_made: false }),
                 None => guess_clips(names).into_iter().find(|c| c.anim == *a),
             };
             if let Some(c) = clip {

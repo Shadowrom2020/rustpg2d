@@ -28,7 +28,7 @@ const FORGET: f32 = 4.0;
 /// a kind named for mining), `chop` for an axe (`axe`, `hatchet`, a kind named for chopping or
 /// felling); None for any other kind (a sickle, a shovel) and gathering by hand. Decided by the
 /// tool kind's name, so any item of such a kind plays it.
-pub(super) fn stroke_clip(kind: &str) -> Option<&'static str> {
+pub fn stroke_clip(kind: &str) -> Option<&'static str> {
     let k = kind.to_ascii_lowercase();
     if k.contains("pick") || k.contains("mine") || k.contains("mining") {
         Some("mine")

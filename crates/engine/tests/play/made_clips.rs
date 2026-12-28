@@ -58,7 +58,7 @@ fn a_clip_of_the_models_own_file_is_what_the_figure_does() {
             def.clip_files.push("models/t_made_made.glb".into());
             // (With its spear at rest it would stand in `rest_spear`: whatever it lacks is its `idle`.)
             def.clips.clear();
-            def.clips.push(ClipMap { anim: "idle".into(), clip: "floating".into(), fps: 12.0, hit: None });
+            def.clips.push(ClipMap { anim: "idle".into(), clip: "floating".into(), fps: 12.0, hit: None, as_made: true });
             // (What its head wears of pieces fits the new model too.)
             for part in p.db.models.iter_mut().filter_map(|m| m.part.as_mut()).filter(|x| x.fits.contains(&look.model)) {
                 part.fits.push(def.id.clone());

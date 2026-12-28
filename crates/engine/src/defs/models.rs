@@ -430,6 +430,11 @@ pub struct ClipMap {
     /// the tool's head (None: at the clip's start).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit: Option<f32>,
+    /// The clip is drawn the way it was made. Off: the game turns the whole clip so that hips and shoulders face the front on
+    /// average, which puts bought clips right that stand turned to one side. On: it is not turned at all, for a clip whose figure is
+    /// meant to face elsewhere or lies on its side. Clips made in the editor have it on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub as_made: bool,
 }
 
 /// Where a clip's blow lands when its [`ClipMap::hit`] isn't set (fraction of the clip).
@@ -506,6 +511,10 @@ mod tests {
         assert!(!ron::to_string(&old).unwrap().contains("hit"));
         let late = ClipMap { hit: Some(0.84), ..old.clone() };
         assert_eq!(ron::from_str::<ClipMap>(&ron::to_string(&late).unwrap()).unwrap().hit, Some(0.84));
+        // Turned to the front unless it is said, and nothing of it written then.
+        assert!(!old.as_made && !ron::to_string(&old).unwrap().contains("as_made"));
+        let made = ClipMap { as_made: true, ..old.clone() };
+        assert_eq!(ron::from_str::<ClipMap>(&ron::to_string(&made).unwrap()).unwrap(), made);
         // Kept inside the clip.
         assert_eq!(ClipMap { hit: Some(1.5), ..old }.hit_point(), 0.95);
         // Shared clip files load from older files as none, and count as the model's files.

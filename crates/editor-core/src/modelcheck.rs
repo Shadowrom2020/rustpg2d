@@ -197,7 +197,7 @@ impl Workspace {
     /// Animation `anim` of model `id` plays `clip` (a clip of its files), or none any more
     /// (`None`: one of the four every figure plays is then missing, another is gone). One step.
     pub fn model_play(&mut self, id: &str, anim: &str, clip: Option<&str>) -> Result<(), String> {
-        let anim = anim.trim().to_lowercase().replace([' ', '-'], "_");
+        let anim = crate::clipedit::anim_name(anim);
         if anim.is_empty() {
             return Err("which animation?".into());
         }
@@ -206,12 +206,29 @@ impl Workspace {
             Some(c) => format!("{name}: {anim} plays {c}"),
             None => format!("{name}: {anim} plays nothing"),
         };
+        // (Another clip: one made in the editor plays as it was made, a file's own is turned to the front. The same one: as it is.)
+        let made = clip.is_some_and(|c| self.made_clips(id).iter().any(|m| m == c));
         self.change_model(id, &label, |d, _| match clip {
             None => d.clips.retain(|c| c.anim != anim),
             Some(clip) => match d.clips.iter_mut().find(|c| c.anim == anim) {
-                Some(c) => c.clip = clip.to_string(),
-                None => d.clips.push(ClipMap { anim: anim.clone(), clip: clip.to_string(), fps: if anim.starts_with("idle") { 8.0 } else { 12.0 }, hit: None }),
+                Some(c) if c.clip == clip => {}
+                Some(c) => (c.clip, c.as_made) = (clip.to_string(), made),
+                None => d.clips.push(ClipMap { anim: anim.clone(), clip: clip.to_string(), fps: if anim.starts_with("idle") { 8.0 } else { 12.0 }, hit: None, as_made: made }),
             },
+        })?;
+        Ok(())
+    }
+
+    /// *Keep as made*: whether animation `anim` of model `id` plays its clip as it was made, not turned to face the front. One step.
+    pub fn model_as_made(&mut self, id: &str, anim: &str, on: bool) -> Result<(), String> {
+        if self.project.db.model(id).is_some_and(|d| !d.clips.iter().any(|c| c.anim == anim)) {
+            return Err(format!("{id} has no clip for {anim}"));
+        }
+        let label = format!("{id}: {anim} {}", if on { "keeps its clip as made" } else { "is turned to the front" });
+        self.change_model(id, &label, |d, _| {
+            if let Some(c) = d.clips.iter_mut().find(|c| c.anim == anim) {
+                c.as_made = on;
+            }
         })?;
         Ok(())
     }
@@ -235,14 +252,15 @@ impl Workspace {
             return Err(e);
         }
         let mut mapped = Vec::new();
-        let clips = checked.clips;
+        let (clips, made) = (checked.clips, self.made_clips(id));
         let name = self.project.db.model(id).map_or(id.to_string(), |m| if m.name.is_empty() { id.to_string() } else { m.name.clone() });
         self.change_model(id, &format!("{name}: animations from its clips' names"), |d, _| {
             for anim in BASE.iter().chain(EXTRAS.iter()) {
                 if d.clip_of(anim).is_some_and(|c| clips.iter().any(|k| k.0 == c.clip)) {
                     continue;
                 }
-                if let Some(g) = guess_for(anim, &clips) {
+                if let Some(mut g) = guess_for(anim, &clips) {
+                    g.as_made = made.contains(&g.clip);
                     d.clips.retain(|c| c.anim != *anim);
                     mapped.push(format!("{anim}={}", g.clip));
                     d.clips.push(g);

@@ -58,6 +58,11 @@
                 clip: "Hurt",
                 fps: 12.0,
             ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
         ],
     ),
     (
@@ -257,6 +262,7 @@
         file: "models/human_m.glb",
         clip_files: [
             "models/human_m_clips.glb",
+            "models/human_m_made.glb",
         ],
         texture: "models/textures/509247d0575f6598.jpg",
         height: 41.0,
@@ -430,6 +436,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -461,6 +485,7 @@
         file: "models/human_f.glb",
         clip_files: [
             "models/human_f_clips.glb",
+            "models/human_f_made.glb",
         ],
         texture: "models/textures/b5d6a3dd3733cf08.jpg",
         height: 40.0,
@@ -634,6 +659,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -666,6 +709,7 @@
         file: "models/elf_m.glb",
         clip_files: [
             "models/elf_m_clips.glb",
+            "models/elf_m_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -838,6 +882,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -870,6 +932,7 @@
         file: "models/elf_f.glb",
         clip_files: [
             "models/elf_f_clips.glb",
+            "models/elf_f_made.glb",
         ],
         height: 39.0,
         clips: [
@@ -1042,6 +1105,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -1075,6 +1156,7 @@
         file: "models/dwarf_m.glb",
         clip_files: [
             "models/dwarf_m_clips.glb",
+            "models/dwarf_m_made.glb",
         ],
         texture: "models/textures/469ecfdae6cd9c0f.jpg",
         height: 32.5,
@@ -1248,6 +1330,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -1281,6 +1381,7 @@
         file: "models/dwarf_f.glb",
         clip_files: [
             "models/dwarf_f_clips.glb",
+            "models/dwarf_f_made.glb",
         ],
         height: 31.5,
         clips: [
@@ -1453,6 +1554,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -1484,6 +1603,9 @@
         id: "orc",
         name: "Orc",
         file: "models/orc.glb",
+        clip_files: [
+            "models/orc_made.glb",
+        ],
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -1631,6 +1753,42 @@
                 clip: "Knead_large_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+                as_made: true,
+            ),
+            (
+                anim: "mine",
+                clip: "Aimed_Heavy_Hammer_Swing",
+                fps: 12.0,
+                hit: Some(0.945),
+                as_made: true,
+            ),
+            (
+                anim: "run",
+                clip: "Running",
+                fps: 12.0,
+            ),
         ],
         features: [
             (
@@ -1666,6 +1824,9 @@
         id: "orc_f",
         name: "Orc (female)",
         file: "models/orc_f.glb",
+        clip_files: [
+            "models/orc_f_made.glb",
+        ],
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -1813,6 +1974,42 @@
                 clip: "Knead_large_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+                as_made: true,
+            ),
+            (
+                anim: "mine",
+                clip: "Aimed_Heavy_Hammer_Swing",
+                fps: 12.0,
+                hit: Some(0.945),
+                as_made: true,
+            ),
+            (
+                anim: "run",
+                clip: "Running",
+                fps: 12.0,
+            ),
         ],
         features: [
             (
@@ -1850,6 +2047,9 @@
         id: "goblin_scout",
         name: "Goblin scout",
         file: "models/goblin_scout.glb",
+        clip_files: [
+            "models/goblin_scout_made.glb",
+        ],
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -1997,6 +2197,42 @@
                 clip: "Knead_small_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+                as_made: true,
+            ),
+            (
+                anim: "mine",
+                clip: "Aimed_Heavy_Hammer_Swing",
+                fps: 12.0,
+                hit: Some(0.945),
+                as_made: true,
+            ),
+            (
+                anim: "run",
+                clip: "Running",
+                fps: 12.0,
+            ),
         ],
         features: [
             (
@@ -2026,6 +2262,9 @@
         id: "goblin",
         name: "Goblin",
         file: "models/goblin.glb",
+        clip_files: [
+            "models/goblin_made.glb",
+        ],
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -2173,6 +2412,42 @@
                 clip: "Knead_small_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+                as_made: true,
+            ),
+            (
+                anim: "mine",
+                clip: "Aimed_Heavy_Hammer_Swing",
+                fps: 12.0,
+                hit: Some(0.945),
+                as_made: true,
+            ),
+            (
+                anim: "run",
+                clip: "Running",
+                fps: 12.0,
+            ),
         ],
         features: [
             (
@@ -2201,6 +2476,9 @@
         id: "troll",
         name: "Troll",
         file: "models/troll.glb",
+        clip_files: [
+            "models/troll_made.glb",
+        ],
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -2334,6 +2612,42 @@
             (
                 anim: "die",
                 clip: "Dead",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+                as_made: true,
+            ),
+            (
+                anim: "mine",
+                clip: "Aimed_Heavy_Hammer_Swing",
+                fps: 12.0,
+                hit: Some(0.945),
+                as_made: true,
+            ),
+            (
+                anim: "run",
+                clip: "Running",
                 fps: 12.0,
             ),
         ],
@@ -2484,6 +2798,9 @@
         id: "brute",
         name: "Brute",
         file: "models/brute.glb",
+        clip_files: [
+            "models/brute_made.glb",
+        ],
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -2631,6 +2948,42 @@
                 clip: "Knead_large_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+                as_made: true,
+            ),
+            (
+                anim: "mine",
+                clip: "Aimed_Heavy_Hammer_Swing",
+                fps: 12.0,
+                hit: Some(0.945),
+                as_made: true,
+            ),
+            (
+                anim: "run",
+                clip: "Running",
+                fps: 12.0,
+            ),
         ],
         features: [
             (
@@ -2655,6 +3008,7 @@
         clip_files: [
             "models/human_m_clips.glb",
             "models/human_m_strong_clips.glb",
+            "models/human_m_strong_made.glb",
         ],
         texture: "models/textures/509247d0575f6598.jpg",
         height: 41.0,
@@ -2828,6 +3182,12 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -2865,6 +3225,7 @@
         clip_files: [
             "models/human_f_clips.glb",
             "models/human_f_strong_clips.glb",
+            "models/human_f_strong_made.glb",
         ],
         texture: "models/textures/b5d6a3dd3733cf08.jpg",
         height: 40.0,
@@ -3037,6 +3398,12 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -7710,6 +8077,9 @@
         id: "cow",
         name: "Cow",
         file: "models/cow.glb",
+        clip_files: [
+            "models/cow_made.glb",
+        ],
         height: 33.0,
         clips: [
             (
@@ -7726,6 +8096,19 @@
                 anim: "die",
                 clip: "cattle_dead",
                 fps: 12.0,
+            ),
+            (
+                anim: "attack",
+                clip: "wolf_attack",
+                fps: 24.0,
+                hit: Some(0.48),
+                as_made: true,
+            ),
+            (
+                anim: "hurt",
+                clip: "wolf_hurt",
+                fps: 24.0,
+                as_made: true,
             ),
         ],
     ),
@@ -7809,6 +8192,7 @@
         file: "models/mannequin.glb",
         clip_files: [
             "models/mannequin_clips.glb",
+            "models/mannequin_made.glb",
         ],
         shared_clips: [
             "models/anim_attack_2h.glb",
@@ -7900,6 +8284,12 @@
                 fps: 12.0,
                 hit: Some(0.55),
             ),
+            (
+                anim: "die",
+                clip: "Dead",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
     ),
     (
@@ -7908,6 +8298,7 @@
         file: "models/dragonborn_m.glb",
         clip_files: [
             "models/dragonborn_m_clips.glb",
+            "models/dragonborn_m_made.glb",
         ],
         height: 44.5,
         clips: [
@@ -8080,6 +8471,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -8103,6 +8512,7 @@
         file: "models/dragonborn_f.glb",
         clip_files: [
             "models/dragonborn_f_clips.glb",
+            "models/dragonborn_f_made.glb",
         ],
         height: 42.5,
         clips: [
@@ -8274,6 +8684,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -10350,6 +10778,7 @@
         file: "models/tiefling_m.glb",
         clip_files: [
             "models/tiefling_m_clips.glb",
+            "models/tiefling_m_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -10522,6 +10951,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -10553,6 +11000,7 @@
         file: "models/tiefling_f.glb",
         clip_files: [
             "models/tiefling_f_clips.glb",
+            "models/tiefling_f_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -10725,6 +11173,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -10757,6 +11223,7 @@
         file: "models/halfling_m.glb",
         clip_files: [
             "models/halfling_m_clips.glb",
+            "models/halfling_m_made.glb",
         ],
         height: 27.0,
         clips: [
@@ -10929,6 +11396,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -10961,6 +11446,7 @@
         file: "models/halfling_f.glb",
         clip_files: [
             "models/halfling_f_clips.glb",
+            "models/halfling_f_made.glb",
         ],
         height: 26.5,
         clips: [
@@ -11137,6 +11623,24 @@
                 anim: "sit_ground",
                 clip: "Sit_Cross_Legged",
                 fps: 8.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -31613,6 +32117,11 @@
                 clip: "Hurt",
                 fps: 12.0,
             ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
         ],
     ),
     (
@@ -33116,6 +33625,7 @@
         file: "models/gnome_m.glb",
         clip_files: [
             "models/gnome_m_clips.glb",
+            "models/gnome_m_made.glb",
         ],
         texture: "models/textures/479a30634be2b007.jpg",
         height: 28.5,
@@ -33289,6 +33799,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -33321,6 +33849,7 @@
         file: "models/gnome_f.glb",
         clip_files: [
             "models/gnome_f_clips.glb",
+            "models/gnome_f_made.glb",
         ],
         height: 28.0,
         clips: [
@@ -33492,6 +34021,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -53916,6 +54463,7 @@
         file: "models/half_orc_m.glb",
         clip_files: [
             "models/half_orc_m_clips.glb",
+            "models/half_orc_m_made.glb",
         ],
         height: 44.5,
         clips: [
@@ -54088,6 +54636,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -54117,6 +54683,7 @@
         file: "models/half_orc_f.glb",
         clip_files: [
             "models/half_orc_f_clips.glb",
+            "models/half_orc_f_made.glb",
         ],
         height: 42.5,
         clips: [
@@ -54288,6 +54855,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -83623,6 +84208,7 @@
         clip_files: [
             "models/human_m_clips.glb",
             "models/human_m_strong_clips.glb",
+            "models/human_m_strong_made.glb",
         ],
         texture: "models/textures/509247d0575f6598.jpg",
         height: 41.0,
@@ -83795,6 +84381,24 @@
                 anim: "knead",
                 clip: "Knead_medium_m",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -83828,6 +84432,7 @@
         clip_files: [
             "models/human_m_clips.glb",
             "models/human_m_strong_clips.glb",
+            "models/human_m_strong_made.glb",
         ],
         texture: "models/textures/509247d0575f6598.jpg",
         height: 50.0,
@@ -84001,6 +84606,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -84033,6 +84656,7 @@
         clip_files: [
             "models/human_m_clips.glb",
             "models/human_m_heavy_clips.glb",
+            "models/human_m_heavy_made.glb",
         ],
         texture: "models/textures/509247d0575f6598.jpg",
         height: 41.0,
@@ -84206,6 +84830,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -84238,6 +84880,7 @@
         clip_files: [
             "models/human_m_clips.glb",
             "models/human_m_heavy_clips.glb",
+            "models/human_m_heavy_made.glb",
         ],
         texture: "models/textures/509247d0575f6598.jpg",
         height: 50.0,
@@ -84411,6 +85054,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -84443,6 +85104,7 @@
         clip_files: [
             "models/human_f_clips.glb",
             "models/human_f_strong_clips.glb",
+            "models/human_f_strong_made.glb",
         ],
         texture: "models/textures/b5d6a3dd3733cf08.jpg",
         height: 40.0,
@@ -84615,6 +85277,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -84649,6 +85329,7 @@
         clip_files: [
             "models/human_f_clips.glb",
             "models/human_f_strong_clips.glb",
+            "models/human_f_strong_made.glb",
         ],
         texture: "models/textures/b5d6a3dd3733cf08.jpg",
         height: 48.0,
@@ -84822,6 +85503,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -84855,6 +85554,7 @@
         clip_files: [
             "models/human_f_clips.glb",
             "models/human_f_heavy_clips.glb",
+            "models/human_f_heavy_made.glb",
         ],
         texture: "models/textures/b5d6a3dd3733cf08.jpg",
         height: 40.0,
@@ -85028,6 +85728,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -85061,6 +85779,7 @@
         clip_files: [
             "models/human_f_clips.glb",
             "models/human_f_heavy_clips.glb",
+            "models/human_f_heavy_made.glb",
         ],
         texture: "models/textures/b5d6a3dd3733cf08.jpg",
         height: 48.0,
@@ -85234,6 +85953,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -85267,6 +86004,7 @@
         clip_files: [
             "models/dwarf_m_clips.glb",
             "models/dwarf_m_strong_clips.glb",
+            "models/dwarf_m_strong_made.glb",
         ],
         texture: "models/textures/469ecfdae6cd9c0f.jpg",
         height: 32.5,
@@ -85439,6 +86177,24 @@
                 anim: "knead",
                 clip: "Knead_medium_m",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -85474,6 +86230,7 @@
         clip_files: [
             "models/dwarf_m_clips.glb",
             "models/dwarf_m_heavy_clips.glb",
+            "models/dwarf_m_heavy_made.glb",
         ],
         texture: "models/textures/469ecfdae6cd9c0f.jpg",
         height: 32.5,
@@ -85647,6 +86404,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -85681,6 +86456,7 @@
         clip_files: [
             "models/dwarf_f_clips.glb",
             "models/dwarf_f_strong_clips.glb",
+            "models/dwarf_f_strong_made.glb",
         ],
         height: 31.5,
         clips: [
@@ -85852,6 +86628,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -85887,6 +86681,7 @@
         clip_files: [
             "models/dwarf_f_clips.glb",
             "models/dwarf_f_heavy_clips.glb",
+            "models/dwarf_f_heavy_made.glb",
         ],
         height: 31.5,
         clips: [
@@ -86059,6 +86854,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -86093,6 +86906,7 @@
         clip_files: [
             "models/elf_m_clips.glb",
             "models/elf_m_strong_clips.glb",
+            "models/elf_m_strong_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -86265,6 +87079,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -86298,6 +87130,7 @@
         clip_files: [
             "models/elf_m_clips.glb",
             "models/elf_m_heavy_clips.glb",
+            "models/elf_m_heavy_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -86470,6 +87303,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -86503,6 +87354,7 @@
         clip_files: [
             "models/elf_f_clips.glb",
             "models/elf_f_strong_clips.glb",
+            "models/elf_f_strong_made.glb",
         ],
         height: 39.0,
         clips: [
@@ -86674,6 +87526,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -86709,6 +87579,7 @@
         clip_files: [
             "models/elf_f_clips.glb",
             "models/elf_f_heavy_clips.glb",
+            "models/elf_f_heavy_made.glb",
         ],
         height: 39.0,
         clips: [
@@ -86881,6 +87752,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -86915,6 +87804,7 @@
         clip_files: [
             "models/halfling_m_clips.glb",
             "models/halfling_m_strong_clips.glb",
+            "models/halfling_m_strong_made.glb",
         ],
         height: 27.0,
         clips: [
@@ -87087,6 +87977,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -87120,6 +88028,7 @@
         clip_files: [
             "models/halfling_m_clips.glb",
             "models/halfling_m_heavy_clips.glb",
+            "models/halfling_m_heavy_made.glb",
         ],
         height: 27.0,
         clips: [
@@ -87292,6 +88201,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -87325,6 +88252,7 @@
         clip_files: [
             "models/halfling_f_clips.glb",
             "models/halfling_f_strong_clips.glb",
+            "models/halfling_f_strong_made.glb",
         ],
         height: 26.5,
         clips: [
@@ -87501,6 +88429,24 @@
                 anim: "sit_ground",
                 clip: "Sit_Cross_Legged",
                 fps: 8.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -87536,6 +88482,7 @@
         clip_files: [
             "models/halfling_f_clips.glb",
             "models/halfling_f_heavy_clips.glb",
+            "models/halfling_f_heavy_made.glb",
         ],
         height: 26.5,
         clips: [
@@ -87713,6 +88660,24 @@
                 clip: "Sit_Cross_Legged",
                 fps: 8.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -87747,6 +88712,7 @@
         clip_files: [
             "models/gnome_m_clips.glb",
             "models/gnome_m_strong_clips.glb",
+            "models/gnome_m_strong_made.glb",
         ],
         texture: "models/textures/479a30634be2b007.jpg",
         height: 28.5,
@@ -87920,6 +88886,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -87953,6 +88937,7 @@
         clip_files: [
             "models/gnome_m_clips.glb",
             "models/gnome_m_heavy_clips.glb",
+            "models/gnome_m_heavy_made.glb",
         ],
         texture: "models/textures/479a30634be2b007.jpg",
         height: 28.5,
@@ -88126,6 +89111,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -88159,6 +89162,7 @@
         clip_files: [
             "models/gnome_f_clips.glb",
             "models/gnome_f_strong_clips.glb",
+            "models/gnome_f_strong_made.glb",
         ],
         height: 28.0,
         clips: [
@@ -88330,6 +89334,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -88365,6 +89387,7 @@
         clip_files: [
             "models/gnome_f_clips.glb",
             "models/gnome_f_heavy_clips.glb",
+            "models/gnome_f_heavy_made.glb",
         ],
         height: 28.0,
         clips: [
@@ -88537,6 +89560,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -88571,6 +89612,7 @@
         clip_files: [
             "models/half_orc_m_clips.glb",
             "models/half_orc_m_strong_clips.glb",
+            "models/half_orc_m_strong_made.glb",
         ],
         height: 44.5,
         clips: [
@@ -88743,6 +89785,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -88773,6 +89833,7 @@
         clip_files: [
             "models/half_orc_m_clips.glb",
             "models/half_orc_m_heavy_clips.glb",
+            "models/half_orc_m_heavy_made.glb",
         ],
         height: 44.5,
         clips: [
@@ -88945,6 +90006,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -88975,6 +90054,7 @@
         clip_files: [
             "models/half_orc_f_clips.glb",
             "models/half_orc_f_strong_clips.glb",
+            "models/half_orc_f_strong_made.glb",
         ],
         height: 42.5,
         clips: [
@@ -89146,6 +90226,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -89178,6 +90276,7 @@
         clip_files: [
             "models/half_orc_f_clips.glb",
             "models/half_orc_f_heavy_clips.glb",
+            "models/half_orc_f_heavy_made.glb",
         ],
         height: 42.5,
         clips: [
@@ -89350,6 +90449,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -89381,6 +90498,7 @@
         clip_files: [
             "models/tiefling_m_clips.glb",
             "models/tiefling_m_strong_clips.glb",
+            "models/tiefling_m_strong_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -89552,6 +90670,24 @@
                 anim: "knead",
                 clip: "Knead_medium_m",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -89585,6 +90721,7 @@
         clip_files: [
             "models/tiefling_m_clips.glb",
             "models/tiefling_m_heavy_clips.glb",
+            "models/tiefling_m_heavy_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -89757,6 +90894,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -89789,6 +90944,7 @@
         clip_files: [
             "models/tiefling_f_clips.glb",
             "models/tiefling_f_strong_clips.glb",
+            "models/tiefling_f_strong_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -89960,6 +91116,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -89994,6 +91168,7 @@
         clip_files: [
             "models/tiefling_f_clips.glb",
             "models/tiefling_f_heavy_clips.glb",
+            "models/tiefling_f_heavy_made.glb",
         ],
         height: 40.0,
         clips: [
@@ -90166,6 +91341,24 @@
                 clip: "Knead_medium_f",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -90199,6 +91392,7 @@
         clip_files: [
             "models/dragonborn_m_clips.glb",
             "models/dragonborn_m_strong_clips.glb",
+            "models/dragonborn_m_strong_made.glb",
         ],
         height: 44.5,
         clips: [
@@ -90371,6 +91565,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -90395,6 +91607,7 @@
         clip_files: [
             "models/dragonborn_m_clips.glb",
             "models/dragonborn_m_heavy_clips.glb",
+            "models/dragonborn_m_heavy_made.glb",
         ],
         height: 44.5,
         clips: [
@@ -90567,6 +91780,24 @@
                 clip: "Knead_medium_m",
                 fps: 20.0,
             ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
+            ),
         ],
         features: [
             (
@@ -90591,6 +91822,7 @@
         clip_files: [
             "models/dragonborn_f_clips.glb",
             "models/dragonborn_f_strong_clips.glb",
+            "models/dragonborn_f_strong_made.glb",
         ],
         height: 42.5,
         clips: [
@@ -90762,6 +91994,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [
@@ -90788,6 +92038,7 @@
         clip_files: [
             "models/dragonborn_f_clips.glb",
             "models/dragonborn_f_heavy_clips.glb",
+            "models/dragonborn_f_heavy_made.glb",
         ],
         height: 42.5,
         clips: [
@@ -90959,6 +92210,24 @@
                 anim: "knead",
                 clip: "Knead_medium_f",
                 fps: 20.0,
+            ),
+            (
+                anim: "idle_bow",
+                clip: "idle_bow",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "idle_spear",
+                clip: "idle_spear",
+                fps: 12.0,
+                as_made: true,
+            ),
+            (
+                anim: "attack_crossbow",
+                clip: "attack_crossbow",
+                fps: 12.0,
+                as_made: true,
             ),
         ],
         features: [

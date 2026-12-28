@@ -1037,6 +1037,18 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
   nothing has to be linked by hand), a column in the translation table showing which lines have a voice, a line played
   from the conversation editor; the example ships a handful of lines as a sample only if the maintainer provides them.
 
+- [ ] A wider bestiary — `feature/wider-bestiary` (a plan first; the maintainer, 2026-12-28)
+
+  **Goal.** The journal's bestiary keeps what the party has learned, not only whom it has defeated: what a fight showed of
+  a creature (a resistance or an immunity seen, a save it failed or passed, an attack it used), filled in as it happens,
+  and pages for the places and the people the party has met.
+
+  **Design (to be settled in the plan).** What counts as learned (seen in a fight, told in a dialog, read: a creator can
+  give knowledge by an action or a script function); an entry shows only what is known, the rest as blanks; places and
+  people from what the game already keeps (the maps entered, the friends page), with a text a creator writes. **Engine.**
+  What was learned kept in the save; the journal's pages. **Verify.** A creature's entry growing over two fights; a person
+  and a place appearing when met; saved and loaded.
+
 ## 0.51.0 — Mounts and scenes
 
 Later, before *Learning* (the maintainer, 2026-12-28).
@@ -1238,8 +1250,6 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   problems with that for now"). *New Game Plus* is not for 1.0.0.
 - **A party carried over** into another game (the maintainer, 2026-12-28: "could be interesting"): the party of a finished game written to a
   file another game's start can take (levels, things, what a creator lets through), for sequels and campaigns in parts.
-- **A wider bestiary** (an idea, not asked for): the bestiary lists the creatures the party has defeated with their description, alignment
-  and traits; it could also keep what a fight showed (a resistance seen, a save that failed) and have pages for places and people.
 - **New music** (the maintainer, 2026-12-26; moved here on 2026-12-28): the maintainer makes new music for the game later. **When the tracks are there:**
   convert them, put them on the places and fights they are for, and send them to the starter library. The example holds no unused track any more
   (`music_battle`, `music_forest` and `music_travel`, which nothing played, left it on 2026-12-28; the starter library keeps them).

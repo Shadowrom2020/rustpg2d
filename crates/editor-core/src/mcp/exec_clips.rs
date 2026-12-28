@@ -194,6 +194,38 @@ impl Workspace {
         text(format!("{said}\n{}", self.clip_lines(id).join("\n")))
     }
 
+    /// `carry_clips`: the map of two skeletons said and corrected, clips carried through it.
+    pub(crate) fn mcp_carry_clips(&mut self, p: CarryClipsParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        let (id, from) = (p.model.as_str(), p.from.as_str());
+        self.clip_model_there(id)?;
+        // (Asked first: a wrong name changes nothing.)
+        let (own, theirs) = self.carry_bones(id, from)?;
+        for (b, f) in p.bones.iter().flatten() {
+            for (name, of, model) in [(Some(b), &own, id), (f.as_ref(), &theirs, from)] {
+                if let Some(n) = name.filter(|n| !of.iter().any(|o| o.0 == **n)) {
+                    return Err(format!("{model} has no bone {n}{}", suggestions(n, of.iter().map(|o| o.0.as_str()))));
+                }
+            }
+        }
+        if p.guess == Some(true) {
+            self.bone_map_guess(id, from)?;
+        }
+        let mut said = Vec::new();
+        for (b, f) in p.bones.iter().flatten() {
+            said.push(self.bone_map_set(id, from, b, f.as_deref())?);
+        }
+        let clips: Vec<crate::carry::Carried> = p.clips.unwrap_or_default().into_iter().map(|c| crate::carry::Carried { clip: c.clip, name: c.name, plays: c.plays }).collect();
+        if !clips.is_empty() {
+            said.push(self.carry_clips(id, from, &clips, p.replace == Some(true))?);
+            return self.mcp_after_write(said.join("\n"));
+        }
+        said.extend(self.bone_map_lines(id, from)?);
+        let list = self.carry_clips_of(from).into_iter().map(|(c, s, a)| format!("{c} ({} s{})", secs(s), a.map_or(String::new(), |a| format!(", {a} there"))));
+        said.push(format!("{from}'s clips: {}", list.collect::<Vec<_>>().join(", ")));
+        text(said.join("\n"))
+    }
+
     /// `model_sheet` with `clip`: the model in moments of one clip (a column each) from any side (a row each).
     pub(crate) fn clip_sheet(&self, look: &Appearance, clip: &str, at: Option<&[f32]>, views: Option<&[[f32; 2]]>, zoom: u32) -> Result<Reply, String> {
         let id = look.model.as_str();
@@ -282,6 +314,25 @@ mod tests {
 
     fn key(ws: &mut Workspace, p: serde_json::Value) -> String {
         said(ws.mcp_exec(Call::ClipKeys(serde_json::from_value(p).unwrap())))
+    }
+
+    /// An agent reads the map of two skeletons, sets a pair, carries a clip; a wrong bone changes nothing.
+    #[test]
+    fn an_agent_carries_a_clip_over() {
+        use serde_json::json;
+        let (mut ws, dir) = crate::carry::tests::two("agent-carry", ("cow", &["cow.glb"]), ("wolf", &["wolf.glb", "wolf_clips.glb"]), "wolf_attack");
+        let mut carry = |p: serde_json::Value| said(ws.mcp_exec(Call::CarryClips(serde_json::from_value(p).unwrap())));
+        let r = carry(json!({"model": "cow", "from": "wolf"}));
+        assert!(r.contains("clavicle.R = frontUpr.R (by shape)") && r.contains("no partner, kept at rest: ") && r.contains("wolf_attack (0.6 s, attack there)"), "{r}");
+        let r = carry(json!({"model": "cow", "from": "wolf", "bones": {"hips": null, "head": "nose"}}));
+        assert!(r.starts_with("refused: wolf has no bone nose"), "{r}");
+        assert!(carry(json!({"model": "cow", "from": "wolf"})).contains("hips = hips (same name)"), "nothing of the refused call stays");
+        assert!(carry(json!({"model": "cow", "from": "wolf", "bones": {"tail1": null}})).starts_with("tail1 goes by none"));
+        assert!(carry(json!({"model": "cow", "from": "wolf", "guess": true})).contains("tail1 = tail1 (same name)"));
+        let r = carry(json!({"model": "cow", "from": "wolf", "clips": [{"clip": "wolf_attack", "name": "butt", "plays": "attack"}]}));
+        assert!(r.contains("Carried over from wolf: wolf_attack as butt, played by attack. In models/cow_made.glb"), "{r}");
+        assert!(ws.made_clips("cow") == ["butt"] && !ws.is_dirty());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// An agent's whole clip without a window: begun, several bones keyed at once, pasted mirrored, keys moved and removed, a step

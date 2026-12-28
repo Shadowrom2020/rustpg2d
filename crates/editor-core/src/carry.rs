@@ -1,0 +1,345 @@
+//! Clips of one model carried over to another with another skeleton (*Carry over…*): through the bone map of the two (`bonemap.rs`,
+//! guessed and corrected by hand, kept in the editor's own file `editor/meta.ron` with the model that gets them: the game doesn't need
+//! it), by the engine (`Model::clip_carried`), into the model's own file of made clips. What is carried is a made clip like any other
+//! from then on: edited, played, deleted.
+//!
+//! Setting a pair is no step of the history (like where a map's card lies); carrying is one, with the file and the definition.
+
+use rustpg_engine::defs::ClipMap;
+use rustpg_engine::model::{Clip, Model};
+use rustpg_engine::refactor::RefKind;
+
+use crate::bonemap::{joint, BoneMap, How, Partner};
+use crate::clipedit::{anim_name, fps_of_keys, made_file};
+use crate::meta::Meta;
+use crate::workspace::Workspace;
+
+/// A model's bones from the hips on, each with how deep it hangs.
+pub type Bones = Vec<(String, usize)>;
+
+/// A clip to carry over.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Carried {
+    /// The source's clip.
+    pub clip: String,
+    /// What it is called here (None: as there).
+    pub name: Option<String>,
+    /// The animation that plays it from then on.
+    pub plays: Option<String>,
+}
+
+/// The frames a second a clip is looked at while it is carried: its own, doubled until nothing quick is missed.
+fn frames(clip: &Clip) -> f32 {
+    let mut fps = fps_of_keys(clip);
+    while fps < 24.0 {
+        fps *= 2.0;
+    }
+    fps
+}
+
+impl Workspace {
+    /// The models whose clips can be carried over to model `id`: id and name (with the id when several have it), those that play
+    /// `anim` first.
+    pub fn carry_sources(&self, id: &str, anim: Option<&str>) -> Vec<(String, String)> {
+        let mut out: Vec<&rustpg_engine::defs::ModelDef> = self.project.db.models.iter().filter(|m| m.id != id && m.part.is_none() && !m.clips.is_empty()).collect();
+        out.sort_by_key(|m| !anim.is_none_or(|a| m.clip_of(a).is_some()));
+        let alone = |name: &str| self.project.db.models.iter().filter(|m| m.label() == name).count() < 2;
+        out.iter().map(|m| (m.id.clone(), if alone(m.label()) { m.label().to_string() } else { format!("{} ({})", m.label(), m.id) })).collect()
+    }
+
+    /// The two models clips are carried between, or why none can be.
+    fn carry_models(&self, id: &str, source: &str) -> Result<(&Model, &Model), String> {
+        let (_, to) = self.clip_model(id)?;
+        if id == source {
+            return Err("a model can't carry clips over from itself: copy them in the 3D view".into());
+        }
+        let def = self.project.db.model(source).ok_or_else(|| format!("there is no model \"{source}\""))?;
+        if def.part.is_some() {
+            return Err(format!("{source} is a piece other models wear: it has no clips of its own"));
+        }
+        let from = self.assets.models.model(source).ok_or_else(|| format!("{source} isn't loaded"))?;
+        if from.joints.len() < 2 {
+            return Err(format!("{source} has no skeleton"));
+        }
+        if from.clips.is_empty() {
+            return Err(format!("{source} has no clips"));
+        }
+        Ok((to, from))
+    }
+
+    /// Which of `source`'s bones each bone of model `id` goes by: as it was left, else guessed.
+    pub fn bone_map(&self, id: &str, source: &str) -> Result<BoneMap, String> {
+        let (to, from) = self.carry_models(id, source)?;
+        let kept = self.meta.of(RefKind::Model, id).and_then(|m| m.bone_maps.get(source));
+        Ok(kept.map_or_else(|| BoneMap::guess(to, from), |m| m.clone().kept(to, from)))
+    }
+
+    /// Every bone of model `id` from the hips on with how deep it hangs, and `source`'s bones.
+    pub fn carry_bones(&self, id: &str, source: &str) -> Result<(Bones, Bones), String> {
+        let (to, from) = self.carry_models(id, source)?;
+        Ok((crate::clipedit::bones_deep(to), crate::clipedit::bones_deep(from)))
+    }
+
+    /// Whether model `id` has (nearly) every bone of `source`'s by its name: then its clips can be shared as they are (`share_clips`).
+    pub fn same_bones(&self, id: &str, source: &str) -> bool {
+        let Ok((to, from)) = self.carry_models(id, source) else { return false };
+        let hit = from.joints.iter().filter(|&&j| joint(to, &from.nodes[j].name).is_some()).count();
+        hit * 10 >= from.joints.len() * 9 && self.project.db.model(source).is_some_and(|d| d.rig.is_none())
+    }
+
+    fn set_bone_map(&mut self, id: &str, source: &str, map: Option<BoneMap>) {
+        let key = Meta::key(RefKind::Model, id);
+        let entry = self.meta.assets.entry(key.clone()).or_default();
+        if entry.bone_maps.get(source) == map.as_ref() {
+            return;
+        }
+        match map {
+            Some(m) => entry.bone_maps.insert(source.to_string(), m),
+            None => entry.bone_maps.remove(source),
+        };
+        if entry.is_empty() {
+            self.meta.assets.remove(&key);
+        }
+        self.save_meta();
+    }
+
+    /// Bone `bone` of model `id` goes by `source`'s bone `from` (None: by none, it keeps its rest pose). Kept at once.
+    pub fn bone_map_set(&mut self, id: &str, source: &str, bone: &str, from: Option<&str>) -> Result<String, String> {
+        let mut map = self.bone_map(id, source)?;
+        let (to, src) = self.carry_models(id, source)?;
+        if joint(to, bone).is_none() {
+            return Err(format!("{id} has no bone {bone}"));
+        }
+        if let Some(f) = from.filter(|f| joint(src, f).is_none()) {
+            return Err(format!("{source} has no bone {f}"));
+        }
+        map.0.insert(bone.to_string(), Partner { from: from.map(str::to_string), how: How::Hand });
+        self.set_bone_map(id, source, Some(map));
+        Ok(match from {
+            Some(f) => format!("{bone} goes by {f}"),
+            None => format!("{bone} goes by none: it keeps its rest pose"),
+        })
+    }
+
+    /// *Guess again*: what was set by hand between the two models is let go of.
+    pub fn bone_map_guess(&mut self, id: &str, source: &str) -> Result<BoneMap, String> {
+        self.carry_models(id, source)?;
+        self.set_bone_map(id, source, None);
+        self.bone_map(id, source)
+    }
+
+    /// The map as text: a line a bone of model `id`, `BONE = PARTNER (how)`.
+    pub fn bone_map_lines(&self, id: &str, source: &str) -> Result<Vec<String>, String> {
+        let (map, (own, theirs)) = (self.bone_map(id, source)?, self.carry_bones(id, source)?);
+        let mut out = vec![format!("bones of {id} on those of {source}: {} of {} have a partner", map.paired(), own.len())];
+        let (with, without): (Vec<_>, Vec<_>) = own.iter().partition(|b| map.of(&b.0).is_some());
+        out.extend(with.iter().map(|(b, _)| format!("  {b} = {} ({})", map.of(b).unwrap_or(""), map.0[b].how.said())));
+        let names = |of: Vec<&str>| of.join(", ");
+        if !without.is_empty() {
+            out.push(format!("  no partner, kept at rest: {}", names(without.iter().map(|b| b.0.as_str()).collect())));
+        }
+        let unused: Vec<&str> = theirs.iter().map(|b| b.0.as_str()).filter(|b| !map.0.values().any(|p| p.from.as_deref() == Some(b))).collect();
+        if !unused.is_empty() {
+            out.push(format!("  {source}'s bones nothing goes by: {}", names(unused)));
+        }
+        Ok(out)
+    }
+
+    /// The clips `source` has, each with its seconds and the first animation that plays it.
+    pub fn carry_clips_of(&self, source: &str) -> Vec<(String, f32, Option<String>)> {
+        let (Some(def), Some(m)) = (self.project.db.model(source), self.assets.models.model(source)) else { return Vec::new() };
+        m.clips.iter().map(|c| (c.name.clone(), c.duration, def.clips.iter().find(|k| k.clip == c.name).map(|k| k.anim.clone()))).collect()
+    }
+
+    /// `source`'s clip `clip` as model `id` would play it, through the map as it is: nothing is written.
+    pub fn clip_carried(&self, id: &str, source: &str, clip: &str) -> Result<Clip, String> {
+        self.carried_through(id, source, clip, &self.bone_map(id, source)?)
+    }
+
+    fn carried_through(&self, id: &str, source: &str, clip: &str, map: &BoneMap) -> Result<Clip, String> {
+        let (to, from) = self.carry_models(id, source)?;
+        let c = from.clips.iter().find(|c| c.name == clip).ok_or_else(|| format!("{source} has no clip \"{clip}\""))?;
+        let pairs = map.pairs(to, from);
+        if pairs.is_empty() {
+            return Err(format!("no bone of {id} has a partner in {source}: set some by hand"));
+        }
+        // (As it is shown: one of the source's bought clips is turned to the front there, and a made one never is.)
+        to.clip_carried(from, c, &pairs, self.clip_turned(source, clip), frames(c)).ok_or_else(|| format!("{clip} has no length"))
+    }
+
+    /// *Carry over*: clips of `source` written into model `id`'s file of made clips, through the map of the two, with the animations that
+    /// play them from then on (at the source's speed, the blow landing where it does there). A name model `id` has already gets a number,
+    /// unless it is a clip made here and `replace` says to put the new one in its place. One step of the history.
+    pub fn carry_clips(&mut self, id: &str, source: &str, clips: &[Carried], replace: bool) -> Result<String, String> {
+        if clips.is_empty() {
+            return Err("no clip is chosen".into());
+        }
+        let map = self.bone_map(id, source)?;
+        let (def, m) = self.clip_model(id)?;
+        let (rel, made) = (made_file(def), self.made_clips(id));
+        let was = self.read_made(&rel)?;
+        // (Those in the file, too, when the definition doesn't list it: writing would replace them.)
+        let there = self.names_in(&self.project.root.join(&rel));
+        let theirs = self.project.db.model(source).ok_or("no source")?;
+        let mut names: Vec<String> = Vec::new();
+        let (mut now, mut maps, mut said) = (was.clone(), Vec::<ClipMap>::new(), Vec::new());
+        for c in clips {
+            let wanted = c.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).unwrap_or(&c.clip).to_string();
+            let put = replace && made.contains(&wanted) && !names.contains(&wanted);
+            if put && self.made.edits.get(id).is_some_and(|e| e.clip.name == wanted && !e.saved()) {
+                return Err(format!("{wanted} is being edited and isn't saved: save or discard it first"));
+            }
+            let taken = |n: &String| m.clip(n).is_some() || there.contains(n) || names.contains(n) || self.made.edits.get(id).is_some_and(|e| e.clip.name == *n);
+            let name = if put || !taken(&wanted) { wanted.clone() } else { (2..).map(|k| format!("{wanted}_{k}")).find(|n| !taken(n)).unwrap_or_default() };
+            let mut clip = self.carried_through(id, source, &c.clip, &map)?;
+            clip.name = name.clone();
+            now = Some(rustpg_engine::model::put_clip(now.as_deref(), m, &clip).map_err(|e| format!("{name} can't be written: {e:#}"))?);
+            let mut line = if name == c.clip { name.clone() } else { format!("{} as {name}", c.clip) };
+            if name != wanted {
+                line += &format!(" ({id} has a clip {wanted} already)");
+            }
+            if let Some(anim) = c.plays.as_deref().map(anim_name).filter(|a| !a.is_empty()) {
+                let as_there = theirs.clips.iter().find(|k| k.clip == c.clip && k.anim == anim).or_else(|| theirs.clips.iter().find(|k| k.clip == c.clip));
+                line += &format!(", played by {anim}");
+                maps.retain(|k| k.anim != anim);
+                maps.push(ClipMap { fps: as_there.map_or_else(|| fps_of_keys(&clip), |k| k.fps), hit: as_there.and_then(|k| k.hit), anim, clip: name.clone(), as_made: true });
+            }
+            names.push(name);
+            said.push(line);
+        }
+        let label = if names.len() == 1 { format!("Carry over the clip {}", names[0]) } else { format!("Carry over {} clips", names.len()) };
+        self.write_made(id, &rel, was, now, &label, |d| {
+            if !d.clip_files.contains(&rel) {
+                d.clip_files.push(rel.clone());
+            }
+            d.clips.retain(|c| !maps.iter().any(|k| k.anim == c.anim));
+            d.clips.extend(maps);
+        })?;
+        // (Kept for the next time, a guess too: it doesn't change under what was carried through it.)
+        self.set_bone_map(id, source, Some(map));
+        let said = format!("Carried over from {source}: {}. In {rel}", said.join("; "));
+        self.set_status(said.clone());
+        Ok(said)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::clipedit::tests::scratch;
+    use gfx::math::Vec3;
+    use rustpg_engine::defs::ModelDef;
+    use rustpg_engine::render::model::{ClipOf, Models};
+
+    const MODELS: &str = "assets/starter_library/models";
+
+    /// A project with model `id` (from `files`) and a second one, `other`, from `more`.
+    pub(crate) fn two(tag: &str, (id, files): (&str, &[&str]), (other, more): (&str, &[&str]), attack: &str) -> (Workspace, std::path::PathBuf) {
+        let path = |f: &&str| format!("{MODELS}/{f}");
+        let files: Vec<String> = files.iter().map(path).collect();
+        let (mut ws, dir) = scratch(tag, id, &files.iter().map(String::as_str).collect::<Vec<_>>(), "none");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for f in more {
+            std::fs::copy(root.join(path(f)), dir.join("models").join(f)).unwrap();
+        }
+        let rels: Vec<String> = more.iter().map(|f| format!("models/{f}")).collect();
+        let plays = ClipMap { anim: "attack".into(), clip: attack.into(), fps: 24.0, hit: Some(0.48), as_made: false };
+        ws.project.db.models.push(ModelDef { clip_files: rels[1..].to_vec(), clips: vec![plays], ..ModelDef::new(other, &rels[0]) });
+        ws.project.db.reindex();
+        ws.save_defs().unwrap();
+        ws.assets.models = Models::load(&ws.project.db, &|rel| std::fs::read(dir.join(rel)));
+        ws.history_frame(None);
+        (ws, dir)
+    }
+
+    /// Joint `bone` of `id` in `clip` as it is drawn at `at`, from its rest place, in parts of the hips' height there; and the hips' height.
+    fn moved(ws: &Workspace, id: &str, clip: &str, bone: &str, hips: &str, at: f32) -> Vec3 {
+        let look = rustpg_engine::defs::Appearance { model: id.into(), ..Default::default() };
+        let place = |c: ClipOf, b: &str| ws.assets.models.clip_pose(&ws.project.db, &look, c, at).unwrap().joints.iter().find(|j| j.name == b).unwrap().at();
+        let m = ws.assets.models.model(id).unwrap();
+        let low = m.joints_at_rest().iter().map(|j| j.2.y).fold(f32::MAX, f32::min);
+        (place(ws.clip_of(id, clip), bone) - place(ClipOf::Rest, bone)) / (place(ClipOf::Rest, hips).y - low)
+    }
+
+    /// The wolf's bite on the cat: the head and the paws go the way they go on the wolf, in proportion; written as a made clip with its
+    /// animation, one step of the history that undo takes back with the file; the map is kept and no step.
+    #[test]
+    fn a_wolfs_attack_is_carried_to_a_cat() {
+        let (mut ws, dir) = two("carry-cat", ("cat", &["cat.glb"]), ("wolf", &["wolf.glb", "wolf_clips.glb"]), "wolf_attack");
+        assert!(ws.carry_clips("cat", "cat", &[Carried::default()], false).unwrap_err().contains("itself"));
+        assert!(ws.carry_clips("cat", "wolf", &[Carried { clip: "bite".into(), ..Default::default() }], false).unwrap_err().contains("no clip \"bite\""));
+        assert!(ws.bone_map_set("cat", "wolf", "head", Some("nose")).unwrap_err().contains("wolf has no bone nose"));
+        let one = Carried { clip: "wolf_attack".into(), name: None, plays: Some("Attack".into()) };
+        let said = ws.carry_clips("cat", "wolf", std::slice::from_ref(&one), false).unwrap();
+        assert_eq!(said, "Carried over from wolf: wolf_attack, played by attack. In models/cat_made.glb");
+        ws.history_frame(None);
+        let plays = ws.project.db.model("cat").unwrap().clip_of("attack").cloned().unwrap();
+        assert!(plays.as_made && plays.hit == Some(0.48) && plays.fps == 24.0 && ws.made_clips("cat") == ["wolf_attack"]);
+        let seconds = ws.assets.models.model("cat").unwrap().clip("wolf_attack").unwrap().duration;
+        assert_eq!(ws.assets.models.model("wolf").unwrap().clip("wolf_attack").unwrap().duration, seconds);
+        for k in 0..6 {
+            let at = seconds * k as f32 / 6.0;
+            for (bone, near) in [("head", 0.35), ("frontFoot.L", 0.3), ("frontFoot.R", 0.3), ("rearFoot.L", 0.25), ("rearFoot.R", 0.25)] {
+                let (a, b) = (moved(&ws, "cat", "wolf_attack", bone, "hips", at), moved(&ws, "wolf", "wolf_attack", bone, "hips", at));
+                assert!((a - b).length() < near, "{bone} at {at:.2}: {a} on the cat, {b} on the wolf");
+            }
+        }
+        // Once more: a number, or in its place. What is carried is edited like any made clip.
+        assert!(ws.carry_clips("cat", "wolf", std::slice::from_ref(&one), false).unwrap().contains("wolf_attack as wolf_attack_2 (cat has a clip wolf_attack already)"));
+        ws.carry_clips("cat", "wolf", std::slice::from_ref(&one), true).unwrap();
+        assert_eq!(ws.made_clips("cat"), ["wolf_attack", "wolf_attack_2"]);
+        ws.clip_open("cat", "wolf_attack").unwrap();
+        ws.history_frame(None);
+        for _ in 0..3 {
+            ws.undo().unwrap();
+        }
+        assert!(ws.made_clips("cat").is_empty() && !dir.join("models/cat_made.glb").exists() && ws.project.db.model("cat").unwrap().clip_of("attack").is_none());
+        // The map: set by hand, kept in the project, followed when the source gets another id.
+        ws.bone_map_set("cat", "wolf", "head", None).unwrap();
+        assert!(ws.bone_map("cat", "wolf").unwrap().of("head").is_none());
+        let c = ws.clip_carried("cat", "wolf", "wolf_attack").unwrap();
+        let head = joint(ws.assets.models.model("cat").unwrap(), "head").unwrap();
+        assert!(c.tracks.iter().all(|t| t.node != head));
+        assert!(Meta::load(&dir).of(RefKind::Model, "cat").unwrap().bone_maps["wolf"].0["head"].from.is_none());
+        ws.meta_renamed(RefKind::Model, "wolf", "grey");
+        assert!(ws.meta.of(RefKind::Model, "cat").unwrap().bone_maps.contains_key("grey"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A person's clip on a figure whose bones another program named, by shape alone: the same body, so every joint is where it was.
+    #[test]
+    fn a_persons_clip_is_carried_to_a_figure_with_other_names() {
+        let (mut ws, dir) = two("carry-names", ("other", &["human_f.glb"]), ("hero", &["human_m.glb", "human_m_clips.glb"]), "Attack");
+        // (The names in the file's own text, each made another of the same length: nothing else of it moves.)
+        let file = dir.join("models/human_f.glb");
+        let mut bytes = std::fs::read(&file).unwrap();
+        let end = 20 + u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        let mut names: Vec<String> = ws.assets.models.info("other").unwrap().bones;
+        names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+        let mut other = std::collections::BTreeMap::new();
+        for (k, n) in names.iter().enumerate() {
+            let new = format!("{}{}", (b'A'..=b'Z').chain(b'a'..=b'z').nth(k).unwrap() as char, "x".repeat(n.len() - 1));
+            let (from, to) = (format!("\"{n}\""), format!("\"{new}\""));
+            for at in 20..end - from.len() {
+                if bytes[at..].starts_with(from.as_bytes()) {
+                    bytes[at..at + to.len()].copy_from_slice(to.as_bytes());
+                }
+            }
+            other.insert(n.clone(), new);
+        }
+        std::fs::write(&file, &bytes).unwrap();
+        ws.assets.models = Models::load(&ws.project.db, &|rel| std::fs::read(dir.join(rel)));
+        let map = ws.bone_map("other", "hero").unwrap();
+        assert!(map.paired() >= 20 && map.0.values().all(|p| p.how == How::Shape), "{map:?}");
+        let clip = ws.carry_clips_of("hero").into_iter().find(|c| c.0.contains("Walk")).unwrap();
+        ws.carry_clips("other", "hero", &[Carried { clip: clip.0.clone(), name: Some("walk".into()), plays: Some("walk".into()) }], false).unwrap();
+        for k in 0..5 {
+            let at = clip.1 * k as f32 / 5.0;
+            for bone in ["Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot"] {
+                let (a, b) = (moved(&ws, "other", "walk", &other[bone], &other["Hips"], at), moved(&ws, "hero", &clip.0, bone, "Hips", at));
+                assert!((a - b).length() < 0.12, "{bone} at {at:.2}: {a} here, {b} there");
+            }
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

@@ -29,6 +29,7 @@ mod artshop;
 mod browser;
 mod buildtool;
 mod bulkbar;
+mod carrywin;
 mod charshop;
 mod classfeatures;
 mod classlevels;

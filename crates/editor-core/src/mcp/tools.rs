@@ -392,6 +392,32 @@ pub struct ShareClipsParams {
     pub replace: bool,
 }
 
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct CarriedClip {
+    /// The clip of `from`.
+    pub clip: String,
+    /// What it is called on `model` (default: the same; a name it has already gets a number).
+    pub name: Option<String>,
+    /// The animation of `model` that plays it from then on (attack, hurt…), at the speed and with the hit point it has on `from`.
+    pub plays: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct CarryClipsParams {
+    /// The model that gets the clips: one with a skeleton of its own (no piece, none with a rig template).
+    pub model: String,
+    /// The model whose clips it gets: any with a skeleton and clips.
+    pub from: String,
+    /// Pairs set by hand first: a bone of `model` -> the bone of `from` it goes by, or null for none (it keeps its rest pose). Kept in the project for these two models.
+    pub bones: Option<std::collections::BTreeMap<String, Option<String>>>,
+    /// true: what was set by hand between the two is let go of and the bones are guessed again (before `bones`).
+    pub guess: Option<bool>,
+    /// The clips to carry over. Omitted: nothing is written, the answer is the map and `from`'s clips.
+    pub clips: Option<Vec<CarriedClip>>,
+    /// true: a clip made here (or carried before) of the same name is replaced, e.g. after a pair was corrected.
+    pub replace: Option<bool>,
+}
+
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct JointNudgeParam {
     pub joint: String,
@@ -1111,6 +1137,9 @@ with_params {
     /// Lets a rigged model play another rigged model's animations (same bone names, e.g. clips bought for one Meshy figure): the clip files they come from become the model's shared clips, fitted to its bones when it loads, and the animations are mapped with the same clips and hit points. Typical: the weapon animations (attack_1h, attack_2h, attack_thrust, attack_bow, attack_crossbow, attack_cast, attack_unarmed, idle_1h, idle_2h, idle_bow, idle_spear, block_shield, block_weapon, block_2h) that items name (upsert_def item `anims: {attack, idle, walk, block}`, empty = estimated from the weapon). Saves.
     #[tool]
     share_model_clips: ShareModelClips(p: ShareClipsParams) => ed.mcp_share_clips(p);
+    /// Carries clips of one model over to another whose skeleton has other bones (a wolf's attack for a cow, a Mixamo figure's wave for a kit figure): through a map of their bones, guessed by names and by the shape of the skeletons, kept in the project and corrected with `bones`. The clips become `model`'s own made clips (clip_edit opens them). First without `clips` to read the map, then with them, then look with model_sheet `clip` beside the same clip of `from`: a limb that goes wrong is a wrong pair. No feet are planted: proportions far apart make them slide or sink. For the same bone names share_model_clips needs no copy. One undo step.
+    #[tool]
+    carry_clips: CarryClips(p: CarryClipsParams) => ed.mcp_carry_clips(p);
     /// Edits the frames of a texture's image: copy / clear a row, duplicate a frame into the next column, nudge a frame's pixels, replace a colour (in a frame, a row or the whole texture). Writes the PNG and reloads the art; view_image shows the result.
     #[tool]
     edit_frames: EditFrames(p: EditFramesParams) => ed.mcp_edit_frames(p);

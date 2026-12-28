@@ -164,6 +164,33 @@ fn a_spell_still_uses_a_flask_up() {
     assert_ne!(g.turn_command(&format!("cast {line}")), "ok", "none left");
 }
 
+/// A costly component is taken from the bag and out of the hands, never from what the caster wears.
+#[test]
+fn a_spell_leaves_what_its_caster_wears() {
+    if !start("a_spell_leaves_what_its_caster_wears") {
+        return;
+    }
+    let spell = "protection-from-evil-and-good";
+    let tmp = Scratch::new("holy_worn");
+    let mut game = room(&tmp, "cleric", 5, &[spell], &[], |p| {
+        p.db.spells.iter_mut().find(|s| s.id == spell).unwrap().costly.as_mut().unwrap().item = "leather_cap".into();
+    });
+    let g = &mut game;
+    let worn = |g: &Game| g.world.hero.equipment.head.as_ref().map_or(String::new(), |s| s.item.clone());
+    let in_bag = |g: &Game| g.world.hero.inventory.count("leather_cap");
+    g.world.hero.equipment.head = Some(rustpg_engine::inventory::ItemStack::new("leather_cap", 1));
+    assert_eq!((worn(g).as_str(), in_bag(g)), ("leather_cap", 0), "worn, none in the bag");
+    let line = format!("{spell} player slot 1");
+    assert_ne!(g.turn_command(&format!("cast {line}")), "ok", "the cap on the head is no component at hand");
+    assert_eq!(worn(g), "leather_cap");
+    // A second one in the bag is used up, the worn one stays.
+    g.console_command(r#"give_item("leather_cap", 1)"#);
+    frames(g, 3);
+    assert_eq!(in_bag(g), 1);
+    cast(g, &line);
+    assert_eq!((worn(g).as_str(), in_bag(g)), ("leather_cap", 0), "{}", log(g));
+}
+
 #[test]
 fn the_computer_throws_it_only_at_whom_it_harms() {
     if !start("the_computer_throws_it_only_at_whom_it_harms") {

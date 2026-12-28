@@ -122,6 +122,11 @@ impl Game {
         self.bag_count(who, item) + self.gear(who).map_or(0, |g| g.count(item))
     }
 
+    /// How many of `item` `who` holds in its hands (the weapon's and the other hand's place), not what it wears.
+    pub(super) fn held_count(&self, who: Who, item: &str) -> u32 {
+        self.gear(who).map_or(0, |g| [&g.weapon, &g.offhand].into_iter().flatten().filter(|s| s.item == item).map(|s| s.count).sum())
+    }
+
     /// Every item `who` carries, worn first, then its bag, each once.
     pub(super) fn carried_all(&self, who: Who) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
@@ -257,6 +262,27 @@ impl Game {
         }
         let Some(s) = self.sheet_mut(who) else { return self.bag_remove(who, item, count) };
         let taken = s.take(item, count);
+        if taken > 0 {
+            self.things_changed(who);
+        }
+        taken
+    }
+
+    /// Takes up to `count` of `item` out of `who`'s hands (never what it wears). Returns how many were taken.
+    pub(super) fn hands_take(&mut self, who: Who, item: &str, count: u32) -> u32 {
+        let mut taken = 0;
+        if let Some((gear, _)) = self.things_mut(who) {
+            for hand in [&mut gear.weapon, &mut gear.offhand] {
+                if let Some(st) = hand.as_mut().filter(|st| st.item == item && taken < count) {
+                    let n = (count - taken).min(st.count);
+                    st.count -= n;
+                    taken += n;
+                    if st.count == 0 {
+                        *hand = None;
+                    }
+                }
+            }
+        }
         if taken > 0 {
             self.things_changed(who);
         }

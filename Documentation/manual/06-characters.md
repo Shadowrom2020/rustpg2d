@@ -180,6 +180,12 @@ imported in the model workshop.
   animations as separate files) and *Take clips from another model…* (one with the same skeleton:
   the animations to take ticked). Clips that stand turned are straightened by the body's direction,
   and walking stays in place.
+- **From every side** (since 0.47), above the workshop: the model as the game's renderer draws it, seen from wherever
+  you like. Drag to turn it (across, and up or down to look from above or below), the wheel zooms, and *As the game
+  sees it* goes back to the game's own view. Its skeleton is drawn over it (*Bones* hides it) and moves with it; a
+  click picks the nearest bone and says its name. The list under it shows the model at rest or in **any clip its files
+  hold**, also one no animation plays yet: *Play* / *Pause*, *Loop*, and a strip of the clip's time, dragged to look
+  at a moment. A piece is shown on a figure it fits. Nothing here changes the model.
 - Its form sets the **height** (standing, in world pixels: a person is about 40) and *Playable* /
   *Female* for the character creator.
 - **Where the blow lands** (since 0.36): for each attack and block animation a strip of its clip

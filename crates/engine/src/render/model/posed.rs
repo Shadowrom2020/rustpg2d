@@ -407,15 +407,22 @@ impl Posed {
 /// at rest; a live pose's are moved on by [`super::super::moving`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, still: bool) -> Posed {
-    let clip_ref = clip.and_then(|n| l.model.clip(n));
-    let world = l.model.pose(clip_ref, time);
+    let align = clip.and_then(|n| l.align.get(n)).copied().unwrap_or(0.0);
+    posed_in(l, parts, carried, items, db, req, (clip.and_then(|n| l.model.clip(n)), align), time, still)
+}
+
+/// [`posed`] in a clip given by value (also one no file holds: [`Models::clip_pose`]) with the turn that makes it face
+/// the front ([`Core::align`]).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn posed_in<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, (clip, align): (Option<&crate::model::Clip>, f32), time: f32, still: bool) -> Posed {
+    let world = l.model.pose(clip, time);
     // (Skinned with the build's bone scales; the joints, for the hands and what is held, as posed.)
     let sw = l.skin_world(&world);
     let mut skinned = Vec::new();
     l.model.skin(&sw, &mut skinned);
     let extra = if req.bust { 0.0 } else { req.turn as f32 * std::f32::consts::FRAC_PI_4 + ISO_TURN };
     let facing = facing_yaw(req.facing) + extra;
-    let yaw = facing + clip.and_then(|n| l.align.get(n)).copied().unwrap_or(0.0);
+    let yaw = facing + align;
     let turn = Mat4::from_rotation_y(yaw);
     let vertices: Vec<Vertex> = skinned
         .iter()

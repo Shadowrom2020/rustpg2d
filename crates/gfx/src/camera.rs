@@ -217,9 +217,9 @@ impl Default for Camera3D {
 }
 
 impl Camera3D {
-    /// The camera's projection times its view, for a picture of its `aspect` (else the screen's).
+    /// The camera's projection times its view, for a picture of its `aspect` (else the screen's: only that needs the graphics context).
     pub fn matrix(&self) -> Mat4 {
-        self.matrix_at(self.aspect.unwrap_or(screen_width() / screen_height()))
+        self.matrix_at(self.aspect.unwrap_or_else(|| screen_width() / screen_height()))
     }
 }
 

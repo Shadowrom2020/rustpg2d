@@ -3,6 +3,8 @@
 //! animation's clip picked from the clips its files hold, the clips guessed from their names,
 //! a rig template for a model without a skeleton.
 //!
+//! Above them the model in 3D from any side, its skeleton over it, in any clip its files hold (`modelview.rs`).
+//!
 //! What a model needs and how it is fixed is worked out in `editor_core::modelcheck`.
 
 use eframe::egui::{self, Color32, Sense};
@@ -37,6 +39,8 @@ pub struct ModelStage {
     pub feature_name: String,
     /// An animation shown at a moment of its clip (0..1) instead of playing: the blow's place dragged.
     pub moment: Option<(String, f32)>,
+    /// The model from any side in any clip, its bones over it.
+    pub round: crate::modelview::ModelView,
 }
 
 /// Which way the skeleton picture looks at the model.
@@ -100,7 +104,7 @@ pub struct Share {
 
 impl Default for ModelStage {
     fn default() -> ModelStage {
-        ModelStage { facing: Facing::Down, turning: true, anim: "idle".into(), share: None, said: String::new(), view: View::Front, grab: None, joints_at: Vec::new(), colour: None, feature_name: String::new(), moment: None }
+        ModelStage { facing: Facing::Down, turning: true, anim: "idle".into(), share: None, said: String::new(), view: View::Front, grab: None, joints_at: Vec::new(), colour: None, feature_name: String::new(), moment: None, round: Default::default() }
     }
 }
 
@@ -164,7 +168,7 @@ impl ModelStage {
     }
 
     /// The script's line: `ID ok|problemsN|not loaded clips=N rig=own|TEMPLATE@TURN|none [joints=N] anims=[walk=Clip …] missing=[…] shown=ANIM`
-    /// (`joints=` the rig template's joints moved by hand).
+    /// (`joints=` the rig template's joints moved by hand), then the 3D view's ([`crate::modelview::ModelView::status`]).
     pub fn status(&self, ws: &Workspace, id: &str) -> String {
         let Some(def) = ws.project.db.model(id) else { return "-".into() };
         let c = ws.model_checked(id);
@@ -183,7 +187,7 @@ impl ModelStage {
         let features: Vec<String> = def.features.iter().map(|f| format!("{}:{}", f.name, f.shades.len())).collect();
         let colour = self.colour.map_or(String::new(), |c| format!(" colour={}", hex(c)));
         format!(
-            "{id} {} clips={} rig={rig}{joints} anims=[{}] missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour}",
+            "{id} {} clips={} rig={rig}{joints} anims=[{}] missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour} {}",
             if c.problems() == 0 { "ok".to_string() } else { format!("problems{}", c.problems()) },
             c.clips.len(),
             anims.join(" "),
@@ -191,7 +195,8 @@ impl ModelStage {
             self.anim,
             self.view.label().to_lowercase(),
             hits.join(" "),
-            features.join(" ")
+            features.join(" "),
+            self.round.status(ws, &Self::look(ws, id))
         )
     }
 
@@ -200,11 +205,14 @@ impl ModelStage {
     /// `joint JOINT -` (put back),
     /// `face front|left|back|right|turn`, `anim NAME`, `check` (prints the check's lines),
     /// `clips FILE` (a file of clips added), `share SOURCE [ANIM…] [replace]` (clips taken from
-    /// another model with the same skeleton; no animations named: all of them).
+    /// another model with the same skeleton; no animations named: all of them); the 3D view's
+    /// ([`crate::modelview::ModelView::word`]).
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
         match arg(0) {
             "" => {}
+            // (`play` alone plays the 3D view's clip, `play ANIM CLIP` gives an animation its clip.)
+            w if crate::modelview::WORDS.contains(&w) && (w != "play" || args.len() == 1) => self.round.word(ws, &Self::look(ws, id), args)?,
             "play" => ws.model_play(id, arg(1), Some(arg(2)).filter(|c| !c.is_empty() && *c != "-"))?,
             "fps" => ws.model_fps(id, arg(1), arg(2).parse().map_err(|_| "fps ANIM NUMBER")?)?,
             "guess" => println!("[model] guessed: {}", ws.model_guess(id)?.join(" ")),
@@ -249,7 +257,7 @@ impl ModelStage {
                 let name = args[2..].join(" ");
                 println!("[model] {}", ws.model_feature_color(id, c, Some(name.as_str()).filter(|n| !n.is_empty() && *n != "-"))?);
             }
-            other => return Err(format!("model {other}: play, fps, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share")),
+            other => return Err(format!("model {other}: play, fps, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
         }
         Ok(())
     }
@@ -257,6 +265,10 @@ impl ModelStage {
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, thumbs: &mut crate::thumbs::Thumbs, id: &str) {
         let Some(def) = ws.project.db.model(id).cloned() else { return };
         let checked = ws.model_checked(id);
+        if checked.error.is_none() {
+            self.round.show(ui, ws, rs, &Self::look(ws, id));
+            ui.separator();
+        }
         ui.horizontal_top(|ui| {
             // (Under the preview: the skeleton seen flat, its joints dragged.)
             ui.vertical(|ui| {
@@ -864,7 +876,7 @@ mod ui_tests {
         let project = &ws.project;
         ws.assets.models = rustpg_engine::render::model::Models::load(&few, &|rel| std::fs::read(project.path(rel)));
         let state = State { ws, stage: ModelStage::default(), thumbs: Default::default(), id: id.to_string() };
-        let h = Harness::builder().with_size(egui::vec2(1100.0, 1200.0)).build_ui_state(
+        let h = Harness::builder().with_size(egui::vec2(1100.0, 1700.0)).build_ui_state(
             |ui, s: &mut State| {
                 let held = ui.ctx().data_mut(|d| d.remove_temp::<u64>(crate::shell::held_step_id()));
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
@@ -1125,6 +1137,86 @@ mod ui_tests {
         // Written at once, with the file.
         let disk = rustpg_engine::project::Project::load(&dir).unwrap();
         assert!(disk.db.model("heroine").unwrap().clip_of("attack").is_some());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The 3D view without a graphics device: its controls are there, the skeleton is drawn and
+    /// picked, a clip is chosen, played and stopped at a time.
+    #[test]
+    fn the_model_is_turned_a_bone_picked_and_a_clip_stopped_at_a_time() {
+        let (mut h, dir) = harness("round", "hero", &["hero"]);
+        h.run();
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        assert!(status(&h).ends_with(" seen=-45,30x1 bone=- clip=- at=0.00/0.00 paused loop"), "{}", status(&h));
+        // Dragged to the right and down: its front goes to the right, seen from higher up.
+        drag(&mut h, "The model in 3D", egui::vec2(60.0, 40.0));
+        let o = h.state().stage.round.orbit;
+        assert!(o.yaw > -40.0 && o.elevation > 35.0, "{o:?}");
+        assert_eq!(h.state().stage.round.bone, None, "a drag picks nothing");
+        // The wheel over it zooms.
+        h.hover_at(h.get_by_label("The model in 3D").rect().center());
+        h.event(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, 100.0), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: Default::default() });
+        h.run();
+        assert!(h.state().stage.round.orbit.zoom > 1.1);
+        h.get_by_label("As the game sees it").click();
+        h.run();
+        assert_eq!(h.state().stage.round.orbit, rustpg_engine::render::model::Orbit::default());
+        // A clip by its name, also one no animation plays; the strip clicked in its middle.
+        let clips = h.state().ws.model_checked("hero").clips;
+        let (name, secs) = clips.iter().find(|c| c.0 == "Running").cloned().unwrap();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "The clip shown").click();
+        h.run();
+        h.get_by_label(format!("{name} ({secs:.2} s)").as_str()).click();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Slider, "The clip's time").click();
+        h.run();
+        let at = h.state().stage.round.time;
+        assert!((at - secs / 2.0).abs() < secs * 0.1, "{at} of {secs}");
+        // A bone clicked where it is drawn in that pose: named, and kept as the clip plays on.
+        let hand = h.state().stage.round.place_of("LeftHand").expect("the hero's hand is drawn");
+        h.hover_at(hand);
+        h.run();
+        h.drag_at(hand);
+        h.run();
+        h.drop_at(hand);
+        h.run();
+        assert_eq!(h.state().stage.round.bone.as_deref(), Some("LeftHand"));
+        h.get_by_label("Bone: LeftHand");
+        h.get_by_label("Play the clip").click();
+        h.run_steps(5);
+        let s = h.state();
+        assert!(s.stage.round.playing && s.stage.round.time != at && s.stage.round.place_of("LeftHand") != Some(hand));
+        h.get_by_label("Pause the clip").click();
+        h.run();
+        h.run();
+        let kept = h.state().stage.round.time;
+        h.run_steps(3);
+        assert_eq!(h.state().stage.round.time, kept);
+        assert_eq!(h.state().stage.round.bone.as_deref(), Some("LeftHand"));
+        // Without Loop it stops at the clip's end.
+        h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Loop").click();
+        h.run();
+        h.state_mut().stage.round.time = secs - 0.02;
+        h.get_by_label("Play the clip").click();
+        h.run_steps(10);
+        assert!(!h.state().stage.round.playing && h.state().stage.round.time == secs);
+        // The same by the script's words; what isn't there is said.
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            s.stage.word(&mut s.ws, "hero", &args)
+        };
+        for line in ["turn 200 -20", "zoom 2", "bone Head", "clip Running", "time 0.1", "loop on"] {
+            word(&mut h, line).unwrap();
+        }
+        h.run();
+        assert!(status(&h).ends_with(&format!(" seen=-160,-20x2 bone=Head clip=Running at=0.10/{secs:.2} paused loop")), "{}", status(&h));
+        assert!(word(&mut h, "bone Tail").is_err() && word(&mut h, "clip Nothing").is_err() && word(&mut h, "turn east").is_err());
+        word(&mut h, "turn game").unwrap();
+        word(&mut h, "clip -").unwrap();
+        assert!(word(&mut h, "play").is_err(), "the rest pose doesn't play");
+        // Nothing of it changes the project.
+        assert!(h.state().ws.timeline.done.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

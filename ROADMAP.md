@@ -839,7 +839,81 @@ filled in from that choice, and only then is it built.
   (`combat.rs` `shot_lands`). The auras' data did not change: each spares whom its text spares, and a text that says *each creature* takes the party too.
   *Not built:* burning objects (only creatures burn), Counterspell against a spell being readied.
 
-## 0.47.0 — Learning
+## 0.47.0 — Creators' tools
+
+What a creator needs to make creatures and buildings of their own inside the editor, without Blender and without the
+figure kit's scripts (the maintainer's request of 2026-12-28, in their words: "Creature studio in the editor: I want to
+implement a workflow to import, edit and animate rigged meshes and kit figures (and their parts) in the editor with a
+comprehensive 3D editor and an animation editor to create new animations. Non rectangular houses and house improvements:
+the creation and editing of houses revamped to be easier and allow houses that are not rectangular. New building props
+like castle ruins"). *Learning* moved from 0.47.0 to 0.98.0 and *Shipping* from 0.48.0 to 0.99.0 for it: they are the
+last two steps before 1.0.0, and the numbers between are free for what comes before them.
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+**How this release works.** Each item begins with a short plan the maintainer sees (what the editor has today, what is
+missing, the screens as sketches, the engine and format changes), and nothing in `crates/` changes before their word.
+
+- [ ] Creature studio — `feature/creature-studio` (a plan first)
+
+  **Goal.** One workshop in the editor where a creature is brought in, looked at from every side, changed and animated: a
+  rigged mesh from a file (glTF / GLB, Meshy's exports) and the kit's figures and their parts alike. A creator makes a
+  new animation there and sees it on the model as the game draws it.
+
+  **Design (to be settled in the plan).**
+  - **Import:** a rigged mesh with its skeleton and clips, compacted as today; what the file lacks (a clip the game asks
+    for, a bone a held item hangs on) is said plainly with the way to add it.
+  - **A 3D view:** the model turned and zoomed freely, its skeleton shown, bones picked by a click; parts (hair, outfit,
+    headwear, held things) put on and taken off; sizes, the standing height, the grip and the colours set on the model.
+  - **Editing:** what can be changed without a modelling program: scale and proportions by bone, parts moved and turned
+    on their bone, colours and textures, which piece shows with which equipment. How far mesh editing itself goes
+    (moving vertices, cutting, joining) is the plan's first question.
+  - **An animation editor:** poses set bone by bone on a time strip (keys, copy and mirror a pose, loop, the speed), clips
+    of the kit carried over to another skeleton, the game's own names for clips (walk, idle, attack, hurt, die and the
+    weapon and work animations) offered as a list with what each still lacks.
+  - **The kit:** the figures and parts the kit's scripts build today (`scripts/art/kit/`) opened and changed in the same
+    workshop; whether the scripts stay the source or the editor's file becomes it is the plan's second question.
+
+  **Engine.** To be named in the plan: writing models and clips (today the engine only reads them), the editor's 3D view
+  with its own camera, picking bones. The game's drawing of figures should not change.
+
+  **Verify.** A rigged file imported, a part put on, a new clip made by keys and played by a character in the game; a kit
+  figure changed and still drawn as before where it was not touched; UI tests for the workshop, the editor walk's stage.
+
+- [ ] Houses of any outline — `feature/free-houses` (a plan first)
+
+  **Goal.** Making and changing a house is easy, and a house need not be a rectangle: an L, a T, a U around a yard, a
+  wing added later, a bay, a tower set into a corner, with roofs that join properly.
+
+  **Design (to be settled in the plan).**
+  - **The outline is drawn** on the map: rooms as shapes that join into one building; a wall dragged to make a room
+    larger; a wing added to a standing house without building it again.
+  - **Roofs follow** the outline (valleys and hips where wings meet, a lower roof for a wing); storeys, the styles of
+    0.46.0 (*Buildings revised*) and the natural walls keep working on every outline.
+  - **Doors, windows, chimneys and signs** are put on a wall by a click and moved along it; the interior of a house (its
+    own map) is made from the same outline, so inside and outside agree.
+  - **The example** gets a few such houses where they make the village and the port more believable.
+
+  **Engine.** To be named in the plan: the building's shape as an outline instead of a width and a depth, roofs over it,
+  collision and what hides when the hero walks behind it.
+
+  **Verify.** An L-shaped and a U-shaped house built in the window, entered, seen from all sides in pictures; the houses of
+  the example unchanged where they were not touched; UI tests; the editor walk's stage.
+
+- [ ] New building props — `feature/building-props` (a look study first)
+
+  **Goal.** More to build places with: castle ruins (broken walls and towers, a fallen arch, rubble, a stair that ends in
+  the air), and what the study finds missing beside them.
+
+  **Design.** Made by scripts first (as the buildings' and the kit's shapes are); Meshy only for what scripts make poorly,
+  within what the maintainer allows. Pieces that fit each other and the walls of *Houses of any outline*, so a ruin is
+  put together like a house. Into the starter library, and a ruin in the example where the story can use one.
+
+  **Engine.** None expected.
+
+  **Verify.** Pictures of each piece and of a ruin put together; walked through in the game (collision, what hides).
+
+## 0.98.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
@@ -847,7 +921,8 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 *A world more beautiful* on 2026-12-08: it was 0.41.0 until then; behind *Engine optimization* on
 2026-12-10: it was 0.42.0 until then; behind *More depth to the world* on 2026-12-14: it was 0.43.0
 until then; behind *A party* on 2026-12-17: it was 0.44.0 until then; behind *A firm base* on 2026-12-22: it was
-0.45.0 until then; behind *More beautiful* on 2026-12-24: it was 0.46.0 until then).
+0.45.0 until then; behind *More beautiful* on 2026-12-24: it was 0.46.0 until then; on 2026-12-28 it became 0.98.0, the step
+before *Shipping*, when *Creators' tools* took 0.47.0).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -907,7 +982,9 @@ until then; behind *A party* on 2026-12-17: it was 0.44.0 until then; behind *A 
 
   **Verify.** None.
 
-## 0.48.0 — Shipping
+## 0.99.0 — Shipping
+
+(0.48.0 until 2026-12-28: the last step before 1.0.0, behind *Learning*, 0.98.0.)
 
 Steam and signed downloads (called *Everywhere* until 2026-12-01: touch controls, phones in the
 browser and Android were dropped then, the user's decision: the engine is mouse and keyboard only;

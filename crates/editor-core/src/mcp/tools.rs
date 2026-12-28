@@ -288,6 +288,8 @@ pub struct BonePose {
     /// Hips only: its place from the rest place in parts of the model's height (x to the model's left, y up, z to the front). The game shows only the up and down of it.
     #[serde(rename = "move")]
     pub place: Option<[f32; 3]>,
+    /// Hands, feet and paws only (model_info marks them "can reach"): the place it comes to, in parts of the model's height from the floor between its feet (x to the model's left, y up, z to the front); the two bones above it turn for it and are keyed too, bent the way they are. Out of reach, the limb is stretched towards it and the answer says where it ended. Done in the order of `bones`: the hips first.
+    pub reach: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
@@ -1091,7 +1093,7 @@ with_params {
     /// Makes an animation clip for a 3D model with a skeleton: begins a new one or a copy, opens one made before, sets its length and speed, saves it (into models/FILE_made.glb beside the model; its own files stay as they are), lets animations play it, undoes, mirrors, discards, deletes. Between begin and save the clip is only in the editor, one a model. Typical: clip_edit new, clip_key for each moment, model_sheet with `clip` to look, clip_edit save with `plays`.
     #[tool]
     clip_edit: ClipEditing(p: ClipEditParams) => ed.mcp_clip_edit(p);
-    /// Keys of the clip being made (clip_edit): a pose for several bones at a moment, a whole pose pasted from another moment or clip, also mirrored, keys removed or moved. One call is one step of the clip's own undo. Between two keys a bone turns evenly from one to the other. Look at the result with model_sheet `clip`.
+    /// Keys of the clip being made (clip_edit): a pose for several bones at a moment (turns, or a hand, foot or paw put in a place with `reach`), a whole pose pasted from another moment or clip, also mirrored, keys removed or moved. One call is one step of the clip's own undo. Between two keys a bone turns evenly from one to the other. Look at the result with model_sheet `clip`.
     #[tool]
     clip_key: ClipKeys(p: ClipKeyParams) => ed.mcp_clip_key(p);
     /// Checks a 3D model before it is used: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with "!" are problems.

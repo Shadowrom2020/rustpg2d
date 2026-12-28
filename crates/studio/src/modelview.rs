@@ -5,7 +5,8 @@
 //! A clip is made here too: a new one or a copy, its bones turned by numbers or by the ring round the picked one, keyed, the
 //! keys on a strip of time under it, saved into the model's file of made clips and given to an animation. All of that is
 //! `editor_core::clipedit`; the clip edited is shown by value, as the game will draw it once it is saved. A pose is copied out of
-//! any clip shown and pasted, also mirrored. While the pointer is over the view, Ctrl+Z and Ctrl+Y are the edited clip's own.
+//! any clip shown and pasted, also mirrored. A picked hand, foot or paw has a square on it: dragged, the two bones above it follow.
+//! While the pointer is over the view, Ctrl+Z and Ctrl+Y are the edited clip's own.
 //!
 //! The pose, its joints' places and the camera are the engine's (`Models::clip_pose`, `Orbit`): the
 //! picture and what is drawn over it go through the same matrix.
@@ -14,6 +15,7 @@ use eframe::egui::{self, pos2, vec2, Color32, Rect, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
 use editor_core::modelcheck::{BASE, EXTRAS};
 use editor_core::Workspace;
+use gfx::prelude::Vec3;
 use rustpg_engine::defs::Appearance;
 use rustpg_engine::render::model::{ClipOf, ClipPose, Orbit};
 
@@ -27,13 +29,15 @@ const ZOOM: (f32, f32) = (0.5, 10.0);
 const NEAR: f32 = 30.0;
 /// The ring round the picked bone that turns it, and how near to it a drag takes hold (window points).
 const RING: (f32, f32) = (46.0, 9.0);
+/// The square on a picked hand, foot or paw that takes hold of it, and how large it is drawn (window points).
+const HOLD: (f32, f32) = (18.0, 11.0);
 /// The strip's names, a row's height, the rows shown before they scroll (window points).
 const NAMES: f32 = 130.0;
 const ROW: f32 = 18.0;
 const ROWS: f32 = 198.0;
 /// The script's words that are this view's (`ModelStage::word` hands them on).
-pub const WORDS: [&str; 33] = [
-    "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "key", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip", "copypose", "paste", "pastemirrored",
+pub const WORDS: [&str; 34] = [
+    "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "reach", "key", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip", "copypose", "paste", "pastemirrored",
     "mirrorclip", "undo", "redo",
 ];
 
@@ -55,6 +59,8 @@ pub struct ModelView {
     pub said: String,
     /// The picked bone being turned by its ring: the pointer's angle round it.
     ring: Option<f32>,
+    /// The picked bone being dragged by its square: how far the pointer took hold beside it, and the place it had, whose plane it stays in.
+    hold: Option<(egui::Vec2, Vec3)>,
     /// A key being dragged on its row: its bone, where it was, where it is.
     key: Option<(String, f32, f32)>,
     /// How far the game turns the clip shown as a whole to face the front (degrees).
@@ -65,8 +71,10 @@ pub struct ModelView {
     marks: Vec<(String, f32, egui::Pos2)>,
     /// The window's clock at the last frame (the time runs on by what passed since).
     last: Option<f64>,
-    /// Where the joints are in the window, for clicks and the script.
-    places: Vec<(String, egui::Pos2)>,
+    /// Where the joints are in the window, for clicks and the script, and in the model's space.
+    places: Vec<(String, egui::Pos2, Vec3)>,
+    /// The sphere round the model the view looks at (`ClipPose::middle`, `radius`), as last drawn.
+    sphere: (Vec3, f32),
     screen: Option<gfx::Screen>,
     input: gfx::input::Input,
     texture: Option<(crate::thumbs::Registered, (u32, u32))>,
@@ -74,7 +82,7 @@ pub struct ModelView {
 
 impl Default for ModelView {
     fn default() -> ModelView {
-        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, key: None, facing: 0.0, row: None, marks: Vec::new(), last: None, places: Vec::new(), screen: None, input: Default::default(), texture: None }
+        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, hold: None, key: None, facing: 0.0, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), screen: None, input: Default::default(), texture: None }
     }
 }
 
@@ -120,8 +128,8 @@ impl ModelView {
     }
 
     /// `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]` for scripts; while a clip is
-    /// edited ` edit=NAME keys=N rows=N fps=N facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` after it
-    /// (`facing`: how far the game turns the whole clip to face the front, as last drawn; `undo`, `redo`: the steps in the clip;
+    /// edited ` edit=NAME keys=N rows=N fps=N [reach=X,Y,Z] facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` after it
+    /// (`reach`: where the picked hand, foot or paw is; `facing`: how far the game turns the whole clip to face the front, as last drawn; `undo`, `redo`: the steps in the clip;
     /// `posed`: not keyed yet). With a pose copied ` copied=CLIP@S` (`copied=rest`) before that.
     pub fn status(&self, ws: &Workspace, id: &str, look: &Appearance) -> String {
         let o = &self.orbit;
@@ -134,7 +142,9 @@ impl ModelView {
                 let rows = e.rows(m);
                 let posed = e.not_keyed(m).map_or(String::new(), |(at, b)| format!(" posed={}@{at:.2}", b.join(",")));
                 let (undo, redo) = e.steps();
-                format!(" edit={} keys={} rows={} fps={} facing={:.0} undo={undo} redo={redo} {}{posed}", e.clip.name, rows.iter().map(|r| r.times.len()).sum::<usize>(), rows.len(), e.fps, self.facing + 0.0, if e.saved() { "saved" } else { "unsaved" })
+                let place = self.bone.as_ref().filter(|_| self.editing(ws, id)).and_then(|b| ws.clip_bone(id, b, self.time).ok()?.place);
+                let reach = place.map_or(String::new(), |[x, y, z]| format!(" reach={x:.2},{y:.2},{z:.2}"));
+                format!(" edit={} keys={} rows={} fps={}{reach} facing={:.0} undo={undo} redo={redo} {}{posed}", e.clip.name, rows.iter().map(|r| r.times.len()).sum::<usize>(), rows.len(), e.fps, self.facing + 0.0, if e.saved() { "saved" } else { "unsaved" })
             }
             _ => String::new(),
         };
@@ -156,7 +166,7 @@ impl ModelView {
     /// The script's words ([`WORDS`]): `turn YAW ELEVATION` (degrees) or `turn game`, `zoom N`, `pan X Y`, `centre`, `bone NAME|-`,
     /// `boneat NAME` (where it is in the window), `bones on|off`, `clip NAME|-`, `time SECONDS`, `play`, `pause`,
     /// `loop on|off`; making clips: `newclip NAME`, `copyclip NAME` (of the clip shown), `editclip NAME`, `deleteclip NAME`,
-    /// `pose X Y Z` / `move X Y Z` (the picked bone, at the playhead), `key`, `unkey`, `movekey FROM TO`, `keyat SECONDS` (where
+    /// `pose X Y Z` / `move X Y Z` (the picked bone, at the playhead), `reach X Y Z` (the picked hand, foot or paw put there), `key`, `unkey`, `movekey FROM TO`, `keyat SECONDS` (where
     /// the picked bone's key is in the window), `length S`, `clipfps N`, `plays ANIM`, `saveclip`, `discardclip`,
     /// `copypose` (of the clip shown, at the playhead), `paste`, `pastemirrored`, `mirrorclip`, `undo`, `redo`.
     pub fn word(&mut self, ws: &mut Workspace, id: &str, look: &Appearance, args: &[String]) -> Result<(), String> {
@@ -220,7 +230,7 @@ impl ModelView {
                 let p = self.marks.iter().find(|m| m.0 == bone && (m.1 - t).abs() < 0.006).ok_or_else(|| format!("no key of {bone} at {t} s is shown"))?.2;
                 println!("[model] key@{:.0},{:.0}", p.x, p.y);
             }
-            w @ ("pose" | "move" | "key" | "unkey" | "movekey" | "length" | "clipfps" | "paste" | "pastemirrored" | "mirrorclip" | "undo" | "redo") => {
+            w @ ("pose" | "move" | "reach" | "key" | "unkey" | "movekey" | "length" | "clipfps" | "paste" | "pastemirrored" | "mirrorclip" | "undo" | "redo") => {
                 if !self.editing(ws, id) {
                     return Err("the clip shown isn't being edited (newclip, copyclip or editclip NAME)".into());
                 }
@@ -231,6 +241,7 @@ impl ModelView {
                     "undo" | "redo" => ws.clip_step(id, w == "redo"),
                     "pose" => ws.clip_turn(id, &bone, three("pose X Y Z")?, at),
                     "move" => ws.clip_move(id, &bone, three("move X Y Z")?, at),
+                    "reach" => ws.clip_reach(id, &bone, three("reach X Y Z")?, at),
                     "key" => ws.clip_key(id, &bone, at),
                     "unkey" => ws.clip_unkey(id, &bone, at),
                     "movekey" => ws.clip_move_key(id, &bone, number(1, "movekey FROM TO")?, number(2, "movekey FROM TO")?),
@@ -497,6 +508,15 @@ impl ModelView {
                             }
                         });
                     }
+                    if let Some(mut v) = now.place {
+                        ui.horizontal(|ui| {
+                            ui.label("Place").on_hover_text("Where it is, in parts of the model's height from the floor between its feet: X right, Y up, Z to the front. The two bones above it turn so that it comes there. The square on it in the picture is dragged for the same");
+                            if numbers(ui, "Place", &mut v, 3.0, 0.004, 3) {
+                                self.stop(ws, id);
+                                done = Some(ws.clip_reach(id, &bone, v, self.time));
+                            }
+                        });
+                    }
                     ui.horizontal(|ui| {
                         if ui.button("Key").on_hover_text("The bone keeps how it is at this moment; between its keys it goes from one to the next").clicked() {
                             self.stop(ws, id);
@@ -505,7 +525,9 @@ impl ModelView {
                         if ui.add_enabled(now.key || now.draft, egui::Button::new("Remove key")).on_disabled_hover_text("The bone has no key at this moment").clicked() {
                             done = Some(ws.clip_unkey(id, &bone, self.time));
                         }
-                        match (now.draft, now.key) {
+                        // (A hand dragged: its arm is what is posed.)
+                        let limb = now.place.is_some() && ws.made.edits[id].not_keyed_at(self.time);
+                        match (now.draft || limb, now.key) {
                             (true, _) => ui.colored_label(ui.visuals().warn_fg_color, "not keyed yet"),
                             (_, true) => ui.weak("a key is here"),
                             _ => ui.weak("between its keys"),
@@ -747,6 +769,29 @@ impl ModelView {
         let editing = self.editing(ws, id);
         let ring = self.bone.clone().filter(|_| editing && !self.playing).and_then(|b| self.place_of(&b).map(|c| (b, c)));
         let left = egui::PointerButton::Primary;
+        // The square on the end of a limb: dragged, the end goes with the pointer in the plane of the view and its limb follows.
+        let square = ring.as_ref().filter(|(b, _)| ws.clip_ends_limb(id, b)).map(|(b, c)| {
+            let r = ui.interact(Rect::from_center_size(*c, egui::Vec2::splat(HOLD.0)).intersect(rect), ui.scope_id().with(("limb's end", id)), Sense::drag());
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Drag {b}")));
+            r.on_hover_and_drag_cursor(egui::CursorIcon::Grab)
+        });
+        let dragged = square.as_ref().filter(|r| r.dragged_by(left));
+        match (dragged, &ring) {
+            (Some(r), Some((bone, c))) => {
+                if r.drag_started_by(left) {
+                    let from = ui.input(|i| i.pointer.press_origin());
+                    self.hold = from.zip(self.places.iter().find(|p| p.0 == *bone)).map(|(p, at)| (p - *c, at.2));
+                }
+                if let (Some((off, through)), Some(p)) = (self.hold, r.interact_pointer_pos()) {
+                    let (p, size) = (p - off - rect.min, gfx::prelude::vec2(rect.width(), rect.height()));
+                    let to = self.orbit.under(self.sphere.0, self.sphere.1, size, gfx::prelude::vec2(p.x, p.y), through);
+                    if let Err(e) = ws.clip_drag(id, bone, to, self.time) {
+                        self.said = e;
+                    }
+                }
+            }
+            _ => self.hold = None,
+        }
         if resp.drag_started_by(left) {
             let from = ui.input(|i| i.pointer.press_origin());
             self.ring = from.zip(ring.as_ref()).filter(|(p, (_, c))| (p.distance(*c) - RING.0).abs() <= RING.1).map(|(p, (_, c))| angle(p, *c));
@@ -788,7 +833,8 @@ impl ModelView {
         // The joints through the matrix the picture was drawn with.
         let to = pose.to_picture(&self.orbit, gfx::prelude::vec2(rect.width(), rect.height()));
         let at: Vec<egui::Pos2> = pose.joints.iter().map(|j| to(j.at())).map(|p| rect.min + vec2(p.x, p.y)).collect();
-        self.places = pose.joints.iter().map(|j| j.name.clone()).zip(at.iter().copied()).collect();
+        self.places = pose.joints.iter().map(|j| (j.name.clone(), j.at())).zip(&at).map(|((n, own), p)| (n, *p, own)).collect();
+        self.sphere = (pose.middle, pose.radius);
         if let Some(p) = resp.interact_pointer_pos().filter(|_| resp.clicked()) {
             let flat: Vec<(Option<usize>, [f32; 2])> = pose.joints.iter().zip(&at).map(|(j, p)| (j.parent, [p.x, p.y])).collect();
             self.bone = editor_core::modelcheck::nearest_bone(&flat, [p.x, p.y], NEAR).map(|k| pose.joints[k].name.clone());
@@ -813,6 +859,10 @@ impl ModelView {
             let color = if self.ring.is_some() { Color32::WHITE } else { chosen };
             painter.circle_stroke(at[k], RING.0, Stroke::new(4.0_f32, edge));
             painter.circle_stroke(at[k], RING.0, Stroke::new(2.0_f32, color));
+            if let Some(r) = &square {
+                let color = if self.hold.is_some() || r.hovered() { Color32::WHITE } else { chosen };
+                painter.rect(Rect::from_center_size(at[k], egui::Vec2::splat(HOLD.1)), 1.0, color, Stroke::new(1.5_f32, edge), egui::StrokeKind::Outside);
+            }
         }
         if let Some(k) = picked {
             let text = painter.layout_no_wrap(pose.joints[k].name.clone(), egui::FontId::proportional(13.0), Color32::WHITE);

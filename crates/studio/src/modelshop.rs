@@ -1379,6 +1379,63 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// The square on a picked hand: dragged, the hand goes with the pointer and the arm follows, one step of the clip; the same by its three
+    /// numbers. A bone that ends no limb has neither.
+    #[test]
+    fn a_hand_is_dragged_and_its_arm_follows() {
+        let (mut h, dir) = harness("reach", "hero", &["hero"]);
+        h.run();
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            let r = s.stage.word(&mut s.ws, "hero", &args);
+            h.run();
+            r
+        };
+        word(&mut h, "bone RightHand").unwrap();
+        assert!(h.query_by_label("Drag RightHand").is_none(), "only while a clip is edited");
+        for line in ["newclip grab", "time 0.5", "turn 20 10", "bone RightForeArm"] {
+            word(&mut h, line).unwrap();
+        }
+        assert!(h.query_by_label("Drag RightForeArm").is_none() && h.query_by_label("Place X").is_none() && !status(&h).contains(" reach="));
+        assert!(word(&mut h, "reach 0 1 0").unwrap_err().contains("no end of a limb"));
+        word(&mut h, "bone RightHand").unwrap();
+        h.run();
+        assert!(status(&h).contains(" reach="), "{}", status(&h));
+        let at = |h: &Harness<'static, State>, bone: &str| h.state().stage.round.place_of(bone).unwrap();
+        let (view, hand, elbow, shoulder) = (h.state().stage.round.orbit, at(&h, "RightHand"), at(&h, "RightForeArm"), at(&h, "RightArm"));
+        let by = egui::vec2(-20.0, -45.0);
+        drag(&mut h, "Drag RightHand", by);
+        assert!((at(&h, "RightHand") - hand - by).length() < 1.5, "the hand is where the pointer let go: {:?} is not {:?}", at(&h, "RightHand"), hand + by);
+        assert!((at(&h, "RightForeArm") - elbow).length() > 5.0 && (at(&h, "RightArm") - shoulder).length() < 0.1 && h.state().stage.round.orbit == view);
+        assert!(status(&h).contains(" undo=1 redo=0 ") && status(&h).ends_with(" posed=RightArm,RightForeArm@0.50"), "{}", status(&h));
+        h.get_by_label("not keyed yet");
+        h.get_by_label("Undo in the clip").click();
+        h.run();
+        h.run();
+        assert!((at(&h, "RightHand") - hand).length() < 0.1 && !status(&h).contains("posed="));
+        // The three numbers, typed and by the word; one key for the arm.
+        word(&mut h, "reach -0.2 0.9 0.15").unwrap();
+        assert!(status(&h).contains(" reach=-0.20,0.90,0.15 "), "{}", h.state().stage.round.said);
+        h.get_by_label("Place Y").click();
+        h.run();
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.run();
+        h.get_by_label("Place Y").type_text("0.8");
+        h.run();
+        h.key_press(egui::Key::Enter);
+        h.run();
+        assert!(status(&h).contains(" reach=-0.20,0.80,0.15 "), "{}", status(&h));
+        h.get_by_label("Key").click();
+        h.run();
+        assert!(!status(&h).contains("posed="));
+        for bone in ["RightArm", "RightForeArm", "RightHand"] {
+            assert!(h.state().ws.clip_bone("hero", bone, 0.5).unwrap().key, "{bone}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// A pose copied out of a clip that came with the model and pasted mirrored into a new one by the buttons; single changes undone
     /// with the keys while the pointer is over the view and by the buttons; the whole clip mirrored.
     #[test]

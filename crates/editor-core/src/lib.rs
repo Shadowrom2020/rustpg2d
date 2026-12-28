@@ -27,6 +27,7 @@ pub mod icons;
 pub mod langs;
 pub mod library;
 pub mod libfilter;
+pub mod limbs;
 pub mod looks;
 pub mod build;
 pub mod chardoc;

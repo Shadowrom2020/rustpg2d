@@ -1,6 +1,7 @@
 """Clips made in the model workshop's 3D view: turned, zoomed and panned, a bone picked by a click, a clip begun, posed by the
 ring and by numbers, keyed, a pose copied and pasted mirrored, single changes undone and redone (keys over the view, buttons),
-saved, given to an animation, the save undone and redone in the history; the wolf's foreleg the same way; the files looked at."""
+saved, given to an animation, the save undone and redone in the history; the wolf's foreleg the same way; a hand and a paw dragged,
+the limb after them; the files looked at."""
 import json, os, re, struct
 
 
@@ -26,14 +27,15 @@ def stage(t):
     hero = ["tab def:model:hero", "wait 3"]
     # Where things are: the window is always as large, so a second start finds them there again.
     ask = t.editor(proj, "where")
-    ask.do(*hero, *FRONT, "model newclip salute", "model bone RightArm", "wait 0.5", "model boneat RightArm", "model boneat Head", "model boneat Hips")
+    ask.do(*hero, *FRONT, "model newclip salute", "model bone RightArm", "wait 0.5", "model boneat RightArm", "model boneat Head", "model boneat Hips", "model boneat RightHand")
     ask.check("a new clip has a key of every bone at its start", "model", has=[" clip=salute at=0.00/1.00 ", " edit=salute ", " undo=0 redo=0 unsaved"])
     ask.do("model discardclip")
     ask.run()
-    at = places(ask.output, "RightArm", "Head", "Hips")
-    if not t.expect("the bones say where they are drawn", len(at) == 3, f"{at}"):
+    at = places(ask.output, "RightArm", "Head", "Hips", "RightHand")
+    if not t.expect("the bones say where they are drawn", len(at) == 4, f"{at}"):
         return
     (ax, ay), (hx, hy), (px, py) = at["RightArm"], at["Head"], at["Hips"]
+    hand = at["RightHand"]
     side = (px + 150, py + 60)
 
     s = t.editor(proj, "salute")
@@ -91,3 +93,32 @@ def stage(t):
     w.do("model saveclip", "wait 0.5")
     w.run()
     t.expect("the wolf's clip lies beside the wolf", os.path.isfile(os.path.join(proj, "models", "wolf_made.glb")))
+
+    # A hand dragged by the square on it: over the head from the front, the arm follows; then a paw to the front, seen from the side.
+    up = (hx - 24, hy - 45)
+    r = t.editor(proj, "reach")
+    r.do(*hero, *FRONT, "model newclip grab", "model bone RightHand", "model time 0.25", "wait 0.5")
+    r.check("a hand dragged over the head takes the arm along, one step", [f"drag {hand[0]} {hand[1]} {up[0]} {up[1]}", "wait 0.4", "model"], has=["seen=0,0x1 bone=RightHand ", " undo=1 redo=0 ", "posed=RightArm,RightForeArm@0.25"], match=r" reach=-0\.\d+,1\.0\d,")
+    r.do("model boneat RightHand")
+    r.shot("9-hand-over-the-head-front")
+    r.check("Key keeps the arm", ["clickon Key #1", "wait 0.3", "model"], has=" undo=2 redo=0 unsaved", hasnt="posed=")
+    r.do("model time 0.75")
+    r.check("a place in numbers, out of reach said", ["model reach -0.15 0.8 0.25", "model", "model reach -0.15 0.8 2"], has=["[model] RightHand is at -0.15 0.8 0.25, not keyed yet", " reach=-0.15,0.80,0.25 ", "RightHand can't reach -0.15 0.8 2: it is at "])
+    r.do("model undo", "model key", "model turn 50 10", "model time 0.5", "wait 0.4")
+    r.shot("10-on-the-way-between-two-places")
+    r.do("model discardclip", "tab def:model:wolf", "wait 3", "model turn 90 0", "model newclip step", "model bone frontFoot.R", "model time 0.25", "wait 0.5", "model boneat frontFoot.R")
+    r.run()
+    there = places(r.output, "RightHand", "frontFoot.R")
+    x, y = there.get("RightHand", (0, 0))
+    t.expect("the hand is where the pointer let go", abs(x - up[0]) <= 2 and abs(y - up[1]) <= 2, f"{x},{y} for {up}")
+    if t.expect("the paw says where it is drawn", "frontFoot.R" in there):
+        x, y = there["frontFoot.R"]
+        f = t.editor(proj, "paw")
+        f.do("tab def:model:wolf", "wait 3", "model turn 90 0", "model newclip step", "model bone frontFoot.R", "model time 0.25", "wait 0.5")
+        f.check("a paw dragged takes the leg along", [f"drag {x} {y} {x + 40} {y - 30}", "wait 0.4", "model"], has=[" undo=1 redo=0 ", "posed=frontUpr.R,frontLwr.R,frontHorselink.R@0.25"])
+        f.do("model boneat frontFoot.R")
+        f.shot("11-wolf-paw-to-the-front")
+        f.do("model discardclip")
+        f.run()
+        a, b = places(f.output, "frontFoot.R").get("frontFoot.R", (0, 0))
+        t.expect("the paw is where the pointer let go", abs(a - x - 40) <= 2 and abs(b - y + 30) <= 2, f"{a},{b} for {x + 40},{y - 30}")

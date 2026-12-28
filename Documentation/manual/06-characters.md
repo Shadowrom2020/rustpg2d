@@ -265,6 +265,10 @@ a skeleton of its own, people and animals alike; a piece uses the clips of the f
 3. **Pose.** Pick a bone (a click on the model, or on its row under the strip), then drag the ring round it: the bone turns as you see it, so
    look from the side the limb should move in. Or type *Turned* X, Y and Z: degrees from how the bone rests. The hips can also be moved (*Moved*); the game keeps a figure
    on its place, so only their up and down shows. Pose the bones from the body outwards: the forearm goes with the arm.
+   **A hand, a foot or a paw** is quicker dragged: picked, it has a small square on it, and where you drag that the two bones above it follow, elbow
+   and knee bent the way they are. It moves flat in the picture, so drag it from the front for up and sideways and from the side for forwards (a hand drawn
+   across the chest from the front goes through it). A foot and a paw stay as level as they were, a hand goes with the forearm; beyond its reach the limb
+   is stretched towards the pointer. *Place* X, Y and Z are the same in numbers: parts of the model's height from the floor between its feet, right, up and to the front.
 4. **Key.** A pose is shown at once and kept only with *Key*, which sets a key for every bone posed at this moment. Moving the
    playhead and posing there before that leaves the pose behind. *Remove key* takes the picked bone's key away.
 5. **Go on** at the next moment, and look at it with *Play*. The strip has a row for each bone with keys: a click on a key goes there and picks its

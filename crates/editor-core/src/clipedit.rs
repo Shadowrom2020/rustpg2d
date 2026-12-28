@@ -10,6 +10,9 @@
 //! across the plane between left and right and given to its partner by name ([`twins`]), so a rig whose left and right bones have
 //! other axes of their own mirrors as well. What is done to an edited clip is undone in it step by step ([`ClipEdit::steps`]),
 //! apart from the history: the project doesn't change before the clip is saved.
+//!
+//! The end of a limb (a hand, a foot, a paw) can also be brought to a place: the two bones above it follow (`limbs.rs`). That is a
+//! draft of those bones like any other.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,6 +23,7 @@ use rustpg_engine::model::{Clip, Model, Path as Moves, Track};
 
 use crate::filestamp::FileStamp;
 use crate::history::{Extra, Written};
+use crate::limbs::{self, Limb};
 use crate::workspace::Workspace;
 
 /// Two moments nearer than this (seconds) are one.
@@ -47,6 +51,20 @@ pub struct ClipEdit {
     undone: Vec<Step>,
     /// The step a change still going on belongs to (a number dragged, the ring): the next of the same name joins it.
     going: Option<String>,
+    /// The limb whose end is being dragged, as long as that is one step.
+    reach: Option<Reach>,
+}
+
+/// A limb followed by its end: what the drag goes out from. Every place of the end is solved from there, so that going to and fro ends
+/// where it began; only when the limb has swung far is it taken anew (the way round to a place right opposite is not one).
+#[derive(Clone, Debug)]
+struct Reach {
+    end: usize,
+    at: f32,
+    /// The turns of the upper bone, the lower one and the knuckle in their parents' frames.
+    from: [Quat; 3],
+    /// The axis the limb bends about there, in the clip's space.
+    hinge: Vec3,
 }
 
 /// The clip as it was before (or, undone, after) what `what` says.
@@ -98,6 +116,9 @@ pub struct BoneNow {
     pub turned: [f32; 3],
     /// From its rest place in parts of the model's height (None: it can't be moved, only turned).
     pub moved: Option<[f32; 3]>,
+    /// Where it is, in parts of the model's height from the floor between its feet (x right, y up, z front), as it is shown (None: it
+    /// ends no limb and can't be brought to a place).
+    pub place: Option<[f32; 3]>,
     /// It has a key here.
     pub key: bool,
     /// Posed here and not keyed.
@@ -138,6 +159,11 @@ fn in_order(m: &Model) -> Vec<usize> {
     let mut out = Vec::new();
     below(None, &m.joints_at_rest(), &mut out);
     out
+}
+
+/// The limb that `node` ends.
+fn limb_of(m: &Model, node: usize) -> Option<Limb> {
+    limbs::limbs(m).into_iter().find(|l| l.end == node)
 }
 
 /// The rest place's frame of `node` (its parent's, in the model's space).
@@ -265,7 +291,7 @@ fn fps_of_keys(clip: &Clip) -> f32 {
 impl ClipEdit {
     fn of(m: &Model, clip: Clip, fps: f32, kept: bool) -> ClipEdit {
         let front = m.facing_of(Some(&clip)).unwrap_or(0.0);
-        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, draft: None, front, done: Vec::new(), undone: Vec::new(), going: None }
+        ClipEdit { kept: kept.then(|| (clip.clone(), fps)), clip, fps, draft: None, front, done: Vec::new(), undone: Vec::new(), going: None, reach: None }
     }
 
     /// How many steps can be undone and redone in the clip.
@@ -337,6 +363,11 @@ impl ClipEdit {
     /// The bones posed and not keyed, and when.
     pub fn not_keyed(&self, m: &Model) -> Option<(f32, Vec<String>)> {
         self.draft.as_ref().map(|d| (d.at, d.bones.iter().map(|p| m.nodes[p.node].name.clone()).collect()))
+    }
+
+    /// Whether any bone is posed at `at` and not keyed.
+    pub fn not_keyed_at(&self, at: f32) -> bool {
+        !self.draft_at(at).is_empty()
     }
 
     /// The bones with keys, from the hips on; then anything else the clip moves.
@@ -578,6 +609,12 @@ impl Workspace {
         Ok(BoneNow {
             turned: draft.map_or_else(|| degrees(m.nodes[node].r.inverse() * r), |p| p.turned),
             moved,
+            place: limb_of(m, node).map(|_| {
+                let shown = e.shown(m, at);
+                let front = Quat::from_rotation_y(-m.facing_of(Some(&shown)).unwrap_or(0.0));
+                let p = front * m.pose(Some(&shown), at.min(shown.duration.next_down()))[node].w_axis.truncate() / self.clip_height(id, m);
+                p.to_array().map(|v| (v * 1000.0).round() / 1000.0 + 0.0)
+            }),
             key: e.clip.tracks.iter().any(|t| t.node == node && key_at(&t.times, at).is_some()),
             draft: draft.is_some(),
         })
@@ -643,6 +680,70 @@ impl Workspace {
         e.pose_bone(m, node, at, |p| p.t = t);
         e.stepped(was, true);
         Ok(format!("{bone} moved to {} {} {}, not keyed yet", v[0], v[1], v[2]))
+    }
+
+    /// Whether bone `bone` of model `id` ends a limb: [`Workspace::clip_drag`] brings it to a place.
+    pub fn clip_ends_limb(&self, id: &str, bone: &str) -> bool {
+        self.clip_model(id).is_ok_and(|(_, m)| Workspace::bone_of(m, bone).is_ok_and(|n| limb_of(m, n).is_some()))
+    }
+
+    /// The hand, foot or paw `bone` brought to `to` (in the model's space and units, as it is shown), or as near as its limb reaches: the
+    /// two bones above it turn, bent the way they are, and what stands on the ground stays as level as it was. Shown at `at` and not
+    /// keyed yet. How far short of the place it stays, in the model's units.
+    pub fn clip_drag(&mut self, id: &str, bone: &str, to: Vec3, at: f32) -> Result<f32, String> {
+        let (e, m) = self.clip_edit_mut(id)?;
+        let node = Workspace::bone_of(m, bone)?;
+        let limb = limb_of(m, node).ok_or_else(|| format!("{bone} is no end of a limb: hands, feet and paws can be put in a place"))?;
+        if !to.is_finite() {
+            return Err("a place is three numbers".into());
+        }
+        let at = e.moment(at);
+        let was = e.now(format!("{bone} put in its place"));
+        let shown = e.shown(m, at);
+        let bones = [limb.upper, limb.lower, limb.knuckle];
+        let held = e.reach.take().filter(|r| r.end == node && r.at == at && e.going.as_ref() == Some(&was.what));
+        let from = held.as_ref().map_or_else(|| bones.map(|n| local(m, &shown, n, at).1), |r| r.from);
+        let mut start = shown.clone();
+        for (n, r) in bones.into_iter().zip(from) {
+            set_key(&mut start, n, Moves::Rotation, at, r.to_array());
+        }
+        let world = m.pose(Some(&start), at.min(start.duration.next_down()));
+        let place = |n: usize| world[n].w_axis.truncate();
+        let turned = |n: usize| world[n].to_scale_rotation_translation().1.normalize();
+        let joints = bones.map(place);
+        let hinge = held.map(|r| r.hinge).or_else(|| limbs::hinge(joints)).unwrap_or_else(|| turned(limb.upper) * limbs::hinge_at_rest(m, &limb));
+        // (The figure shows turned to the front as a whole: the place in the clip's own space. A paw is brought there by its hock.)
+        let goal = Quat::from_rotation_y(m.facing_of(Some(&shown)).unwrap_or(0.0)) * to - (place(node) - place(limb.knuckle));
+        let bent = limbs::solve(joints, hinge, goal);
+        // Each bone's new turn in the model's space, said in its parent's frame, which has turned too.
+        let own = |k: usize, above: Quat, turn: Quat| {
+            let over = turned(bones[k]) * from[k].inverse();
+            ((above * over).inverse() * turn * over * from[k]).normalize()
+        };
+        let mut to = [own(0, Quat::IDENTITY, bent.upper), own(1, bent.upper, bent.lower), from[2]];
+        if limb.level {
+            to[2] = own(2, bent.lower, Quat::IDENTITY);
+        }
+        for (n, r) in bones.into_iter().zip(to).take(if limb.level { 3 } else { 2 }) {
+            e.pose_bone(m, n, at, |p| (p.turned, p.r) = (degrees(m.nodes[n].r.inverse() * r), r));
+        }
+        let far = bent.swung > std::f32::consts::FRAC_PI_2;
+        e.stepped(was, true);
+        e.reach = Some(if far { Reach { end: node, at, from: to, hinge: bent.upper * hinge } } else { Reach { end: node, at, from, hinge } });
+        Ok((goal - bent.at).length())
+    }
+
+    /// As [`Workspace::clip_drag`], the place in numbers: parts of the model's height from the floor between its feet (x right, y up, z
+    /// front).
+    pub fn clip_reach(&mut self, id: &str, bone: &str, v: [f32; 3], at: f32) -> Result<String, String> {
+        if v.iter().any(|n| !n.is_finite()) {
+            return Err("three numbers, in parts of the model's height".into());
+        }
+        let (_, m) = self.clip_edit(id)?;
+        let height = self.clip_height(id, m);
+        let short = self.clip_drag(id, bone, Vec3::from(v) * height, at)? / height;
+        let [x, y, z] = self.clip_bone(id, bone, at)?.place.unwrap_or(v);
+        Ok(if short > 0.002 { format!("{bone} can't reach {} {} {}: it is at {x} {y} {z}, not keyed yet", v[0], v[1], v[2]) } else { format!("{bone} is at {x} {y} {z}, not keyed yet") })
     }
 
     /// *Key*: bone `bone` keeps how it is at `at` there (its turn, the hips' place too), and with it every bone posed there and
@@ -1457,6 +1558,75 @@ pub(crate) mod tests {
         ws.history_frame(None);
         assert_eq!(ws.timeline.done.len(), 1);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Hands, feet and paws brought to a place: what is shown is there, also when the game turns the whole clip; the elbow and the knee
+    /// keep their side over a long drag, which is one step; a foot and a paw stay level; one key keeps the limb.
+    #[test]
+    fn a_limb_follows_its_end() {
+        for (which, ends) in [("hero", ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]), ("wolf", ["frontFoot.L", "frontHorselink.R", "rearFoot.L", "rearFoot.R"])] {
+            let (mut ws, dir) = if which == "hero" { hero("reach") } else { wolf("reach-wolf") };
+            ws.clip_new(which, "reach").unwrap();
+            if which == "hero" {
+                ws.clip_turn("hero", "Hips", [0.0, 50.0, 0.0], 0.25).unwrap();
+                ws.clip_key("hero", "Hips", 0.25).unwrap();
+                let m = m_of(&ws, "hero");
+                assert!(m.facing_of(Some(&ws.clip_shown("hero", 0.5).unwrap())).unwrap().to_degrees().abs() > 10.0, "the clip is turned as a whole");
+            }
+            let height = ws.clip_height(which, m_of(&ws, which));
+            let shown = |ws: &Workspace, bone: &str| place(ws, which, ClipOf::Given(&ws.clip_shown(which, 0.5).unwrap()), bone, 0.5);
+            for end in ends {
+                assert!(ws.clip_ends_limb(which, end));
+                let limb = limb_of(m_of(&ws, which), Workspace::bone_of(m_of(&ws, which), end).unwrap()).unwrap();
+                let [upper, lower, knuckle] = [limb.upper, limb.lower, limb.knuckle].map(|n| m_of(&ws, which).nodes[n].name.clone());
+                let (was, steps) = (shown(&ws, end), ws.made.edits[which].steps().0);
+                let from = was.w_axis.truncate();
+                // To the front and up in a hundred places, as a drag goes.
+                let mut axis: Option<Vec3> = None;
+                let by = Vec3::new(0.0, 0.14, 0.12) * height;
+                for k in 1..=100 {
+                    let to = from + by * (k as f32 / 100.0);
+                    let short = ws.clip_drag(which, end, to, 0.5).unwrap();
+                    let at = shown(&ws, end).w_axis.truncate();
+                    assert!(short > 1e-3 * height || (at - to).length() < 2e-3 * height, "{end} at {k}: {at} is not {to}");
+                    assert!(((at - to).length() - short).abs() < 3e-3 * height, "{end} says how far short it is");
+                    let [a, b, c] = [&upper, &lower, &knuckle].map(|n| shown(&ws, n).w_axis.truncate());
+                    if let Some(now) = limbs::hinge([a, b, c]) {
+                        assert!(axis.is_none_or(|x| x.dot(now) > 0.9), "{end} at {k}: the bend changed its side");
+                        axis = Some(now);
+                    }
+                }
+                assert!((shown(&ws, end).w_axis.truncate() - from - by).length() < 3e-3 * height, "{end} got there");
+                let tilt = was.to_scale_rotation_translation().1.angle_between(shown(&ws, end).to_scale_rotation_translation().1).to_degrees();
+                assert!(if limb.level { tilt < 0.5 } else { tilt > 5.0 }, "{end} is tilted by {tilt}");
+                // To and fro it is as it was.
+                for k in (0..100).rev() {
+                    ws.clip_drag(which, end, from + by * (k as f32 / 100.0), 0.5).unwrap();
+                }
+                assert!(shown(&ws, &lower).abs_diff_eq(place(&ws, which, ClipOf::Given(&ws.made.edits[which].clip), &lower, 0.5), 3e-3), "{end} back where it began");
+                assert_eq!(ws.made.edits[which].steps().0, steps + 1, "a drag is one step");
+                // Far away: stretched towards it.
+                ws.clip_rest(which);
+                let said = ws.clip_reach(which, end, [0.3, 0.9, 3.0], 0.5).unwrap();
+                assert!(said.starts_with(&format!("{end} can't reach 0.3 0.9 3: it is at ")), "{said}");
+                let [a, b, c] = [&upper, &lower, &knuckle].map(|n| shown(&ws, n).w_axis.truncate());
+                assert!((b - a).angle_between(c - b).to_degrees() < 1.0 && (c - a).normalize().z > 0.85, "{end}: {a} {b} {c}");
+                // In numbers; one key for the limb.
+                let v = ((from + by) / height).to_array();
+                ws.clip_reach(which, end, v, 0.5).unwrap();
+                let now = ws.clip_bone(which, end, 0.5).unwrap().place.unwrap();
+                assert!(now.iter().zip(v).all(|(a, b)| (a - b).abs() < 3e-3), "{end}: {now:?} is not {v:?}");
+                ws.clip_key(which, end, 0.5).unwrap();
+                assert!(times(&ws, which, &upper).contains(&0.5) && times(&ws, which, &lower).contains(&0.5) && ws.made.edits[which].not_keyed(m_of(&ws, which)).is_none());
+                assert!((shown(&ws, end).w_axis.truncate() - from - by).length() < 3e-3 * height);
+            }
+            for bone in if which == "hero" { ["Head", "LeftForeArm", "LeftToeBase"] } else { ["head", "frontToe.L", "ear.L"] } {
+                assert!(!ws.clip_ends_limb(which, bone) && ws.clip_bone(which, bone, 0.5).unwrap().place.is_none());
+                assert!(ws.clip_reach(which, bone, [0.0; 3], 0.5).unwrap_err().contains("no end of a limb"));
+            }
+            assert!(ws.clip_reach(which, ends[0], [f32::NAN, 0.0, 0.0], 0.5).is_err());
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 
     /// Why a model can't have clips of its own is said: a piece, one with another's skeleton, one without any.

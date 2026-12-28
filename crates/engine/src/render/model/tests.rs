@@ -1240,6 +1240,12 @@ fn the_orbit_camera_starts_as_the_games_and_goes_round_the_model() {
     // From its left side (the front to the right), level.
     let side = Orbit { yaw: 90.0, elevation: 0.0, zoom: 1.0, pan: Vec3::ZERO };
     assert!(near(at(side, middle + Vec3::Z), vec2(100.0, 0.0)) && near(at(side, middle + Vec3::Y), vec2(0.0, -100.0)));
+    // Back from the picture: the place under a pixel, as deep as the one it was dragged from, however the view stands.
+    for o in [game, side, Orbit { yaw: 130.0, elevation: -35.0, zoom: 1.7, pan: vec3(0.2, -0.1, 0.4) }] {
+        let (from, size) = (middle + vec3(0.3, -0.4, 0.5), vec2(230.0, 230.0));
+        let to = o.under(middle, 1.0, size, at(o, from) + vec2(115.0 + 12.0, 115.0 - 30.0), from);
+        assert!(near(at(o, to), at(o, from) + vec2(12.0, -30.0)) && (to - from).dot(o.to_viewer()).abs() < 1e-4, "{to}");
+    }
     // Straight from above, twice as large: the front down, the height gone.
     let above = Orbit { yaw: 0.0, elevation: 90.0, zoom: 2.0, pan: Vec3::ZERO };
     assert!(near(at(above, middle + Vec3::Z), vec2(0.0, 200.0)) && near(at(above, middle + Vec3::Y), Vec2::ZERO));

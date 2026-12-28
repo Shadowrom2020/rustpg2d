@@ -57,6 +57,7 @@ pub mod needs;
 mod arrival;
 mod loadsign;
 mod look;
+pub use gather::stroke_clip;
 pub use look::InPlace;
 mod lockmenu;
 mod paperdoll;

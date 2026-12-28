@@ -42,6 +42,7 @@ pub mod mapops;
 pub mod mcp;
 pub mod meta;
 pub mod modelcheck;
+pub mod modellacks;
 pub mod models;
 pub mod names;
 pub mod package;

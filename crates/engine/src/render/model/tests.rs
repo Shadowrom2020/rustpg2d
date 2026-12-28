@@ -5,7 +5,7 @@ use crate::defs::ClipMap;
 
 fn loaded() -> Loaded {
     let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
-    let def = ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None }], ..ModelDef::new("m", "models/m.glb") };
+    let def = ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None, as_made: false }], ..ModelDef::new("m", "models/m.glb") };
     Loaded::of(std::sync::Arc::new(read_one(&def, &[], &|_| Ok(glb.clone())).unwrap()))
 }
 
@@ -17,7 +17,7 @@ fn models_on_demand_are_read_once_and_a_broken_one_is_said_once() {
     let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
     let mut db = Database::default();
     for id in ["a", "broken", "c", "d"] {
-        db.models.push(ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None }], ..ModelDef::new(id, &format!("models/{id}.glb")) });
+        db.models.push(ModelDef { clips: vec![ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None, as_made: false }], ..ModelDef::new(id, &format!("models/{id}.glb")) });
     }
     db.reindex();
     let reads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
@@ -897,7 +897,7 @@ fn a_fall_plays_the_die_clip_once_and_holds_its_last_frame() {
     use super::super::character::Anim;
     let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
     let mut db = Database::default();
-    let walk = ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None };
+    let walk = ClipMap { anim: "walk".into(), clip: "bend".into(), fps: 10.0, hit: None, as_made: false };
     db.models.push(ModelDef { clips: vec![walk.clone(), ClipMap { anim: "die".into(), ..walk.clone() }], ..ModelDef::new("dies", "models/m.glb") });
     db.models.push(ModelDef { clips: vec![walk], ..ModelDef::new("stands", "models/m.glb") });
     db.reindex();
@@ -1356,4 +1356,34 @@ fn a_clips_picture_and_its_joints_agree() {
         }
     });
     done.join().unwrap();
+}
+
+/// A person's clip out of a library is turned as a whole to face the front; one an animation keeps as made is not, there and where it
+/// is shown by its name. The other animations of the same model keep their turn.
+#[test]
+fn a_clip_kept_as_made_is_not_turned() {
+    let read = |f: &str| std::fs::read(format!("{}/../../assets/starter_library/{f}", env!("CARGO_MANIFEST_DIR")));
+    let mut db = Database::default();
+    let map = |anim: &str, clip: &str| ClipMap { anim: anim.into(), clip: clip.into(), fps: 8.0, hit: None, as_made: false };
+    let def = ModelDef { clip_files: vec!["models/human_m_clips.glb".into()], clips: vec![map("idle", "Hit_Reaction")], ..ModelDef::new("man", "models/human_m.glb") };
+    db.models.push(def.clone());
+    db.reindex();
+    let mut m = Models::load(&db, &|f| read(f));
+    let turn = |m: &Models, anim: &str| turn_of(m.get("man").unwrap(), anim, Some("Hit_Reaction"));
+    let usual = turn(&m, "idle");
+    assert!(usual.to_degrees().abs() > 20.0, "a clip with a turn: {}", usual.to_degrees());
+    assert_eq!((turn(&m, "hurt"), m.clip_turn("man", "Hit_Reaction")), (usual, usual), "what it lacks is its idle");
+    let head = |m: &Models, clip: ClipOf| m.clip_pose(&db, &Appearance { model: "man".into(), ..Default::default() }, clip, 0.0).unwrap().joints.iter().find(|j| j.name == "LeftHand").unwrap().at();
+    let (named, made) = (head(&m, ClipOf::Named("Hit_Reaction")), head(&m, ClipOf::Made("Hit_Reaction")));
+    assert!((Mat4::from_rotation_y(usual).transform_point3(made) - named).length() < 1e-4 && (made - named).length() > 1e-3);
+    let mut kept = def;
+    kept.clips[0].as_made = true;
+    assert!(m.set_def(&kept));
+    assert_eq!((turn(&m, "idle"), turn(&m, "hurt"), m.clip_turn("man", "Hit_Reaction")), (0.0, 0.0, 0.0));
+    assert!((head(&m, ClipOf::Named("Hit_Reaction")) - made).length() < 1e-6);
+    // Another animation that plays another clip has its own turn still.
+    kept.clips.push(map("walk", "Walking"));
+    assert!(m.set_def(&kept));
+    let l = m.get("man").unwrap();
+    assert_eq!(turn_of(l, "walk", Some("Walking")), l.align.get("Walking").copied().unwrap_or(0.0));
 }

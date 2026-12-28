@@ -87,7 +87,7 @@ fn a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays() {
     // (The clock moves only when the test says: minutes and hours left are exact.)
     project.config.day_minutes = 0.0;
     assert_eq!((project.config.corpse_minutes, project.config.ground_loot_hours), (90, 24), "the defaults");
-    let bend = |anim: &str| ClipMap { anim: anim.into(), clip: "bend".into(), fps: 10.0, hit: None };
+    let bend = |anim: &str| ClipMap { anim: anim.into(), clip: "bend".into(), fps: 10.0, hit: None, as_made: false };
     project.db.models.push(ModelDef { clips: vec![bend("walk"), bend("idle"), bend("die")], ..ModelDef::new("faller", "models/faller.glb") });
     project.db.models.push(ModelDef { clips: vec![bend("walk"), bend("idle")], ..ModelDef::new("stiff", "models/faller.glb") });
     // Characters made from the example's guard (its stat block), friendly and standing still,

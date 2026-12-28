@@ -459,14 +459,17 @@ Each of these works while its tab is in front.
 - `model` a 3D model's workshop (`def:model:ID`): prints
   `ID ok|problemsN|not loaded clips=N rig=own|TEMPLATE@TURN|none [joints=N] anims=[walk=Clip@fps …] missing=[…] shown=ANIM`
   (`joints=` = the rig template's joints moved by hand); `model play ANIM CLIP|-`,
-  `model fps ANIM N`, `model guess`, `model rig TEMPLATE|- [TURN]`, `model joint JOINT DX DY DZ` (a
+  `model fps ANIM N`, `model asmade ANIM on|off` (*Keep as made*: the status then has `kept=[ANIM …]` after `anims=`), `model guess`, `model rig TEMPLATE|- [TURN]`, `model joint JOINT DX DY DZ` (a
   joint of the rig template moved: across, up, to the front in parts of the model's height; set,
   not added) / `model joint JOINT -` (put back), `model face front|left|back|right|turn`,
-  `model anim NAME`, `model check` = the check's lines, `!` before a problem, `model clips FILE` = a
+  `model anim NAME`, `model check` = the check's lines, `!` before a problem, `model lacks` = what the model still lacks
+  (*What this model still lacks*, as the agents' `model_check` says it), `model make ANIM` (*Make it*: a clip begun that ANIM plays once `model saveclip` saved it),
+  `model carry ANIM` (*Carry over…*: the other models' clips opened at ANIM), `model clips FILE` = a
   file of clips added, `model share SOURCE [ANIM…] [replace]` = another model's clips taken;
   `model view front|side|top`, `model jointat JOINT` (where a joint is drawn, for `drag`),
   `model mirror`, `model hit ANIM 0..1|-` (*Where the blow lands*), `model colour RRGGBB`,
-  `model feature RRGGBB NAME|-`; the status adds `view= hits=[anim@t …] features=[name:N …] [colour=]`.
+  `model feature RRGGBB NAME|-`; the status adds `view= hits=[anim@t …] features=[name:N …] [colour=] lacks=N|-`
+  (`lacks=`: the gaps of a figure's model, `-` for a prop's or a piece).
   The 3D view above them (*From every side*): `model turn YAW ELEVATION` (degrees: yaw 0 = its front to the
   viewer, above it the front goes to the right; elevation 90 = straight from above) or `model turn game`
   (as the game sees it, zoom 1, no pan), `model zoom N` (0.5 to 10), `model pan X Y` (what lies in the picture's middle:
@@ -490,7 +493,7 @@ Each of these works while its tab is in front.
   each prints `[model] what was done`. With a pose copied the status goes on with `copied=CLIP@S` (`copied=rest`), while a clip is edited with
   `edit=NAME keys=N rows=N fps=N [reach=X,Y,Z] facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` (`reach=`: where the picked hand,
   foot or paw is; `facing=`: how far the game turns the whole clip to
-  face the front; `undo=`, `redo=`: the steps in the clip; `posed=`: not keyed yet).
+  face the front where an animation plays it without *Keep as made*, else 0; `undo=`, `redo=`: the steps in the clip; `posed=`: not keyed yet).
 - `anim` an animation's stage (`def:animation:ID`): prints
   `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the
   sounds started while it played, also muted); `anim time SECS|play|pause|loop on|off`.

@@ -16,6 +16,7 @@ use rustpg_engine::entity::Facing;
 use rustpg_engine::render::model::Gear;
 
 use crate::charshop::{PREVIEW, SIDES};
+use crate::modellacks::Close;
 
 pub struct ModelStage {
     pub facing: Facing,
@@ -100,6 +101,10 @@ pub struct Share {
     pub source: String,
     pub ticks: std::collections::BTreeMap<String, bool>,
     pub replace: bool,
+    /// The one animation it was opened for (*Carry over…* in what the model lacks).
+    pub wanted: Option<String>,
+    /// Just opened from up there: brought into view.
+    pub fresh: bool,
 }
 
 impl Default for ModelStage {
@@ -129,6 +134,15 @@ pub(crate) fn anim_label(anim: &str) -> String {
         f.make_ascii_uppercase();
     }
     c
+}
+
+/// What was changed in the rows of the animations.
+enum RowDoes {
+    /// The animation's clip (None: none any more).
+    Play(String, Option<String>),
+    Fps(String, f32),
+    /// *Keep as made*.
+    AsMade(String, bool),
 }
 
 /// What an animation is played for.
@@ -181,13 +195,16 @@ impl ModelStage {
             None => "none".to_string(),
         };
         let anims: Vec<String> = def.clips.iter().map(|m| format!("{}={}@{}", m.anim, m.clip, m.fps)).collect();
+        let kept: Vec<&str> = def.clips.iter().filter(|m| m.as_made).map(|m| m.anim.as_str()).collect();
+        let kept = if kept.is_empty() { String::new() } else { format!(" kept=[{}]", kept.join(" ")) };
         let joints = def.rig.as_ref().map_or(0, |r| r.joints.len());
         let joints = if joints > 0 { format!(" joints={joints}") } else { String::new() };
         let hits: Vec<String> = def.clips.iter().filter(|m| rustpg_engine::model::has_hit(&m.anim)).map(|m| format!("{}@{:.2}", m.anim, m.hit_point())).collect();
         let features: Vec<String> = def.features.iter().map(|f| format!("{}:{}", f.name, f.shades.len())).collect();
         let colour = self.colour.map_or(String::new(), |c| format!(" colour={}", hex(c)));
+        let lacks = ws.model_lacks(id).map_or("-".to_string(), |l| l.count().to_string());
         format!(
-            "{id} {} clips={} rig={rig}{joints} anims=[{}] missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour} {}",
+            "{id} {} clips={} rig={rig}{joints} anims=[{}]{kept} missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour} lacks={lacks} {}",
             if c.problems() == 0 { "ok".to_string() } else { format!("problems{}", c.problems()) },
             c.clips.len(),
             anims.join(" "),
@@ -200,12 +217,13 @@ impl ModelStage {
         )
     }
 
-    /// The script's words: `play ANIM CLIP|-`, `fps ANIM N`, `guess`, `rig TEMPLATE|- [TURN]`,
+    /// The script's words: `play ANIM CLIP|-`, `fps ANIM N`, `asmade ANIM on|off` (*Keep as made*), `guess`, `rig TEMPLATE|- [TURN]`,
     /// `joint JOINT DX DY DZ` (a joint of the rig template moved, in parts of the height) or
     /// `joint JOINT -` (put back),
     /// `face front|left|back|right|turn`, `anim NAME`, `check` (prints the check's lines),
     /// `clips FILE` (a file of clips added), `share SOURCE [ANIM…] [replace]` (clips taken from
-    /// another model with the same skeleton; no animations named: all of them); the 3D view's
+    /// another model with the same skeleton; no animations named: all of them), `lacks` (prints what the
+    /// model still lacks), `make ANIM` and `carry ANIM` (its *Make it* and *Carry over…*); the 3D view's
     /// ([`crate::modelview::ModelView::word`]).
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> Result<(), String> {
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
@@ -218,6 +236,16 @@ impl ModelStage {
             }
             "play" => ws.model_play(id, arg(1), Some(arg(2)).filter(|c| !c.is_empty() && *c != "-"))?,
             "fps" => ws.model_fps(id, arg(1), arg(2).parse().map_err(|_| "fps ANIM NUMBER")?)?,
+            "asmade" => match arg(2) {
+                "on" | "off" => ws.model_as_made(id, arg(1), arg(2) == "on")?,
+                _ => return Err("asmade ANIM on|off".into()),
+            },
+            "lacks" => match ws.model_lacks(id) {
+                Some(l) => l.lines().iter().for_each(|l| println!("[model] {l}")),
+                None => println!("[model] {id} is no figure: the game asks it for nothing"),
+            },
+            "make" => self.close(ws, id, Close::Make(arg(1).to_string()))?,
+            "carry" => self.close(ws, id, Close::Carry(editor_core::clipedit::anim_name(arg(1))))?,
             "guess" => println!("[model] guessed: {}", ws.model_guess(id)?.join(" ")),
             "rig" => ws.model_rig(id, arg(1), arg(2).parse().ok())?,
             "joint" if arg(2) == "-" => ws.model_joint(id, arg(1), None)?,
@@ -260,7 +288,7 @@ impl ModelStage {
                 let name = args[2..].join(" ");
                 println!("[model] {}", ws.model_feature_color(id, c, Some(name.as_str()).filter(|n| !n.is_empty() && *n != "-"))?);
             }
-            other => return Err(format!("model {other}: play, fps, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
+            other => return Err(format!("model {other}: play, fps, asmade, lacks, make, carry, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
         }
         Ok(())
     }
@@ -295,6 +323,15 @@ impl ModelStage {
                     return;
                 }
                 self.check(ui, ws, id, &def, &checked);
+                if let Some(l) = ws.model_lacks(id) {
+                    ui.add_space(6.0);
+                    let refusal = ws.clip_refusal(id);
+                    if let Some(c) = crate::modellacks::show(ui, id, &l, &checked.clips, refusal.as_deref()) {
+                        if let Err(e) = self.close(ws, id, c) {
+                            ws.set_status(e);
+                        }
+                    }
+                }
                 if !checked.piece {
                     ui.add_space(6.0);
                     self.animations(ui, ws, id, &def, &checked);
@@ -309,6 +346,27 @@ impl ModelStage {
                 self.colours(ui, ws, id, &def);
             });
         });
+    }
+
+    /// One of what the model lacks is seen to: a clip begun in the 3D view, one of its files mapped, the clips of other models opened
+    /// at it.
+    fn close(&mut self, ws: &mut Workspace, id: &str, c: Close) -> Result<(), String> {
+        match c {
+            Close::Make(anim) => self.round.make(ws, id, &anim),
+            Close::Play(anim, clip) => {
+                ws.model_play(id, &anim, Some(&clip))?;
+                self.anim = anim;
+                Ok(())
+            }
+            Close::Carry(anim) => {
+                if let Some(why) = ws.clip_refusal(id) {
+                    return Err(why);
+                }
+                // (Replaced: what it plays now, if anything, is a clip its files don't hold.)
+                self.share = Some(Share { wanted: Some(anim), replace: true, fresh: true, ..Default::default() });
+                Ok(())
+            }
+        }
     }
 
     /// The model at rest as a cloud of its points with its skeleton, from the front, the side or
@@ -545,7 +603,7 @@ impl ModelStage {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("Workshop").strong());
             match c.problems() {
-                0 => ui.weak("Nothing is missing."),
+                0 => ui.weak("Nothing is wrong."),
                 1 => ui.colored_label(ui.visuals().warn_fg_color, "1 thing to see to"),
                 n => ui.colored_label(ui.visuals().warn_fg_color, format!("{n} things to see to")),
             };
@@ -678,8 +736,12 @@ impl ModelStage {
         });
         if let Some(mut share) = self.share.take() {
             let mut keep = true;
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                let list = sources(ws, id);
+            let framed = egui::Frame::group(ui.style()).show(ui, |ui| {
+                let mut list = sources(ws, id);
+                if let Some(a) = &share.wanted {
+                    ui.label(format!("For {}: the models that play it", anim_label(a)));
+                    list.retain(|m| ws.project.db.model(&m.0).is_some_and(|d| d.clip_of(a).is_some()));
+                }
                 ui.horizontal(|ui| {
                     let l = ui.label("From");
                     let shown = list.iter().find(|m| m.0 == share.source).map_or("pick a model".to_string(), |m| m.1.clone());
@@ -687,8 +749,9 @@ impl ModelStage {
                         for (mid, name) in &list {
                             if ui.selectable_label(share.source == *mid, name).clicked() && share.source != *mid {
                                 share.source = mid.clone();
-                                // (Every animation it has, ticked.)
-                                share.ticks = ws.project.db.model(mid).map(|m| m.clips.iter().map(|c| (c.anim.clone(), true)).collect()).unwrap_or_default();
+                                // (Every animation it has, ticked; opened for one, that one.)
+                                let on = |a: &String| share.wanted.as_ref().is_none_or(|w| w == a);
+                                share.ticks = ws.project.db.model(mid).map(|m| m.clips.iter().map(|c| (c.anim.clone(), on(&c.anim))).collect()).unwrap_or_default();
                             }
                         }
                     })
@@ -696,7 +759,7 @@ impl ModelStage {
                     .labelled_by(l.id);
                 });
                 if list.is_empty() {
-                    ui.weak("No other model has a skeleton of its own and animations.");
+                    ui.weak(if share.wanted.is_some() { "No other model with a skeleton of its own plays it." } else { "No other model has a skeleton of its own and animations." });
                 }
                 if !share.source.is_empty() {
                     ui.horizontal_wrapped(|ui| {
@@ -722,6 +785,9 @@ impl ModelStage {
                     }
                 });
             });
+            if std::mem::take(&mut share.fresh) {
+                framed.response.scroll_to_me(None);
+            }
             if keep {
                 self.share = Some(share);
             }
@@ -733,8 +799,8 @@ impl ModelStage {
 
     /// Rows of animations: its name (a click shows it played), the clip it plays, how fast.
     #[allow(clippy::too_many_arguments)]
-    fn rows(&mut self, ui: &mut egui::Ui, id: &str, def: &rustpg_engine::defs::ModelDef, c: &Checked, salt: &str, anims: &[String], play: &mut Option<(String, Option<String>)>, fps: &mut Option<(String, f32)>) {
-        egui::Grid::new(("model animations", id, salt)).num_columns(4).spacing([8.0, 3.0]).show(ui, |ui| {
+    fn rows(&mut self, ui: &mut egui::Ui, ws: &Workspace, id: &str, def: &rustpg_engine::defs::ModelDef, c: &Checked, salt: &str, anims: &[String], does: &mut Vec<RowDoes>) {
+        egui::Grid::new(("model animations", id, salt)).num_columns(5).spacing([8.0, 3.0]).show(ui, |ui| {
             for anim in anims {
                 let map = def.clip_of(anim);
                 let there = map.is_some_and(|m| c.clips.iter().any(|k| k.0 == m.clip));
@@ -751,7 +817,7 @@ impl ModelStage {
                 egui::ComboBox::from_id_salt(("clip of", id, anim)).selected_text(text).width(230.0).show_ui(ui, |ui| {
                     for (clip, secs) in &c.clips {
                         if ui.selectable_label(map.is_some_and(|m| m.clip == *clip), format!("{clip}  ·  {secs:.1} s")).clicked() {
-                            *play = Some((anim.clone(), Some(clip.clone())));
+                            does.push(RowDoes::Play(anim.clone(), Some(clip.clone())));
                         }
                     }
                 })
@@ -763,10 +829,21 @@ impl ModelStage {
                         let mut f = m.fps;
                         if ui.add(egui::DragValue::new(&mut f).range(1.0..=60.0).speed(0.25).suffix(" a second")).on_hover_text("Frames a second it is drawn with: stepped, like pixel animation").changed() {
                             crate::shell::hold_step(ui.ctx(), ("model fps", id, anim.as_str()));
-                            *fps = Some((anim.clone(), f));
+                            does.push(RowDoes::Fps(anim.clone(), f));
+                        }
+                        // (Offered where it changes something: a clip made here, one the game turns.)
+                        if m.as_made || there && (ws.clip_turned(id, &m.clip) != 0.0 || ws.made_clips(id).contains(&m.clip)) {
+                            let mut on = m.as_made;
+                            let r = ui.checkbox(&mut on, "Keep as made").on_hover_text("The figure faces the way its clip was made. Without it the game turns the whole clip so that its hips and shoulders face the front, as clips out of a library need it");
+                            r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("Keep as made: {}", anim_label(anim))));
+                            if r.changed() {
+                                does.push(RowDoes::AsMade(anim.clone(), on));
+                            }
+                        } else {
+                            ui.label("");
                         }
                         if !BASE.contains(&anim.as_str()) && ui.small_button("Remove").on_hover_text("The model doesn't play this animation any more").clicked() {
-                            *play = Some((anim.clone(), None));
+                            does.push(RowDoes::Play(anim.clone(), None));
                         }
                     }
                     None => {
@@ -801,13 +878,12 @@ impl ModelStage {
         }
         let base: Vec<String> = BASE.iter().map(|a| a.to_string()).collect();
         let others: Vec<String> = def.clips.iter().map(|m| m.anim.clone()).filter(|a| !BASE.contains(&a.as_str())).collect();
-        let mut play: Option<(String, Option<String>)> = None;
-        let mut fps: Option<(String, f32)> = None;
-        self.rows(ui, id, def, c, "base", &base, &mut play, &mut fps);
+        let mut does: Vec<RowDoes> = Vec::new();
+        self.rows(ui, ws, id, def, c, "base", &base, &mut does);
         // (What every figure plays is always in view; a long list of the others folds away.)
         if !others.is_empty() {
             egui::CollapsingHeader::new(format!("Its other animations ({})", others.len())).id_salt(("other animations", id)).default_open(others.len() <= 6).show(ui, |ui| {
-                self.rows(ui, id, def, c, "others", &others, &mut play, &mut fps);
+                self.rows(ui, ws, id, def, c, "others", &others, &mut does);
             });
         }
         // One more animation: the kinds the game knows that it has none for yet.
@@ -818,22 +894,20 @@ impl ModelStage {
                     if ui.selectable_label(false, anim_label(a)).on_hover_text(anim_help(a)).clicked() {
                         // (It starts with the clip its name suggests, else the first.)
                         let clip = modelcheck::guess_for(a, &c.clips).map(|g| g.clip).or_else(|| c.clips.first().map(|k| k.0.clone()));
-                        play = Some((a.to_string(), clip));
+                        does.push(RowDoes::Play(a.to_string(), clip));
                     }
                 }
             })
             .response
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Add an animation"));
         }
-        if let Some((anim, clip)) = play {
-            match ws.model_play(id, &anim, clip.as_deref()) {
-                Ok(()) if clip.is_some() => self.anim = anim,
-                Ok(()) => self.anim = "idle".into(),
-                Err(e) => ws.set_status(e),
-            }
-        }
-        if let Some((anim, f)) = fps {
-            if let Err(e) = ws.model_fps(id, &anim, f) {
+        for d in does {
+            let done = match d {
+                RowDoes::Play(anim, clip) => ws.model_play(id, &anim, clip.as_deref()).map(|()| self.anim = if clip.is_some() { anim } else { "idle".into() }),
+                RowDoes::Fps(anim, f) => ws.model_fps(id, &anim, f),
+                RowDoes::AsMade(anim, on) => ws.model_as_made(id, &anim, on),
+            };
+            if let Err(e) = done {
                 ws.set_status(e);
             }
         }
@@ -897,7 +971,7 @@ mod ui_tests {
         let (mut h, dir) = harness("clips", "hero", &["hero"]);
         h.run();
         // The hero lacks nothing; what every figure plays is listed with its clip.
-        h.get_by_label("Nothing is missing.");
+        h.get_by_label("Nothing is wrong.");
         assert!(h.query_all_by_label_contains("clips in its files").next().is_some());
         // Being hurt plays nothing any more: said as the one thing to see to.
         h.state_mut().ws.model_play("hero", "hurt", None).unwrap();
@@ -911,7 +985,7 @@ mod ui_tests {
         h.run();
         h.run();
         assert_eq!(h.state().ws.project.db.model("hero").unwrap().clip_of("hurt").map(|c| c.clip.as_str()), Some("Running"));
-        h.get_by_label("Nothing is missing.");
+        h.get_by_label("Nothing is wrong.");
         assert_eq!(h.state().stage.anim, "hurt", "what was picked is what is shown played");
         // Taken away again, the names of the clips say which one it is: one click.
         h.state_mut().ws.model_play("hero", "hurt", None).unwrap();
@@ -920,7 +994,7 @@ mod ui_tests {
         h.run();
         h.run();
         assert_eq!(h.state().ws.project.db.model("hero").unwrap().clip_of("hurt").map(|c| c.clip.as_str()), Some("Hit_Reaction"));
-        h.get_by_label("Nothing is missing.");
+        h.get_by_label("Nothing is wrong.");
         // Each of these was a step of its own.
         assert!(h.state().ws.timeline.done.iter().any(|c| c.label.contains("hurt plays Running")), "{:?}", h.state().ws.timeline.done.iter().map(|c| &c.label).collect::<Vec<_>>());
         let _ = std::fs::remove_dir_all(dir);
@@ -937,7 +1011,7 @@ mod ui_tests {
         assert!(h.state().ws.project.db.model("hero").unwrap().clip_of("die").is_none(), "the hero has no die clip");
         h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Add an animation").click();
         h.run();
-        h.get_by_label("Die").click();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Die").click();
         h.run();
         h.run();
         assert!(h.state().ws.project.db.model("hero").unwrap().clip_of("die").is_some(), "die plays a clip now");
@@ -953,7 +1027,7 @@ mod ui_tests {
         let id = example.db.models.iter().find(|m| m.rig.as_ref().is_some_and(|r| r.template == "rig_quadruped")).expect("a four-legged creature").id.clone();
         let (mut h, dir) = harness("rig", &id, &[&id, "rig_quadruped", "rig_bird"]);
         h.run();
-        h.get_by_label("Nothing is missing.");
+        h.get_by_label("Nothing is wrong.");
         h.get_by_label("Turn it");
         // Without the template: no skeleton, nothing to play, and the editor says what to do.
         h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Skeleton").click();
@@ -1371,6 +1445,20 @@ mod ui_tests {
         assert!(h.state().ws.made.edits.is_empty());
         h.get_by_label("Edit clip");
         assert!(word(&mut h, "deleteclip salute").unwrap_err().contains("played by read"));
+        // Kept as it was made: a box in the animation's row, the word does the same; one that the game never turns has none.
+        h.get_by_label_contains("Its other animations").click();
+        h.run_steps(20);
+        let kept = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero").contains(" kept=[read] ");
+        assert!(kept(&h) && h.query_by_label("Keep as made: Hurt").is_some(), "a bought clip that is turned has the box too");
+        h.get_by_label("Keep as made: Read").click();
+        h.run();
+        h.run();
+        assert!(!kept(&h) && !h.state().ws.project.db.model("hero").unwrap().clip_of("read").unwrap().as_made);
+        word(&mut h, "asmade read on").unwrap();
+        assert!(kept(&h) && word(&mut h, "asmade read maybe").is_err());
+        h.state_mut().ws.undo().unwrap();
+        h.state_mut().ws.undo().unwrap();
+        assert!(kept(&h));
         h.state_mut().ws.undo().unwrap();
         h.state_mut().ws.undo().unwrap();
         h.run();
@@ -1511,5 +1599,67 @@ mod ui_tests {
         assert!(status(&h).contains(" undo=1 redo=0 ") && status(&h).contains(" posed=LeftArm@0.50"), "{}", status(&h));
         assert!(h.state().ws.timeline.done.is_empty());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// What the model still lacks: a gap is listed with who asks for it and closed by *Make it* and a save, which one undo opens again; *Carry
+    /// over…* opens the other models' clips at that animation. A prop's model and a piece have no such list.
+    #[test]
+    fn a_gap_is_listed_and_closed_by_making_the_clip() {
+        let (mut h, dir) = harness("lacks", "hero", &["hero", "heroine"]);
+        let lacks = |h: &Harness<'static, State>| {
+            let s = h.state().stage.status(&h.state().ws, "hero");
+            s.split(" lacks=").nth(1).and_then(|r| r.split(' ').next()).and_then(|n| n.parse::<usize>().ok()).unwrap_or_else(|| panic!("{s}"))
+        };
+        let usual = lacks(&h);
+        h.state_mut().ws.model_play("hero", "die", None).unwrap();
+        h.run();
+        assert_eq!(lacks(&h), usual + 1);
+        h.get_by_label_contains(&format!("What this model still lacks: {} of ", usual + 1));
+        // Its files hold a clip that says it is this one; another way is taken.
+        h.get_by_label("Use its clip: Die");
+        h.get_by_label("Carry over: Die").click();
+        h.run();
+        h.run();
+        h.get_by_label("For Die: the models that play it");
+        h.get_by_label("Cancel").click();
+        h.run();
+        h.get_by_label("Make it: Die").click();
+        h.run();
+        h.run();
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        assert!(status(&h).contains(" clip=die ") && status(&h).contains(" edit=die ") && lacks(&h) == usual + 1, "{}", status(&h));
+        h.get_by_label("Once it is saved, Die plays it.");
+        h.get_by_label("Save clip").click();
+        h.run();
+        h.run();
+        assert!(lacks(&h) == usual && h.query_by_label("Make it: Die").is_none(), "{}", status(&h));
+        let def = h.state().ws.project.db.model("hero").unwrap().clip_of("die").cloned().unwrap();
+        assert!(def.clip == "die" && def.as_made);
+        // One step back the clip and what plays it are gone, two and the bought one is back.
+        h.state_mut().ws.undo().unwrap();
+        h.run();
+        assert_eq!(lacks(&h), usual + 1);
+        // Mapped from its files.
+        h.get_by_label("Use its clip: Die").click();
+        h.run();
+        h.run();
+        assert!(lacks(&h) == usual && h.state().ws.project.db.model("hero").unwrap().clip_of("die").unwrap().clip == "Dead");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_piece_and_a_props_model_have_no_list_of_what_they_lack() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let db = rustpg_engine::project::Project::load(&root.join("example_project")).unwrap().db;
+        let piece = db.models.iter().find(|m| m.part.is_some()).unwrap().id.clone();
+        let prop = db.props.iter().map(|p| p.model.clone()).find(|m| db.model(m).is_some() && !db.characters.iter().any(|c| c.appearance.model == *m)).unwrap();
+        for id in [piece, prop] {
+            let (mut h, dir) = harness("none", &id, &[&id]);
+            h.run();
+            assert!(h.query_by_label_contains("What this model still lacks").is_none(), "{id}");
+            let s = h.state().stage.status(&h.state().ws, &id);
+            assert!(s.contains(" lacks=- "), "{s}");
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }

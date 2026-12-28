@@ -53,6 +53,23 @@ pub(super) fn shape_of(def: &ModelDef, model: &Model) -> Vec<(usize, Mat4)> {
     out
 }
 
+/// The bones a backpack and a weapon put away hang on, by the names they are looked for (parts of them, the first found).
+const BACK: [&str; 7] = ["spine02", "spine2", "upperchest", "chest", "spine01", "spine1", "spine"];
+const HIPS: [&str; 3] = ["hips", "pelvis", "hip"];
+
+/// The bones of a model the game found by their names for what hangs on them ([`Models::bones_used`]); None: it has none such.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BonesUsed {
+    pub right_hand: Option<String>,
+    pub left_hand: Option<String>,
+    /// A backpack's, and a two-handed weapon's slung across it.
+    pub back: Option<String>,
+    /// A one-handed weapon's put away.
+    pub hips: Option<String>,
+    /// What a portrait looks at.
+    pub head: Option<String>,
+}
+
 /// The upper back of a model: the spine bone nearest the shoulders and, in its own space, the
 /// point on the back's skin behind it, up along the spine and out of the back.
 #[derive(Clone, Copy, Debug)]
@@ -66,7 +83,7 @@ pub(super) struct BackBone {
 /// [`BackBone`] of a model at rest (it faces +Z, so its back is the skin furthest toward -Z
 /// around the bone's height and the body's middle).
 pub(super) fn back_bone(model: &Model, rest: &[Mat4]) -> Option<BackBone> {
-    let node = ["spine02", "spine2", "upperchest", "chest", "spine01", "spine1", "spine"].iter().find_map(|n| model.node(n))?;
+    let node = BACK.iter().find_map(|n| model.node(n))?;
     let m = rest[node];
     let at = m.w_axis.truncate();
     let (lo, hi) = model.bounds();
@@ -95,7 +112,7 @@ pub(super) struct HipBone {
 /// (`right`: of the right one, mirrored) around the hip bone's height (not the widest skin
 /// there: the hands hang beside the hips).
 pub(super) fn hip_bone(model: &Model, rest: &[Mat4], right: bool) -> Option<HipBone> {
-    let node = ["hips", "pelvis", "hip"].iter().find_map(|n| model.node(n))?;
+    let node = HIPS.iter().find_map(|n| model.node(n))?;
     let m = rest[node];
     let at = m.w_axis.truncate();
     let (lo, hi) = model.bounds();
@@ -127,6 +144,19 @@ pub(super) fn hip_bone(model: &Model, rest: &[Mat4], right: bool) -> Option<HipB
 }
 
 impl Models {
+    /// The bones of model `id` that held items, backpacks and portraits go by.
+    pub fn bones_used(&self, id: &str) -> Option<BonesUsed> {
+        let l = self.get(id)?;
+        let name = |n: usize| l.model.nodes[n].name.clone();
+        Some(BonesUsed {
+            right_hand: l.hands[0].as_ref().map(|h| name(h.node)),
+            left_hand: l.hands[1].as_ref().map(|h| name(h.node)),
+            back: l.back.map(|b| name(b.node)),
+            hips: l.hip[0].map(|h| name(h.node)),
+            head: l.model.node("head").map(name),
+        })
+    }
+
     /// The pose: live while the scene is collected and everywhere after [`Models::set_live`] (the
     /// game), with the clip's next pose and how far on the way there it is ([`Cell::next`]: a figure is
     /// drawn between them), else its picture at [`PX`] ([`Models::picture`]).
@@ -306,9 +336,21 @@ impl Models {
     }
 }
 
+/// What animation `anim` plays: its own clip, else the idle one's.
+fn map_of<'a>(l: &'a Core, anim: &str) -> Option<&'a ClipMap> {
+    l.def.clip_of(anim).or_else(|| l.def.clip_of("idle"))
+}
+
+/// The turn about the vertical (radians) clip `clip` is drawn with when animation `anim` plays it: the one that makes it face the
+/// front ([`Core::align`]), none where the animation keeps it as it was made ([`ClipMap::as_made`]).
+pub(super) fn turn_of(l: &Core, anim: &str, clip: Option<&str>) -> f32 {
+    let kept = |c: &str| map_of(l, anim).is_some_and(|m| m.as_made && m.clip == c);
+    clip.filter(|c| !kept(c)).and_then(|c| l.align.get(c)).copied().unwrap_or(0.0)
+}
+
 /// The clip of a request, its frame number and the time in it.
 pub(super) fn clip_frame(l: &Core, req: &PoseReq) -> (Option<String>, u32, f32) {
-    let map = l.def.clip_of(req.anim).or_else(|| l.def.clip_of("idle"));
+    let map = map_of(l, req.anim);
     let clip = map.and_then(|m| l.model.clip(&m.clip)).or_else(|| l.model.clips.first());
     let Some(clip) = clip else { return (None, 0, 0.0) };
     let fps = map.map_or(12.0, |m| m.fps).max(1.0);
@@ -320,7 +362,7 @@ pub(super) fn clip_frame(l: &Core, req: &PoseReq) -> (Option<String>, u32, f32) 
 /// The time to ask for to get the pose after `req`'s and how far on the way to it `req` is (0 to 1); None at the end of a clip played
 /// once.
 fn next_pose(l: &Core, req: &PoseReq) -> Option<(f32, f32)> {
-    let map = l.def.clip_of(req.anim).or_else(|| l.def.clip_of("idle"));
+    let map = map_of(l, req.anim);
     let clip = map.and_then(|m| l.model.clip(&m.clip)).or_else(|| l.model.clips.first())?;
     let fps = map.map_or(12.0, |m| m.fps).max(1.0);
     let n = ((clip.duration * fps).round() as u32).max(1);
@@ -407,12 +449,12 @@ impl Posed {
 /// at rest; a live pose's are moved on by [`super::super::moving`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, still: bool) -> Posed {
-    let align = clip.and_then(|n| l.align.get(n)).copied().unwrap_or(0.0);
+    let align = turn_of(l, req.anim, clip);
     posed_in(l, parts, carried, items, db, req, (clip.and_then(|n| l.model.clip(n)), align), time, still)
 }
 
-/// [`posed`] in a clip given by value (also one no file holds: [`Models::clip_pose`]) with the turn that makes it face
-/// the front ([`Core::align`]).
+/// [`posed`] in a clip given by value (also one no file holds: [`Models::clip_pose`]) with the turn it is
+/// drawn with ([`turn_of`]).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn posed_in<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, (clip, align): (Option<&crate::model::Clip>, f32), time: f32, still: bool) -> Posed {
     let world = l.model.pose(clip, time);

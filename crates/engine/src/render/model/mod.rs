@@ -296,7 +296,7 @@ struct Core {
     texture: Option<std::sync::Arc<Image>>,
     /// What of it glows ([`Model::emissive`]), in the texture's coordinates.
     emissive: Option<Image>,
-    /// Turn per clip that makes it face the front (radians).
+    /// Turn per clip that makes it face the front (radians); which of them are drawn with it: [`turn_of`].
     align: HashMap<String, f32>,
     hands: [Option<HandBone>; 2],
     /// Where a backpack sits ([`BackBone`]); None without a spine.

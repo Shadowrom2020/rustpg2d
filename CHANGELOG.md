@@ -23,7 +23,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
     typed in numbers. A whole drag is one step, one *Key* keeps the limb. Word: `model reach X Y Z`; for agents `reach` in `clip_key`.
   - AI agents make clips without a window: `clip_edit` (begin, copy, save, map, undo…) and `clip_key` (a pose for several bones at a moment, pasted, mirrored,
     moved, removed); `model_sheet` shows one clip at chosen moments from any side, saved or not, and `model_info` lists the bones.
+  - **Keep as made:** the game turns the clips of people as a whole so that they face the front; one made in the editor is shown as it was made, and the
+    animation that plays it keeps it so (a figure laid on its side stays as it was laid). A checkbox in the animation's row, off for all clips there were
+    before: they look as they did. In the file `as_made: true` beside the clip; word: `model asmade ANIM on|off`.
   - The manual's *Making an animation* (chapter 6) goes through it step by step.
+- **What this model still lacks:** the model workshop lists the animations this project asks of a figure's model and it hasn't got (the five every
+  figure plays, those of the weapons its characters hold, their work, seats and beds) with who asks for each and what the game does meanwhile, and the bones held
+  things hang on. *Make it* starts a new clip that the animation plays once it is saved, *Use …* and *Map a clip* give it one of the model's files,
+  *Carry over…* opens other models' clips. For agents it is in `model_check`; words: `model lacks`, `make`, `carry`, and `lacks=` in the status.
 
 ### Changed
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.

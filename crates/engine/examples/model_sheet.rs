@@ -70,7 +70,7 @@ async fn run() {
     for w in args.windows(2).filter(|w| w[0] == "--clip") {
         if let Some((anim, clip)) = w[1].split_once('=') {
             def.clips.retain(|c| c.anim != anim);
-            def.clips.push(rustpg_engine::defs::ClipMap { anim: anim.into(), clip: clip.into(), fps: 12.0, hit: None });
+            def.clips.push(rustpg_engine::defs::ClipMap { anim: anim.into(), clip: clip.into(), fps: 12.0, hit: None, as_made: false });
         }
     }
     for (k, f) in pieces.iter().enumerate() {

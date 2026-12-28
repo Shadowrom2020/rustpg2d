@@ -791,7 +791,9 @@ impl Models {
         match redefine(l, def) {
             Ok(None) => true,
             Ok(Some(pieces)) => {
-                self.cache.borrow_mut().forget(|k| pieces || k.model == def.id);
+                let mut c = self.cache.borrow_mut();
+                c.forget(|k| pieces || k.model == def.id);
+                c.live.retain(|k, _| !pieces && k.model != def.id);
                 true
             }
             Err(()) => false,

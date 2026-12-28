@@ -113,9 +113,12 @@ impl Orbit {
 pub enum ClipOf<'a> {
     /// Its rest pose.
     Rest,
-    /// A clip its files hold, by the clip's name (mapped to an animation or not).
+    /// A clip its files hold, by the clip's name (mapped to an animation or not), turned to the front as the game turns it: not
+    /// when an animation plays it as it was made ([`ClipMap::as_made`]).
     Named(&'a str),
-    /// A clip held in memory; its tracks name the model's nodes by their places in [`Model::nodes`].
+    /// The same as it was made, whatever plays it: one made in the editor.
+    Made(&'a str),
+    /// A clip held in memory, as it is; its tracks name the model's nodes by their places in [`Model::nodes`].
     Given(&'a Clip),
 }
 
@@ -143,8 +146,8 @@ pub struct ClipPose {
     /// The sphere round the model at rest with what it wears: the same in every moment, so a picture of it stays still.
     pub middle: Vec3,
     pub radius: f32,
-    /// How far the game turns the whole clip about the vertical so that it faces the front (radians;
-    /// [`crate::model::Model::facing_of`]): part of every joint's place.
+    /// How far the whole clip is turned about the vertical so that it faces the front (radians;
+    /// [`crate::model::Model::facing_of`]; 0 for one kept as made): part of every joint's place.
     pub facing: f32,
     /// Its meshes with their bones (none without a graphics device).
     pub(super) parts: Vec<LivePart>,
@@ -178,7 +181,20 @@ pub(super) fn posed_joints(l: &Core, clip: Option<&Clip>, align: f32, time: f32)
     rest.iter().map(|(node, name, _, parent)| PosedJoint { name: name.clone(), parent: parent.and_then(|p| rest.iter().position(|r| r.0 == p)), place: turn * world[*node] }).collect()
 }
 
+impl Core {
+    /// The turn of [`ClipOf::Named`].
+    fn turn_by_name(&self, clip: &str) -> f32 {
+        let kept = self.def.clips.iter().any(|m| m.as_made && m.clip == clip);
+        self.align.get(clip).copied().filter(|_| !kept).unwrap_or(0.0)
+    }
+}
+
 impl Models {
+    /// How far clip `clip` of model `id` is turned about the vertical where it is shown by its name (radians; [`ClipOf::Named`]).
+    pub fn clip_turn(&self, id: &str, clip: &str) -> f32 {
+        self.get(id).map_or(0.0, |l| l.turn_by_name(clip))
+    }
+
     /// Look `look` posed in `clip` at `time` seconds (held between the clip's start and its end: looping is the
     /// caller's), with the pieces it wears, nothing in its hands. None when its model isn't loaded or has no clip of
     /// that name.
@@ -187,8 +203,9 @@ impl Models {
         let l = self.get(&look.model)?;
         let (clip, align) = match clip {
             ClipOf::Rest => (None, 0.0),
-            ClipOf::Named(n) => (Some(l.model.clip(n)?), l.align.get(n).copied().unwrap_or(0.0)),
-            ClipOf::Given(c) => (Some(c), l.model.facing_of(Some(c)).map_or(0.0, |yaw| -yaw)),
+            ClipOf::Named(n) => (Some(l.model.clip(n)?), l.turn_by_name(n)),
+            ClipOf::Made(n) => (Some(l.model.clip(n)?), 0.0),
+            ClipOf::Given(c) => (Some(c), 0.0),
         };
         // (A clip's very end would be its start again: `Model::pose` loops.)
         let time = clip.map_or(0.0, |c| time.min(c.duration.next_down()).max(0.0));

@@ -52,7 +52,7 @@ pub struct AssetMeta {
     /// clean-up never offers it when the project is left.
     #[serde(default, skip_serializing_if = "is_false")]
     pub basics: bool,
-    /// A 3D model: which bone of another model (by its id) each of its bones goes by when clips are carried over from there
+    /// A 3D model: which bone of another model (by its id; `library:ID` one of the asset library, `file:NAME:BONES` a file) each of its bones goes by when clips are carried over from there
     /// (`carry.rs`). Not a step of the history.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bone_maps: BTreeMap<String, crate::bonemap::BoneMap>,

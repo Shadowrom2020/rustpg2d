@@ -67,7 +67,7 @@ pub struct LibPictures {
 }
 
 /// How many library assets are kept looked at.
-const LIB_LOOKS: usize = 32;
+const LIB_LOOKS: usize = 96;
 
 impl LibPictures {
     pub fn begin_frame(&mut self, rs: Option<&RenderState>) {

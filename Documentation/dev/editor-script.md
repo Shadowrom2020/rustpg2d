@@ -481,12 +481,13 @@ Each of these works while its tab is in front.
   `model clip NAME|-` (any clip its files hold; `-` = at rest), `model time SECONDS` (stops there),
   `model play` (alone), `model pause`, `model loop on|off`; the status ends with
   `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]`.
-  *Carry clips over*: `model carryfrom SOURCE` (the window opened with that model), `model bonemap` (prints the map: `BONE = PARTNER (how)`, the bones
+  *Carry clips over*: `model carryfrom SOURCE` (the window opened with that model of the project), `model carryfrom library ID` (with that model of the asset library), `model carryfrom file PATH`
+  (with that `.glb`), `model carryfrom library` / `model carryfrom file` (*The library*, *A file…*: turned to, nothing picked yet; an open window stays what it was opened for; then a card by `clickon NAME`, or `pickanswer PATH` and `clickon Browse…`), `model bonemap` (prints the map: `BONE = PARTNER (how)`, the bones
   without a partner, the source's nothing goes by), `model bonemap BONE PARTNER|-` (a pair set by hand, `-` = unmapped), `model bonemap guess` (*Guess again*),
   `model carryclip CLIP [SECONDS]` (shown on both, stopped there), `model carryturn YAW ELEVATION` (both pictures), `model carrytick CLIP [ANIM|-]` (ticked, with
   the animation that will play it; ticked without one it is unticked), `model carryreplace on|off`, `model carryover [CLIP[=ANIM] …]` (*Carry over*: those clips, else the ticked ones; the
-  window closes), `model carryclose`. While it is open the status has `carry=SOURCE paired=N/N on=CLIP@S ticked=CLIP:ANIM,…|-` (`carry=- for=ANIM|-` before a model is picked)
-  after `lacks=`.
+  window closes), `model carryclose`. While it is open the status has `carry=SOURCE paired=N/N on=CLIP@S ticked=CLIP:ANIM,…|-` (`carry=- for=ANIM|- from=project|library|file [listed=N]` before a model is picked;
+  SOURCE is `library:ID` or `file:NAME:BONES` for those) after `lacks=`.
   Making a clip there: `model newclip NAME` (from the standing pose), `model copyclip NAME` (of the clip shown),
   `model editclip NAME` (one made before), `model pose X Y Z` / `model move X Y Z` (the picked bone turned, in degrees from how it
   rests / moved, in parts of the model's height from its rest place, at the playhead: shown, not keyed yet), `model gimbal turn|move x|y|z AMOUNT` (the picked bone

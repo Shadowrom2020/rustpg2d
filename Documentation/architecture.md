@@ -368,6 +368,7 @@ entering the map. `runtime/changes_tests.rs` pins the rows a test can see.
 | `events`: running, queued, common, side | C | C | – | a scene goes on on the next map |
 | `events.routes` | C | C | C | move routes belong to the map |
 | `events.zones_inside` | C *(m)* | C *(m)* | C | the map's zones |
+| `events.put_in`, `passed` | C | C | C | a teleport's arrival, and the zones its events passed, are the map's |
 | `cutscene`, `speaking`, `ui` | C | C | – | a scene and what is said go on over the change |
 | `quest_watch` | C | C | – | uids and ways of another game |
 | `saving.slot` | C | the save's | – | |

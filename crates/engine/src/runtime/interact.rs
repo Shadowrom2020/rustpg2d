@@ -160,47 +160,8 @@ impl Game {
         }
 
         // Zones (the walked one's: it is who steps into a trap, falls, goes through a portal).
-        let now = self.zones_at(at);
-        let entered: Vec<u32> = now.difference(&self.events.zones_inside).copied().collect();
-        let left: Vec<u32> = self.events.zones_inside.difference(&now).copied().collect();
-        self.events.zones_inside = now;
-        for uid in left {
-            self.fire(GameEvent::Leave, Source::Zone(uid));
-        }
-        let running = run > 1.0;
-        for uid in entered {
-            self.fire(GameEvent::Enter, Source::Zone(uid));
-            // A trap there springs (found or not) unless disarmed.
-            if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Trap { .. })) {
-                self.enter_trap_zone(uid);
-            }
-            // A pit or a ledge: a jump over it, or a fall (the one walked: a member walked alone too).
-            if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Drop { .. })) && self.enter_drop(uid, running) {
-                return;
-            }
-            let portal = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
-                ZoneKind::Portal { target_map, target_spawn, by_door: false } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
-                ZoneKind::Transition { target_map, target_zone } if !target_map.is_empty() => Some((target_map.clone(), Arrival::Beside(target_zone.clone()))),
-                _ => None,
-            });
-            if let Some((map, arrival)) = portal {
-                self.audio.play(&self.project.config.sfx.portal);
-                self.transition(&map, arrival);
-                return;
-            }
-            // A way out to a world map: its travel screen.
-            let exit = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
-                ZoneKind::WorldExit { world, place } => Some((world.clone(), place.clone())),
-                _ => None,
-            });
-            if let Some((world, place)) = exit {
-                // (On an encounter's battle map it is the way on, or a flight: `roadside.rs`.)
-                // (That fight over or fled from, the journey itself goes on: a battle map's exit names no world of its own.)
-                let on_the_road = world.is_empty() && self.world.travel.journey.is_some();
-                if self.road_exit_entered() || (!on_the_road && self.open_travel(&world, &place, Some(uid))) {
-                    return;
-                }
-            }
+        if self.zones_changed(run > 1.0, true) {
+            return;
         }
 
         if !key_consumed && input::act_pressed(Act::Confirm) {

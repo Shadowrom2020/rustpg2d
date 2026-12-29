@@ -420,7 +420,12 @@ impl Game {
         }
         // (The one who acts outside a fight, the hero or a member walked alone: what can be done down there, at once.)
         if who == self.actor() && self.fight.is_none() && self.game_over.is_none() && self.in_chasm(who) {
-            self.offer_climb();
+            // (The zones down there first: one whose event runs now has the climb offered after it, `update_chasms`.)
+            let held = self.events.runner.busy();
+            self.zones_changed(false, false);
+            if held || !self.events.runner.busy() {
+                self.offer_climb();
+            }
         }
     }
 
@@ -551,7 +556,6 @@ impl Game {
                 let p = self.free_spot(self.player(), feet_spot(to, ts), super::Mover::HERO);
                 self.player_mut().pos = if self.fight.is_some() { feet_spot(to, ts) } else { p };
                 self.player_mut().move_target = None;
-                self.events.zones_inside = self.zones_at(self.player().pos);
             }
             Some(i) => {
                 let body = self.loaded.entities[i].body.clone();
@@ -562,13 +566,12 @@ impl Game {
                 e.body.move_target = None;
                 e.home = p;
                 self.occupy(i);
-                // (The member walked alone: the zones are where it stands now.)
-                if self.walked() == Some(i) {
-                    self.events.zones_inside = self.zones_at(p);
-                }
             }
         }
         self.set_chasm_rim(who, None);
+        if who == self.walked_who() {
+            self.put_down();
+        }
         if who == self.actor() {
             self.chasms.stayed = false;
         }
@@ -689,7 +692,11 @@ impl Game {
             // (The one who acts down there with the menu shut, not by *Stay*: offered again (a loaded game), once
             // no event's actions or window hold the game.)
             if self.in_chasm(me) && !self.chasms.stayed && self.chasms.climbing.is_none() && self.chasms.menu.is_none() && matches!(self.map_change.fade, super::Fade::None) && !self.events.runner.busy() && !self.modal() {
-                self.offer_climb();
+                // (The zones down there first, after a fall in a fight.)
+                self.zones_changed(false, false);
+                if !self.events.runner.busy() {
+                    self.offer_climb();
+                }
             }
             self.chasms.tick += dt;
             if self.chasms.tick >= conditions::ROUND {

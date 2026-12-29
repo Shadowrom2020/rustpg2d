@@ -58,6 +58,8 @@ impl Models {
                     out.push("! it has no slot: it never shows".to_string());
                 }
                 out.extend(l.cloth_note());
+                let has = |b: &str, bone: &str| self.get(b).map(|body| body.model.joints.iter().any(|&j| body.model.nodes[j].name.eq_ignore_ascii_case(bone)));
+                out.extend(l.fit_notes(|bone| p.fits.iter().filter_map(|b| has(b, bone)).reduce(|a, b| a || b)));
                 for b in &p.fits {
                     match self.get(b) {
                         None => out.push(format!("! it fits {b}, which isn't a loaded model")),

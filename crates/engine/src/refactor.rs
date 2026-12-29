@@ -870,6 +870,9 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         for f in d.part.iter_mut().flat_map(|p| &mut p.fits) {
             r.fix(RefKind::Model, f);
         }
+        for f in d.part.iter_mut().flat_map(|p| &mut p.fitted) {
+            r.fix(RefKind::Model, &mut f.body);
+        }
     }
     for d in &mut db.materials {
         r.fix(RefKind::Sound, &mut d.step);

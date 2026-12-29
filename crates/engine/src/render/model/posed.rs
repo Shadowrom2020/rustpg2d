@@ -398,7 +398,7 @@ pub(crate) fn facing_yaw(f: Facing) -> f32 {
 /// with their bones (a live pose: [`LivePart`]).
 pub(super) struct Posed {
     vertices: Vec<Vertex>,
-    pieces: Vec<Mesh>,
+    pub(super) pieces: Vec<Mesh>,
     pub(super) held: Vec<(Mesh, String, Vec3)>,
     /// The hands (right, left) and the chest in the pose's space ([`Cell::hands`], [`Cell::chest`]).
     hands: [Vec3; 2],
@@ -406,7 +406,7 @@ pub(super) struct Posed {
     pub(super) turn: Mat4,
     /// The way the figure faces (radians: [`Live::yaw`]).
     pub(super) yaw: f32,
-    world: Vec<Mat4>,
+    pub(super) world: Vec<Mat4>,
     target: Vec3,
     pub(super) parts: Vec<LivePart>,
 }
@@ -485,10 +485,15 @@ pub(super) fn posed_in<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loade
             let bind = p.binds.borrow_mut().entry(l.def.id.clone()).or_insert_with(|| std::rc::Rc::new(p.model.bind_to(&l.model))).clone();
             // (As `Model::skin_on`: a joint the body lacks stays where it was bound.)
             let mut bones: Vec<Mat4> = bind.iter().zip(&p.model.inverse_bind).map(|(b, ib)| turn * b.and_then(|n| sw.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
+            // (Moved on its bone by hand: all of it where it lies at rest, before its bones move it, so it goes with every clip as built.)
+            let fit = fit_of(p, l);
+            if let Some((f, _)) = fit {
+                bones.iter_mut().for_each(|b| *b *= f);
+            }
             // Its sway chains hang from the body, settled at rest in the pose.
             let wearer = Wearer { l, sw: &sw, world: &world, yaw };
-            let cloth = sheet_pose(p, wearer, still, &mut bones).map(std::rc::Rc::new);
-            let sway = p.rig.as_ref().zip(p.def.sway.as_ref()).filter(|_| cloth.is_none()).and_then(|(rig, s)| sway_pose(rig, s, p, wearer, &mut bones)).map(std::rc::Rc::new);
+            let cloth = sheet_pose(p, wearer, fit, still, &mut bones).map(std::rc::Rc::new);
+            let sway = p.rig.as_ref().zip(p.def.sway.as_ref()).filter(|_| cloth.is_none()).and_then(|(rig, s)| sway_pose(rig, s, p, wearer, fit, &mut bones)).map(std::rc::Rc::new);
             p.model.skin_mats(&bones, &mut skinned);
             let vertices = skinned.iter().zip(&p.model.vertices).map(|((q, n), v)| Vertex { position: *q, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
             let texture = texture_for(p, req.look, Some(&l.def), drawn);

@@ -8,6 +8,10 @@
 //! any clip shown and pasted, also mirrored. A picked hand, foot or paw has a square on it: dragged, the two bones above it follow.
 //! What is posed is keyed at the playhead or, *Apply to all keys*, given to every key those bones have. *Holds* puts an item of the project
 //! into its hand, on its arm or its back, where the game puts it.
+//!
+//! A piece (hair, a helmet, a cloak) is shown on a body it fits and has the gimbal too: there it moves, turns and, by a number, sizes the piece on
+//! the picked bone, for every body or for the one seen (`editor_core::partfit`).
+//!
 //! While the pointer is over the view, Ctrl+Z and Ctrl+Y are the edited clip's own.
 //!
 //! The pose, its joints' places and the camera are the engine's (`Models::clip_pose`, `Orbit`): the
@@ -18,6 +22,7 @@ use eframe::egui_wgpu::RenderState;
 use editor_core::clipedit::Grip;
 use editor_core::gimbal::{Act, Axes, Gimbal, Handle, Pull, LETTER, LETTERS};
 use editor_core::modelcheck::{BASE, EXTRAS};
+use editor_core::partfit::{FitGrip, SIZES};
 use editor_core::Workspace;
 use gfx::prelude::Vec3;
 use rustpg_engine::defs::Appearance;
@@ -41,9 +46,9 @@ const NAMES: f32 = 130.0;
 const ROW: f32 = 18.0;
 const ROWS: f32 = 198.0;
 /// The script's words that are this view's (`ModelStage::word` hands them on).
-pub const WORDS: [&str; 38] = [
+pub const WORDS: [&str; 39] = [
     "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "holds", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "reach", "key", "keyall", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip", "copypose", "paste", "pastemirrored",
-    "mirrorclip", "axes", "gimbal", "undo", "redo",
+    "mirrorclip", "axes", "gimbal", "undo", "redo", "fit",
 ];
 
 pub struct ModelView {
@@ -69,7 +74,13 @@ pub struct ModelView {
     /// The gimbal in the window, as last drawn.
     pub gimbal: Option<Gimbal>,
     /// One of its handles being dragged: how far, the bone as it was taken hold of, the gimbal as it was seen then.
-    pull: Option<(Pull, Grip, Gimbal)>,
+    pull: Option<(Pull, Held, Gimbal)>,
+    /// How many of its drags were begun on a piece: each is a step of its own.
+    drags: u32,
+    /// The body a piece is seen on; None = the first it fits.
+    pub body: Option<String>,
+    /// The piece whose bone was picked for it when it was first shown.
+    begun: Option<String>,
     /// The picked bone being dragged by its square: how far the pointer took hold beside it, and the place it had, whose plane it stays in.
     hold: Option<(egui::Vec2, Vec3)>,
     /// A key being dragged on its row: its bone, where it was, where it is.
@@ -100,8 +111,43 @@ pub struct ModelView {
 
 impl Default for ModelView {
     fn default() -> ModelView {
-        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, holds: None, name: String::new(), said: String::new(), axes: Axes::Local, gimbal: None, pull: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), given: None, size: SIZE, called: "The model in 3D", alone: false, screen: None, input: Default::default(), texture: None }
+        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, holds: None, name: String::new(), said: String::new(), axes: Axes::Local, gimbal: None, pull: None, drags: 0, body: None, begun: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), given: None, size: SIZE, called: "The model in 3D", alone: false, screen: None, input: Default::default(), texture: None }
     }
+}
+
+/// What the gimbal took hold of: a bone of the clip edited, or a piece on its bone.
+enum Held {
+    Bone(Grip),
+    Piece(FitGrip),
+}
+
+impl Held {
+    /// The model's height in its own units.
+    fn height(&self) -> f32 {
+        match self {
+            Held::Bone(g) => g.height,
+            Held::Piece(g) => g.height,
+        }
+    }
+
+    /// Where the gimbal is and its three axes, in the model's space.
+    fn seen(&self) -> (Vec3, [Vec3; 3]) {
+        match self {
+            Held::Bone(g) => (g.place, g.toward),
+            Held::Piece(g) => (g.place, g.toward),
+        }
+    }
+}
+
+/// Three numbers of a bone or a piece (`what` X, Y and Z) in a row; whether one was changed.
+fn numbers(ui: &mut egui::Ui, what: &str, v: &mut [f32; 3], range: f32, speed: f32, decimals: usize) -> bool {
+    let mut changed = false;
+    for (k, axis) in LETTERS.iter().enumerate() {
+        let r = ui.add(egui::DragValue::new(&mut v[k]).range(-range..=range).speed(speed).max_decimals(decimals).prefix(format!("{axis} ")));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, format!("{what} {axis}")));
+        changed |= r.changed();
+    }
+    changed
 }
 
 /// Item `id` where a figure has it: a shield or a lantern in the left hand, a backpack on its back, a weapon, a tool and anything else
@@ -178,17 +224,54 @@ impl ModelView {
         !self.alone && self.clip.is_some() && ws.made.edits.get(id).map(|e| &e.clip.name) == self.clip.as_ref()
     }
 
+    /// Whether what is shown is a piece, which the gimbal fits on the body it is seen on.
+    fn fits(&self, ws: &Workspace, id: &str) -> bool {
+        !self.alone && ws.project.db.model(id).is_some_and(|d| d.part.is_some())
+    }
+
+    /// A piece just shown: the bone it is set by is picked, so the gimbal is on it, and seen near in the middle (a hat's arrow upwards would leave the picture).
+    fn begin_fit(&mut self, ws: &Workspace, id: &str, look: &Appearance) {
+        if self.fits(ws, id) && self.begun.as_deref() != Some(id) {
+            if let Ok(now) = ws.fit_now(id, &look.model, None) {
+                (self.bone, self.begun) = (Some(now.fit.bone), Some(id.to_string()));
+                if self.orbit == Orbit::default() && self.centre(ws, id, look).is_ok() {
+                    self.orbit.zoom = 1.8;
+                }
+            }
+        }
+    }
+
+    /// What the gimbal on `bone`, whose joint is at `joint` in the pose shown, takes hold of now.
+    fn hold_of(&self, ws: &Workspace, id: &str, look: &Appearance, bone: &str, joint: gfx::prelude::Mat4) -> Result<Held, String> {
+        if self.fits(ws, id) {
+            return ws.fit_grip(id, &look.model, bone, self.axes, joint).map(Held::Piece);
+        }
+        ws.clip_grip(id, bone, self.axes, self.time).map(Held::Bone)
+    }
+
+    /// The same, of the pose shown.
+    fn take(&self, ws: &Workspace, id: &str, look: &Appearance, bone: &str) -> Result<Held, String> {
+        let pose = self.pose(ws, id, look).ok_or("the model isn't loaded")?;
+        let joint = pose.joints.iter().find(|j| j.name == bone).ok_or_else(|| format!("no bone {bone} is shown"))?;
+        self.hold_of(ws, id, look, bone, joint.place)
+    }
+
     /// `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off] [holds=ITEM]` for scripts; while a clip is
     /// edited ` edit=NAME keys=N rows=N fps=N [axes=local|parent turned=X,Y,Z moved=X,Y,Z] [reach=X,Y,Z] [held=turn|move:AXIS:AMOUNT] facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` after it
     /// (`turned`, `moved`: the picked bone from its rest, `held`: the gimbal's handle being dragged; `reach`: where the picked hand, foot or paw is; `facing`: how far the game turns the whole clip to face the front where an animation plays it without *Keep as made*, else 0; `undo`, `redo`: the steps in the clip;
-    /// `posed`: not keyed yet). With a pose copied ` copied=CLIP@S` (`copied=rest`) before that.
+    /// `posed`: not keyed yet); of a piece ` on=BODY fit=own|every|none by=BONE moved=X,Y,Z turned=X,Y,Z size=N [axes=parent] [held=…]` (`Workspace::fit_status`). With a pose copied ` copied=CLIP@S` (`copied=rest`) before that.
     pub fn status(&self, ws: &Workspace, id: &str, look: &Appearance) -> String {
         let o = &self.orbit;
         let zoom = (o.zoom * 100.0).round() / 100.0;
         let p = o.panned();
         let pan = if o.pan == Default::default() { String::new() } else { format!(" pan={:.2},{:.2}", p.x + 0.0, p.y + 0.0) };
         let name = |n: &Option<String>| n.clone().unwrap_or("-".into());
+        let held = self.pull.as_ref().map_or(String::new(), |(p, ..)| match p.handle.act {
+            Act::Turn => format!(" held=turn:{}:{:.1}", LETTERS[p.handle.axis].to_lowercase(), p.amount),
+            Act::Move => format!(" held=move:{}:{:.3}", LETTERS[p.handle.axis].to_lowercase(), p.amount),
+        });
         let edit = match (ws.made.edits.get(id), ws.assets.models.model(id)) {
+            _ if self.fits(ws, id) => format!("{}{}{held}", ws.fit_status(id, &look.model, self.bone.as_deref()), if self.axes == Axes::Parent { " axes=parent" } else { "" }),
             (Some(e), Some(m)) => {
                 let rows = e.rows(m);
                 let posed = e.not_keyed(m).map_or(String::new(), |(at, b)| format!(" posed={}@{at:.2}", b.join(",")));
@@ -199,10 +282,6 @@ impl ModelView {
                     format!(" axes={} turned={a:.1},{b:.1},{c:.1} moved={x:.3},{y:.3},{z:.3}", if self.axes == Axes::Local { "local" } else { "parent" })
                 });
                 let reach = now.and_then(|n| n.place).map_or(String::new(), |[x, y, z]| format!(" reach={x:.2},{y:.2},{z:.2}"));
-                let held = self.pull.as_ref().map_or(String::new(), |(p, ..)| match p.handle.act {
-                    Act::Turn => format!(" held=turn:{}:{:.1}", LETTERS[p.handle.axis].to_lowercase(), p.amount),
-                    Act::Move => format!(" held=move:{}:{:.3}", LETTERS[p.handle.axis].to_lowercase(), p.amount),
-                });
                 format!(" edit={} keys={} rows={} fps={}{bone}{reach}{held} facing={:.0} undo={undo} redo={redo} {}{posed}", e.clip.name, rows.iter().map(|r| r.times.len()).sum::<usize>(), rows.len(), e.fps, ws.clip_turned_in_game(id).map_or(0.0, |t| t.1), if e.saved() { "saved" } else { "unsaved" })
             }
             _ => String::new(),
@@ -229,8 +308,10 @@ impl ModelView {
     /// `pose X Y Z` / `move X Y Z` (the picked bone, at the playhead), `reach X Y Z` (the picked hand, foot or paw put there), `key`, `keyall` (what is
     /// posed, given to every key), `axes local|parent`, `gimbal turn|move x|y|z AMOUNT` (the picked bone by a handle of the gimbal, from how it is), `unkey`, `movekey FROM TO`, `keyat SECONDS` (where
     /// the picked bone's key is in the window), `length S`, `clipfps N`, `plays ANIM`, `saveclip`, `discardclip`,
-    /// `copypose` (of the clip shown, at the playhead), `paste`, `pastemirrored`, `mirrorclip`, `undo`, `redo`.
+    /// `copypose` (of the clip shown, at the playhead), `paste`, `pastemirrored`, `mirrorclip`, `undo`, `redo`; of a piece, on the body it is seen on:
+    /// `fit body ID`, `fit move|turn x|y|z N`, `fit size N`, `fit only`, `fit every`, `fit reset` ([`ModelView::fit_word`]), `gimbal` as of a bone.
     pub fn word(&mut self, ws: &mut Workspace, id: &str, look: &Appearance, args: &[String]) -> Result<(), String> {
+        self.begin_fit(ws, id, look);
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
         let number = |i: usize, help: &str| arg(i).parse::<f32>().ok().filter(|v| v.is_finite()).ok_or(help.to_string());
         let three = |help: &str| Ok::<_, String>([number(1, help)?, number(2, help)?, number(3, help)?]);
@@ -304,6 +385,15 @@ impl ModelView {
                 let p = self.marks.iter().find(|m| m.0 == bone && (m.1 - t).abs() < 0.006).ok_or_else(|| format!("no key of {bone} at {t} s is shown"))?.2;
                 println!("[model] key@{:.0},{:.0}", p.x, p.y);
             }
+            "fit" => self.fit_word(ws, id, look, args)?,
+            "gimbal" if self.fits(ws, id) => {
+                let help = "gimbal turn|move x|y|z AMOUNT (degrees, or parts of the body's height)";
+                let (handle, amount) = (Handle::named(arg(1), arg(2)).ok_or(help)?, number(3, help)?);
+                match self.take(ws, id, look, &bone)? {
+                    Held::Piece(g) => self.says(ws.fit_gimbal(id, &g, handle, amount))?,
+                    Held::Bone(_) => {}
+                }
+            }
             w @ ("pose" | "move" | "reach" | "key" | "keyall" | "unkey" | "movekey" | "length" | "clipfps" | "paste" | "pastemirrored" | "mirrorclip" | "undo" | "redo" | "gimbal") => {
                 if !self.editing(ws, id) {
                     return Err("the clip shown isn't being edited (newclip, copyclip or editclip NAME)".into());
@@ -333,6 +423,38 @@ impl ModelView {
             other => return Err(format!("{other}: {}", WORDS.join(", "))),
         }
         Ok(())
+    }
+
+    /// `fit …` of [`ModelView::word`]: the numbers are set, not added to.
+    fn fit_word(&mut self, ws: &mut Workspace, id: &str, look: &Appearance, args: &[String]) -> Result<(), String> {
+        const HELP: &str = "fit body ID | fit move|turn x|y|z NUMBER | fit size NUMBER | fit only | fit every | fit reset";
+        let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let number = |i: usize| arg(i).parse::<f32>().ok().filter(|v| v.is_finite()).ok_or(HELP);
+        if !self.fits(ws, id) {
+            return Err(format!("{id} is no piece: only what figures wear is moved on a bone"));
+        }
+        let (body, bone) = (look.model.clone(), self.bone.clone());
+        let bone = bone.as_deref();
+        let r = match arg(1) {
+            "body" => {
+                let bodies = ws.piece_bodies(id);
+                let found = bodies.iter().find(|b| b.0 == arg(2)).ok_or_else(|| format!("it doesn't fit {} (it fits {})", arg(2), bodies.iter().map(|b| b.0.as_str()).collect::<Vec<_>>().join(", ")))?;
+                self.body = Some(found.0.clone());
+                return Ok(());
+            }
+            w @ ("move" | "turn") => {
+                let handle = Handle::named(w, arg(2)).ok_or(HELP)?;
+                let now = ws.fit_now(id, &body, bone)?.fit;
+                let mut v = if w == "move" { now.offset } else { now.turn };
+                v[handle.axis] = number(3)?;
+                if w == "move" { ws.fit_move(id, &body, bone, v) } else { ws.fit_turn(id, &body, bone, v) }
+            }
+            "size" => ws.fit_size(id, &body, bone, number(2)?),
+            "only" | "every" => ws.fit_scope(id, &body, arg(1) == "only"),
+            "reset" => ws.fit_reset(id, &body),
+            _ => return Err(HELP.into()),
+        };
+        self.says(r)
     }
 
     /// The model in the pose shown (the clip being edited by value, with what is posed and not keyed yet).
@@ -405,6 +527,8 @@ impl ModelView {
         if std::mem::take(&mut self.reveal) {
             ui.scroll_to_cursor(Some(egui::Align::TOP));
         }
+        self.begin_fit(ws, id, look);
+        let fits = self.fits(ws, id);
         let clips = clips(ws, id, look);
         // (A clip its files don't hold any more: at rest.)
         if self.clip.as_ref().is_some_and(|n| !clips.iter().any(|c| c.0 == *n)) {
@@ -441,16 +565,21 @@ impl ModelView {
                             self.said = e;
                         }
                     }
-                    if editing && self.bone.is_some() {
+                    if (editing || fits) && self.bone.is_some() {
                         self.axes_row(ui);
                     }
                 });
+                if fits {
+                    self.fit_rows(ui, ws, id, &look.model);
+                }
                 ui.add_space(6.0);
                 self.clip_row(ui, ws, id, &clips, seconds);
                 if seconds > 0.0 && !editing {
                     self.strip(ui, ws, id, seconds);
                 }
-                self.making(ui, ws, id);
+                if !fits {
+                    self.making(ui, ws, id);
+                }
             });
         });
         // (The one edited: its keys under it, as wide as the page. Asked again: it may just have been let go of.)
@@ -459,6 +588,97 @@ impl ModelView {
             let seconds = ws.made.edits[id].clip.duration;
             self.strip(ui, ws, id, seconds);
             self.keys(ui, ws, id, Rect::from_min_max(from, ui.min_rect().max));
+        }
+    }
+
+    /// A piece on its bone: the body it is seen on, whom its fit is for, how far it is moved, turned and sized there.
+    fn fit_rows(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, body: &str) {
+        ui.add_space(4.0);
+        ui.separator();
+        ui.label(egui::RichText::new("On its bone").strong()).on_hover_text("Where the piece sits otherwise than its file has it. The file stays as it is; the game draws it as it is seen here, in every clip");
+        let bodies = ws.piece_bodies(id);
+        let name = bodies.iter().find(|b| b.0 == body).map_or(body.to_string(), |b| b.1.clone());
+        ui.horizontal(|ui| {
+            let l = ui.label("Seen on").on_hover_text("The figure that wears it in this picture: one of those it fits");
+            egui::ComboBox::from_id_salt(("the body of the piece", id)).selected_text(&name).width(190.0).height(320.0).show_ui(ui, |ui| {
+                for (b, name) in &bodies {
+                    if ui.selectable_label(b == body, format!("{name} ({b})")).clicked() {
+                        self.body = Some(b.clone());
+                    }
+                }
+            })
+            .response
+            .labelled_by(l.id);
+        });
+        let now = match ws.fit_now(id, body, self.bone.as_deref()) {
+            Ok(now) => now,
+            Err(e) => {
+                ui.weak(e);
+                return;
+            }
+        };
+        let mut done = None;
+        ui.horizontal(|ui| {
+            ui.label("Fitted for").on_hover_text("Whom moving, turning and sizing it here is for");
+            let only = format!("{name} alone");
+            for (own, text, label, help) in [
+                (false, "every figure", "Fitted for every figure", "It sits like this on every figure it fits, but for those with a fit of their own. Chosen where this figure has its own: that one is every figure's then"),
+                (true, only.as_str(), "Fitted for this figure alone", "This figure gets a fit of its own, as the piece sits now: what is changed then leaves the others as they are"),
+            ] {
+                let r = ui.selectable_label(now.own == own, text).on_hover_text(help);
+                r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, now.own == own, label));
+                if r.clicked() && now.own != own {
+                    done = Some(ws.fit_scope(id, body, own));
+                }
+            }
+            match now.others {
+                0 => {}
+                1 => drop(ui.weak("1 other has its own")),
+                n => drop(ui.weak(format!("{n} others have their own"))),
+            }
+        });
+        let bone = self.bone.clone();
+        ui.add_enabled_ui(bone.is_some(), |ui| {
+            let step = |ui: &egui::Ui, what: &str| crate::shell::hold_step(ui.ctx(), ("piece fitted", id, body, what));
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Moved").on_hover_text("Along the X, Y and Z of the picked bone, in parts of the figure's height: 0.01 is about 2 cm on a person. The arrows of the gimbal move it too");
+                let mut v = now.fit.offset;
+                if numbers(ui, "Move", &mut v, 5.0, 0.0005, 4) {
+                    step(ui, "move");
+                    done = Some(ws.fit_move(id, body, bone.as_deref(), v));
+                }
+                ui.label("Turned").on_hover_text("Degrees about the X, Y and Z of the picked bone. The rings of the gimbal turn it too");
+                let mut v = now.fit.turn;
+                if numbers(ui, "Turn", &mut v, 180.0, 0.5, 1) {
+                    step(ui, "turn");
+                    done = Some(ws.fit_turn(id, body, bone.as_deref(), v));
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Size").on_hover_text("Against its size as built, the same every way, about the picked bone's joint: 1.1 is a tenth larger");
+                let mut size = now.fit.scale;
+                let r = ui.add(egui::DragValue::new(&mut size).range(SIZES.0..=SIZES.1).speed(0.002).max_decimals(3).prefix("x "));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Size of the piece"));
+                if r.changed() {
+                    step(ui, "size");
+                    done = Some(ws.fit_size(id, body, bone.as_deref(), size));
+                }
+                let any = now.own || !now.fit.as_built();
+                let r = ui.add_enabled(any, egui::Button::new("Reset")).on_hover_text(if now.own { "This figure's own fit goes: the piece sits on it as on every figure" } else { "The piece sits as it was built" });
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, any, "Reset the fit"));
+                if r.clicked() {
+                    done = Some(ws.fit_reset(id, body));
+                }
+            });
+        });
+        if bone.is_none() {
+            ui.weak("Pick a bone: the piece is moved along its axes and turned about it.");
+        }
+        if let Some(r) = done {
+            self.said = r.unwrap_or_else(|e| e);
+        }
+        if !self.said.is_empty() {
+            ui.weak(&self.said);
         }
     }
 
@@ -611,15 +831,6 @@ impl ModelView {
         if let Some(a) = ws.made.edits.get(id).filter(|e| !e.in_file()).and_then(|e| e.for_anim.as_ref()) {
             ui.weak(format!("Once it is saved, {} plays it.", crate::modelshop::anim_label(a)));
         }
-        let numbers = |ui: &mut egui::Ui, what: &str, v: &mut [f32; 3], range: f32, speed: f32, decimals: usize| {
-            let mut changed = false;
-            for (k, axis) in ["X", "Y", "Z"].iter().enumerate() {
-                let r = ui.add(egui::DragValue::new(&mut v[k]).range(-range..=range).speed(speed).max_decimals(decimals).prefix(format!("{axis} ")));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, format!("{what} {axis}")));
-                changed |= r.changed();
-            }
-            changed
-        };
         match self.bone.clone().map(|b| (ws.clip_bone(id, &b, self.time), b)) {
             None => {
                 ui.weak("Pick a bone: click it in the picture, or its name under it.");
@@ -909,7 +1120,9 @@ impl ModelView {
         let (rect, resp) = ui.allocate_exact_size(self.size, Sense::click_and_drag());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, self.called));
         // The gimbal on the picked bone, where it was drawn last: a drag begun on one of its handles turns or moves the bone, any other the view.
-        let editing = self.editing(ws, id);
+        // (Or the piece on it.)
+        let fits = self.fits(ws, id);
+        let editing = self.editing(ws, id) || fits;
         let posed = self.bone.clone().filter(|_| editing && !self.playing).and_then(|b| self.place_of(&b).map(|c| (b, c)));
         let left = egui::PointerButton::Primary;
         let seen = self.gimbal.take().filter(|_| posed.is_some());
@@ -949,8 +1162,8 @@ impl ModelView {
                 taken = g.pick(flat(from));
             }
             if let Some(h) = taken {
-                match ws.clip_grip(id, bone, self.axes, self.time) {
-                    Ok(grip) => self.pull = Some((Pull::new(h, flat(from)), grip, g)),
+                match self.take(ws, id, look, bone) {
+                    Ok(grip) => (self.pull, self.drags) = (Some((Pull::new(h, flat(from)), grip, g)), self.drags + 1),
                     Err(e) => self.said = e,
                 }
             }
@@ -958,8 +1171,15 @@ impl ModelView {
         // (As long as the button is held: the letter it may have been begun on goes elsewhere meanwhile.)
         self.pull = self.pull.take().filter(|_| down && posed.is_some());
         if let (Some((pull, grip, g)), Some(p)) = (&mut self.pull, pointer) {
-            if pull.to(g, flat(p), grip.height, keys.shift, keys.ctrl || keys.command) {
-                self.said = ws.clip_gimbal(id, grip, pull.handle, pull.amount).unwrap_or_else(|e| e);
+            if pull.to(g, flat(p), grip.height(), keys.shift, keys.ctrl || keys.command) {
+                let r = match grip {
+                    Held::Bone(grip) => ws.clip_gimbal(id, grip, pull.handle, pull.amount),
+                    Held::Piece(grip) => {
+                        crate::shell::hold_step(ui.ctx(), ("piece dragged", id, self.drags));
+                        ws.fit_gimbal(id, grip, pull.handle, pull.amount)
+                    }
+                };
+                self.said = r.unwrap_or_else(|e| e);
             }
         }
         if !down && under.is_none() {
@@ -1020,10 +1240,11 @@ impl ModelView {
             }
         }
         if let Some(k) = picked.filter(|_| editing && !self.playing) {
-            if let Ok(grip) = ws.clip_grip(id, &pose.joints[k].name, self.axes, self.time) {
+            if let Ok(grip) = self.hold_of(ws, id, look, &pose.joints[k].name, pose.joints[k].place) {
                 // (While it is moved the axes stay as they were: a hand turns with its forearm.)
-                let toward = self.pull.as_ref().filter(|p| p.0.handle.act == Act::Move).map_or(grip.toward, |p| p.1.toward);
-                let g = Gimbal::seen(|p| to(p) + flat(rect.min), self.orbit.to_viewer(), pose.joints[k].at(), toward);
+                let toward = self.pull.as_ref().filter(|p| p.0.handle.act == Act::Move).map_or(grip.seen().1, |p| p.1.seen().1);
+                // (A bone's is on its joint, a piece's where the piece was moved to from there.)
+                let g = Gimbal::seen(|p| to(p) + flat(rect.min), self.orbit.to_viewer(), grip.seen().0, toward);
                 self.draw_gimbal(&painter, &g, under.filter(|_| !down));
                 self.gimbal = Some(g);
             }

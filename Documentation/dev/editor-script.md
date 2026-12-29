@@ -503,6 +503,12 @@ Each of these works while its tab is in front.
   (`turned=`, `moved=`: the picked bone, in degrees and parts of the model's height from its rest; `held=`: the gimbal's handle while it is dragged, `draghold`; `reach=`: where the picked hand,
   foot or paw is; `facing=`: how far the game turns the whole clip to
   face the front where an animation plays it without *Keep as made*, else 0; `undo=`, `redo=`: the steps in the clip; `posed=`: not keyed yet).
+  A piece on its bone (*On its bone*, a piece's tab only; it opens with the bone it is set by picked, in the middle at zoom 1.8; `model bone NAME` picks another): `model fit body ID` (*Seen on*: a figure it
+  fits), `model fit move x|y|z N` (parts of the figure's height along the bone's axis) / `model fit turn x|y|z DEGREES` / `model fit size N` (these set the number, the others stay),
+  `model fit only` (*Fitted for* this figure alone: a fit of its own, as the piece sits now) / `model fit every` (this figure's is every figure's), `model fit reset` (*Reset*);
+  `model gimbal turn|move x|y|z AMOUNT` goes on from how it is, `model axes local|parent` = the piece's axes as it is turned, or the bone's; the gimbal's handles are the same controls. Each is a step
+  of the project's history (`edit.undo`), a whole drag one. The status of a piece ends with
+  `on=BODY fit=own|every|none by=BONE moved=X,Y,Z turned=X,Y,Z size=N [axes=parent] [held=turn|move:AXIS:AMOUNT]` (`fit=own`: the figure has one of its own; `every`: every figure's).
 - `anim` an animation's stage (`def:animation:ID`): prints
   `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the
   sounds started while it played, also muted); `anim time SECS|play|pause|loop on|off`.

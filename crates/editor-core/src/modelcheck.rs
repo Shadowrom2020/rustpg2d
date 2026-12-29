@@ -175,7 +175,7 @@ impl Workspace {
         out
     }
 
-    fn change_model(&mut self, id: &str, label: &str, change: impl FnOnce(&mut ModelDef, &rustpg_engine::defs::Database)) -> Result<bool, String> {
+    pub(crate) fn change_model(&mut self, id: &str, label: &str, change: impl FnOnce(&mut ModelDef, &rustpg_engine::defs::Database)) -> Result<bool, String> {
         let old = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?.clone();
         let mut new = old.clone();
         change(&mut new, &self.project.db);

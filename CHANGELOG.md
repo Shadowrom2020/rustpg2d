@@ -56,7 +56,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **No creature lacks an animation:** every figure of the example and the starter library now has what the game asks of it. People stand ready
   with a bow or a spear and aim a crossbow level; orcs, goblins, trolls and brutes also sleep, mine and run; guards stand with their spears;
   cows butt and flinch; the mannequin, the bird and the dragon rigs have their fall. The clips were made and carried over in the editor
-  (`models/*_made.glb`, library content).
+  (`models/*_made.glb`, library content). Every model drawn from a body's file has them (an outlaw, a farmer or an orc chief handed a spear stands
+  with it upright too).
 
 ### Changed
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.

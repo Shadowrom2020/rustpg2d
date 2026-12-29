@@ -23154,6 +23154,7 @@
         ),
         "model:animated_armor": (
             defs: [
+                6029921435256354296,
                 17525150366370405867,
             ],
             files: {
@@ -23164,6 +23165,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -23304,6 +23308,7 @@
         ),
         "model:assassin": (
             defs: [
+                360555016962232114,
                 10398604487068454851,
             ],
             files: {
@@ -23314,6 +23319,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -23384,6 +23392,7 @@
         "model:azer": (
             defs: [
                 2610996602975029172,
+                10192981021330368184,
             ],
             files: {
                 "models/dwarf_m.glb": [
@@ -23393,6 +23402,9 @@
                 "models/dwarf_m_clips.glb": [
                     9783930088896108095,
                     11204308312851791204,
+                ],
+                "models/dwarf_m_made.glb": [
+                    819587842246077896,
                 ],
                 "models/dwarf_m_skin_mask.png": [
                     9248877370175850481,
@@ -23420,6 +23432,7 @@
         ),
         "model:baker": (
             defs: [
+                264327028911645429,
                 270145898635921548,
             ],
             files: {
@@ -23434,6 +23447,9 @@
                 "models/human_m_heavy_clips.glb": [
                     5877376624864597656,
                     6692810952485489845,
+                ],
+                "models/human_m_heavy_made.glb": [
+                    488191013431469767,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -23466,6 +23482,7 @@
         "model:bandit": (
             defs: [
                 9200324467331121517,
+                15876338282963302682,
             ],
             files: {
                 "models/human_m.glb": [
@@ -23475,6 +23492,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -23492,6 +23512,7 @@
         "model:bandit_chief": (
             defs: [
                 3942304471376323830,
+                10370318694375324797,
             ],
             files: {
                 "models/human_m.glb": [
@@ -23501,6 +23522,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -23518,6 +23542,7 @@
         "model:bandit_f": (
             defs: [
                 8392745105041803114,
+                10562111018250670230,
             ],
             files: {
                 "models/human_f.glb": [
@@ -23527,6 +23552,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -23610,6 +23638,7 @@
         "model:bearded_devil": (
             defs: [
                 3300910988108281170,
+                5675508274810545806,
             ],
             files: {
                 "models/tiefling_m.glb": [
@@ -23619,6 +23648,9 @@
                 "models/tiefling_m_clips.glb": [
                     2923701634288953544,
                     3304112659552541035,
+                ],
+                "models/tiefling_m_made.glb": [
+                    9292013382009832744,
                 ],
                 "models/tiefling_m_skin_mask.png": [
                     11678508126091961583,
@@ -23730,6 +23762,7 @@
         "model:berserker": (
             defs: [
                 2825791441477817589,
+                13058256248660364062,
             ],
             files: {
                 "models/human_m.glb": [
@@ -23739,6 +23772,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -24109,6 +24145,7 @@
         "model:blacksmith": (
             defs: [
                 14287888065606893401,
+                14989366374155259404,
             ],
             files: {
                 "models/human_m_clips.glb": [
@@ -24126,6 +24163,9 @@
                     14913541272899288865,
                     16398354627453443578,
                 ],
+                "models/human_m_strong_made.glb": [
+                    9738416852908082253,
+                ],
                 "models/textures/509247d0575f6598.jpg": [
                     16235490358708191963,
                 ],
@@ -24139,6 +24179,7 @@
         "model:blacksmith_f": (
             defs: [
                 4315977716595304076,
+                16524723062846474728,
             ],
             files: {
                 "models/human_f.glb": [
@@ -24148,6 +24189,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -24380,6 +24424,7 @@
         ),
         "model:bugbear": (
             defs: [
+                929820372148154619,
                 2226097360051517665,
             ],
             files: {
@@ -24389,6 +24434,9 @@
                 ],
                 "models/orc.glb": [
                     13394491704715167218,
+                ],
+                "models/orc_made.glb": [
+                    8199829849842076253,
                 ],
             },
         ),
@@ -24624,6 +24672,7 @@
         "model:chain_devil": (
             defs: [
                 10297461114879794507,
+                16311240744350326535,
             ],
             files: {
                 "models/tiefling_m.glb": [
@@ -24633,6 +24682,9 @@
                 "models/tiefling_m_clips.glb": [
                     2923701634288953544,
                     3304112659552541035,
+                ],
+                "models/tiefling_m_made.glb": [
+                    9292013382009832744,
                 ],
                 "models/tiefling_m_skin_mask.png": [
                     11678508126091961583,
@@ -24772,6 +24824,7 @@
         "model:child_boy": (
             defs: [
                 1985978795591772437,
+                10715850389943872590,
             ],
             files: {
                 "models/halfling_m.glb": [
@@ -24781,6 +24834,9 @@
                 "models/halfling_m_clips.glb": [
                     4757338711820995768,
                     4908415423355465597,
+                ],
+                "models/halfling_m_made.glb": [
+                    15386797196284615163,
                 ],
                 "models/halfling_m_skin_mask.png": [
                     5492496071143912369,
@@ -24795,6 +24851,7 @@
         "model:child_girl": (
             defs: [
                 13505383393976371447,
+                14062840919159252219,
             ],
             files: {
                 "models/halfling_f.glb": [
@@ -24804,6 +24861,9 @@
                 "models/halfling_f_clips.glb": [
                     2474760490315453828,
                     6046240557799490467,
+                ],
+                "models/halfling_f_made.glb": [
+                    12574859929639208683,
                 ],
                 "models/halfling_f_skin_mask.png": [
                     17968291656434079490,
@@ -25317,6 +25377,7 @@
         "model:deep_gnome": (
             defs: [
                 11032147136242018956,
+                17350848739827658071,
             ],
             files: {
                 "models/halfling_m.glb": [
@@ -25326,6 +25387,9 @@
                 "models/halfling_m_clips.glb": [
                     4757338711820995768,
                     4908415423355465597,
+                ],
+                "models/halfling_m_made.glb": [
+                    15386797196284615163,
                 ],
                 "models/halfling_m_skin_mask.png": [
                     5492496071143912369,
@@ -25409,6 +25473,7 @@
         ),
         "model:deva": (
             defs: [
+                3081293311003462846,
                 14827332306498110009,
             ],
             files: {
@@ -25419,6 +25484,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -25536,6 +25604,7 @@
         ),
         "model:doppelganger": (
             defs: [
+                7142570762269595539,
                 8685766098677619674,
             ],
             files: {
@@ -25546,6 +25615,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -25603,6 +25675,7 @@
         ),
         "model:dragon_veteran": (
             defs: [
+                7635151467360372826,
                 14970702326944086726,
             ],
             files: {
@@ -25613,6 +25686,9 @@
                 "models/dragonborn_m_clips.glb": [
                     2482821327043448028,
                     14818667713146737807,
+                ],
+                "models/dragonborn_m_made.glb": [
+                    2540188988813338493,
                 ],
                 "models/dragonborn_m_skin_mask.png": [
                     7514519515163841932,
@@ -27830,11 +27906,15 @@
         "model:dretch": (
             defs: [
                 4266240794796182835,
+                15324806308759309740,
             ],
             files: {
                 "models/goblin.glb": [
                     4389830815400587330,
                     15974156576220220649,
+                ],
+                "models/goblin_made.glb": [
+                    11963209982619757841,
                 ],
                 "models/kit_clips.glb": [
                     3311917529095869731,
@@ -27855,6 +27935,7 @@
         ),
         "model:drow": (
             defs: [
+                14986628557520011378,
                 16523537273588020139,
             ],
             files: {
@@ -27865,6 +27946,9 @@
                 "models/elf_m_clips.glb": [
                     2895487463574025828,
                     7358679476943315037,
+                ],
+                "models/elf_m_made.glb": [
+                    3262361530346791997,
                 ],
                 "models/elf_m_skin_mask.png": [
                     18133254500033281971,
@@ -27878,6 +27962,7 @@
         ),
         "model:druid": (
             defs: [
+                289838114071396268,
                 12830666168592677495,
             ],
             files: {
@@ -27888,6 +27973,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -27904,6 +27992,7 @@
         ),
         "model:dryad": (
             defs: [
+                925108378851691793,
                 5657107595809243045,
             ],
             files: {
@@ -27914,6 +28003,9 @@
                 "models/elf_f_clips.glb": [
                     11012985102163472655,
                     17497424412051143116,
+                ],
+                "models/elf_f_made.glb": [
+                    7954122044270497346,
                 ],
                 "models/elf_f_skin_mask.png": [
                     4724851299978655634,
@@ -27928,6 +28020,7 @@
         "model:duergar": (
             defs: [
                 5755675633067849625,
+                12268420532423542189,
             ],
             files: {
                 "models/dwarf_m.glb": [
@@ -27937,6 +28030,9 @@
                 "models/dwarf_m_clips.glb": [
                     9783930088896108095,
                     11204308312851791204,
+                ],
+                "models/dwarf_m_made.glb": [
+                    819587842246077896,
                 ],
                 "models/dwarf_m_skin_mask.png": [
                     9248877370175850481,
@@ -30795,6 +30891,7 @@
         "model:elder": (
             defs: [
                 4032216784269313304,
+                5847914371811923517,
             ],
             files: {
                 "models/human_m.glb": [
@@ -30804,6 +30901,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -30821,6 +30921,7 @@
         "model:elder_f": (
             defs: [
                 13597005418520424141,
+                18382841026667968889,
             ],
             files: {
                 "models/human_f.glb": [
@@ -30830,6 +30931,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -32231,6 +32335,7 @@
         ),
         "model:elf_herbalist": (
             defs: [
+                13345899812616806421,
                 18143341712933287997,
             ],
             files: {
@@ -32241,6 +32346,9 @@
                 "models/elf_f_clips.glb": [
                     11012985102163472655,
                     17497424412051143116,
+                ],
+                "models/elf_f_made.glb": [
+                    7954122044270497346,
                 ],
                 "models/elf_f_skin_mask.png": [
                     4724851299978655634,
@@ -33505,6 +33613,7 @@
         ),
         "model:erinyes": (
             defs: [
+                5162353144997629469,
                 16420793075683480594,
             ],
             files: {
@@ -33515,6 +33624,9 @@
                 "models/tiefling_f_clips.glb": [
                     13346048420562657438,
                     15019237004033789281,
+                ],
+                "models/tiefling_f_made.glb": [
+                    2465956209931653377,
                 ],
                 "models/tiefling_f_skin_mask.png": [
                     11114070601649949536,
@@ -33540,6 +33652,7 @@
         "model:ettin": (
             defs: [
                 11939073468139500184,
+                14723579922400518180,
             ],
             files: {
                 "models/kit_clips.glb": [
@@ -33549,10 +33662,14 @@
                 "models/orc.glb": [
                     13394491704715167218,
                 ],
+                "models/orc_made.glb": [
+                    8199829849842076253,
+                ],
             },
         ),
         "model:farmer": (
             defs: [
+                2549445658280514645,
                 5965341950542200604,
             ],
             files: {
@@ -33563,6 +33680,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -33579,6 +33699,7 @@
         ),
         "model:farmer_f": (
             defs: [
+                2857105872102006468,
                 8182833984130446856,
             ],
             files: {
@@ -33589,6 +33710,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -33733,6 +33857,7 @@
         ),
         "model:fisher": (
             defs: [
+                2461855923901047251,
                 16560882401786654440,
             ],
             files: {
@@ -33743,6 +33868,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -34232,6 +34360,7 @@
         ),
         "model:gladiator": (
             defs: [
+                4434865946768511570,
                 9154676396520965679,
             ],
             files: {
@@ -34242,6 +34371,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -34268,6 +34400,7 @@
         ),
         "model:gnoll": (
             defs: [
+                1275497460411335148,
                 11975091587771926546,
             ],
             files: {
@@ -34277,6 +34410,9 @@
                 ],
                 "models/orc.glb": [
                     13394491704715167218,
+                ],
+                "models/orc_made.glb": [
+                    8199829849842076253,
                 ],
             },
         ),
@@ -37251,6 +37387,7 @@
         "model:green_hag": (
             defs: [
                 1817479331742471353,
+                10331929680531278441,
             ],
             files: {
                 "models/human_f.glb": [
@@ -37260,6 +37397,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -37299,6 +37439,7 @@
         "model:grimlock": (
             defs: [
                 975890420956370568,
+                17735153062062632742,
             ],
             files: {
                 "models/kit_clips.glb": [
@@ -37307,6 +37448,9 @@
                 ],
                 "models/orc.glb": [
                     13394491704715167218,
+                ],
+                "models/orc_made.glb": [
+                    8199829849842076253,
                 ],
             },
         ),
@@ -37323,6 +37467,7 @@
         "model:guard": (
             defs: [
                 1120111384212787115,
+                5066426369307020869,
                 13592524981966997256,
             ],
             files: {
@@ -37357,6 +37502,7 @@
         "model:guard_f": (
             defs: [
                 7566365566601823747,
+                15269833757530097509,
                 17798333967394240095,
             ],
             files: {
@@ -45469,6 +45615,7 @@
         "model:harpy": (
             defs: [
                 7069884534850103621,
+                9187317603279432749,
             ],
             files: {
                 "models/human_f.glb": [
@@ -45478,6 +45625,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -45593,6 +45743,7 @@
         ),
         "model:herbalist": (
             defs: [
+                1292567371858124310,
                 2437082399285839726,
             ],
             files: {
@@ -45603,6 +45754,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -45815,12 +45969,16 @@
         ),
         "model:hezrou": (
             defs: [
+                2631267049049794174,
                 10287439636195360110,
             ],
             files: {
                 "models/brute.glb": [
                     15268889651568630543,
                     16511021178196359359,
+                ],
+                "models/brute_made.glb": [
+                    1084703863896741858,
                 ],
                 "models/kit_clips.glb": [
                     3311917529095869731,
@@ -48618,6 +48776,7 @@
         ),
         "model:innkeeper": (
             defs: [
+                3032336463299023769,
                 11529262792980499301,
             ],
             files: {
@@ -48632,6 +48791,9 @@
                 "models/human_f_heavy_clips.glb": [
                     2915341231300858406,
                     6075637007976799315,
+                ],
+                "models/human_f_heavy_made.glb": [
+                    6862031620109473311,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -50967,6 +51129,7 @@
         "model:lizardfolk": (
             defs: [
                 15429446740595125422,
+                18080145593589940844,
             ],
             files: {
                 "models/dragonborn_m.glb": [
@@ -50976,6 +51139,9 @@
                 "models/dragonborn_m_clips.glb": [
                     2482821327043448028,
                     14818667713146737807,
+                ],
+                "models/dragonborn_m_made.glb": [
+                    2540188988813338493,
                 ],
                 "models/dragonborn_m_skin_mask.png": [
                     7514519515163841932,
@@ -51010,6 +51176,7 @@
         ),
         "model:lycanthrope": (
             defs: [
+                2165181560074554746,
                 11718744353117512839,
             ],
             files: {
@@ -51020,6 +51187,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -51114,6 +51284,7 @@
         "model:marilith": (
             defs: [
                 7127457480337432842,
+                9924764898899503437,
             ],
             files: {
                 "models/tiefling_f.glb": [
@@ -51123,6 +51294,9 @@
                 "models/tiefling_f_clips.glb": [
                     13346048420562657438,
                     15019237004033789281,
+                ],
+                "models/tiefling_f_made.glb": [
+                    2465956209931653377,
                 ],
                 "models/tiefling_f_skin_mask.png": [
                     11114070601649949536,
@@ -51147,6 +51321,7 @@
         "model:medusa": (
             defs: [
                 12490204053061481895,
+                16122238965951209355,
             ],
             files: {
                 "models/human_f.glb": [
@@ -51156,6 +51331,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -51205,6 +51383,7 @@
         ),
         "model:merchant": (
             defs: [
+                11952293938453000412,
                 16774980260659021099,
             ],
             files: {
@@ -51215,6 +51394,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -51231,6 +51413,7 @@
         ),
         "model:merchant_f": (
             defs: [
+                10962655437138304345,
                 13314351043815236109,
             ],
             files: {
@@ -51241,6 +51424,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -51257,6 +51443,7 @@
         ),
         "model:merfolk": (
             defs: [
+                2693706782143367872,
                 5994033047713139897,
             ],
             files: {
@@ -51267,6 +51454,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -51284,6 +51474,7 @@
         "model:merrow": (
             defs: [
                 15965246339020742871,
+                18343231753709423197,
             ],
             files: {
                 "models/dragonborn_m.glb": [
@@ -51294,6 +51485,9 @@
                     2482821327043448028,
                     14818667713146737807,
                 ],
+                "models/dragonborn_m_made.glb": [
+                    2540188988813338493,
+                ],
                 "models/dragonborn_m_skin_mask.png": [
                     7514519515163841932,
                 ],
@@ -51302,6 +51496,7 @@
         "model:miller": (
             defs: [
                 6657853558316280441,
+                18040849209563980148,
             ],
             files: {
                 "models/human_m_clips.glb": [
@@ -51315,6 +51510,9 @@
                 "models/human_m_heavy_clips.glb": [
                     5877376624864597656,
                     6692810952485489845,
+                ],
+                "models/human_m_heavy_made.glb": [
+                    488191013431469767,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -51478,6 +51676,7 @@
         "model:mummy": (
             defs: [
                 13695795241738967056,
+                17525229662224716747,
             ],
             files: {
                 "models/human_m.glb": [
@@ -51487,6 +51686,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -51504,6 +51706,7 @@
         "model:mummy_lord": (
             defs: [
                 5284001989553212812,
+                12730308430963727019,
             ],
             files: {
                 "models/human_m.glb": [
@@ -51513,6 +51716,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -51560,12 +51766,16 @@
         ),
         "model:nalfeshnee": (
             defs: [
+                321772956188475732,
                 13266400958897402432,
             ],
             files: {
                 "models/brute.glb": [
                     15268889651568630543,
                     16511021178196359359,
+                ],
+                "models/brute_made.glb": [
+                    1084703863896741858,
                 ],
                 "models/kit_clips.glb": [
                     3311917529095869731,
@@ -51575,6 +51785,7 @@
         ),
         "model:night_hag": (
             defs: [
+                3049212256761028939,
                 16541046451268975255,
             ],
             files: {
@@ -51585,6 +51796,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -51612,6 +51826,7 @@
         ),
         "model:noble": (
             defs: [
+                600457463980622495,
                 16274520131603799519,
             ],
             files: {
@@ -51622,6 +51837,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -51638,6 +51856,7 @@
         ),
         "model:noble_m": (
             defs: [
+                6957879534599599027,
                 17798333603470164594,
             ],
             files: {
@@ -51648,6 +51867,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -51664,6 +51886,7 @@
         ),
         "model:nomad": (
             defs: [
+                384756913884333748,
                 8759727731928499101,
             ],
             files: {
@@ -51674,6 +51897,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -51691,6 +51917,7 @@
         "model:nomad_f": (
             defs: [
                 2584829910804720731,
+                8072279151305481899,
             ],
             files: {
                 "models/human_f.glb": [
@@ -51700,6 +51927,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -51885,12 +52115,16 @@
         ),
         "model:ogre_zombie": (
             defs: [
+                7751588522884654741,
                 17985664285472772559,
             ],
             files: {
                 "models/brute.glb": [
                     15268889651568630543,
                     16511021178196359359,
+                ],
+                "models/brute_made.glb": [
+                    1084703863896741858,
                 ],
                 "models/kit_clips.glb": [
                     3311917529095869731,
@@ -51938,6 +52172,7 @@
         ),
         "model:orc_chief": (
             defs: [
+                3834328820766425602,
                 14800036298467832232,
             ],
             files: {
@@ -51947,6 +52182,9 @@
                 ],
                 "models/orc.glb": [
                     13394491704715167218,
+                ],
+                "models/orc_made.glb": [
+                    8199829849842076253,
                 ],
             },
         ),
@@ -51996,6 +52234,7 @@
         ),
         "model:outlaw": (
             defs: [
+                6703328383166793615,
                 15046579300910082634,
             ],
             files: {
@@ -52006,6 +52245,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -52321,6 +52563,7 @@
         "model:planetar": (
             defs: [
                 3338651917814317849,
+                16036715944958923066,
             ],
             files: {
                 "models/human_m.glb": [
@@ -52330,6 +52573,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -52412,6 +52658,7 @@
         "model:priest": (
             defs: [
                 6588564121010207988,
+                12762279013886706017,
             ],
             files: {
                 "models/human_m.glb": [
@@ -52421,6 +52668,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -52515,6 +52765,7 @@
         ),
         "model:rakshasa": (
             defs: [
+                3546345704318032355,
                 12616535940890865197,
             ],
             files: {
@@ -52524,6 +52775,9 @@
                 ],
                 "models/orc.glb": [
                     13394491704715167218,
+                ],
+                "models/orc_made.glb": [
+                    8199829849842076253,
                 ],
             },
         ),
@@ -53510,6 +53764,7 @@
         "model:sahuagin": (
             defs: [
                 9209723912902401176,
+                15213762408437471506,
             ],
             files: {
                 "models/dragonborn_m.glb": [
@@ -53519,6 +53774,9 @@
                 "models/dragonborn_m_clips.glb": [
                     2482821327043448028,
                     14818667713146737807,
+                ],
+                "models/dragonborn_m_made.glb": [
+                    2540188988813338493,
                 ],
                 "models/dragonborn_m_skin_mask.png": [
                     7514519515163841932,
@@ -53548,6 +53806,7 @@
         ),
         "model:satyr": (
             defs: [
+                11840260520724289994,
                 13581692470054545844,
             ],
             files: {
@@ -53558,6 +53817,9 @@
                 "models/tiefling_m_clips.glb": [
                     2923701634288953544,
                     3304112659552541035,
+                ],
+                "models/tiefling_m_made.glb": [
+                    9292013382009832744,
                 ],
                 "models/tiefling_m_skin_mask.png": [
                     11678508126091961583,
@@ -53603,6 +53865,7 @@
         "model:scout": (
             defs: [
                 2207768990261630792,
+                11354009236464501320,
             ],
             files: {
                 "models/human_f.glb": [
@@ -53612,6 +53875,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -53628,6 +53894,7 @@
         ),
         "model:sea_hag": (
             defs: [
+                1269082195570796697,
                 11061571886099410353,
             ],
             files: {
@@ -53638,6 +53905,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -54068,6 +54338,7 @@
         ),
         "model:solar": (
             defs: [
+                1790576575460001524,
                 12072027538386516001,
             ],
             files: {
@@ -54078,6 +54349,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -54127,6 +54401,7 @@
         ),
         "model:sprite": (
             defs: [
+                8065459349809400126,
                 15816575512635533512,
             ],
             files: {
@@ -54137,6 +54412,9 @@
                 "models/halfling_f_clips.glb": [
                     2474760490315453828,
                     6046240557799490467,
+                ],
+                "models/halfling_f_made.glb": [
+                    12574859929639208683,
                 ],
                 "models/halfling_f_skin_mask.png": [
                     17968291656434079490,
@@ -54398,6 +54676,7 @@
         ),
         "model:succubus": (
             defs: [
+                3657268243903978796,
                 14648243958810727871,
             ],
             files: {
@@ -54408,6 +54687,9 @@
                 "models/tiefling_f_clips.glb": [
                     13346048420562657438,
                     15019237004033789281,
+                ],
+                "models/tiefling_f_made.glb": [
+                    2465956209931653377,
                 ],
                 "models/tiefling_f_skin_mask.png": [
                     11114070601649949536,
@@ -57345,6 +57627,7 @@
         "model:town_crier": (
             defs: [
                 1721917994132189868,
+                8900481485635287873,
             ],
             files: {
                 "models/human_m.glb": [
@@ -57354,6 +57637,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -57456,6 +57742,7 @@
         ),
         "model:tribal_warrior": (
             defs: [
+                9993294188341244549,
                 18390764149051808080,
             ],
             files: {
@@ -57466,6 +57753,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -57715,6 +58005,7 @@
         ),
         "model:vampire": (
             defs: [
+                14647357185842051646,
                 16460782815215398629,
             ],
             files: {
@@ -57725,6 +58016,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -57742,6 +58036,7 @@
         "model:vampire_spawn": (
             defs: [
                 15771704462515135273,
+                15904956571962332425,
             ],
             files: {
                 "models/human_f.glb": [
@@ -57751,6 +58046,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -57887,6 +58185,7 @@
         ),
         "model:villager": (
             defs: [
+                4045860186901891229,
                 8310606429494111946,
             ],
             files: {
@@ -57897,6 +58196,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -57914,6 +58216,7 @@
         "model:villager_f": (
             defs: [
                 1083129942839214986,
+                7452978042677083134,
             ],
             files: {
                 "models/human_f.glb": [
@@ -57923,6 +58226,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -58233,6 +58539,7 @@
         ),
         "model:wight": (
             defs: [
+                8915371532813606360,
                 9649284644365885063,
             ],
             files: {
@@ -58243,6 +58550,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -58419,6 +58729,7 @@
         "model:wizard": (
             defs: [
                 5954715104978950180,
+                14720151684874988823,
             ],
             files: {
                 "models/human_m.glb": [
@@ -58428,6 +58739,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -58445,6 +58759,7 @@
         "model:wizard_f": (
             defs: [
                 8626726376004419075,
+                11217187520967803263,
             ],
             files: {
                 "models/human_f.glb": [
@@ -58454,6 +58769,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,

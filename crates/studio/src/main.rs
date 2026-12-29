@@ -81,6 +81,7 @@ mod pluginspage;
 mod prefs;
 mod problemspage;
 mod propshop;
+mod propview;
 mod proportions;
 mod publish;
 mod questshop;

@@ -146,7 +146,7 @@ pub const WORDS: &[(&str, Run)] = &[
     ("prefs", Page(|s, _, a| s.prefs.word(a))),
     ("press", Window(Studio::press_word)),
     ("project", Window(Studio::project_word)),
-    // A prop's workshop (its tab in front): `prop state NAME`, `prop turn`, `prop dark on|off`; prints
+    // A prop's workshop (its tab in front): `prop state NAME`, `prop turn`, `prop dark on|off`, `prop view …`; prints
     // where its handles are in the window (for `drag`).
     ("prop", Page(|s, _, a| s.prop_word(a))),
     ("publish", Window(Studio::publish_word)),

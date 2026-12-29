@@ -3,6 +3,8 @@
 //! hitbox by its corners, the spot it is used from, how far its light reaches. Its states as a
 //! strip above (the one picked is the one shown), a quarter turn for props that turn, and
 //! *In the dark* to see the light it gives.
+//!
+//! A prop drawn as a 3D model is seen from any side instead (`propview.rs`), with a click back to this picture.
 
 use eframe::egui::{self, pos2, Color32, Pos2, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
@@ -88,6 +90,10 @@ pub struct PropStage {
     /// Someone shown using it (furniture): the mannequin at the use spot in the pose the game
     /// draws for it (sitting, lying, standing at it).
     pub user: bool,
+    /// The model seen from any side, and whether it is shown; None: for every prop drawn as a model but a building, whose roof and
+    /// openings are dragged on the game's picture.
+    pub view: crate::propview::PropView,
+    pub any_side: Option<bool>,
     /// Where the picture is in the window, and its camera (for the handles and the script).
     rect: egui::Rect,
     look: Option<Look>,
@@ -105,7 +111,7 @@ pub struct PropStage {
 
 impl Default for PropStage {
     fn default() -> PropStage {
-        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, user: true, placing: None, measuring: false, measure_building: true, measures: [96.0, 96.0, 64.0], wants_art: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
+        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, user: true, placing: None, measuring: false, measure_building: true, measures: [96.0, 96.0, 64.0], wants_art: false, view: Default::default(), any_side: None, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
     }
 }
 
@@ -133,10 +139,12 @@ impl PropStage {
     }
 
     fn light_mut(def: &mut PropDef, state: usize) -> Option<&mut LightSpec> {
-        match state.checked_sub(1) {
-            None => def.light.as_mut(),
-            Some(i) => def.states.get_mut(i).and_then(|s| s.light.as_mut()),
-        }
+        editor_core::propmarks::light_mut(def, state)
+    }
+
+    /// Whether the state shown is seen from any side (`propview.rs`): it needs a model.
+    fn seen_from_any_side(&self, def: &PropDef) -> bool {
+        self.any_side.unwrap_or(def.building.is_none()) && !def.model_at(self.state).is_empty()
     }
 
     /// Where the light of the state shown sits (on the ground, as the game's light pass has it).
@@ -479,8 +487,8 @@ impl PropStage {
     }
 
     /// The script's line: `state=NAME facing=… dark=… hitbox=WxH [spot=X,Y] [light=R]
-    /// [building=Roof:WxD:doors/windows/chimneys] HANDLE@X,Y…` (where each handle is in the
-    /// window, for `drag`).
+    /// [building=Roof:WxD:doors/windows/chimneys] view=any|game HANDLE@X,Y…` (where each handle is in the
+    /// window, for `drag`; from any side what `PropView::status` says).
     pub fn status(&self, ws: &Workspace, id: &str) -> String {
         let Some(def) = ws.project.db.prop(id) else { return "-".into() };
         let mut out = format!("{id} state={} facing={:?} dark={} hitbox={}x{}", def.state_names().get(self.state).cloned().unwrap_or_default(), self.facing, self.dark, def.hitbox[0], def.hitbox[1]);
@@ -509,6 +517,10 @@ impl PropStage {
                 out += if door { " placing=door" } else { " placing=window" };
             }
         }
+        if self.seen_from_any_side(def) {
+            return format!("{out} view=any{}", self.view.status(def));
+        }
+        out += " view=game";
         for h in self.handles(ws, def) {
             let name = match h {
                 Handle::Corner(e, n) => format!("{}{}", if n { "n" } else { "s" }, if e { "e" } else { "w" }),
@@ -530,13 +542,21 @@ impl PropStage {
 
     /// The script's words: `state NAME`, `turn`, `dark on|off`, `usual light|picture` (the
     /// light, the picture back where the engine puts it), `add door|window|chimney` (a building's),
-    /// `size N` (how tall its 3D model is shown, in pixels).
+    /// `size N` (how tall its 3D model is shown, in pixels), `view …` (from any side: `PropView::word`).
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) {
         let Some(def) = ws.project.db.prop(id) else { return };
         let arg = |k: usize| args.get(k).map(String::as_str).unwrap_or("");
         match arg(0) {
             "state" => self.state = def.state_index(arg(1)).unwrap_or(0),
             "turn" => self.facing = quarter(self.facing),
+            "view" => match arg(1) {
+                w @ ("any" | "game") => self.any_side = Some(w == "any"),
+                "state" => match def.state_index(arg(2)) {
+                    Some(k) => self.state = k,
+                    None => println!("[prop] it has no state \"{}\": {}", arg(2), def.state_names().join(", ")),
+                },
+                _ => println!("[prop] {}", self.view.word(ws, id, self.state, &args[1..]).unwrap_or_else(|e| e)),
+            },
             "dark" => self.dark = arg(1) != "off",
             "user" => self.user = arg(1) != "off",
             "add" => {
@@ -610,14 +630,7 @@ impl PropStage {
 
     /// The prop changed in the workshop: a step of the history.
     fn put(ws: &mut Workspace, id: &str, def: PropDef) -> bool {
-        let Some(pos) = ws.project.db.props.iter().position(|p| p.id == id) else { return false };
-        if ws.project.db.props[pos] == def {
-            return false;
-        }
-        ws.begin(&format!("Change the prop {}", if def.name.is_empty() { id } else { &def.name }));
-        ws.project.db.props[pos] = def;
-        ws.stale = true;
-        true
+        ws.put_prop(id, def)
     }
 
     /// The workshop. True when it changed the prop.
@@ -653,10 +666,19 @@ impl PropStage {
                 self.state = def.states.len();
             }
             ui.separator();
-            if def.turns() && ui.button("Turn").on_hover_text("Shows it turned a quarter further, as R does for a placed one").clicked() {
+            let any = self.seen_from_any_side(&def);
+            if !def.model_at(self.state).is_empty() {
+                let mut to = any;
+                ui.selectable_value(&mut to, true, "From any side").on_hover_text("The model in the 3D view: turned and zoomed freely, its hitbox, spots and light dragged on it");
+                ui.selectable_value(&mut to, false, "In the game").on_hover_text("On a few tiles as the game draws it: turned a quarter, with someone using it, at night by its own light; a building's roof, doors and windows are dragged there");
+                if to != any {
+                    self.any_side = Some(to);
+                }
+            }
+            if !any && def.turns() && ui.button("Turn").on_hover_text("Shows it turned a quarter further, as R does for a placed one").clicked() {
                 self.facing = quarter(self.facing);
             }
-            if let Some(s) = &def.use_spot {
+            if let Some(s) = def.use_spot.as_ref().filter(|_| !any) {
                 let doing = match s.pose {
                     rustpg_engine::defs::Pose::Sit => "sitting on it",
                     rustpg_engine::defs::Pose::Lie => "lying in it",
@@ -820,7 +842,9 @@ impl PropStage {
                 });
             });
         }
+        let any = self.seen_from_any_side(&def);
         ui.weak(match (def.use_spot.is_some(), PropStage::light_of(&def, self.state).is_some()) {
+            _ if any => "Drag the marks on the model, or type the numbers beside it: the form below has the same. (Shift: pixel by pixel.)",
             (false, false) => "Drag the corners of the hitbox: what is in the way of someone walking, and what E and a click reach. (Shift: pixel by pixel.)",
             (true, false) => "Drag the corners of the hitbox, and the ring to where someone using it sits, lies or stands. (Shift: pixel by pixel.)",
             (false, true) => "Drag the corners of the hitbox, and the point on the circle to how far the light reaches. (Shift: pixel by pixel.)",
@@ -842,6 +866,11 @@ impl PropStage {
                     }
                 }
             });
+        }
+        if any {
+            (self.look, self.dragging, self.placing) = (None, false, None);
+            let changed = PropStage::put(ws, id, def) | self.view.show(ui, ws, rs, id, self.state, self.dark);
+            return PropStage::made(ws, id, measured, look_of, add) || changed;
         }
         // The picture.
         let (rect, picture) = ui.allocate_exact_size(egui::vec2(ui.available_width().min(900.0), 300.0), if self.placing.is_some() { Sense::click() } else { Sense::hover() });
@@ -1024,6 +1053,12 @@ impl PropStage {
             ws.set_status(said);
             changed = true;
         }
+        PropStage::made(ws, id, measured, look_of, add) || changed
+    }
+
+    /// What was asked for above the picture: started from measurements, another building's look, a door, window or chimney added. True when something was.
+    fn made(ws: &mut Workspace, id: &str, measured: Option<(bool, [f32; 3])>, look_of: Option<String>, add: Option<&str>) -> bool {
+        let mut changed = false;
         if let Some((building, size)) = measured {
             let said = ws.prop_from_measures(id, building, size).unwrap_or_else(|e| e);
             ws.set_status(said);
@@ -1203,7 +1238,7 @@ mod ui_tests {
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
                 s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "chair");
             },
-            State { ws, stage: PropStage::default(), thumbs: Default::default(), dir },
+            State { ws, stage: PropStage { any_side: Some(false), ..Default::default() }, thumbs: Default::default(), dir },
         );
         h.run();
         // The north-east corner dragged east along the ground (two to the right, one down on the
@@ -1243,6 +1278,133 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// From any side: the marks dragged by their names, the numbers beside them typed, a state stepped to.
+    #[test]
+    fn a_props_marks_are_dragged_on_its_model_seen_from_any_side() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = rustpg_engine::paths::test_scratch("propshop-view");
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        let (lamp, chair, chest) = ("street_lamp", "chair", "chest");
+        let [lamp, chair, chest] = [lamp, chair, chest].map(|id| ws.project.db.prop(id).unwrap().clone());
+        let mut h = Harness::builder().with_size(egui::vec2(1000.0, 800.0)).build_ui_state(
+            |ui, s: &mut (State, &str)| {
+                let (s, id) = (&mut s.0, s.1);
+                let held = ui.ctx().data_mut(|d| d.remove_temp::<u64>(crate::shell::held_step_id()));
+                s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
+                s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, id);
+            },
+            (State { ws, stage: PropStage::default(), thumbs: Default::default(), dir }, "street_lamp"),
+        );
+        let drag = |h: &mut Harness<(State, &str)>, label: &str, by: egui::Vec2| {
+            let from = h.get_by_role_and_label(egui::accesskit::Role::Button, label).rect().center();
+            h.hover_at(from);
+            h.run();
+            h.drag_at(from);
+            h.run();
+            for k in 1..=4 {
+                h.hover_at(from + by * (k as f32 / 4.0));
+                h.run();
+            }
+            h.drop_at(from + by);
+            h.run();
+            h.run();
+        };
+        let now = |h: &Harness<(State, &str)>, id: &str| h.state().0.ws.project.db.prop(id).unwrap().clone();
+        let steps = |h: &Harness<(State, &str)>| h.state().0.ws.timeline.done.len();
+        h.run();
+        // The lamp's light from the front: up is up, one drag one step.
+        h.get_by_label("From the front").click();
+        h.run();
+        drag(&mut h, "Light", egui::vec2(30.0, -40.0));
+        let was = lamp.light.as_ref().unwrap().offset.unwrap();
+        let light = now(&h, "street_lamp").light.unwrap();
+        let at = light.offset.unwrap();
+        assert!(at[0] >= was[0] + 4.0 && at[1] <= was[1] - 4.0 && at[0] % 4.0 == 0.0 && at[1] % 4.0 == 0.0, "{was:?} -> {at:?}");
+        assert_eq!((steps(&h), light.radius), (1, lamp.light.as_ref().unwrap().radius));
+        // (The anchor: the words beside the picture and the mark on it, which only says where it is.)
+        assert_eq!(h.query_all_by_label("Anchor").count(), 2);
+        // The hitbox by its east side, seen from above: wider on both sides, no deeper.
+        h.get_by_label("From above").click();
+        h.run();
+        drag(&mut h, "Hitbox: east side", egui::vec2(40.0, 25.0));
+        let b = now(&h, "street_lamp").hitbox;
+        assert!(b[0] >= lamp.hitbox[0] + 8.0 && b[0] % 4.0 == 0.0 && b[1] == lamp.hitbox[1], "{:?} -> {b:?}", lamp.hitbox);
+        drag(&mut h, "Hitbox: south-west corner", egui::vec2(-20.0, 20.0));
+        let c = now(&h, "street_lamp").hitbox;
+        assert!(c[0] > b[0] && c[1] > b[1], "{b:?} -> {c:?}");
+        assert_eq!(steps(&h), 3);
+        // A drag beside the marks turns the view and changes nothing.
+        let middle = h.get_by_label("The prop from any side").rect();
+        let from = middle.left_top() + egui::vec2(60.0, 60.0);
+        h.hover_at(from);
+        h.run();
+        h.drag_at(from);
+        h.run();
+        h.hover_at(from + egui::vec2(30.0, -20.0));
+        h.run();
+        h.drop_at(from + egui::vec2(30.0, -20.0));
+        h.run();
+        assert!(h.state().0.stage.view.orbit.yaw != 0.0 && h.state().0.stage.view.orbit.elevation < 90.0);
+        assert_eq!(steps(&h), 3);
+        // The wheel is the page's; with Ctrl it zooms.
+        let wheel = |h: &mut Harness<(State, &str)>, modifiers: egui::Modifiers| {
+            h.hover_at(from);
+            h.event_modifiers(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, 80.0), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers }, modifiers);
+            h.run_steps(20);
+            h.state().0.stage.view.orbit.zoom
+        };
+        assert_eq!(wheel(&mut h, egui::Modifiers::NONE), 1.0);
+        assert!(wheel(&mut h, egui::Modifiers::CTRL) > 1.05);
+        // Typed beside the picture.
+        h.get_by_label("Hitbox width").focus();
+        h.run();
+        h.get_by_label("Hitbox width").type_text("26");
+        h.key_press(egui::Key::Enter);
+        h.run();
+        h.run();
+        assert_eq!((now(&h, "street_lamp").hitbox, steps(&h)), ([26.0, c[1]], 4));
+        for _ in 0..4 {
+            h.state_mut().0.ws.undo().unwrap();
+        }
+        assert_eq!(now(&h, "street_lamp"), lamp);
+        // The chair's use spot, and the way someone on it looks.
+        h.state_mut().1 = "chair";
+        h.run();
+        h.run();
+        h.get_by_label("From above").click();
+        h.run();
+        drag(&mut h, "Use spot", egui::vec2(24.0, 24.0));
+        let (was, spot) = (chair.use_spot.as_ref().unwrap(), now(&h, "chair").use_spot.unwrap());
+        assert!(spot.offset[0] > was.offset[0] && spot.offset[1] > was.offset[1] && spot.facing == was.facing, "{:?} -> {:?}", was.offset, spot.offset);
+        h.get_by_label("Use spot looks").click();
+        h.run();
+        h.get_by_label("Up").click();
+        h.run();
+        h.run();
+        assert_eq!(now(&h, "chair").use_spot.unwrap().facing, Facing::Up);
+        // The chest: used from beside it, said and not a field; its states stepped through, each with its model.
+        h.state_mut().1 = "chest";
+        h.run();
+        h.run();
+        assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Use spot").is_none(), "no mark of it on the picture");
+        h.get_by_label("Not a field of this prop: the hero uses it from any free tile beside it, facing it (the four faint rings).");
+        h.get_by_label("open").click();
+        h.run();
+        let s = &h.state().0;
+        assert!(s.stage.status(&s.ws, "chest").contains(" model=chest_open_3d ") && s.stage.status(&s.ws, "chest").contains(" view=any "));
+        // And back to the game's picture, where its corners are.
+        h.get_by_label("In the game").click();
+        h.run();
+        h.run();
+        h.get_by_label("The hitbox's north-east corner");
+        assert_eq!(now(&h, "chest"), chest);
+        let dir = h.state().0.dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn a_models_size_is_dragged_on_the_picture_as_one_step_and_undone() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1260,7 +1422,7 @@ mod ui_tests {
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
                 s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "chest");
             },
-            State { ws, stage: PropStage::default(), thumbs: Default::default(), dir },
+            State { ws, stage: PropStage { any_side: Some(false), ..Default::default() }, thumbs: Default::default(), dir },
         );
         h.run();
         let status = h.state().stage.status(&h.state().ws, "chest");
@@ -1310,7 +1472,7 @@ mod ui_tests {
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
                 s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "campfire");
             },
-            State { ws, stage: PropStage { state: lit, dark: true, ..Default::default() }, thumbs: Default::default(), dir },
+            State { ws, stage: PropStage { state: lit, dark: true, any_side: Some(false), ..Default::default() }, thumbs: Default::default(), dir },
         );
         h.run();
         // Dragged outwards by a known stretch of the screen: the reach grows by what that is on
@@ -1349,7 +1511,7 @@ mod ui_tests {
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
                 s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "street_lamp");
             },
-            State { ws, stage: PropStage::default(), thumbs: Default::default(), dir },
+            State { ws, stage: PropStage { any_side: Some(false), ..Default::default() }, thumbs: Default::default(), dir },
         );
         h.run();
         // The picture's foot dragged right and up by a stretch of the screen: the picture is
@@ -1411,7 +1573,7 @@ mod ui_tests {
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
                 s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "cottage_red_small");
             },
-            State { ws, stage: PropStage::default(), thumbs: Default::default(), dir },
+            State { ws, stage: PropStage { any_side: Some(false), ..Default::default() }, thumbs: Default::default(), dir },
         );
         h.run();
         let now = |h: &Harness<State>| h.state().ws.project.db.prop(id).unwrap().building.clone().unwrap();
@@ -1489,7 +1651,7 @@ mod ui_tests {
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
                 s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "chair");
             },
-            State { ws, stage: PropStage::default(), thumbs: Default::default(), dir },
+            State { ws, stage: PropStage { any_side: Some(false), ..Default::default() }, thumbs: Default::default(), dir },
         );
         h.run();
         // The chair has someone sitting on it, until that is switched off.
@@ -1555,7 +1717,7 @@ mod ui_tests {
                     crate::form::take(&mut s.ws, RefKind::Prop, "cottage_red_small", value, &said).unwrap();
                 }
             },
-            Both { ws, stage: PropStage::default(), thumbs: Default::default(), lists },
+            Both { ws, stage: PropStage { any_side: Some(false), ..Default::default() }, thumbs: Default::default(), lists },
         );
         h.run();
         // What it is, said above the picture.

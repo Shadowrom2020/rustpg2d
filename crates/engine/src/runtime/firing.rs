@@ -19,6 +19,11 @@ pub(super) struct Events {
     pub(super) pending: Vec<(crate::events::GameEvent, Source)>,
     /// The zones the one who is walked stands in (*Enter* and *Leave* fire when that changes).
     pub(super) zones_inside: std::collections::HashSet<u32>,
+    /// It was put somewhere without walking since they were looked at ([`Game::put_down`]), and the zones there.
+    pub(super) put_in: Option<std::collections::HashSet<u32>>,
+    /// The zones entered (true) and left (false) since it last walked by itself: an event that puts it back into its own zone
+    /// doesn't run for ever.
+    pub(super) passed: std::collections::HashSet<(u32, bool)>,
     /// Running move routes (not saved: they end with the map).
     pub(super) routes: Vec<super::routes::RouteRun>,
     /// A cut-scene asset to start from a moment (`--cutscene ID --cutscene-at SECS`): id, seconds.
@@ -67,6 +72,81 @@ impl Game {
             .filter(|z| z.contains(p, ts))
             .map(|z| z.uid)
             .collect()
+    }
+
+    /// The one walked was put where it stands without walking (a teleport, a fall's landing, a climb out of a chasm): the
+    /// zones there are entered and those it was in left at the next [`Game::zones_changed`], once nothing holds the game;
+    /// what leads on there (a portal, a drop, a way out) doesn't take it.
+    pub(super) fn put_down(&mut self) {
+        self.events.put_in = Some(self.zones_at(self.walked_body().pos));
+    }
+
+    /// Whether a teleport led into or out of zones that don't know it yet ([`Game::put_down`]).
+    pub(super) fn zones_waiting(&self) -> bool {
+        self.events.put_in.is_some() && self.zones_at(self.walked_body().pos) != self.events.zones_inside
+    }
+
+    /// The zones the one walked stands in now against those it stood in: *Leave* and *Enter* fire, a trap springs and,
+    /// with `leads_on`, a drop, a portal or a way out takes it (`running`: a jump's run-up). Walking and being put somewhere
+    /// ([`Game::put_down`]) count alike. Events that put it from zone to zone end: until it is its own master again
+    /// (a call without a `put_down` before it) each zone is entered and left once. True = it left the spot.
+    pub(super) fn zones_changed(&mut self, running: bool, leads_on: bool) -> bool {
+        let put_in = self.events.put_in.take();
+        if put_in.is_none() {
+            self.events.passed.clear();
+        }
+        let put_in = put_in.unwrap_or_default();
+        let now = self.zones_at(self.walked_body().pos);
+        let entered: Vec<u32> = now.difference(&self.events.zones_inside).copied().collect();
+        let left: Vec<u32> = self.events.zones_inside.difference(&now).copied().collect();
+        self.events.zones_inside = now;
+        for uid in left {
+            if self.events.passed.insert((uid, false)) {
+                self.fire(GameEvent::Leave, Source::Zone(uid));
+            }
+        }
+        for uid in entered {
+            if !self.events.passed.insert((uid, true)) {
+                continue;
+            }
+            self.fire(GameEvent::Enter, Source::Zone(uid));
+            // A trap there springs (found or not) unless disarmed.
+            if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Trap { .. })) {
+                self.enter_trap_zone(uid);
+            }
+            // (What leads on, below, takes who walks in; who was put down in it stays there.)
+            if !leads_on || put_in.contains(&uid) {
+                continue;
+            }
+            // A pit or a ledge: a jump over it, or a fall (the one walked: a member walked alone too).
+            if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Drop { .. })) && self.enter_drop(uid, running) {
+                return true;
+            }
+            let portal = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
+                ZoneKind::Portal { target_map, target_spawn, by_door: false } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
+                ZoneKind::Transition { target_map, target_zone } if !target_map.is_empty() => Some((target_map.clone(), Arrival::Beside(target_zone.clone()))),
+                _ => None,
+            });
+            if let Some((map, arrival)) = portal {
+                self.audio.play(&self.project.config.sfx.portal);
+                self.transition(&map, arrival);
+                return true;
+            }
+            // A way out to a world map: its travel screen.
+            let exit = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
+                ZoneKind::WorldExit { world, place } => Some((world.clone(), place.clone())),
+                _ => None,
+            });
+            if let Some((world, place)) = exit {
+                // (On an encounter's battle map it is the way on, or a flight: `roadside.rs`.)
+                // (That fight over or fled from, the journey itself goes on: a battle map's exit names no world of its own.)
+                let on_the_road = world.is_empty() && self.world.travel.journey.is_some();
+                if self.road_exit_entered() || (!on_the_road && self.open_travel(&world, &place, Some(uid))) {
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     /// Collects actions of all triggers reacting to `ev` from `source`.

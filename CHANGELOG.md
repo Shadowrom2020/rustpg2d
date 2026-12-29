@@ -76,6 +76,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ### Fixed
+- **A teleport into a zone counts as entering it:** a *Teleport* to a spawn point of the same map (an event, `teleport()`, a portal), a
+  fall's landing, a fall into a chasm and the climb out of it now run the *Enter* events of the zones there and the *Leave* events of those left, as walking does, and
+  a quest step that asks to reach the zone is done; a trap there springs. A portal, a drop or a way out one is put down in doesn't lead on. Events that
+  teleport from zone to zone run each *Enter* and *Leave* once, never for ever. Arriving from another map and loading a save run no *Enter*, as before;
+  a save loaded with a party member in front no longer runs the *Enter* of the zone that member stood in.
 - A building too small for its room's wall (spoiled or hand-written data) no longer stops the game when its map is entered.
 - **A clip made for one model is there for every model of the same file:** *Save clip* put the file of made clips (`models/<file>_made.glb`) only into the list of the
   model it was made on, so a guard and a farmer of one body didn't see each other's clips, and a clip of the same name was refused there without one to be seen. Now the save

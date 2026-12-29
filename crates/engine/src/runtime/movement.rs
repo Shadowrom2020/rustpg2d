@@ -228,13 +228,13 @@ impl Game {
         }
     }
 
-    /// Puts the hero down at `pos` on this map (a free spot near it; the zones there don't fire).
+    /// Puts the hero down at `pos` on this map (a free spot near it; the zones there are entered).
     fn land_at(&mut self, pos: Vec2) {
         self.player_mut().pos = self.free_spot(self.player(), pos, super::Mover::HERO);
         self.player_mut().move_target = None;
         self.mouse.order = None;
-        self.events.zones_inside = self.zones_at(self.player().pos);
         self.place_companions();
+        self.put_down();
     }
 
     /// `fall=` for status: the last fall's height and damage (`20ft:7`, `-`); `:jump` while in the

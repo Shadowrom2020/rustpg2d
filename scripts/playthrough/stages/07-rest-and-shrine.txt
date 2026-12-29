@@ -8,7 +8,8 @@ bar rest; wait 1; barpick 0; wait 1; status; shot {shots}/rest-window.png
 # Who is selected depends on who came out of the fight hurt (fights don't repeat, finding G17): spend that die, then click Done.
 press enter; wait 1; status; shot {shots}/after-die.png
 clickpx 438 459; wait 1
-console teleport("forest", "signpost_whisperwood"); waitmap forest; wait 2
+# (Arriving in the clearing counts as walking into it: its line about the shrine is read first.)
+console teleport("forest", "signpost_whisperwood"); waitmap forest; wait 1.6; answer; wait 0.2; answer; wait 0.2
 talkto shrine; wait 6; status; shot {shots}/at-shrine.png
 wait 6; status; shot {shots}/cutscene.png
 keydown space; wait 8; keyup space; answer; wait 3; answer; wait 3; answer; wait 3; keydown space; wait 8; keyup space; answer; wait 3; answer; wait 3; answer; wait 3; answer; wait 3; status; shot {shots}/shrine-after.png

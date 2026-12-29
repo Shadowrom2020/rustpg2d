@@ -155,7 +155,8 @@ impl Game {
     /// it waits for that and is written then (`write_waiting_save`).
     fn write_save(&mut self, slot: &str) -> Result<()> {
         // (An event on the way too, to its last dialog: it isn't saved.)
-        if self.events.runner.busy() || self.road_event_running() {
+        // (Nor the zones a teleport just led into, not entered yet.)
+        if self.events.runner.busy() || self.zones_waiting() || self.road_event_running() {
             return Err(anyhow!("can't save during an event"));
         }
         // (Fights aren't saved: the save waits for the end of the fight.)
@@ -228,7 +229,7 @@ impl Game {
     /// Writes a due autosave once the game is calm: no event, cut-scene, dialog, fade or
     /// defeat in progress.
     pub(super) fn update_autosave(&mut self) {
-        if !self.saving.autosave_pending || self.fight.is_some() || self.anyone_dying() || self.events.runner.busy() || self.ui.dialog_open() || self.game_over.is_some() || !matches!(self.map_change.fade, Fade::None) || self.on_title() || self.cutscene_active() {
+        if !self.saving.autosave_pending || self.fight.is_some() || self.anyone_dying() || self.events.runner.busy() || self.zones_waiting() || self.ui.dialog_open() || self.game_over.is_some() || !matches!(self.map_change.fade, Fade::None) || self.on_title() || self.cutscene_active() {
             return;
         }
         // (A fight on the way won: it is saved once the way is clear, one autosave for both.)
@@ -281,6 +282,7 @@ impl Game {
         // map queues its own.)
         self.events.runner.clear();
         self.events.pending.clear();
+        (self.events.put_in, self.events.passed) = Default::default();
         self.reset_common_events();
         self.clear_routes();
         self.reset_cutscene();

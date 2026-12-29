@@ -352,7 +352,7 @@ impl Game {
             self.loaded.entities[i].body.pos = spot;
             self.loaded.entities[i].body.moving = false;
             self.occupy(i);
-            self.events.zones_inside = self.zones_at(spot);
+            self.put_down();
         }
         if dmg > 0 {
             self.damage_entity(i, dmg);

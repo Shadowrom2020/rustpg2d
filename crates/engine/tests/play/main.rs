@@ -53,6 +53,7 @@ mod desc_scroll;
 mod doors;
 mod drops;
 mod enemies_and_slots;
+mod entering;
 mod equip_slot;
 mod every_action;
 mod every_field;

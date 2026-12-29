@@ -33,6 +33,28 @@ def same_file(defs, file, made):
     return len(of) > 1 and of == has, f"drawn from it: {sorted(of)}; listing it: {sorted(has)}"
 
 
+def let_go(proj, model):
+    """Script words that take `model`'s file of made clips, and what plays a clip of it, off the other models drawn from
+    `model`'s file: a clip they play can't be deleted."""
+    file, names, _ = made_of(proj, model)
+    with open(os.path.join(proj, "defs", "models.ron")) as f:
+        own = {re.search(r'\n        id: "([^"]+)"', b).group(1): b for b in f.read().split("\n    ),") if '\n        id: "' in b}
+    made = os.path.relpath(file, proj)
+    drawn = own[model][own[model].index('\n        file: "'):].split("\n")[1]
+    words = []
+    for other, b in own.items():
+        if other == model or drawn not in b.split("\n") or f'"{made}"' not in b:
+            continue
+        files = [f for f in re.findall(r'"([^"]+)"', re.search(r"\n        clip_files: \[(.*?)\]", b, re.S).group(1)) if f != made]
+        clips = []
+        for entry in re.findall(r"\n            \((.*?)\n            \),", re.search(r"\n        clips: \[(.*?)\n        \]", b, re.S).group(1), re.S):
+            c = {k: json.loads(re.sub(r"^Some\((.*)\)$", r"\1", v)) for k, v in re.findall(r"(\w+): (.+),", entry)}
+            if c["clip"] not in names:
+                clips.append(c)
+        words += [f"field model {other} /{k} {json.dumps(v, separators=(',', ':'))}" for k, v in (("clip_files", files), ("clips", clips))]
+    return words
+
+
 def places(output, *names):
     """Where the bones and the key asked for were said to be (`model boneat`, `model keyat`: the last answer of each)."""
     found = {n: re.findall(rf"\[model\] {re.escape(n)}@(-?\d+),(-?\d+)", output) for n in names}
@@ -62,7 +84,10 @@ def stage(t):
     gaps = t.editor(proj, "gaps")
     had = {m: made_of(proj, m) for m in ("hero", "cow")}
     for m, (_, names, anims) in had.items():
-        gaps.do(f"tab def:model:{m}", "wait 3", *(f"model play {a} -" for a in anims), *(f"model deleteclip {n}" for n in names))
+        # The other models of the same file play the made clips too, which keeps them from being deleted: they let go of them first
+        # (`field`, the script's word for a definition's field: the workshop has none that takes a file of clips off a model).
+        words = [*let_go(proj, m), f"tab def:model:{m}", "wait 3", *(f"model play {a} -" for a in anims), *(f"model deleteclip {n}" for n in names)]
+        gaps.check(f"{m}: its made clips are deleted, none refused", words, hasnt=["is played by", "failed"])
         gaps.check(f"{m}: its made clips taken away leave gaps", ["wait 0.4", "model"], hasnt=[" kept=[", "=wolf_", "failed"], match=r" lacks=[1-9]")
     gaps.do("file.save_all", "wait 0.5")
     gaps.run()

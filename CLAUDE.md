@@ -579,6 +579,10 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   folders; the homes of test runs that ended are removed when the next test binary starts (`paths::sweep_test_homes`) (the `RUSTPG_*` variables a test sets still count). Scripted runs of the built
   binaries (`RUSTPG_STUDIO_SCRIPT`, `RUSTPG_AUTOPLAY`, `--headless`) are not test binaries:
   they still need the scratch variables.
+- A test keeps its files in `rustpg_engine::paths::test_scratch("tag")` (`rustpg-under-test-<pid>/scratch/<tag>`), never in a folder of its own under
+  `std::env::temp_dir()`: it is removed when the test's thread ends, passed or panicked, and what a stopped run leaves is swept with the home when the
+  next test binary starts (a copy of the example is some 500 MB, and `/tmp` may be memory). The tag is one word, unique in its test binary; what several
+  tests share goes into `under_test()` itself, because a scratch folder ends with the test that asked for it.
 - egui's `dnd_release_payload::<T>()` takes the dragged payload whatever its type and eats a drop
   meant for another zone: a drop zone takes its payload with `crate::dragref::released::<T>(resp,
   accept)` (only of its type, only when `accept` says yes), never `dnd_release_payload`; drops let

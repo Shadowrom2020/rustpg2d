@@ -579,7 +579,7 @@ fn a_feature_without_a_chosen_colour_takes_its_default() {
 }
 
 fn piece(id: &str, slot: &str, style: &str, fits: &[&str], hides: &[&str]) -> ModelDef {
-    let part = crate::defs::ModelPart { slot: slot.into(), style: style.into(), fits: fits.iter().map(|s| s.to_string()).collect(), hides: hides.iter().map(|s| s.to_string()).collect(), offer: false };
+    let part = crate::defs::ModelPart { slot: slot.into(), style: style.into(), fits: fits.iter().map(|s| s.to_string()).collect(), hides: hides.iter().map(|s| s.to_string()).collect(), offer: false, fitted: Vec::new() };
     ModelDef { part: Some(part), ..ModelDef::new(id, &format!("models/{id}.glb")) }
 }
 
@@ -1446,4 +1446,139 @@ fn only_a_figure_is_asked_for_animations() {
     assert!(has(&figure, "a figure ") && has(&figure, "hands: none") && has(&figure, "! no clip for the animation walk"), "{figure:?}");
     assert!(has(&thing, "no figure, ") && !has(&thing, "hands") && !has(&thing, "no clip for"), "{thing:?}");
     assert!(has(&thing, "! the animation idle plays the clip gone"), "a mapped clip that is missing is wrong for both: {thing:?}");
+}
+
+/// A piece's fit is applied where it lies at rest, in its bone's space: moved by parts of the body's height along the bone's axes, turned and sized
+/// about its joint, and the bone carries all of it through a clip; without one there is nothing to apply. An edited fit is taken without a file read.
+#[test]
+fn a_fit_moves_a_piece_in_its_bones_space_and_the_bone_carries_it() {
+    use crate::defs::PartFit;
+    let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+    let mut db = Database::default();
+    db.models.push(ModelDef::new("body", "models/m.glb"));
+    db.models.push(ModelDef { stand: 5.0, ..ModelDef::new("other", "models/m.glb") });
+    db.models.push(ModelDef { part: Some(crate::defs::ModelPart { slot: "hat".into(), fits: vec!["body".into(), "other".into()], ..Default::default() }), ..ModelDef::new("hat", "models/m.glb") });
+    db.reindex();
+    let mut m = Models::load(&db, &|_| Ok(glb.clone()));
+    assert!(fit_of(m.get("hat").unwrap(), m.get("body").unwrap()).is_none(), "as built: nothing is applied");
+    let fitted = |m: &mut Models, fits: &[PartFit]| {
+        let mut d = db.model("hat").unwrap().clone();
+        d.part.as_mut().unwrap().fitted = fits.to_vec();
+        assert!(m.set_def(&d), "taken as it is");
+    };
+    // The piece's points in the body's pose, and the upper bone's joint there.
+    let points = |m: &Models, body: &str, clip: Option<&str>| -> (Vec<Vec3>, Mat4) {
+        let (p, l) = (m.get("hat").unwrap(), m.get(body).unwrap());
+        let world = l.model.pose(clip.and_then(|c| l.model.clip(c)), 0.5);
+        let f = fit_of(p, l).map_or(Mat4::IDENTITY, |f| f.0);
+        let bones: Vec<Mat4> = p.model.bind_to(&l.model).iter().zip(&p.model.inverse_bind).map(|(b, ib)| world[b.unwrap()] * *ib * f).collect();
+        let mut out = Vec::new();
+        p.model.skin_mats(&bones, &mut out);
+        (out.into_iter().map(|p| p.0).collect(), world[l.model.node("Upper").unwrap()])
+    };
+    let (rest, bent) = (points(&m, "body", None), points(&m, "body", Some("bend")));
+    let on_upper = |d: &Models| d.get("hat").unwrap().model.vertices.iter().position(|v| v.weights[0] > 0.99 && d.get("hat").unwrap().model.nodes[d.get("hat").unwrap().model.joints[v.joints[0] as usize]].name == "Upper").unwrap();
+    let k = on_upper(&m);
+    let seat = m.seat("hat", "body", "upper").unwrap();
+    let h = seat.height;
+    assert!(seat.bone == "Upper" && (seat.rest.w_axis.truncate() - rest.1.w_axis.truncate()).length() < 1e-5);
+    // Moved: along the bone's own axes, at rest and bent.
+    fitted(&mut m, &[PartFit { bone: "upper".into(), offset: [0.1, 0.2, 0.0], ..Default::default() }]);
+    for (clip, was) in [(None, &rest), (Some("bend"), &bent)] {
+        let now = points(&m, "body", clip);
+        let want = was.1.transform_vector3(vec3(0.1, 0.2, 0.0) * h);
+        assert!((now.0[k] - was.0[k] - want).length() < 1e-4, "{clip:?}: {} for {want}", now.0[k] - was.0[k]);
+    }
+    let turned_way = (bent.1.transform_vector3(Vec3::Y) - Vec3::Y).length();
+    assert!(turned_way > 0.1, "the clip turns the bone: {turned_way}");
+    // On a body twice as tall twice as far.
+    let tall = m.seat("hat", "other", "Upper").unwrap().height;
+    let far = points(&m, "other", None).0[k] - rest.0[k];
+    assert!((far - vec3(0.1, 0.2, 0.0) * tall).length() < 1e-4 && tall > h);
+    // Turned and sized: about the joint.
+    fitted(&mut m, &[PartFit { bone: "Upper".into(), turn: [0.0, 0.0, 90.0], scale: 2.0, ..Default::default() }]);
+    let joint = rest.1.w_axis.truncate();
+    let (now, was) = (points(&m, "body", None).0[k] - joint, rest.0[k] - joint);
+    assert!((now - vec3(-was.y, was.x, was.z) * 2.0).length() < 1e-4, "{now} of {was}");
+    // One body its own: the other as before; a bone nobody has does nothing and is said.
+    fitted(&mut m, &[PartFit { body: "other".into(), offset: [0.0, 0.1, 0.0], ..Default::default() }]);
+    assert_eq!(points(&m, "body", None).0, rest.0);
+    assert_ne!(points(&m, "other", None).0, rest.0);
+    fitted(&mut m, &[PartFit { bone: "Tail".into(), offset: [0.0, 0.1, 0.0], ..Default::default() }]);
+    assert_eq!(points(&m, "body", None).0, rest.0);
+    let said = m.check(&db, "hat", false).unwrap();
+    assert!(said.iter().any(|l| l.contains("! it is set by the bone Tail")) && said.iter().any(|l| l == "fitted on every figure by Tail: moved 0, 0.1, 0 of its height, turned 0, 0, 0 degrees, size 1"), "{said:?}");
+}
+
+/// The kit's own pieces fitted on the hero, as the game poses them walking (live) and as pictures are (still): a helmet stays on the head through the
+/// walk, moved by as much in the head's space at every moment; a cloak's sheet and a braid's chains hang from where they were moved to and swing on;
+/// without a fit nothing differs. Skipped without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
+#[test]
+fn fitted_pieces_follow_the_walk_and_their_cloth_goes_along() {
+    use crate::defs::PartFit;
+    let done = std::thread::spawn(|| {
+        if let Err(e) = gfx::init_headless(64, 64) {
+            assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let (mut m, db) = library_figure("hero");
+        let of = |slot: &str, cloth: fn(&Loaded) -> bool| db.models.iter().find(|d| d.part.as_ref().is_some_and(|p| p.slot == slot) && m.get(&d.id).is_some_and(cloth)).unwrap_or_else(|| panic!("no {slot}")).id.clone();
+        let pieces = [of("headwear", |_| true), of("cloak", |l| l.grid.is_some()), of("hair", |l| l.grid.is_none() && l.rig.is_some())];
+        let look = Appearance { model: "hero".into(), ..Default::default() };
+        let walk = m.get("hero").unwrap().def.clip_of("walk").unwrap().clip.clone();
+        // Each piece's points and how the bone `Head` is turned and placed, at four moments.
+        let poses = |m: &Models, piece: &str, still: bool| -> Vec<(Vec<Vec3>, Mat4, Vec<Mat4>)> {
+            let l = m.get("hero").unwrap();
+            let gear = Gear::default();
+            let head = l.model.node("Head").unwrap();
+            let clip = l.model.clip(&walk);
+            (0..4)
+                .map(|k| {
+                    let req = PoseReq { look: &look, gear: &gear, anim: "walk", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
+                    let time = clip.unwrap().duration * k as f32 / 4.0;
+                    let p = posed_in(l, &[m.get(piece).unwrap()], None, &|_| None, &db, &req, (clip, 0.0), time, still);
+                    let points = p.pieces[0].vertices.iter().map(|v| v.position).collect();
+                    (points, p.turn * p.world[head], p.parts[1].bones.clone())
+                })
+                .collect()
+        };
+        let h = m.get("hero").unwrap().height;
+        let off = [0.0, 0.03, -0.02];
+        for piece in &pieces {
+            for still in [true, false] {
+                let was = poses(&m, piece, still);
+                let mut d = db.model(piece).unwrap().clone();
+                d.part.as_mut().unwrap().fitted = vec![PartFit { bone: "Head".into(), ..Default::default() }];
+                assert!(m.set_def(&d));
+                let same = poses(&m, piece, still);
+                assert!(was.iter().zip(&same).all(|(a, b)| a.0 == b.0 && a.2 == b.2), "{piece}: nothing said, nothing moved");
+                d.part.as_mut().unwrap().fitted[0].offset = off;
+                assert!(m.set_def(&d));
+                let now = poses(&m, piece, still);
+                let middle = |p: &[Vec3]| p.iter().fold(Vec3::ZERO, |a, b| a + *b) / p.len() as f32;
+                for (a, b) in was.iter().zip(&now) {
+                    let way = a.1.transform_vector3(Vec3::from(off) * h);
+                    let went = middle(&b.0) - middle(&a.0);
+                    if piece == &pieces[0] {
+                        assert!(a.0.iter().zip(&b.0).all(|(p, q)| (*q - *p - way).length() < 1e-3 * h), "{piece} goes with the head: {went} for {way}");
+                    } else {
+                        // (Cloth falls as it will from there: about as far, never to somewhere else.)
+                        assert!(b.0.iter().all(|p| p.is_finite()) && (went - way).length() < 0.03 * h && went.length() > 0.01 * h, "{piece} still={still}: {went} for {way}");
+                    }
+                }
+                // It isn't stiff now: settled in the clip's poses its points lie otherwise beside the head (a live one is swung on frame by frame: `moving`).
+                if !still {
+                    assert!(m.set_def(db.model(piece).unwrap()));
+                    continue;
+                }
+                let beside = |s: &(Vec<Vec3>, Mat4, Vec<Mat4>)| -> Vec<Vec3> { s.0.iter().map(|p| s.1.inverse().transform_point3(*p)).collect() };
+                let (a, b) = (beside(&now[0]), beside(&now[2]));
+                let most = a.iter().zip(&b).map(|(p, q)| p.distance(*q)).fold(0.0, f32::max);
+                assert_eq!(most > 1e-3 * h, piece != &pieces[0], "{piece}: {most}");
+                assert!(m.set_def(db.model(piece).unwrap()));
+            }
+        }
+    });
+    done.join().unwrap();
 }

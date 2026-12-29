@@ -147,7 +147,7 @@ pub enum Numbers {
 }
 
 /// `q` as degrees round X, Y and Z: of the two ways to say it the one with the smaller numbers.
-fn degrees(q: Quat) -> [f32; 3] {
+pub(crate) fn degrees(q: Quat) -> [f32; 3] {
     let wrap = |v: f32| (v + 180.0).rem_euclid(360.0) - 180.0;
     let (x, y, z) = q.normalize().to_euler(EulerRot::XYZ);
     let a = [x, y, z].map(f32::to_degrees);
@@ -158,7 +158,7 @@ fn degrees(q: Quat) -> [f32; 3] {
     v.map(|n| (n * 100.0).round() / 100.0 + 0.0)
 }
 
-fn turn(v: [f32; 3]) -> Quat {
+pub(crate) fn turn(v: [f32; 3]) -> Quat {
     Quat::from_euler(EulerRot::XYZ, v[0].to_radians(), v[1].to_radians(), v[2].to_radians())
 }
 

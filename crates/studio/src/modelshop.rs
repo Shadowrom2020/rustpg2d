@@ -166,12 +166,13 @@ pub(crate) fn anim_help(anim: &str) -> &'static str {
 }
 
 impl ModelStage {
-    /// The look the model is shown as: itself, or for a piece the first figure it fits, wearing it.
-    fn look(ws: &Workspace, id: &str) -> Appearance {
+    /// The look the model is shown as: itself, or for a piece the figure chosen for it, else the first it fits, wearing it.
+    fn look(&self, ws: &Workspace, id: &str) -> Appearance {
         let db = &ws.project.db;
         match db.model(id).and_then(|m| m.part.as_ref()) {
             Some(part) => {
-                let body = part.fits.iter().find(|b| ws.assets.models.has(b)).cloned().or_else(|| db.models.iter().find(|m| m.playable && m.part.is_none()).map(|m| m.id.clone())).unwrap_or_default();
+                let chosen = self.round.body.as_ref().filter(|b| db.model(b).is_some() && (part.fits.is_empty() || part.fits.contains(b)));
+                let body = chosen.or_else(|| part.fits.iter().find(|b| ws.assets.models.has(b))).cloned().or_else(|| db.models.iter().find(|m| m.playable && m.part.is_none()).map(|m| m.id.clone())).unwrap_or_default();
                 let mut a = Appearance { model: body, ..Default::default() };
                 a.parts.insert(part.slot.clone(), id.to_string());
                 ws.assets.models.look_of(&a)
@@ -213,7 +214,7 @@ impl ModelStage {
             self.view.label().to_lowercase(),
             hits.join(" "),
             features.join(" "),
-            self.round.status(ws, id, &Self::look(ws, id))
+            self.round.status(ws, id, &self.look(ws, id))
         )
     }
 
@@ -232,7 +233,7 @@ impl ModelStage {
             "" => {}
             // (`play` alone plays the 3D view's clip, `play ANIM CLIP` gives an animation its clip.)
             w if crate::modelview::WORDS.contains(&w) && (w != "play" || args.len() == 1) => {
-                let look = Self::look(ws, id);
+                let look = self.look(ws, id);
                 self.round.word(ws, id, &look, args)?
             }
             "play" => ws.model_play(id, arg(1), Some(arg(2)).filter(|c| !c.is_empty() && *c != "-"))?,
@@ -326,7 +327,7 @@ impl ModelStage {
         let Some(def) = ws.project.db.model(id).cloned() else { return };
         let checked = ws.model_checked(id);
         if checked.error.is_none() {
-            let look = Self::look(ws, id);
+            let look = self.look(ws, id);
             self.round.show(ui, ws, rs, id, &look);
             ui.separator();
         }
@@ -614,7 +615,7 @@ impl ModelStage {
             let (rect, _) = ui.allocate_exact_size(PREVIEW, Sense::hover());
             ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(32, 34, 40));
             if let Some(rs) = rs.filter(|_| ws.assets.models.has(id)) {
-                let look = Self::look(ws, id);
+                let look = self.look(ws, id);
                 // (An animation it has no clip for is shown standing.)
                 let anim = if def.part.is_some() || def.clip_of(&self.anim).is_some() { self.anim.as_str() } else { "idle" };
                 // (The blow's moment dragged: the pose at that moment, still.)
@@ -1663,6 +1664,94 @@ mod ui_tests {
         assert!(h.query_by_label("Drag RightHand").is_some() && names.iter().filter(|n| h.query_by_label(n).is_some()).count() >= 5);
         word(&mut h, "gimbal move y -0.1").unwrap();
         assert!(status(&h).contains(" posed=RightForeArm,RightArm@") || status(&h).contains(" posed=RightArm,RightForeArm@"), "{}", status(&h));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A helmet on its bone: seen on the first figure it fits with the gimbal on its head, an arrow and a ring dragged (each drag one step of the
+    /// history), numbers typed, sized, one figure given its own, put back; the words and the status.
+    #[test]
+    fn a_piece_is_fitted_on_its_bone_for_every_figure_or_for_one() {
+        let helm = "human_m_helmet";
+        let (mut h, dir) = harness("fit", helm, &["hero", "hero_strong", helm]);
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, helm);
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            let r = s.stage.word(&mut s.ws, helm, &args);
+            h.run();
+            h.run();
+            r
+        };
+        let fits = |h: &Harness<'static, State>| h.state().ws.project.db.model(helm).unwrap().part.as_ref().unwrap().fitted.clone();
+        let undo = |h: &mut Harness<'static, State>| {
+            h.state_mut().ws.run_line("edit.undo").unwrap();
+            h.run();
+            h.run();
+        };
+        word(&mut h, "fit body hero").unwrap();
+        assert!(status(&h).contains(" on=hero fit=none by=Head moved=0.000,0.000,0.000 turned=0.0,0.0,0.0 size=1"), "{}", status(&h));
+        // Nothing of the clips' making is offered for a piece; the gimbal is there without a clip edited.
+        assert!(h.query_by_label("New clip").is_none() && h.query_by_label("Reset the fit").is_some());
+        word(&mut h, "turn 30 15").unwrap();
+        let view = h.state().stage.round.orbit;
+        let centre = |h: &Harness<'static, State>| h.state().stage.round.gimbal.unwrap().middle;
+        // An arrow: along that axis alone, the gimbal goes with the piece; one step.
+        let (was, from) = (centre(&h), h.get_by_label("Move along Y").rect().center());
+        let way = (from - egui::pos2(was.x, was.y)).normalized() * 24.0;
+        drag(&mut h, "Move along Y", way);
+        let f = fits(&h);
+        assert!(f.len() == 1 && f[0].body.is_empty() && f[0].bone == "Head" && f[0].offset[1] > 0.01 && f[0].offset[0] == 0.0 && f[0].offset[2] == 0.0 && f[0].turn == [0.0; 3], "{f:?}");
+        assert!((centre(&h) - was - gfx::prelude::vec2(way.x, way.y)).length() < 4.0 && h.state().stage.round.orbit == view, "{:?} from {was:?} by {way:?}", centre(&h));
+        undo(&mut h);
+        assert!(fits(&h).is_empty() && (centre(&h) - was).length() < 0.1, "the whole drag was one step");
+        // A ring turns it about that axis alone.
+        let from = h.get_by_label("Turn about X").rect().center();
+        let ring: Vec<egui::Pos2> = h.state().stage.round.gimbal.unwrap().ring(0).iter().map(|(p, _)| egui::pos2(p.x, p.y)).collect();
+        let i = (0..ring.len()).min_by(|a, b| ring[*a].distance(from).total_cmp(&ring[*b].distance(from))).unwrap();
+        drag(&mut h, "Turn about X", ring[(i + 5) % (ring.len() - 1)] - from);
+        let f = fits(&h);
+        assert!(f[0].turn[0].abs() > 3.0 && f[0].turn[1].abs() < 0.02 && f[0].turn[2].abs() < 0.02 && f[0].offset == [0.0; 3], "{f:?}");
+        // Numbers typed.
+        for (label, n) in [("Turn X", "0"), ("Move Y", "0.02"), ("Size of the piece", "1.1")] {
+            h.get_by_label(label).click();
+            h.run();
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.run();
+            h.get_by_label(label).type_text(n);
+            h.run();
+            h.key_press(egui::Key::Enter);
+            h.run();
+            h.run();
+        }
+        assert!(status(&h).contains(" fit=every by=Head moved=0.000,0.020,0.000 turned=0.0,0.0,0.0 size=1.1"), "{}", status(&h));
+        // Another figure has it too, until it is given its own.
+        word(&mut h, "fit body hero_strong").unwrap();
+        assert!(status(&h).contains(" on=hero_strong fit=every by=Head moved=0.000,0.020,0.000 "), "{}", status(&h));
+        h.get_by_label("Fitted for this figure alone").click();
+        h.run();
+        h.run();
+        word(&mut h, "fit turn y 10").unwrap();
+        word(&mut h, "fit move z -0.01").unwrap();
+        assert!(status(&h).contains(" on=hero_strong fit=own by=Head moved=0.000,0.020,-0.010 turned=0.0,10.0,0.0 size=1.1"), "{}", status(&h));
+        word(&mut h, "gimbal turn y 5").unwrap();
+        assert!(status(&h).contains(" turned=0.0,15.0,0.0 "), "{}", status(&h));
+        word(&mut h, "fit body hero").unwrap();
+        assert!(status(&h).contains(" on=hero fit=every by=Head moved=0.000,0.020,0.000 turned=0.0,0.0,0.0 size=1.1"), "{}", status(&h));
+        h.get_by_label("1 other has its own");
+        // *Reset*: of the one's own, then of every figure's.
+        word(&mut h, "fit body hero_strong").unwrap();
+        for left in [1, 0] {
+            h.get_by_label("Reset the fit").click();
+            h.run();
+            h.run();
+            assert_eq!(fits(&h).len(), left);
+        }
+        assert!(status(&h).contains(" fit=none "));
+        // Said plainly: a body it doesn't fit, words that say nothing, a body's own tab.
+        assert!(word(&mut h, "fit body wolf").unwrap_err().contains("doesn't fit wolf") && word(&mut h, "fit move w 1").is_err() && word(&mut h, "fit size 0").is_err());
+        assert!(h.state().stage.round.said.contains("a size from 0.1 to 5") && fits(&h).is_empty(), "{}", h.state().stage.round.said);
+        let s = h.state_mut();
+        assert!(s.stage.word(&mut s.ws, "hero", &["fit".into(), "size".into(), "2".into()]).unwrap_err().contains("no piece"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -95,6 +95,8 @@ pub struct Grid {
     reach: Vec<f32>,
     /// Each point's frame at rest, turned round (transposed).
     frames: Vec<Mat3>,
+    /// Where the piece sits otherwise than its mesh has it ([`Grid::moved`]): from the mesh to the sheet's `rest`.
+    fit: Mat4,
 }
 
 /// The angle of `p` round the upright axis through `c`: 0 behind, + to the figure's left.
@@ -218,9 +220,22 @@ impl Grid {
             reach[i] = reach[i - cols] + (rest[i] - rest[i - cols]).length();
         }
         let links = links_of(&rest, cols, rows, closed, s.across.clamp(0.0, 1.0));
-        let mut grid = Grid { cols, rows, closed, first, anchor, anchor_rest, rest, limbs, links, reach, frames: Vec::new() };
+        let mut grid = Grid { cols, rows, closed, first, anchor, anchor_rest, rest, limbs, links, reach, frames: Vec::new(), fit: Mat4::IDENTITY };
         grid.frames = (0..grid.rest.len()).map(|i| grid.frame(&grid.rest, i).transpose()).collect();
         Some(grid)
+    }
+
+    /// The sheet of the piece moved, turned and made `scale` times as large by `fit` as a whole ([`crate::defs::PartFit`]): that is the shape
+    /// it was built in then, and hangs in at rest.
+    pub fn moved(&self, fit: Mat4, scale: f32) -> Grid {
+        let mut g = self.clone();
+        g.fit = fit * self.fit;
+        g.rest.iter_mut().for_each(|p| *p = fit.transform_point3(*p));
+        g.links.iter_mut().for_each(|l| (l.len, l.most) = (l.len * scale, l.most * scale));
+        g.reach.iter_mut().for_each(|r| *r *= scale);
+        g.limbs.iter_mut().for_each(|l| (l.a, l.b, l.ra, l.rb) = (fit.transform_point3(l.a), fit.transform_point3(l.b), l.ra * scale, l.rb * scale));
+        g.frames = (0..g.rest.len()).map(|i| g.frame(&g.rest, i).transpose()).collect();
+        g
     }
 
     /// The middle of row `r` of `pts`.
@@ -273,6 +288,9 @@ impl Grid {
             let turn = self.frame(pts, i) * self.frames[i];
             let at = root + pts[i] - turn * self.rest[i];
             *b = Mat4::from_cols(turn.x_axis.extend(0.0), turn.y_axis.extend(0.0), turn.z_axis.extend(0.0), at.extend(1.0));
+        }
+        if self.fit != Mat4::IDENTITY {
+            own.iter_mut().for_each(|b| *b *= self.fit);
         }
     }
 

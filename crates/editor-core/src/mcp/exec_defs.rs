@@ -675,6 +675,7 @@ impl Workspace {
             out.push(format!("sneaking and weapon animations: {}", more.join(", ")));
         }
         out.extend(self.clip_lines(&d.id));
+        out.extend(d.part.iter().flat_map(|p| &p.fitted).map(|f| format!("{} (upsert_def model `part.fitted`)", f.said())));
         let at = (p.clip.is_some() || p.at.is_some()).then(|| (p.clip.as_deref(), p.at.unwrap_or(0.0)));
         if p.bones.unwrap_or(false) || at.is_some() {
             out.extend(self.bone_lines(&d.id, at)?);

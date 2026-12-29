@@ -24,6 +24,7 @@ use crate::model::{hold_rotation, Model, MANNEQUIN};
 mod buildings;
 mod clothed;
 mod detail;
+mod fitted;
 mod gear;
 mod info;
 mod items;
@@ -39,6 +40,8 @@ mod tests;
 use buildings::*;
 use clothed::*;
 use detail::*;
+use fitted::fit_of;
+pub use fitted::Seat;
 pub(crate) use posed::*;
 pub use gear::*;
 pub use info::*;
@@ -249,6 +252,8 @@ struct Loaded {
     binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
     /// A piece's sheet: how near its points may come to the limbs of the bodies it was worn on ([`super::cloth::room_of`]; by body).
     rooms: RefCell<HashMap<String, std::rc::Rc<Vec<f32>>>>,
+    /// A piece's sheet as it was moved for a body by hand, with the fit it was made for ([`Loaded::grid_on`]; by body).
+    sheets: RefCell<HashMap<String, (Mat4, std::sync::Arc<super::cloth::Grid>)>>,
     /// Its texture made ready for the card where the model was made (a building's, where it was
     /// built: [`Levels::of`]), taken by the first frame that draws it, which only uploads it; None:
     /// made when first drawn.
@@ -614,7 +619,7 @@ fn hash<T: Hash>(v: &T) -> u64 {
 
 impl Loaded {
     fn of(core: std::sync::Arc<Core>) -> Loaded {
-        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), rooms: RefCell::new(HashMap::new()), levels: RefCell::new(None), page: None, picture: RefCell::new(None), lets_go: false, drawn_most: 1.0, recipes: RefCell::new(HashMap::new()) }
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), rooms: RefCell::new(HashMap::new()), sheets: RefCell::new(HashMap::new()), levels: RefCell::new(None), page: None, picture: RefCell::new(None), lets_go: false, drawn_most: 1.0, recipes: RefCell::new(HashMap::new()) }
     }
 
     /// [`Loaded::of`], its picture let go of once its texture is on the card when `lets_go` (the

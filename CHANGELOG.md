@@ -9,7 +9,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Castle ruins** in the starter library: 29 building props in each of two looks (grey ashlar with moss, sandstone): walls whole,
   overgrown, broken and low, corners, a window wall, a gate arch and a doorway walked through (two solid sides and a top that doesn't
   block), a chimney stump, a round tower and its stump, a stair (solid), pillars, rubble and fallen blocks; and the structures
-  *Ruined gate*, *Ruined wall with tower* and *Ruined keep* in both looks. The example has a ruined watchtower in the wilds.
+  *Ruined gate*, *Ruined wall with tower* and *Ruined keep* in both looks; two grey pieces generated with Meshy, a headless knight's
+  statue and a fallen king's head. The example has a ruined watchtower with the statue in the wilds.
 - **A 3D model seen from every side:** the model workshop has a 3D view, drawn as the game draws the model: a drag turns it, one with the
   right or middle button moves it, the wheel zooms, *Centre on the bone* looks at the picked bone, *As the game sees it* goes back to the game's view. Its skeleton lies over it in the pose shown, a click picks the nearest bone and
   names it, and any clip the model's files hold (not only those its animations play) can be played, looped and stopped at a moment.

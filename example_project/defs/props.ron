@@ -11554,4 +11554,18 @@
         model: "ruin_blocks_a_3d",
         map_symbol: Rock,
     ),
+    (
+        id: "ruin_statue",
+        name: "Ruin statue, headless knight",
+        picture: "icons/props/ruin_statue.png",
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        model: "ruin_statue_3d",
+        map_symbol: Rock,
+    ),
 ]

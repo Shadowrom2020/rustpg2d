@@ -93254,4 +93254,10 @@
         texture: "models/textures/245f9e0e358baa12.jpg",
         height: 17.8,
     ),
+    (
+        id: "ruin_statue_3d",
+        name: "Ruin statue, headless knight (3D)",
+        file: "models/ruin_statue_3d.glb",
+        height: 62.0,
+    ),
 ]

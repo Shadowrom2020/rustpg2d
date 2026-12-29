@@ -262,10 +262,16 @@ a skeleton of its own, people and animals alike; a piece uses the clips of the f
    start; *Copy of …* starts from the clip shown. A clip that came with the model is never changed: copy it and change the copy.
 2. **Go to a moment.** Drag along the strip, or click it. It keeps to the clip's frames. *Length* is the clip's seconds (not shorter than its last
    key), *Speed* its frames a second: the steps the keys keep to and the speed the game draws it with.
-3. **Pose.** Pick a bone (a click on the model, or on its row under the strip), then drag the ring round it: the bone turns as you see it, so
-   look from the side the limb should move in. Or type *Turned* X, Y and Z: degrees from how the bone rests. The hips can also be moved (*Moved*); the game keeps a figure
-   on its place, so only their up and down shows. Pose the bones from the body outwards: the forearm goes with the arm.
-   **A hand, a foot or a paw** is quicker dragged: picked, it has a small square on it, and where you drag that the two bones above it follow, elbow
+3. **Pose.** Pick a bone (a click on the model, or on its row under the strip): the **gimbal** appears on its joint. A **ring** dragged turns the bone about
+   one axis, an **arrow** dragged moves it along one: X red, Y green, Z blue, each with its letter. What is under the pointer lights up, and beside the pointer you
+   read how far it went, in degrees or in parts of the model's height. *Shift* held makes it ten times finer, *Ctrl* goes in steps (15 degrees, 0.05 of the height).
+   The gimbal is as large however near you zoom. A ring seen from its edge is a line: drag along it. An arrow that points at you is faint and can't be dragged: turn the view a little.
+   *Gimbal* **Local** (as it starts) follows the bone's own axes, which turn with it, so for a forearm the ring round it twists it and another bends the elbow; **Parent** follows
+   those of the bone it hangs on. The same in numbers: *Turned* X, Y and Z, degrees from how the bone rests, and *Moved*, parts of the model's height from its rest place.
+   Pose the bones from the body outwards: the forearm goes with the arm.
+   **Moving** is mostly for the hips; the game keeps a figure on its place, so only their up and down shows. Any other bone that is moved leaves its joint and
+   what hangs between is stretched: for a jaw, a shoulder drawn up, a wing pulled out, rather than for an elbow. The arrows of a hand, a foot or a paw take the limb along instead.
+   **A hand, a foot or a paw** is quicker dragged: picked, it also has a small square in the middle of the gimbal, and where you drag that the two bones above it follow, elbow
    and knee bent the way they are. It moves flat in the picture, so drag it from the front for up and sideways and from the side for forwards (a hand drawn
    across the chest from the front goes through it). A foot and a paw stay as level as they were, a hand goes with the forearm; beyond its reach the limb
    is stretched towards the pointer. *Place* X, Y and Z are the same in numbers: parts of the model's height from the floor between its feet, right, up and to the front.

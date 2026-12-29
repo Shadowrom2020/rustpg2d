@@ -15,11 +15,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   names it, and any clip the model's files hold (not only those its animations play) can be played, looped and stopped at a moment.
   For scripts: `model turn`, `zoom`, `pan`, `centre`, `bone`, `boneat`, `bones`, `clip`, `time`, `play`, `pause` and `loop`.
 - **Clips made in the editor:** in the model workshop's 3D view *New clip* starts an animation from the standing pose and *Copy of …*
-  from any clip of the model. A picked bone is turned by a ring round it or by numbers, the hips are moved too, and *Key* keeps the pose at
+  from any clip of the model. A picked bone is turned and moved by a gimbal or by numbers, and *Key* keeps the pose at
   the playhead; a strip of time shows a row of keys for each bone, which are clicked, dragged and removed. *Save clip* writes it into one
   file beside the model (`models/<file>_made.glb`), a step of the history that *Undo* takes back, and *Plays* gives it to an animation of the
   game. The clips a model came with are never changed. For scripts: `model newclip`, `copyclip`, `editclip`, `deleteclip`, `pose`, `move`,
   `key`, `unkey`, `movekey`, `keyat`, `length`, `clipfps`, `plays`, `saveclip` and `discardclip`.
+  - The **gimbal** on the picked bone: three rings turn it about its own X, Y or Z, three arrows move it along them, each with its letter; as large at every zoom, the
+    angle or the way shown beside the pointer, finely with Shift, in steps with Ctrl. *Local* follows the bone's axes, *Parent* those of the bone it hangs on. Any bone can be
+    moved now, not only the hips; a hand, a foot or a paw takes its limb along. Words: `model gimbal turn|move x|y|z AMOUNT`, `model axes local|parent`.
   - *Copy pose* takes a pose out of any clip shown, *Paste* sets it as keys, *Paste mirrored* with left and right changed over (a raised right arm
     is the same raised left arm, on people and animals); *Mirror the clip* does it to the whole clip. Words: `copypose`, `paste`, `pastemirrored`, `mirrorclip`.
   - *Undo* and *Redo* for single changes of a clip, also Ctrl+Z and Ctrl+Y while the pointer is over the 3D view (`model undo`, `model redo`).

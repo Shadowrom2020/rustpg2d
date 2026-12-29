@@ -52701,6 +52701,760 @@
                 ],
             },
         ),
+        "model:ruin_arch_east_a_3d": (
+            defs: [
+                5629748627064538240,
+            ],
+            files: {
+                "models/ruin_arch_east_a_3d.glb": [
+                    12071210713426686261,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_arch_east_b_3d": (
+            defs: [
+                7218907633733280572,
+            ],
+            files: {
+                "models/ruin_arch_east_b_3d.glb": [
+                    5886508716109485340,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_arch_top_a_3d": (
+            defs: [
+                17760284433047075712,
+            ],
+            files: {
+                "models/ruin_arch_top_a_3d.glb": [
+                    17976625688943103085,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_arch_top_b_3d": (
+            defs: [
+                2418537868108608723,
+            ],
+            files: {
+                "models/ruin_arch_top_b_3d.glb": [
+                    11915708392823547882,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_arch_west_a_3d": (
+            defs: [
+                16447850172163277666,
+            ],
+            files: {
+                "models/ruin_arch_west_a_3d.glb": [
+                    4993100123356776413,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_arch_west_b_3d": (
+            defs: [
+                1822921625265839903,
+            ],
+            files: {
+                "models/ruin_arch_west_b_3d.glb": [
+                    16165768230221408420,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_blocks_a_3d": (
+            defs: [
+                6075603522356904551,
+            ],
+            files: {
+                "models/ruin_blocks_a_3d.glb": [
+                    9108819498292864167,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_blocks_b_3d": (
+            defs: [
+                9590663604681906211,
+            ],
+            files: {
+                "models/ruin_blocks_b_3d.glb": [
+                    10081709637986521624,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_chimney_a_3d": (
+            defs: [
+                15563007701470748439,
+            ],
+            files: {
+                "models/ruin_chimney_a_3d.glb": [
+                    4130141339473253825,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_chimney_b_3d": (
+            defs: [
+                12231136618113129120,
+            ],
+            files: {
+                "models/ruin_chimney_b_3d.glb": [
+                    9837499244213897099,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_corner_north_a_3d": (
+            defs: [
+                16796044752582268608,
+            ],
+            files: {
+                "models/ruin_corner_north_a_3d.glb": [
+                    94352345350026764,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_corner_north_b_3d": (
+            defs: [
+                17323825639916810763,
+            ],
+            files: {
+                "models/ruin_corner_north_b_3d.glb": [
+                    16828480164204949010,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_corner_west_a_3d": (
+            defs: [
+                8875427595415709470,
+            ],
+            files: {
+                "models/ruin_corner_west_a_3d.glb": [
+                    15132684735593875247,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_corner_west_b_3d": (
+            defs: [
+                14811154541455849134,
+            ],
+            files: {
+                "models/ruin_corner_west_b_3d.glb": [
+                    4543760061511077921,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_door_east_a_3d": (
+            defs: [
+                1564421360714883804,
+            ],
+            files: {
+                "models/ruin_door_east_a_3d.glb": [
+                    17972289292747903468,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_door_east_b_3d": (
+            defs: [
+                6143525986220460087,
+            ],
+            files: {
+                "models/ruin_door_east_b_3d.glb": [
+                    14730707605673241705,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_door_top_a_3d": (
+            defs: [
+                4969598740138502963,
+            ],
+            files: {
+                "models/ruin_door_top_a_3d.glb": [
+                    8759895675890718685,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_door_top_b_3d": (
+            defs: [
+                16176599250201545042,
+            ],
+            files: {
+                "models/ruin_door_top_b_3d.glb": [
+                    13962309230909699445,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_door_west_a_3d": (
+            defs: [
+                11783088567659792539,
+            ],
+            files: {
+                "models/ruin_door_west_a_3d.glb": [
+                    16992192278114761889,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_door_west_b_3d": (
+            defs: [
+                10689894569257550582,
+            ],
+            files: {
+                "models/ruin_door_west_b_3d.glb": [
+                    8775358826956597400,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_fallen_east_a_3d": (
+            defs: [
+                17456232587001417680,
+            ],
+            files: {
+                "models/ruin_fallen_east_a_3d.glb": [
+                    2065965665017871088,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_fallen_east_b_3d": (
+            defs: [
+                10224630925446322926,
+            ],
+            files: {
+                "models/ruin_fallen_east_b_3d.glb": [
+                    4919500145167257837,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_fallen_stones_a_3d": (
+            defs: [
+                12129427256423676249,
+            ],
+            files: {
+                "models/ruin_fallen_stones_a_3d.glb": [
+                    884045152957288382,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_fallen_stones_b_3d": (
+            defs: [
+                18023198427719814075,
+            ],
+            files: {
+                "models/ruin_fallen_stones_b_3d.glb": [
+                    10280804252685917820,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_fallen_west_a_3d": (
+            defs: [
+                6921938671385674854,
+            ],
+            files: {
+                "models/ruin_fallen_west_a_3d.glb": [
+                    6569963256015734972,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_fallen_west_b_3d": (
+            defs: [
+                8105336416956883196,
+            ],
+            files: {
+                "models/ruin_fallen_west_b_3d.glb": [
+                    18343430011915591021,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_pillar_a_3d": (
+            defs: [
+                13533885059532164782,
+            ],
+            files: {
+                "models/ruin_pillar_a_3d.glb": [
+                    14436699219594678315,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_pillar_b_3d": (
+            defs: [
+                14429570501988529963,
+            ],
+            files: {
+                "models/ruin_pillar_b_3d.glb": [
+                    7119804220985674581,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_pillar_broken_a_3d": (
+            defs: [
+                6669869982662643367,
+            ],
+            files: {
+                "models/ruin_pillar_broken_a_3d.glb": [
+                    9892418900313607176,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_pillar_broken_b_3d": (
+            defs: [
+                13357592367463889789,
+            ],
+            files: {
+                "models/ruin_pillar_broken_b_3d.glb": [
+                    14513171369156428462,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_pillar_fallen_a_3d": (
+            defs: [
+                15618601304517096077,
+            ],
+            files: {
+                "models/ruin_pillar_fallen_a_3d.glb": [
+                    15416490094024027140,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_pillar_fallen_b_3d": (
+            defs: [
+                11828206434023648755,
+            ],
+            files: {
+                "models/ruin_pillar_fallen_b_3d.glb": [
+                    992864722109382824,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_rubble_l_a_3d": (
+            defs: [
+                10669028386906692696,
+            ],
+            files: {
+                "models/ruin_rubble_l_a_3d.glb": [
+                    7855232934761989590,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_rubble_l_b_3d": (
+            defs: [
+                3927784470753868729,
+            ],
+            files: {
+                "models/ruin_rubble_l_b_3d.glb": [
+                    2163805022794159806,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_rubble_m_a_3d": (
+            defs: [
+                3974885055818535856,
+            ],
+            files: {
+                "models/ruin_rubble_m_a_3d.glb": [
+                    6309665525719695863,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_rubble_m_b_3d": (
+            defs: [
+                11926342735101061797,
+            ],
+            files: {
+                "models/ruin_rubble_m_b_3d.glb": [
+                    12795438896770288052,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_rubble_s_a_3d": (
+            defs: [
+                14141890640082579431,
+            ],
+            files: {
+                "models/ruin_rubble_s_a_3d.glb": [
+                    6834165500434846341,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_rubble_s_b_3d": (
+            defs: [
+                7852706399197402388,
+            ],
+            files: {
+                "models/ruin_rubble_s_b_3d.glb": [
+                    2864522733964273403,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_stair_a_3d": (
+            defs: [
+                9839032842152698282,
+            ],
+            files: {
+                "models/ruin_stair_a_3d.glb": [
+                    14043837600726609826,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_stair_b_3d": (
+            defs: [
+                5697234390052424493,
+            ],
+            files: {
+                "models/ruin_stair_b_3d.glb": [
+                    10014193348847909192,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_tower_a_3d": (
+            defs: [
+                5913633977971100434,
+            ],
+            files: {
+                "models/ruin_tower_a_3d.glb": [
+                    10278856099398354003,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_tower_b_3d": (
+            defs: [
+                15527324400046478916,
+            ],
+            files: {
+                "models/ruin_tower_b_3d.glb": [
+                    17774091914353381524,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_tower_stump_a_3d": (
+            defs: [
+                1006967321709953177,
+            ],
+            files: {
+                "models/ruin_tower_stump_a_3d.glb": [
+                    8372491091411802733,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_tower_stump_b_3d": (
+            defs: [
+                10254116630104950975,
+            ],
+            files: {
+                "models/ruin_tower_stump_b_3d.glb": [
+                    3698847613731547368,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_wall_a_3d": (
+            defs: [
+                15394343191308775801,
+            ],
+            files: {
+                "models/ruin_wall_a_3d.glb": [
+                    18030529351796181836,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_wall_b_3d": (
+            defs: [
+                562254852345460594,
+            ],
+            files: {
+                "models/ruin_wall_b_3d.glb": [
+                    7283008958184833435,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_wall_broken_a_3d": (
+            defs: [
+                181940393057269131,
+            ],
+            files: {
+                "models/ruin_wall_broken_a_3d.glb": [
+                    9006010971804298324,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_wall_broken_b_3d": (
+            defs: [
+                260536727833855630,
+            ],
+            files: {
+                "models/ruin_wall_broken_b_3d.glb": [
+                    9245710222718683975,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_wall_end_a_3d": (
+            defs: [
+                16686147368462406678,
+            ],
+            files: {
+                "models/ruin_wall_end_a_3d.glb": [
+                    16311237892431542551,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_wall_end_b_3d": (
+            defs: [
+                574276844569072087,
+            ],
+            files: {
+                "models/ruin_wall_end_b_3d.glb": [
+                    5897656269361617405,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_wall_low_a_3d": (
+            defs: [
+                14755497082869874753,
+            ],
+            files: {
+                "models/ruin_wall_low_a_3d.glb": [
+                    13422534119122391447,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_wall_low_b_3d": (
+            defs: [
+                17553674425792554259,
+            ],
+            files: {
+                "models/ruin_wall_low_b_3d.glb": [
+                    16997454306955990499,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_wall_low_overgrown_a_3d": (
+            defs: [
+                5195099433033461114,
+            ],
+            files: {
+                "models/ruin_wall_low_overgrown_a_3d.glb": [
+                    5672955390482655055,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_wall_low_overgrown_b_3d": (
+            defs: [
+                15516419386271671151,
+            ],
+            files: {
+                "models/ruin_wall_low_overgrown_b_3d.glb": [
+                    7741717445429070915,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_wall_overgrown_a_3d": (
+            defs: [
+                12078048291868016734,
+            ],
+            files: {
+                "models/ruin_wall_overgrown_a_3d.glb": [
+                    10895008681023050589,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_wall_overgrown_b_3d": (
+            defs: [
+                16680788593927909518,
+            ],
+            files: {
+                "models/ruin_wall_overgrown_b_3d.glb": [
+                    11831726375136508665,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
+        "model:ruin_window_a_3d": (
+            defs: [
+                8408214059334204070,
+            ],
+            files: {
+                "models/ruin_window_a_3d.glb": [
+                    5484920648102433282,
+                ],
+                "models/textures/245f9e0e358baa12.jpg": [
+                    17139449026429905353,
+                ],
+            },
+        ),
+        "model:ruin_window_b_3d": (
+            defs: [
+                2119400693228219437,
+            ],
+            files: {
+                "models/ruin_window_b_3d.glb": [
+                    12961714428493895040,
+                ],
+                "models/textures/0fc49d10fe02a696.jpg": [
+                    10312260233463660249,
+                ],
+            },
+        ),
         "model:rust_monster": (
             defs: [
                 5408977930115941430,
@@ -61898,6 +62652,876 @@
             lang: {
                 "de": [
                     11590161601229284668,
+                ],
+            },
+        ),
+        "prop:ruin_arch_east": (
+            defs: [
+                17483407591160199139,
+            ],
+            files: {
+                "icons/props/ruin_arch_east.png": [
+                    4985461626401207754,
+                ],
+            },
+            lang: {
+                "de": [
+                    9417666734530297650,
+                ],
+            },
+        ),
+        "prop:ruin_arch_east_sandstone": (
+            defs: [
+                11777947843486488437,
+            ],
+            files: {
+                "icons/props/ruin_arch_east_sandstone.png": [
+                    2018297907746273860,
+                ],
+            },
+            lang: {
+                "de": [
+                    13066901412285791158,
+                ],
+            },
+        ),
+        "prop:ruin_arch_top": (
+            defs: [
+                4225306021045973895,
+            ],
+            files: {
+                "icons/props/ruin_arch_top.png": [
+                    11785088934879330342,
+                ],
+            },
+            lang: {
+                "de": [
+                    12764739595215746886,
+                ],
+            },
+        ),
+        "prop:ruin_arch_top_sandstone": (
+            defs: [
+                3999949720208976985,
+            ],
+            files: {
+                "icons/props/ruin_arch_top_sandstone.png": [
+                    4849703102698370801,
+                ],
+            },
+            lang: {
+                "de": [
+                    17608420204153301222,
+                ],
+            },
+        ),
+        "prop:ruin_arch_west": (
+            defs: [
+                3377324325443739592,
+            ],
+            files: {
+                "icons/props/ruin_arch_west.png": [
+                    15383779570670534043,
+                ],
+            },
+            lang: {
+                "de": [
+                    2955322228313148611,
+                ],
+            },
+        ),
+        "prop:ruin_arch_west_sandstone": (
+            defs: [
+                14786222218855629104,
+            ],
+            files: {
+                "icons/props/ruin_arch_west_sandstone.png": [
+                    11532992734647388902,
+                ],
+            },
+            lang: {
+                "de": [
+                    2288066577452326721,
+                ],
+            },
+        ),
+        "prop:ruin_blocks": (
+            defs: [
+                3101313326004223040,
+            ],
+            files: {
+                "icons/props/ruin_blocks.png": [
+                    5111227800770878806,
+                ],
+            },
+            lang: {
+                "de": [
+                    6653649310586904995,
+                ],
+            },
+        ),
+        "prop:ruin_blocks_sandstone": (
+            defs: [
+                656878511535248560,
+            ],
+            files: {
+                "icons/props/ruin_blocks_sandstone.png": [
+                    12495638766846152985,
+                ],
+            },
+            lang: {
+                "de": [
+                    417469754360893077,
+                ],
+            },
+        ),
+        "prop:ruin_chimney": (
+            defs: [
+                2231258346614125510,
+            ],
+            files: {
+                "icons/props/ruin_chimney.png": [
+                    6255668809259724782,
+                ],
+            },
+            lang: {
+                "de": [
+                    12030535288454390300,
+                ],
+            },
+        ),
+        "prop:ruin_chimney_sandstone": (
+            defs: [
+                13694114173613835724,
+            ],
+            files: {
+                "icons/props/ruin_chimney_sandstone.png": [
+                    4342221011152761276,
+                ],
+            },
+            lang: {
+                "de": [
+                    6997465154487766906,
+                ],
+            },
+        ),
+        "prop:ruin_corner_north": (
+            defs: [
+                7422874745313205837,
+            ],
+            files: {
+                "icons/props/ruin_corner_north.png": [
+                    6077435489868048511,
+                ],
+            },
+            lang: {
+                "de": [
+                    17856865320078251402,
+                ],
+            },
+        ),
+        "prop:ruin_corner_north_sandstone": (
+            defs: [
+                8346977744202282897,
+            ],
+            files: {
+                "icons/props/ruin_corner_north_sandstone.png": [
+                    8058357266567067698,
+                ],
+            },
+            lang: {
+                "de": [
+                    13284942307783878416,
+                ],
+            },
+        ),
+        "prop:ruin_corner_west": (
+            defs: [
+                15655945747606179067,
+            ],
+            files: {
+                "icons/props/ruin_corner_west.png": [
+                    4791809041578135629,
+                ],
+            },
+            lang: {
+                "de": [
+                    5003412671990213523,
+                ],
+            },
+        ),
+        "prop:ruin_corner_west_sandstone": (
+            defs: [
+                4578252393793561343,
+            ],
+            files: {
+                "icons/props/ruin_corner_west_sandstone.png": [
+                    5992174645172918051,
+                ],
+            },
+            lang: {
+                "de": [
+                    8699735896964454455,
+                ],
+            },
+        ),
+        "prop:ruin_door_east": (
+            defs: [
+                4025209948528903773,
+            ],
+            files: {
+                "icons/props/ruin_door_east.png": [
+                    16801785486274447517,
+                ],
+            },
+            lang: {
+                "de": [
+                    16701607471972998588,
+                ],
+            },
+        ),
+        "prop:ruin_door_east_sandstone": (
+            defs: [
+                11812535004329046387,
+            ],
+            files: {
+                "icons/props/ruin_door_east_sandstone.png": [
+                    16128864567186163419,
+                ],
+            },
+            lang: {
+                "de": [
+                    7475840408571880870,
+                ],
+            },
+        ),
+        "prop:ruin_door_top": (
+            defs: [
+                15154518470334724258,
+            ],
+            files: {
+                "icons/props/ruin_door_top.png": [
+                    2336690742099888956,
+                ],
+            },
+            lang: {
+                "de": [
+                    1239841402512440087,
+                ],
+            },
+        ),
+        "prop:ruin_door_top_sandstone": (
+            defs: [
+                3796690347460182480,
+            ],
+            files: {
+                "icons/props/ruin_door_top_sandstone.png": [
+                    6492637383147415491,
+                ],
+            },
+            lang: {
+                "de": [
+                    2711517441059784971,
+                ],
+            },
+        ),
+        "prop:ruin_door_west": (
+            defs: [
+                18208267423831700972,
+            ],
+            files: {
+                "icons/props/ruin_door_west.png": [
+                    9352654407213442584,
+                ],
+            },
+            lang: {
+                "de": [
+                    4977866818146015623,
+                ],
+            },
+        ),
+        "prop:ruin_door_west_sandstone": (
+            defs: [
+                2441215507646213948,
+            ],
+            files: {
+                "icons/props/ruin_door_west_sandstone.png": [
+                    3031356866523555455,
+                ],
+            },
+            lang: {
+                "de": [
+                    2806602662499672007,
+                ],
+            },
+        ),
+        "prop:ruin_fallen_east": (
+            defs: [
+                1984805921267879273,
+            ],
+            files: {
+                "icons/props/ruin_fallen_east.png": [
+                    4469454283118936206,
+                ],
+            },
+            lang: {
+                "de": [
+                    14403865866830762606,
+                ],
+            },
+        ),
+        "prop:ruin_fallen_east_sandstone": (
+            defs: [
+                16872622508764069461,
+            ],
+            files: {
+                "icons/props/ruin_fallen_east_sandstone.png": [
+                    9157440116610333966,
+                ],
+            },
+            lang: {
+                "de": [
+                    8162031207728650540,
+                ],
+            },
+        ),
+        "prop:ruin_fallen_stones": (
+            defs: [
+                15395064681186327515,
+            ],
+            files: {
+                "icons/props/ruin_fallen_stones.png": [
+                    4150650416585426915,
+                ],
+            },
+            lang: {
+                "de": [
+                    7327030293870304637,
+                ],
+            },
+        ),
+        "prop:ruin_fallen_stones_sandstone": (
+            defs: [
+                1492679260702959651,
+            ],
+            files: {
+                "icons/props/ruin_fallen_stones_sandstone.png": [
+                    3059032112274518536,
+                ],
+            },
+            lang: {
+                "de": [
+                    5919007727219245669,
+                ],
+            },
+        ),
+        "prop:ruin_fallen_west": (
+            defs: [
+                9851957048198050394,
+            ],
+            files: {
+                "icons/props/ruin_fallen_west.png": [
+                    8181594659296886149,
+                ],
+            },
+            lang: {
+                "de": [
+                    5791063148397456833,
+                ],
+            },
+        ),
+        "prop:ruin_fallen_west_sandstone": (
+            defs: [
+                9004550893339550878,
+            ],
+            files: {
+                "icons/props/ruin_fallen_west_sandstone.png": [
+                    12638080214501486915,
+                ],
+            },
+            lang: {
+                "de": [
+                    1314450800271052057,
+                ],
+            },
+        ),
+        "prop:ruin_pillar": (
+            defs: [
+                6632230248945055132,
+            ],
+            files: {
+                "icons/props/ruin_pillar.png": [
+                    257954975411104818,
+                ],
+            },
+            lang: {
+                "de": [
+                    13855973161300832296,
+                ],
+            },
+        ),
+        "prop:ruin_pillar_broken": (
+            defs: [
+                5103646562817645053,
+            ],
+            files: {
+                "icons/props/ruin_pillar_broken.png": [
+                    8111550258947595871,
+                ],
+            },
+            lang: {
+                "de": [
+                    4173925529967616595,
+                ],
+            },
+        ),
+        "prop:ruin_pillar_broken_sandstone": (
+            defs: [
+                16089901400748073569,
+            ],
+            files: {
+                "icons/props/ruin_pillar_broken_sandstone.png": [
+                    2049594435674220533,
+                ],
+            },
+            lang: {
+                "de": [
+                    10542925393230998017,
+                ],
+            },
+        ),
+        "prop:ruin_pillar_fallen": (
+            defs: [
+                2539921701137802560,
+            ],
+            files: {
+                "icons/props/ruin_pillar_fallen.png": [
+                    16771348391077950962,
+                ],
+            },
+            lang: {
+                "de": [
+                    1382433748675418780,
+                ],
+            },
+        ),
+        "prop:ruin_pillar_fallen_sandstone": (
+            defs: [
+                5390209833254325220,
+            ],
+            files: {
+                "icons/props/ruin_pillar_fallen_sandstone.png": [
+                    13230939399914108721,
+                ],
+            },
+            lang: {
+                "de": [
+                    8778397974812595424,
+                ],
+            },
+        ),
+        "prop:ruin_pillar_sandstone": (
+            defs: [
+                9830799679734219584,
+            ],
+            files: {
+                "icons/props/ruin_pillar_sandstone.png": [
+                    18400899829212189163,
+                ],
+            },
+            lang: {
+                "de": [
+                    6596156290877093310,
+                ],
+            },
+        ),
+        "prop:ruin_rubble_l": (
+            defs: [
+                14512159272830990913,
+            ],
+            files: {
+                "icons/props/ruin_rubble_l.png": [
+                    7245812697858693821,
+                ],
+            },
+            lang: {
+                "de": [
+                    11447439521411152726,
+                ],
+            },
+        ),
+        "prop:ruin_rubble_l_sandstone": (
+            defs: [
+                13026888680314836965,
+            ],
+            files: {
+                "icons/props/ruin_rubble_l_sandstone.png": [
+                    9145281427163338013,
+                ],
+            },
+            lang: {
+                "de": [
+                    186982753820234184,
+                ],
+            },
+        ),
+        "prop:ruin_rubble_m": (
+            defs: [
+                844132052120333089,
+            ],
+            files: {
+                "icons/props/ruin_rubble_m.png": [
+                    10470194154351480280,
+                ],
+            },
+            lang: {
+                "de": [
+                    7119532122442793391,
+                ],
+            },
+        ),
+        "prop:ruin_rubble_m_sandstone": (
+            defs: [
+                8883619859552098437,
+            ],
+            files: {
+                "icons/props/ruin_rubble_m_sandstone.png": [
+                    11782897370576354017,
+                ],
+            },
+            lang: {
+                "de": [
+                    8782972045728133991,
+                ],
+            },
+        ),
+        "prop:ruin_rubble_s": (
+            defs: [
+                15357753683965758147,
+            ],
+            files: {
+                "icons/props/ruin_rubble_s.png": [
+                    92830531531557161,
+                ],
+            },
+            lang: {
+                "de": [
+                    9568020347913874713,
+                ],
+            },
+        ),
+        "prop:ruin_rubble_s_sandstone": (
+            defs: [
+                6918144629240604527,
+            ],
+            files: {
+                "icons/props/ruin_rubble_s_sandstone.png": [
+                    12413877790908170080,
+                ],
+            },
+            lang: {
+                "de": [
+                    15793922553840923637,
+                ],
+            },
+        ),
+        "prop:ruin_stair": (
+            defs: [
+                10497060752108971299,
+            ],
+            files: {
+                "icons/props/ruin_stair.png": [
+                    3863465361326711152,
+                ],
+            },
+            lang: {
+                "de": [
+                    16895526166205735552,
+                ],
+            },
+        ),
+        "prop:ruin_stair_sandstone": (
+            defs: [
+                9634956036799503971,
+            ],
+            files: {
+                "icons/props/ruin_stair_sandstone.png": [
+                    10985090242864116141,
+                ],
+            },
+            lang: {
+                "de": [
+                    9900876993310486876,
+                ],
+            },
+        ),
+        "prop:ruin_tower": (
+            defs: [
+                6713071600076323738,
+            ],
+            files: {
+                "icons/props/ruin_tower.png": [
+                    10231722229111129246,
+                ],
+            },
+            lang: {
+                "de": [
+                    10215440059695971004,
+                ],
+            },
+        ),
+        "prop:ruin_tower_sandstone": (
+            defs: [
+                526539683466544956,
+            ],
+            files: {
+                "icons/props/ruin_tower_sandstone.png": [
+                    5904070695098151781,
+                ],
+            },
+            lang: {
+                "de": [
+                    14318981639628808926,
+                ],
+            },
+        ),
+        "prop:ruin_tower_stump": (
+            defs: [
+                8407009527341538039,
+            ],
+            files: {
+                "icons/props/ruin_tower_stump.png": [
+                    15303522141130184680,
+                ],
+            },
+            lang: {
+                "de": [
+                    5218414557111520699,
+                ],
+            },
+        ),
+        "prop:ruin_tower_stump_sandstone": (
+            defs: [
+                9734906339812656547,
+            ],
+            files: {
+                "icons/props/ruin_tower_stump_sandstone.png": [
+                    15059554059050757594,
+                ],
+            },
+            lang: {
+                "de": [
+                    6771381232156545073,
+                ],
+            },
+        ),
+        "prop:ruin_wall": (
+            defs: [
+                14056242356951206631,
+            ],
+            files: {
+                "icons/props/ruin_wall.png": [
+                    16152368861971467895,
+                ],
+            },
+            lang: {
+                "de": [
+                    2769689959429778252,
+                ],
+            },
+        ),
+        "prop:ruin_wall_broken": (
+            defs: [
+                440539119772588504,
+            ],
+            files: {
+                "icons/props/ruin_wall_broken.png": [
+                    11572229879346436186,
+                ],
+            },
+            lang: {
+                "de": [
+                    10884395540454387807,
+                ],
+            },
+        ),
+        "prop:ruin_wall_broken_sandstone": (
+            defs: [
+                9342285698182679834,
+            ],
+            files: {
+                "icons/props/ruin_wall_broken_sandstone.png": [
+                    3300696828425795116,
+                ],
+            },
+            lang: {
+                "de": [
+                    5521856255865994567,
+                ],
+            },
+        ),
+        "prop:ruin_wall_end": (
+            defs: [
+                17996992396890863480,
+            ],
+            files: {
+                "icons/props/ruin_wall_end.png": [
+                    4699465528805724161,
+                ],
+            },
+            lang: {
+                "de": [
+                    10158792361937431983,
+                ],
+            },
+        ),
+        "prop:ruin_wall_end_sandstone": (
+            defs: [
+                11446286745463156914,
+            ],
+            files: {
+                "icons/props/ruin_wall_end_sandstone.png": [
+                    2985735415836501187,
+                ],
+            },
+            lang: {
+                "de": [
+                    3551669243957893627,
+                ],
+            },
+        ),
+        "prop:ruin_wall_low": (
+            defs: [
+                12899650227895306767,
+            ],
+            files: {
+                "icons/props/ruin_wall_low.png": [
+                    16612647371289798566,
+                ],
+            },
+            lang: {
+                "de": [
+                    17223143053749278858,
+                ],
+            },
+        ),
+        "prop:ruin_wall_low_overgrown": (
+            defs: [
+                11028510993497612129,
+            ],
+            files: {
+                "icons/props/ruin_wall_low_overgrown.png": [
+                    8755361890708160411,
+                ],
+            },
+            lang: {
+                "de": [
+                    15277394644970585383,
+                ],
+            },
+        ),
+        "prop:ruin_wall_low_overgrown_sandstone": (
+            defs: [
+                698052129665055175,
+            ],
+            files: {
+                "icons/props/ruin_wall_low_overgrown_sandstone.png": [
+                    12644815269712724017,
+                ],
+            },
+            lang: {
+                "de": [
+                    4758596371504078657,
+                ],
+            },
+        ),
+        "prop:ruin_wall_low_sandstone": (
+            defs: [
+                12115738607353853449,
+            ],
+            files: {
+                "icons/props/ruin_wall_low_sandstone.png": [
+                    5543185091913654860,
+                ],
+            },
+            lang: {
+                "de": [
+                    17862733093597118168,
+                ],
+            },
+        ),
+        "prop:ruin_wall_overgrown": (
+            defs: [
+                6610944059566028133,
+            ],
+            files: {
+                "icons/props/ruin_wall_overgrown.png": [
+                    7878701147015263266,
+                ],
+            },
+            lang: {
+                "de": [
+                    3030537475989908389,
+                ],
+            },
+        ),
+        "prop:ruin_wall_overgrown_sandstone": (
+            defs: [
+                3074655117499519385,
+            ],
+            files: {
+                "icons/props/ruin_wall_overgrown_sandstone.png": [
+                    1399403625502206159,
+                ],
+            },
+            lang: {
+                "de": [
+                    16751083091527018677,
+                ],
+            },
+        ),
+        "prop:ruin_wall_sandstone": (
+            defs: [
+                16196543592156995475,
+            ],
+            files: {
+                "icons/props/ruin_wall_sandstone.png": [
+                    2170326066354214776,
+                ],
+            },
+            lang: {
+                "de": [
+                    3451768454749911660,
+                ],
+            },
+        ),
+        "prop:ruin_window": (
+            defs: [
+                6699450814936128795,
+            ],
+            files: {
+                "icons/props/ruin_window.png": [
+                    15074772606258105419,
+                ],
+            },
+            lang: {
+                "de": [
+                    10921709631250420575,
+                ],
+            },
+        ),
+        "prop:ruin_window_sandstone": (
+            defs: [
+                151094254170475827,
+            ],
+            files: {
+                "icons/props/ruin_window_sandstone.png": [
+                    15072672545561955014,
+                ],
+            },
+            lang: {
+                "de": [
+                    12953320513311645641,
                 ],
             },
         ),
@@ -76468,6 +78092,36 @@
         "structure:room_tavern": (
             defs: [
                 15154621525156534009,
+            ],
+        ),
+        "structure:ruin_gate": (
+            defs: [
+                7991515920121396003,
+            ],
+        ),
+        "structure:ruin_gate_sandstone": (
+            defs: [
+                2150907978851673834,
+            ],
+        ),
+        "structure:ruin_keep": (
+            defs: [
+                13789795817842058301,
+            ],
+        ),
+        "structure:ruin_keep_sandstone": (
+            defs: [
+                14131225984836567156,
+            ],
+        ),
+        "structure:ruin_tower_wall": (
+            defs: [
+                14495659743035363974,
+            ],
+        ),
+        "structure:ruin_tower_wall_sandstone": (
+            defs: [
+                9608356529951138467,
             ],
         ),
         "structure:shop_front": (

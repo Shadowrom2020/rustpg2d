@@ -793,6 +793,8 @@ within 1.5 seconds is one step, and so is a drag.
   picture (`pixeledit.rs` `take_undo`). A pose is mirrored by each bone's turn away from its rest, so left and right bones need no mirrored axes. A hand, a foot or a paw
   brought to a place (`limbs.rs` `solve`, called by `clipedit.rs` `clip_drag`) turns the two bones above it: the lower one about the axis it bends about already, then the
   limb the shortest way. A foot keeps its turn in the model's space, a hand goes with the forearm. It only makes keys: the game knows nothing of it.
+  The gimbal on the picked bone (`gimbal.rs`) says from the bone's three axes as they are seen what is under the pointer and what a drag comes to; every amount goes out from how the
+  bone was when it was taken hold of (`Grip`, `clip_gimbal`), so to and fro ends where it began. A bone other than the hips has keys of its place only once it was moved.
 - A **clip carried over** from a model with another skeleton (`carry.rs`) becomes such a made clip, one step like it. `Model::clip_carried` (`model/carry.rs`) turns each bone
   away from its rest as its partner turns away from its own, both in the model's space, so neither bones' axes nor names matter; the hips' moves are scaled by their height above
   the lowest joint; an arm is first pointed as the other's rests (A-pose and T-pose), a leg isn't, or the body would leave the ground. The source's turn to the front is in the

@@ -86,7 +86,7 @@ impl Workspace {
         let there = |name: &str| {
             let Some(b) = now.as_ref().and_then(|n| n.2.iter().find(|b| b.0 == name)).map(|b| &b.1) else { return String::new() };
             let said = |what: &str, v: Option<[f32; 3]>| v.map_or(String::new(), |[x, y, z]| format!(" {what} [{x}, {y}, {z}]"));
-            format!(";{}{}{}{}", said("turn", Some(b.turned)), said("move", b.moved), said("reach", b.place), if b.key { " *" } else if b.draft { " (not keyed)" } else { "" })
+            format!(";{}{}{}{}", said("turn", Some(b.turned)), said("move", Some(b.moved).filter(|v| self.clip_moves(id, name) || *v != [0.0; 3])), said("reach", b.place), if b.key { " *" } else if b.draft { " (not keyed)" } else { "" })
         };
         out.extend(joints.iter().map(|(node, name, at, parent)| {
             let axes = [world[*node].x_axis, world[*node].y_axis, world[*node].z_axis].map(|a| three(a.truncate().normalize_or_zero()));
@@ -394,7 +394,6 @@ mod tests {
         assert_eq!(steps(&ws), (3, 0), "the speed, the length and the pose");
         // One wrong bone: none is keyed.
         assert!(key(&mut ws, json!({"model": "hero", "at": 0.8, "bones": [{"bone": "Head", "turn": [0, 9, 0]}, {"bone": "Tail", "turn": [0, 0, 0]}]})).contains("no bone Tail"));
-        assert!(key(&mut ws, json!({"model": "hero", "at": 0.8, "bones": [{"bone": "Head", "move": [0, 1, 0]}]})).contains("only be turned"));
         assert!(key(&mut ws, json!({"model": "hero", "at": 3.0, "op": "paste"})).contains("the clip lasts 1.5 s"));
         assert!(steps(&ws) == (3, 0) && ws.made.edits["hero"].not_keyed(ws.assets.models.model("hero").unwrap()).is_none());
         let r = key(&mut ws, json!({"model": "hero", "at": 1.0, "op": "paste_mirrored", "from_at": 0.5}));
@@ -427,12 +426,15 @@ mod tests {
         assert!(line(&info(&mut ws, json!({"model": "hero", "clip": "Walking", "at": 0.3})), "LeftHand").contains(" reach ["));
         assert!(info(&mut ws, json!({"model": "hero", "clip": "Strolling"})).contains("no clip Strolling"));
         let r = key(&mut ws, json!({"model": "hero", "at": 0.5, "bones": [{"bone": "RightArm", "turn_by": [0, 0, 10]}, {"bone": "Hips", "move_by": [0, 0.02, 0]}]}));
-        assert!(r.contains("RightArm is turned to 0 0 80\n") && ws.clip_bone("hero", "Hips", 0.5).unwrap().moved.unwrap()[1] == -0.03, "{r}");
+        assert!(r.contains("RightArm is turned to 0 0 80\n") && ws.clip_bone("hero", "Hips", 0.5).unwrap().moved[1] == -0.03, "{r}");
         let was = ws.clip_bone("hero", "RightHand", 0.5).unwrap().place.unwrap();
         key(&mut ws, json!({"model": "hero", "at": 0.5, "bones": [{"bone": "RightHand", "reach_by": [-0.05, -0.08, 0.0]}]}));
         let now = ws.clip_bone("hero", "RightHand", 0.5).unwrap().place.unwrap();
         assert!([-0.05, -0.08, 0.0].iter().enumerate().all(|(k, d)| (now[k] - was[k] - d).abs() < 0.004), "{was:?} {now:?}");
-        assert!(key(&mut ws, json!({"model": "hero", "at": 0.5, "bones": [{"bone": "Head", "move_by": [0, 1, 0]}]})).contains("only be turned"));
+        // (Any other bone moves when it is told to, and is listed so.)
+        assert!(key(&mut ws, json!({"model": "hero", "at": 0.5, "bones": [{"bone": "Head", "move_by": [0, 0.1, 0]}]})).starts_with("Keyed at 0.5 s: Head"));
+        assert_eq!(ws.clip_bone("hero", "Head", 0.5).unwrap().moved, [0.0, 0.1, 0.0]);
+        edit(&mut ws, json!({"model": "hero", "op": "undo"}));
         let keys = |ws: &Workspace| ws.made.edits["hero"].rows(ws.assets.models.model("hero").unwrap());
         let (rows, at) = (keys(&ws), steps(&ws).0);
         let r = key(&mut ws, json!({"model": "hero", "at": 0, "whole": true, "bones": [{"bone": "Head", "turn_by": [0, 20, 0]}, {"bone": "Spine", "turn_by": [5, 0, 0]}]}));

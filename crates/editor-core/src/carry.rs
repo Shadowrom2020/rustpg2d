@@ -3,6 +3,8 @@
 //! doesn't need it), by the engine (`Model::clip_carried`), into the model's own file of made clips. What is carried is a made clip like any other
 //! from then on: edited, played, deleted.
 //!
+//! The source is a model of the project (by its id) or one opened from the asset library or a file (by its key: `carryfrom.rs`).
+//!
 //! Setting a pair is no step of the history (like where a map's card lies); carrying is one, with the file and the definition.
 
 use rustpg_engine::defs::ClipMap;
@@ -48,21 +50,22 @@ impl Workspace {
     }
 
     /// The two models clips are carried between, or why none can be.
-    fn carry_models(&self, id: &str, source: &str) -> Result<(&Model, &Model), String> {
+    fn carry_models<'a>(&'a self, id: &str, source: &'a str) -> Result<(&'a Model, &'a Model), String> {
         let (_, to) = self.clip_model(id)?;
         if id == source {
             return Err("a model can't carry clips over from itself: copy them in the 3D view".into());
         }
-        let def = self.project.db.model(source).ok_or_else(|| format!("there is no model \"{source}\""))?;
+        let ((there, sid), said) = (self.carry_where(source), self.carry_said(source));
+        let def = there.project.db.model(sid).ok_or_else(|| format!("there is no model \"{source}\""))?;
         if def.part.is_some() {
-            return Err(format!("{source} is a piece other models wear: it has no clips of its own"));
+            return Err(format!("{said} is a piece other models wear: it has no clips of its own"));
         }
-        let from = self.assets.models.model(source).ok_or_else(|| format!("{source} isn't loaded"))?;
+        let from = there.assets.models.model(sid).ok_or_else(|| format!("{said} isn't loaded"))?;
         if from.joints.len() < 2 {
-            return Err(format!("{source} has no skeleton"));
+            return Err(format!("{said} has no skeleton"));
         }
         if from.clips.is_empty() {
-            return Err(format!("{source} has no clips"));
+            return Err(format!("{said} has no clips"));
         }
         Ok((to, from))
     }
@@ -80,7 +83,7 @@ impl Workspace {
         Ok((crate::clipedit::bones_deep(to), crate::clipedit::bones_deep(from)))
     }
 
-    /// Whether model `id` has (nearly) every bone of `source`'s by its name: then its clips can be shared as they are (`share_clips`).
+    /// Whether model `id` has (nearly) every bone of `source`'s, another model of the project, by its name: then its clips can be shared as they are (`share_clips`).
     pub fn same_bones(&self, id: &str, source: &str) -> bool {
         let Ok((to, from)) = self.carry_models(id, source) else { return false };
         let hit = from.joints.iter().filter(|&&j| joint(to, &from.nodes[j].name).is_some()).count();
@@ -120,7 +123,7 @@ impl Workspace {
             return Err(format!("{id} has no bone {bone}"));
         }
         if let Some(f) = from.filter(|f| joint(src, f).is_none()) {
-            return Err(format!("{source} has no bone {f}"));
+            return Err(format!("{} has no bone {f}", self.carry_said(source)));
         }
         map.0.insert(bone.to_string(), Partner { from: from.map(str::to_string), how: How::Hand });
         self.keep_bone_map(id, source, map)?;
@@ -140,7 +143,8 @@ impl Workspace {
     /// The map as text: a line a bone of model `id`, `BONE = PARTNER (how)`.
     pub fn bone_map_lines(&self, id: &str, source: &str) -> Result<Vec<String>, String> {
         let (map, (own, theirs)) = (self.bone_map(id, source)?, self.carry_bones(id, source)?);
-        let mut out = vec![format!("bones of {id} on those of {source}: {} of {} have a partner", map.paired(), own.len())];
+        let said = self.carry_said(source);
+        let mut out = vec![format!("bones of {id} on those of {said}: {} of {} have a partner", map.paired(), own.len())];
         let (with, without): (Vec<_>, Vec<_>) = own.iter().partition(|b| map.of(&b.0).is_some());
         out.extend(with.iter().map(|(b, _)| format!("  {b} = {} ({})", map.of(b).unwrap_or(""), map.0[b].how.said())));
         let names = |of: Vec<&str>| of.join(", ");
@@ -149,14 +153,15 @@ impl Workspace {
         }
         let unused: Vec<&str> = theirs.iter().map(|b| b.0.as_str()).filter(|b| !map.0.values().any(|p| p.from.as_deref() == Some(b))).collect();
         if !unused.is_empty() {
-            out.push(format!("  {source}'s bones nothing goes by: {}", names(unused)));
+            out.push(format!("  {said}'s bones nothing goes by: {}", names(unused)));
         }
         Ok(out)
     }
 
     /// The clips `source` has, each with its seconds and the first animation that plays it.
     pub fn carry_clips_of(&self, source: &str) -> Vec<(String, f32, Option<String>)> {
-        let (Some(def), Some(m)) = (self.project.db.model(source), self.assets.models.model(source)) else { return Vec::new() };
+        let (there, sid) = self.carry_where(source);
+        let (Some(def), Some(m)) = (there.project.db.model(sid), there.assets.models.model(sid)) else { return Vec::new() };
         m.clips.iter().map(|c| (c.name.clone(), c.duration, def.clips.iter().find(|k| k.clip == c.name).map(|k| k.anim.clone()))).collect()
     }
 
@@ -167,13 +172,14 @@ impl Workspace {
 
     fn carried_through(&self, id: &str, source: &str, clip: &str, map: &BoneMap) -> Result<Clip, String> {
         let (to, from) = self.carry_models(id, source)?;
-        let c = from.clips.iter().find(|c| c.name == clip).ok_or_else(|| format!("{source} has no clip \"{clip}\""))?;
+        let ((there, sid), said) = (self.carry_where(source), self.carry_said(source));
+        let c = from.clips.iter().find(|c| c.name == clip).ok_or_else(|| format!("{said} has no clip \"{clip}\""))?;
         let pairs = map.pairs(to, from);
         if pairs.is_empty() {
-            return Err(format!("no bone of {id} has a partner in {source}: set some by hand"));
+            return Err(format!("no bone of {id} has a partner in {said}: set some by hand"));
         }
         // (As it is shown: one of the source's bought clips is turned to the front there, and a made one never is.)
-        to.clip_carried(from, c, &pairs, self.clip_turned(source, clip), frames(c)).ok_or_else(|| format!("{clip} has no length"))
+        to.clip_carried(from, c, &pairs, there.clip_turned(sid, clip), frames(c)).ok_or_else(|| format!("{clip} has no length"))
     }
 
     /// The clips in the file of made clips `file` on the bones of `m`, also when no definition lists it.
@@ -206,7 +212,7 @@ impl Workspace {
         // (Those in the file, too, when the definition doesn't list it: writing would replace them.)
         let there = self.names_in(&self.project.root.join(&rel));
         let held = Workspace::clips_in(m, was.as_deref());
-        let theirs = self.project.db.model(source).ok_or("no source")?;
+        let theirs = self.carry_def(source).ok_or("no source")?;
         let mut names: Vec<String> = Vec::new();
         let (mut now, mut maps, mut written, mut reused) = (was.clone(), Vec::<ClipMap>::new(), Vec::new(), Vec::new());
         for c in clips {
@@ -262,12 +268,12 @@ impl Workspace {
         })?;
         // (One kept as it was guessed, by an earlier version: let go of.)
         self.keep_bone_map(id, source, map)?;
-        let mut said = Vec::new();
+        let (from, mut said) = (self.carry_said(source), Vec::new());
         if !written.is_empty() {
-            said.push(format!("Carried over from {source}: {}. In {rel}", written.join("; ")));
+            said.push(format!("Carried over from {from}: {}. In {rel}", written.join("; ")));
         }
         if !reused.is_empty() {
-            said.push(format!("Nothing written for what {rel} holds already, carried from {source} the same way: {}", reused.join("; ")));
+            said.push(format!("Nothing written for what {rel} holds already, carried from {from} the same way: {}", reused.join("; ")));
         }
         said.extend(listed_too(&others).into_iter().chain(without));
         let said = said.join(". ");

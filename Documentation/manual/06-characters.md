@@ -317,8 +317,14 @@ An imported animal without an attack, a figure from another program that is to w
 another whose bones have other names and rest another way. The workshop's *Carry clips over…* (under *More clips*), or *Carry over…* beside a gap in
 [What a model still lacks](#what-a-model-still-lacks), opens the window:
 
-1. **Clips of** picks the model they come from: any model of the project with a skeleton and clips, also one on a rig template. Opened from a
-   gap, the models that play that animation come first and the clip that does is ticked.
+1. **From** says where the clips come from. Opened from a gap, the models that play that animation come first and the clip that does is ticked.
+   - *This project*: **Clips of** picks any other model of the project with a skeleton and clips, also one on a rig template.
+   - *The library*: the models of your [asset library](11-asset-library.md) with clips, as cards; *Find* looks through them by name, a click takes one, *Another model* goes back to the
+     cards. It is read in the library.
+   - *A file…*: *Browse…* picks a `.glb` anywhere on your disk: an animation from Mixamo or Meshy, any model with a skeleton and clips. A file of animations
+     without a figure is fine (it is shown as its bones alone); one without a skeleton or without clips is refused, and says which. Mixamo gives `.fbx` files: save them as `.glb` in Blender first.
+
+   Neither the library's model nor the file comes into the project: only the clips you carry over do.
 2. **Which bone is which** is a table: each bone of this model, its partner over there, and how it was found: *same name*, *name alike* (`mixamorig:LeftArm`,
    `arm.L` and `LeftArm` are one) or *by shape* (the hips, the back, the head, and every leg and arm from the body outwards, so two skeletons without one
    common name still find each other). A name doesn't count where the shapes say otherwise. A bone without a partner stays as it rests on the bone it hangs on:
@@ -331,7 +337,8 @@ another whose bones have other names and rest another way. The workshop's *Carry
    *Replace clips made here* is ticked, which is what you want after correcting a pair. Models drawn from the same file (a guard and a farmer of one body) share these clips: what
    one of them got is in the others' lists too, and carrying it to them again only maps it. The line at the end says what was written and what was there already.
 
-A table you corrected is kept with the project (not in the game), so the next clip from the same model needs no correcting again. Between two models with the same bones the window
+A table you corrected is kept with the project (not in the game), so the next clip from the same model needs no correcting again
+(a library model is known by its id there, a file by its name and its number of bones, wherever it lies). Between two models with the same bones the window
 offers *Share them instead*: nothing is copied, the animations play the other model's file.
 
 What to expect:

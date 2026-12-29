@@ -300,6 +300,15 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
         c.check("the carried clip is a made one", made.contains("smoke_bite (played by attack)"), text(&r));
         let r = call(client, "carry_clips", bite).await?;
         c.check("carry_clips again writes nothing", !is_error(&r) && text(&r).contains("Nothing written for what ") && text(&r).contains("smoke_bite, played by attack") && !text(&r).contains("Carried over"), text(&r));
+        let r = call(client, "carry_clips", json!({"model": "cow", "from": "wolf", "from_library": "wolf"})).await?;
+        c.check("carry_clips from two sources is refused", is_error(&r) && text(&r).contains("name one source"), text(&r));
+        // (Where the library has one: a test's may be empty.)
+        let r = call(client, "carry_clips", json!({"model": "cow", "from_library": "wolf"})).await?;
+        if !is_error(&r) {
+            c.check("carry_clips reads a library model", text(&r).contains("on those of wolf of the library: ") && text(&r).contains("wolf of the library's clips: "), text(&r));
+        }
+        let r = call(client, "carry_clips", json!({"model": "cow", "from_file": "/nowhere/moves.glb"})).await?;
+        c.check("carry_clips from a file that isn't there is refused", is_error(&r) && text(&r).contains("moves.glb can't be read"), text(&r));
     }
     if on.play {
         let r = call(client, "play_test", json!({"map": on.map, "script": "wait 1; status; shot a", "timeout_secs": 30})).await?;

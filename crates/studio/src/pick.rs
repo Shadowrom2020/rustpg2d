@@ -32,6 +32,8 @@ pub enum Key {
     FormFile(u64),
     /// The Scripts & plugins page: a plugin file to add.
     PluginFile,
+    /// *Carry clips over*: the file whose clips are carried.
+    CarryFile,
     /// A definition's icon (`iconblock.rs`): the picture copied in.
     Icon,
 }

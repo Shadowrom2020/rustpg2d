@@ -385,6 +385,7 @@ entering the map. `runtime/changes_tests.rs` pins the rows a test can see.
 | `battle` | C | C | – | the fight's music fades by itself; `peace`, the track before it, stays |
 | `item_use`, `gathering`, `moves` | C | C | – | of the moment |
 | `game_over` | C | C | – | |
+| `dev.record` | C | C | – | what events did (the editor's Play tab only); its clock and numbers go on |
 | `party` | C | C | walking alone | the party goes on, and arrives whole |
 | `chasms` | C | C | the leap | its goal is a tile of the map |
 | `furniture` | C | C | the seat | |
@@ -417,6 +418,14 @@ lines at most, and a line said again shortly after is counted, not kept twice. A
 The runner writes everything said into `log.txt` beside the saves (`RUSTPG_LOG` moves or stops it). The editor opens no log: its
 own lines go to the terminal, a game's to the Play tab's *Messages*. Answers are no messages and stay prints: `status`,
 `[autoplay]`, `[perf]`, a script's `print`.
+
+### The record of what events did
+
+`runtime/record.rs`, asked for by the Play tab alone (`Game::record_events`; `Dev::record` is `None` in every other game, and nothing is counted or kept
+then). `ActionRunner` tells its host when an action begins and when it is done; between the two the record compares the world with how it was (`Seen`: flags,
+variables, quests, bags, coins, the map's things), so a change is found whatever made it: *Set flag*, a script function, a quest's reward. Each event has a number, carried by its
+actions in `ActionCtx::event`; actions queued without one get it when their first begins. What changes between two actions belongs to no event, but for
+the answer an action waited for. The newest 200 events are kept, 100 actions of each. `runtime/overlays.rs` draws the Play tab's zones, hitboxes, use spots, ways and senses.
 
 ### Frame
 

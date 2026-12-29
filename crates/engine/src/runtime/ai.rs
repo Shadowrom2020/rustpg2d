@@ -50,7 +50,7 @@ pub(super) struct Ai {
     /// seconds left; over once it sees a foe, gets there or the time is up.
     pub rush: Option<(Who, f32)>,
     /// The way home (`walk_home`), shared with patrols and schedules.
-    walker: super::patrol::Walker,
+    pub(super) walker: super::patrol::Walker,
 }
 
 super::entity::rare!(Ai);

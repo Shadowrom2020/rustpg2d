@@ -11,6 +11,7 @@ pub mod encounter;
 pub mod along;
 pub mod art;
 pub mod assetfiles;
+pub mod balance;
 pub mod bonemap;
 pub mod carry;
 pub mod carryfrom;

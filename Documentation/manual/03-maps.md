@@ -754,6 +754,12 @@ while you work on the map underneath (since 0.36).
 Their order in the list is the drawing order. The map's tab draws them as the game does. In the example,
 cloud shadows drift over the Wilds and dark mist moves far below the mine's chasm.
 
+### The level a map is meant for
+
+**Meant for level** (*Balance*, since 0.47) is the level you expect the party to have on this map (0: not said). The game never reads
+it: the [Balance page](04-objects-and-zones.md#the-balance-page) measures the map's fights against it, and an encounter zone without a
+level of its own is rated by it.
+
 ### Map screen and fog of war
 
 The in-game map screen (M) and the minimap show the map **drawn in ink on parchment** (since

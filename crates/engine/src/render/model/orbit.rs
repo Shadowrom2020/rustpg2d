@@ -157,6 +157,11 @@ pub struct ClipPose {
 }
 
 impl ClipPose {
+    /// How many world pixels one unit of the model's space is, as the game draws it (its definition's height).
+    pub fn pixels(&self) -> f32 {
+        self.scale
+    }
+
     /// `view` looking at place `at` of the model's space: it is in the picture's middle.
     pub fn centre(&self, view: &mut Orbit, at: Vec3) {
         view.pan = (at - self.middle) / self.radius.max(1e-4);

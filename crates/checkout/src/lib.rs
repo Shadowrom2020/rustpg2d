@@ -256,7 +256,9 @@ mod tests {
 
     /// A small checkout: two models and a picture in the library, the models on the example's list.
     fn checkout(name: &str) -> PathBuf {
-        let repo = std::env::temp_dir().join(format!("rustpg-checkout-{name}-{}", std::process::id()));
+        // (Named as `rustpg_engine::paths::test_scratch` names them, which this crate can't ask: what a
+        // stopped run leaves is swept by the next test binary that knows the engine.)
+        let repo = std::env::temp_dir().join(format!("rustpg-under-test-{}/scratch/checkout-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         for d in ["models", "defs"] {
             std::fs::create_dir_all(repo.join(STARTER).join(d)).unwrap();

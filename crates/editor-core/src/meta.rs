@@ -586,7 +586,7 @@ mod tests {
         assert_eq!(folder_moved("Village", "Village/People"), None, "not into a folder inside it");
         assert_eq!(folder_renamed("Village/People/Kids", "Village/People", "Old/People").as_deref(), Some("Old/People/Kids"));
         assert_eq!(folder_renamed("Village/Peoples", "Village/People", "Old/People"), None);
-        let dir = std::env::temp_dir().join(format!("rustpg-folders-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("folders");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -615,7 +615,7 @@ mod tests {
     #[test]
     fn hidden_and_locked_things_are_kept_in_meta_and_leave_with_the_thing() {
         use rustpg_engine::entity::{EntityInstance, EntityKind};
-        let dir = std::env::temp_dir().join(format!("rustpg-marks-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("marks");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -665,7 +665,7 @@ mod tests {
 
     #[test]
     fn the_file_keeps_what_says_something_about_something_there() {
-        let dir = std::env::temp_dir().join(format!("rustpg-meta-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("meta");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut meta = Meta::default();

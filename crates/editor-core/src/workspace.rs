@@ -631,7 +631,7 @@ mod tests {
     /// the definitions' *Saved* must not cover), a change that saves by itself; the project's old files are whole.
     #[test]
     fn a_failed_save_is_said() {
-        let dir = std::env::temp_dir().join(format!("rustpg-failed-save-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("failed-save");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

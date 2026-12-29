@@ -202,7 +202,7 @@ mod tests {
     }
 
     fn project(name: &str) -> (PathBuf, Workspace) {
-        let dir = std::env::temp_dir().join(format!("rustpg-mcp-kit-{name}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("mcp-kit-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir.join("game")).unwrap();

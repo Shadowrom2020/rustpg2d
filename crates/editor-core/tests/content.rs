@@ -62,7 +62,7 @@ fn starter_library_is_consistent() {
 fn the_starter_folder_saved_again_is_the_same() {
     let root = repo().join(rustpg_editor_core::repo_mode::STARTER);
     let mut project = Project::load(&root).expect("the starter library as a project");
-    let out = std::env::temp_dir().join(format!("rustpg-starter-saved-{}", std::process::id()));
+    let out = rustpg_engine::paths::test_scratch("starter-saved");
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(out.join("defs")).unwrap();
     project.root = out.clone();
@@ -151,7 +151,7 @@ fn writing_a_linked_file_leaves_the_librarys_alone() {
     type Writer = fn(&Path, &[u8]) -> std::io::Result<()>;
     let writers: [(&str, Writer); 3] =
         [("files::write_file", |p, b| rustpg_editor_core::files::write_file(p, b)), ("sys::write", rustpg_engine::sys::write), ("sys::write_synced", rustpg_engine::sys::write_synced)];
-    let dir = std::env::temp_dir().join(format!("rustpg-linked-{}", std::process::id()));
+    let dir = rustpg_engine::paths::test_scratch("linked");
     for (name, write) in writers {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

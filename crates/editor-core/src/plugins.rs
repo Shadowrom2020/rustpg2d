@@ -326,7 +326,7 @@ mod tests {
     #[test]
     fn a_plugin_is_added_set_up_moved_and_taken_out() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-plugins-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("plugins");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -392,7 +392,7 @@ mod tests {
     #[test]
     fn a_plugins_keys_get_other_defaults_are_turned_off_and_their_clashes_are_named() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-plugin-keys-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("plugin-keys");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

@@ -301,7 +301,7 @@ mod tests {
 
     /// A scratch project with map `den` holding an encounter of four giant rats (25 XP) and a wolf (50 XP).
     fn den(tag: &str, difficulty: Difficulty, level: u32) -> (std::path::PathBuf, Workspace) {
-        let dir = std::env::temp_dir().join(format!("rustpg-encounter-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("encounter-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

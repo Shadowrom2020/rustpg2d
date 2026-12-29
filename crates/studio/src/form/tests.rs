@@ -59,7 +59,7 @@ struct Shop {
 /// A prop's form as a definition's tab shows it, on a project of its own: what changes is
 /// taken as a step of the history once a frame.
 fn prop_form(name: &str, value: Value) -> (Harness<'static, Shop>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("rustpg-form-{name}-{}", std::process::id()));
+    let dir = rustpg_engine::paths::test_scratch(&format!("form-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     editor_core::files::create_project(&dir).unwrap();

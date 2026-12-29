@@ -847,7 +847,7 @@ mod tests {
     fn compact_models_keep_the_looks() {
         use rustpg_engine::defs::ModelDef;
         use rustpg_engine::model::Model;
-        let dir = std::env::temp_dir().join(format!("rustpg-compact-models-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("compact-models");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -900,7 +900,7 @@ mod tests {
     #[test]
     fn compact_models_of_some_files_leaves_the_others() {
         use rustpg_engine::defs::ModelDef;
-        let dir = std::env::temp_dir().join(format!("rustpg-compact-some-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("compact-some");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -927,7 +927,7 @@ mod tests {
     #[test]
     fn a_buildings_pictures_can_be_asked_for() {
         use rustpg_engine::defs::PropDef;
-        let dir = std::env::temp_dir().join(format!("rustpg-render-building-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("render-building");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -942,7 +942,7 @@ mod tests {
 
     #[test]
     fn icons_are_rendered_only_with_a_graphics_device() {
-        let dir = std::env::temp_dir().join(format!("rustpg-icon-render-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("icon-render");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

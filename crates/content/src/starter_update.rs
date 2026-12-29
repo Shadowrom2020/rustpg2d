@@ -557,7 +557,7 @@ mod tests {
         assert!(history.missing(&v2).is_empty());
         assert!(!history.missing(&starter([1, 2, 3, 255], vec![], "v3")).is_empty(), "a new picture and script aren't covered");
 
-        let root = std::env::temp_dir().join(format!("rustpg_starter_update_{}", std::process::id())).join("library");
+        let root = rustpg_engine::paths::test_scratch("starter_update").join("library");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -618,7 +618,7 @@ mod tests {
         let mut history = StarterHistory::default();
         history.record(&v1);
         history.record(&v2);
-        let root = std::env::temp_dir().join(format!("rustpg_starter_item_model_{}", std::process::id())).join("library");
+        let root = rustpg_engine::paths::test_scratch("starter_item_model").join("library");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -654,7 +654,7 @@ mod tests {
         let mut history = StarterHistory::default();
         history.record(&v1);
         history.record(&v2);
-        let root = std::env::temp_dir().join(format!("rustpg_starter_take_{}", std::process::id())).join("lib");
+        let root = rustpg_engine::paths::test_scratch("starter_take").join("lib");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -681,7 +681,7 @@ mod tests {
         let mut history = StarterHistory::default();
         history.record(&v1);
         history.record(&v2);
-        let root = std::env::temp_dir().join(format!("rustpg_starter_replaced_{}", std::process::id())).join("lib");
+        let root = rustpg_engine::paths::test_scratch("starter_replaced").join("lib");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -710,7 +710,7 @@ mod tests {
         let mut history = StarterHistory::default();
         history.record(&v1);
         history.record(&v2);
-        let root = std::env::temp_dir().join(format!("rustpg_starter_together_{}", std::process::id())).join("lib");
+        let root = rustpg_engine::paths::test_scratch("starter_together").join("lib");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -750,7 +750,7 @@ mod tests {
         history.record(&v2);
         assert!(history.missing(&v2).is_empty());
 
-        let root = std::env::temp_dir().join(format!("rustpg_starter_lang_{}", std::process::id())).join("library");
+        let root = rustpg_engine::paths::test_scratch("starter_lang").join("library");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };

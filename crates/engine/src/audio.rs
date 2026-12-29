@@ -1086,7 +1086,7 @@ mod tests {
 
     /// A project in the temp folder with these sound files (id, the file's bytes): `sounds/ID.wav`.
     fn project_with(name: &str, files: &[(&str, Vec<u8>)]) -> Project {
-        let root = std::env::temp_dir().join(format!("rustpg_audio_{name}_{}", std::process::id()));
+        let root = crate::paths::test_scratch(&format!("audio_{name}"));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("sounds")).unwrap();
         let mut db = crate::defs::Database::default();

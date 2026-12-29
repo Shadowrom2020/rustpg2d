@@ -446,7 +446,7 @@ mod tests {
     }
 
     fn temp_dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rustpg-test-{name}-{}", std::process::id()));
+        let d = rustpg_engine::paths::test_scratch(&format!("test-{name}"));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

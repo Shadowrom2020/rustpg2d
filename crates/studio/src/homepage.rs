@@ -200,7 +200,7 @@ mod ui_tests {
         if cfg!(windows) {
             return;
         }
-        let base = std::env::temp_dir().join(format!("rustpg-tilde-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("tilde");
         editor_core::files::config_dir_here(Some(base.join("config")));
         // (Under test the home folder is a scratch one: `paths::home`.)
         let home = rustpg_engine::paths::home().unwrap();
@@ -232,7 +232,7 @@ mod ui_tests {
         use editor_core::library::NewGame;
         use egui::accesskit::Role;
         use rustpg_engine::project::SexChoice;
-        let base = std::env::temp_dir().join(format!("rustpg-home-new-game-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("home-new-game");
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = Shell::around(Workspace::empty(), Default::default());

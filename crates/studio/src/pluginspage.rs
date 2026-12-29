@@ -368,7 +368,7 @@ mod ui_tests {
     #[test]
     fn a_plugin_is_added_from_the_library_and_its_parameters_are_set_by_name() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-pluginspage-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("pluginspage");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -419,7 +419,7 @@ mod ui_tests {
     #[test]
     fn a_plugins_key_is_typed_turned_off_and_back_and_its_clash_shows() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-pluginkeys-page-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("pluginkeys-page");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

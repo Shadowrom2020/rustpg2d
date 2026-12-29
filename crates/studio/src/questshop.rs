@@ -267,7 +267,7 @@ mod ui_tests {
 
     #[test]
     fn a_closed_project_leaves_no_quest_designers_behind() {
-        let dir = std::env::temp_dir().join(format!("rustpg-questshop-forget-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("questshop-forget");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -303,7 +303,7 @@ mod ui_tests {
     #[test]
     fn the_quest_designer_tells_the_quest_leads_to_the_giver_and_adds_a_step() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-questshop-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("questshop");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();

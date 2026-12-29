@@ -133,7 +133,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_file_written_again_at_once_with_as_many_bytes_is_another() {
-        let dir = std::env::temp_dir().join(format!("rustpg_filestamp_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("filestamp");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("a.ron");

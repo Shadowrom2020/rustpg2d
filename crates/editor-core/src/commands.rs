@@ -1443,7 +1443,7 @@ mod tests {
     /// the editor's complete test: they were all just "Tag" and "Delete definition").
     #[test]
     fn a_steps_name_says_which_definition_it_was() {
-        let dir = std::env::temp_dir().join(format!("rustpg-step-names-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("step-names");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

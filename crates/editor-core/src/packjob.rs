@@ -207,7 +207,7 @@ mod tests {
 
     /// A project's chest as a pack, and an empty library of its own.
     fn setup(tag: &str) -> (Workspace, PathBuf, Vec<u8>) {
-        let dir = std::env::temp_dir().join(format!("rustpg-packjob-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("packjob-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();

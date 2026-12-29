@@ -298,7 +298,7 @@ mod tests {
 
     #[test]
     fn a_language_is_added_translated_and_counted() {
-        let dir = std::env::temp_dir().join(format!("rustpg-langs-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("langs");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn a_language_added_later_takes_the_librarys_translations_of_its_assets() {
-        let dir = std::env::temp_dir().join(format!("rustpg-langs-library-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("langs-library");
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn a_font_for_what_the_editors_font_lacks_is_found_in_the_project_or_on_this_computer() {
-        let dir = std::env::temp_dir().join(format!("rustpg-langs-fonts-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("langs-fonts");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

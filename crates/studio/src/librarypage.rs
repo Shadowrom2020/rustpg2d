@@ -979,7 +979,7 @@ mod ui_tests {
     #[test]
     fn a_new_one_starts_as_a_library_asset_under_its_own_name() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-new-from-library-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("new-from-library");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1073,7 +1073,7 @@ mod ui_tests {
     #[test]
     fn a_new_project_starts_with_the_basics_of_the_library() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-new-project-{}", std::process::id())).join("my-game");
+        let dir = rustpg_engine::paths::test_scratch("new-project").join("my-game");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -1108,7 +1108,7 @@ mod ui_tests {
             state: NewAsset,
             asked: Vec<(RefKind, String, std::path::PathBuf)>,
         }
-        let dir = std::env::temp_dir().join(format!("rustpg-gallery-file-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("gallery-file");
         std::fs::create_dir_all(&dir).unwrap();
         let picture = dir.join("old_oak-tree.png");
         std::fs::write(&picture, rustpg_engine::imageio::Rgba::new(8, 8).encode().unwrap()).unwrap();
@@ -1177,7 +1177,7 @@ mod ui_tests {
     #[test]
     fn sending_what_the_library_has_in_another_version_asks_first() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-library-send-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("library-send");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         std::fs::create_dir_all(dir.join("library")).unwrap();
@@ -1237,7 +1237,7 @@ mod ui_tests {
     #[test]
     fn a_library_asset_is_found_ticked_and_added_with_what_it_needs() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-library-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("library");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1294,7 +1294,7 @@ mod ui_tests {
     #[test]
     fn all_the_level_3_spells_are_ticked_and_added_as_one_step() {
         use egui_kittest::kittest::NodeT;
-        let dir = std::env::temp_dir().join(format!("rustpg-library-level3-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("library-level3");
         let _ = std::fs::remove_dir_all(&dir);
         // A small library: spells of levels 1 to 3, one with an icon on a sheet of its own.
         let lib_dir = dir.join("library");
@@ -1384,7 +1384,7 @@ mod ui_tests {
     fn the_library_is_filtered_by_pack_licence_and_tag_and_an_asset_looked_at_closely() {
         use rustpg_content::packs::PackManifest;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-library-filters-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("library-filters");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         std::fs::create_dir_all(dir.join("library")).unwrap();

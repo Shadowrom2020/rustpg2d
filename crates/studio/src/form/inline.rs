@@ -328,7 +328,7 @@ mod ui_tests {
     #[test]
     fn a_field_that_names_a_file_takes_one_from_a_dialog_into_the_project() {
         // A project's folder of the test's own, and a sound file outside it.
-        let dir = std::env::temp_dir().join(format!("rustpg-form-file-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("form-file");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("game")).unwrap();
         let outside = dir.join("Door slam.ogg");

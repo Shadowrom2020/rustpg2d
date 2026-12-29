@@ -481,7 +481,7 @@ mod tests {
 
     #[test]
     fn the_games_icon_is_picked_from_a_picture_and_put_aside_again() {
-        let dir = std::env::temp_dir().join(format!("rustpg-icon-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("icon");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("game")).unwrap();
         crate::files::create_project(&dir.join("game")).unwrap();
@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn the_preflight_names_missing_translations_and_unused_files_with_where_to_mend_them() {
-        let dir = std::env::temp_dir().join(format!("rustpg-preflight-leads-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("preflight-leads");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -535,7 +535,7 @@ mod tests {
 
     #[test]
     fn a_runner_of_another_engine_is_refused() {
-        let dir = std::env::temp_dir().join(format!("rustpg-runner-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("runner");
         std::fs::create_dir_all(&dir).unwrap();
         let same = fake_runner(&dir, "same", &format!("echo {}", rustpg_engine::ENGINE_BUILD));
         assert_eq!(check(&same, Duration::from_secs(5)), Ok(()));

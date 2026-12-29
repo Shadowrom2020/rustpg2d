@@ -100,7 +100,7 @@ mod tests {
     /// `example_project` in the current folder (the Windows zip's layout).
     #[test]
     fn without_a_project_only_a_checkout_opens_its_example() {
-        let dir = std::env::temp_dir().join(format!("rustpg-start-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("start");
         std::fs::create_dir_all(dir.join(EXAMPLE)).unwrap();
         std::fs::write(dir.join(EXAMPLE).join("project.ron"), "()").unwrap();
         assert_eq!(pick_project(None, None), None);

@@ -490,7 +490,7 @@ mod tests {
     #[cfg(unix)] // AppImages are made on Linux (paths, permissions)
     fn appimage_contents() {
         use backhand::{FilesystemReader, InnerNode};
-        let tmp = std::env::temp_dir().join(format!("rustpg_appimage_test_{}", std::process::id()));
+        let tmp = rustpg_engine::paths::test_scratch("appimage_test");
         let _ = std::fs::remove_dir_all(&tmp);
         let img = appimage_squashfs(&spec(&tmp)).unwrap();
         let fs = FilesystemReader::from_reader(Cursor::new(img)).unwrap();
@@ -521,7 +521,7 @@ mod tests {
 
     #[test]
     fn desktop_and_metainfo() {
-        let tmp = std::env::temp_dir().join(format!("rustpg_meta_test_{}", std::process::id()));
+        let tmp = rustpg_engine::paths::test_scratch("meta_test");
         let s = spec(&tmp);
         let d = desktop_entry(&s, "knight-tales", "org.rustpg.knight_tales");
         assert!(d.contains("Exec=knight-tales\n") && d.contains("Icon=org.rustpg.knight_tales\n") && d.contains("Categories=Game;RolePlaying;\n"));

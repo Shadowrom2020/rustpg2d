@@ -419,7 +419,7 @@ mod tests {
     /// home screen makes one.
     fn fresh(tag: &str) -> (Workspace, std::path::PathBuf) {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-tours-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("tours-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

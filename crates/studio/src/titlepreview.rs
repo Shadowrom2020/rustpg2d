@@ -197,7 +197,7 @@ mod tests {
     /// In view while its page is drawn, however long a frame takes; hidden once other frames went by without it.
     #[test]
     fn it_is_in_view_by_frames_not_by_the_clock() {
-        let dir = std::env::temp_dir().join(format!("rustpg_titlepreview_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("titlepreview");
         editor_core::files::create_project(&dir).unwrap();
         let ws = editor_core::Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_ui_state(

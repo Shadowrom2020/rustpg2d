@@ -1599,7 +1599,7 @@ pub(crate) mod tests {
     /// An empty project with model `id` from `files` (its own, then its clips'), `idle` its idle clip; read without a graphics
     /// device.
     pub(crate) fn scratch(tag: &str, id: &str, files: &[&str], idle: &str) -> (Workspace, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-clipedit-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("clipedit-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         std::fs::create_dir_all(dir.join("models")).unwrap();

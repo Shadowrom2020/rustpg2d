@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn progress_file_round_trip() {
         // (Not through RUSTPG_SETTINGS_DIR: the settings test sets it, tests run in parallel.)
-        let path = std::env::temp_dir().join(format!("rustpg_ach_{}/achievements.ron", std::process::id()));
+        let path = crate::paths::test_scratch("ach").join("achievements.ron");
         let _ = std::fs::remove_file(&path);
         assert_eq!(Progress::load_from(&path), Progress::default());
         let mut p = Progress::default();

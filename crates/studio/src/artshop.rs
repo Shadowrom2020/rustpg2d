@@ -493,7 +493,7 @@ mod ui_tests {
     #[test]
     fn a_sounds_loop_is_dragged_on_its_waveform_and_its_volume_set() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-artshop-sound-{}", std::process::id())).join("game");
+        let dir = rustpg_engine::paths::test_scratch("artshop-sound").join("game");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -563,7 +563,7 @@ mod ui_tests {
 
     #[test]
     fn a_sheet_is_cut_into_frames_and_gets_an_animation() {
-        let dir = std::env::temp_dir().join(format!("rustpg-artshop-{}", std::process::id())).join("game");
+        let dir = rustpg_engine::paths::test_scratch("artshop").join("game");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

@@ -1130,7 +1130,7 @@ mod tests {
 
     #[test]
     fn saving_writes_the_rhai_beside_the_text_scripts() {
-        let root = std::env::temp_dir().join(format!("rustpg_visual_{}", std::process::id()));
+        let root = crate::paths::test_scratch("visual");
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("scripts")).unwrap();
         std::fs::write(root.join("scripts/main.rhai"), "fn greet(who) {\n    say(who, \"Hello!\");\n}\n").unwrap();

@@ -143,7 +143,7 @@ fn what_a_new_game_a_load_and_a_map_change_clear() {
     let _in = g.put_in_place();
     let g = &mut g;
     // (The saves in a folder of the test's own: this is the repository's example.)
-    let saves = std::env::temp_dir().join(format!("rustpg-changes-{}", std::process::id()));
+    let saves = crate::paths::test_scratch("changes");
     std::fs::create_dir_all(&saves).unwrap();
     crate::project::set_saves_dir(&g.project.root.clone(), saves.clone());
     std::fs::write(saves.join("there.ron"), "(version: 4, place: (map: \"farmhouse_cellar\", pos: (144.0, 144.0), facing: Up), clock: (hour: 12.0))").unwrap();

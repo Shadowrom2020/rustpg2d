@@ -189,7 +189,7 @@ mod tests {
     use super::*;
 
     fn project(name: &str) -> (std::path::PathBuf, Workspace) {
-        let dir = std::env::temp_dir().join(format!("rustpg-assetfiles-{name}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("assetfiles-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

@@ -316,7 +316,7 @@ mod ui_tests {
     /// The example's barbarian in a new project, its form drawn as its tab draws it (a change is
     /// a step of the history).
     fn harness(name: &str) -> (Harness<'static, State>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-subclasses-{name}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("subclasses-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let example = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");

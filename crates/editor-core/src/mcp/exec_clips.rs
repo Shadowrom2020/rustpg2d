@@ -418,6 +418,12 @@ mod tests {
         let r = said(ws.mcp_exec(Call::ModelInfo(ModelInfoParams { model: "hero".into(), bones: Some(true), clip: None, at: None })));
         assert!(r.contains("  LeftArm < LeftShoulder at ") && r.matches("; can reach").count() == 4 && r.contains("cheer (1.5 s)"), "{r}");
         assert!(edit(&mut ws, json!({"model": "hero", "op": "delete", "name": "cheer"})).contains("played by wave"));
+        // Its build is said when it has one.
+        let build = |ws: &mut Workspace| said(ws.mcp_exec(Call::ModelInfo(ModelInfoParams { model: "hero".into(), bones: None, clip: None, at: None })));
+        assert!(!build(&mut ws).contains("its build"));
+        ws.build_set("hero", "LeftArm", crate::proportions::Across::Width, 1.2, true).unwrap();
+        assert!(build(&mut ws).contains("(upsert_def model `bone_scales`): LeftArm: width x 1.2, depth x 1; RightArm: width x 1.2, depth x 1"));
+        ws.build_reset("hero", None, true).unwrap();
         // How the bones are at a moment, of the clip being made and of any other; nudged from there; and every key at once.
         let info = |ws: &mut Workspace, p: serde_json::Value| said(ws.mcp_exec(Call::ModelInfo(serde_json::from_value(p).unwrap())));
         let line = |r: &str, bone: &str| r.lines().find(|l| l.starts_with(&format!("  {bone} < "))).unwrap_or_else(|| panic!("{r}")).to_string();

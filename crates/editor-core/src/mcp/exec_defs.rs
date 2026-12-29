@@ -676,6 +676,10 @@ impl Workspace {
         }
         out.extend(self.clip_lines(&d.id));
         out.extend(d.part.iter().flat_map(|p| &p.fitted).map(|f| format!("{} (upsert_def model `part.fitted`)", f.said())));
+        let built = self.build_changed(&d.id);
+        if !built.is_empty() {
+            out.push(format!("its build, bones made wider or narrower across, 1 = as built (upsert_def model `bone_scales`): {}", built.iter().map(crate::proportions::said).collect::<Vec<_>>().join("; ")));
+        }
         let at = (p.clip.is_some() || p.at.is_some()).then(|| (p.clip.as_deref(), p.at.unwrap_or(0.0)));
         if p.bones.unwrap_or(false) || at.is_some() {
             out.extend(self.bone_lines(&d.id, at)?);

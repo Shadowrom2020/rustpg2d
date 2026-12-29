@@ -49,6 +49,7 @@ pub use items::*;
 pub use loading::*;
 pub use orbit::*;
 pub use pictures::*;
+pub use posed::{bone_across, BoneAcross};
 pub use stills::*;
 pub use textures::*;
 

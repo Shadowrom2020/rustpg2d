@@ -221,7 +221,7 @@ impl Gimbal {
 }
 
 /// How far `p` is from the line between two places.
-fn to_line(p: Vec2, [a, b]: [Vec2; 2]) -> f32 {
+pub(crate) fn to_line(p: Vec2, [a, b]: [Vec2; 2]) -> f32 {
     let ab = b - a;
     let t = if ab.length_squared() > 1e-6 { ((p - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
     p.distance(a + ab * t)

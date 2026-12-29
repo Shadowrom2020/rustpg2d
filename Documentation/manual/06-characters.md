@@ -186,7 +186,8 @@ imported in the model workshop.
   about it: for a hand seen close), and *As the game sees it* goes back to the game's own view. Its skeleton is drawn over it (*Bones* hides it) and moves with it; a
   click picks the nearest bone and says its name. The list under it shows the model at rest or in **any clip its files
   hold**, also one no animation plays yet: *Play* / *Pause*, *Loop*, and a strip of the clip's time, dragged to look
-  at a moment. A piece is shown on a figure it fits, and can be moved on its bone there ([A piece that doesn't sit right](#a-piece-that-doesnt-sit-right)). Looking at it changes nothing.
+  at a moment. A piece is shown on a figure it fits, and can be moved on its bone there ([A piece that doesn't sit right](#a-piece-that-doesnt-sit-right)); a figure's bones can be made
+  wider or narrower ([A build of your own](#a-build-of-your-own)). Looking at it changes nothing.
 - **Making a clip** (since 0.47) happens there too, under the list of clips: [Making an animation](#making-an-animation) below.
 - Its form sets the **height** (standing, in world pixels: a person is about 40) and *Playable* /
   *Female* for the character creator.
@@ -414,6 +415,26 @@ program. In the view **From every side** the piece is shown on a figure, with th
 Look at it in a clip too (the list under the view): the piece goes with its bone. The game, its portraits and every picture in the editor draw it so. Cloth that swings goes on swinging from
 where it now hangs. The piece's file is never changed, each change is a step *Undo* takes back, and the fits are written in the piece's definition (*Moved on its bone* in its form: `part: (fitted: [(body, bone,
 offset, turn, scale)])`; no body = every figure, no bone = the one that moves most of the piece). It moves the piece as a whole; its shape is the file's.
+
+#### A build of your own
+
+Since 0.47 a figure is made stouter, slimmer or broader in the shoulders in its own tab, without a modelling program: the smith gets a blacksmith's arms, the innkeeper a belly. In the view
+**From every side** click a bone. Two bars lie across it, **W** for its width and **D** for its depth:
+
+1. **Drag a bar's end** outwards to make the flesh round that bone wider, inwards to make it narrower; the number is shown beside it. *Shift* goes ten times finer, *Ctrl* in steps of 0.05. A bar that
+   points straight at you can't be dragged: turn the view a little. Or type the numbers under **Proportions**: 1 is as built, 1.2 a fifth wider, from 0.5 to 2. The slim figures of the starter
+   library use 0.82 to 0.93, so small numbers go a long way. Width is sideways and depth front to back as the figure stands at rest; for a bone that runs sideways, such as an arm held out, width is up and down.
+2. **Mirror to the other side** (on at first) gives the bone of the same name on the other side the same numbers: both upper arms together.
+3. The bones you changed are listed with their numbers; a click picks one. **Reset** puts the picked bone back, **Reset all** the whole figure.
+4. **Save as a new build…** makes a model of its own out of it, on the same file: give it a name (*Stout*; its id is then `hero_stout`). Its clips, colours and clothes go along, every piece that
+   fits the first figure fits the new one, and where the character creator offers the first it offers the new one too (a figure only your own characters should have is taken out of the
+   bodies in the race's tab again). *and leave … as it was* (ticked at first) gives the figure you started from the proportions it had before.
+   Then choose the new model in a character's **Look**.
+
+Only the flesh changes; the joints stay where they are. So every clip fits, hands hold things where they did, and outfits, plate and cloaks worn on the figure widen with it. The picture shows the
+figure in its own clothes: look at it in a clip and from behind too, since wide arms can touch a wide chest. **How long a bone is can't be changed**: that would move the joints, and every clip with them. (A
+smaller or taller figure is its *Height*.) The model's file is never changed, each change is a step *Undo* takes back, and the numbers are in the model's form as *Build: bone scales*
+(`bone_scales: [(bone, width, depth)]`).
 
 The 3D models' own tab (*Show all* in the Project browser) sorts them into playable figures, figures,
 pieces and rig templates.

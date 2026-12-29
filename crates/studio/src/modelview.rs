@@ -948,7 +948,7 @@ impl ModelView {
             ui.weak(format!("As {} the game turns the whole clip by {by:.0} degrees so that it faces the front. Keep as made, in the animation's row, plays it as it is here.", anims.join(", ")));
         }
         ui.horizontal(|ui| {
-            if ui.add_enabled(!saved, egui::Button::new("Save clip")).on_hover_text(format!("Into {} beside the model, which plays it from there. Undo takes it back", ws.project.db.model(id).map(editor_core::clipedit::made_file).unwrap_or_default())).clicked() {
+            if ui.add_enabled(!saved, egui::Button::new("Save clip")).on_hover_text(format!("Into {} beside the model, which plays it from there. Every model drawn from the same file has it in its lists too. Undo takes it back", ws.project.db.model(id).map(editor_core::clipedit::made_file).unwrap_or_default())).clicked() {
                 done = Some(ws.clip_save(id));
             }
             let (text, help) = if saved { ("Close clip", "It is no longer edited") } else { ("Discard", "What isn't saved of it is dropped") };

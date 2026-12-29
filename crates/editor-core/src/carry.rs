@@ -5,12 +5,12 @@
 //!
 //! Setting a pair is no step of the history (like where a map's card lies); carrying is one, with the file and the definition.
 
-use rustpg_engine::defs::{ClipMap, ModelDef};
+use rustpg_engine::defs::ClipMap;
 use rustpg_engine::model::{Clip, Model};
 use rustpg_engine::refactor::RefKind;
 
 use crate::bonemap::{joint, BoneMap, How, Partner};
-use crate::clipedit::{alike, anim_name, fps_of_keys, made_file};
+use crate::clipedit::{alike, anim_name, fps_of_keys, listed_too, made_file};
 use crate::meta::Meta;
 use crate::workspace::Workspace;
 
@@ -201,7 +201,7 @@ impl Workspace {
         }
         let map = self.bone_map(id, source)?;
         let (def, m) = self.clip_model(id)?;
-        let (rel, made, file) = (made_file(def), self.made_clips(id), def.file.clone());
+        let (rel, made) = (made_file(def), self.made_clips(id));
         let was = self.read_made(&rel)?;
         // (Those in the file, too, when the definition doesn't list it: writing would replace them.)
         let there = self.names_in(&self.project.root.join(&rel));
@@ -244,11 +244,10 @@ impl Workspace {
             names.push(name);
             if same.is_some() { &mut reused } else { &mut written }.push(line);
         }
-        let shares = |d: &ModelDef| d.file == file && d.part.is_none() && d.rig.is_none();
-        let others: Vec<String> = self.project.db.models.iter().filter(|d| d.id != id && shares(d)).map(|d| d.id.clone()).collect();
+        let (others, without) = self.made_for_too(id, now.as_deref().unwrap_or_default());
         let label = if names.len() == 1 { format!("Carry over the clip {}", names[0]) } else { format!("Carry over {} clips", names.len()) };
         self.write_made(&rel, was, now, &label, |d| {
-            if shares(d) && !d.clip_files.contains(&rel) {
+            if (d.id == id || others.contains(&d.id)) && !d.clip_files.contains(&rel) {
                 d.clip_files.push(rel.clone());
             }
             if d.id == id {
@@ -270,10 +269,7 @@ impl Workspace {
         if !reused.is_empty() {
             said.push(format!("Nothing written for what {rel} holds already, carried from {source} the same way: {}", reused.join("; ")));
         }
-        if !others.is_empty() {
-            let more = if others.len() > 3 { format!(" and {} more", others.len() - 3) } else { String::new() };
-            said.push(format!("In the list of {}{more} too: the same model file", others.iter().take(3).cloned().collect::<Vec<_>>().join(", ")));
-        }
+        said.extend(listed_too(&others).into_iter().chain(without));
         let said = said.join(". ");
         self.set_status(said.clone());
         Ok(said)
@@ -285,6 +281,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::clipedit::tests::scratch;
     use gfx::math::Vec3;
+    use rustpg_engine::defs::ModelDef;
     use rustpg_engine::render::model::{ClipOf, Models};
 
     const MODELS: &str = "assets/starter_library/models";

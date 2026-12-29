@@ -248,7 +248,7 @@ imported in the model workshop.
 - **Generate art** makes 3D characters, creatures and items' models with Meshy ([Art and sound ›
   Generate art](10-art-and-sound.md#generate-art-with-meshy)), and adds clips to a model.
 
-![The model workshop: the wolf walking on the four-legs rig template, the clip of each animation, the skeleton's picture with its joints](../images/editor-model.webp)
+![The model workshop: the wolf in the 3D view with its skeleton over it, its walk stopped at a moment; below, the preview as the game draws it and the clip of each animation](../images/editor-model.webp)
 
 ### Making an animation
 
@@ -283,7 +283,8 @@ a skeleton of its own, people and animals alike; a piece uses the clips of the f
 5. **Go on** at the next moment, and look at it with *Play*. The strip has a row for each bone with keys: a click on a key goes there and picks its
    bone, a key dragged moves to another frame. For a clip that repeats, paste the pose of its start at its end.
 6. **Save clip** writes it into a file of its own beside the model, and ***Plays*** gives it to an animation (idle, wave, attack…): from then
-   on the game plays it there.
+   on the game plays it there. Models drawn from the same model file (a guard and a farmer of one body) have the clip in their lists as well: it is
+   among the clips an animation can be given there and what fills a gap. None of them plays it until you say so; the line at the bottom names them.
 
 **With something in its hand.** *Holds*, above the picture, lists the project's items that have a 3D model: the one picked is in the figure's hand (a shield on its
 arm, a backpack on its back) as the game puts it, at every moment of the clip, so the hands of a bowman can be posed on the bow. It changes only the picture.
@@ -306,7 +307,7 @@ enough. *Mirror the clip* does that to the whole clip. Left and right are found 
   its row (*Animations*, beside the frames a second), so the game shows the same. A turn of the hips stays a turn, and a figure laid on its side lies as you
   laid it. Untick it to have the game turn that clip to the front too; the view then says by how many degrees. A copy of a turned clip, and a pose or the standing pose
   taken from one, look as they did there.
-- *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it).
+- *Edit clip* opens one you made before, *Delete clip* removes it (not while an animation plays it, on this model or on another that has it from the same file: the line says which).
 - AI agents make clips with `clip_edit` and `clip_key` and look at them with `model_sheet` ([AI agents](13-ai-agents.md)).
 
 ### Carrying clips from another model

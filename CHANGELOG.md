@@ -9,7 +9,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Castle ruins** in the starter library: 29 building props in each of two looks (grey ashlar with moss, sandstone): walls whole,
   overgrown, broken and low, corners, a window wall, a gate arch and a doorway walked through (two solid sides and a top that doesn't
   block), a chimney stump, a round tower and its stump, a stair (solid), pillars, rubble and fallen blocks; and the structures
-  *Ruined gate*, *Ruined wall with tower* and *Ruined keep* in both looks. The example has a ruined watchtower in the wilds.
+  *Ruined gate*, *Ruined wall with tower* and *Ruined keep* in both looks; two grey pieces generated with Meshy, a headless knight's
+  statue and a fallen king's head. The example has a ruined watchtower with the statue in the wilds.
 - **A 3D model seen from every side:** the model workshop has a 3D view, drawn as the game draws the model: a drag turns it, one with the
   right or middle button moves it, the wheel zooms, *Centre on the bone* looks at the picked bone, *As the game sees it* goes back to the game's view. Its skeleton lies over it in the pose shown, a click picks the nearest bone and
   names it, and any clip the model's files hold (not only those its animations play) can be played, looped and stopped at a moment.
@@ -61,6 +62,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.
 - The model check asks only figures for hands and for walk, idle, attack and hurt: a chest or a tree is no longer told that it lacks them.
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
+
+### Fixed
+- A building too small for its room's wall (spoiled or hand-written data) no longer stops the game when its map is entered.
+- **A clip made for one model is there for every model of the same file:** *Save clip* put the file of made clips (`models/<file>_made.glb`) only into the list of the
+  model it was made on, so a guard and a farmer of one body didn't see each other's clips, and a clip of the same name was refused there without one to be seen. Now the save
+  lists it on every model drawn from that model file, in the same step of the history. A model that has a clip of such a name from another file keeps its own and is left out, which the line at the bottom says.
+  *Delete clip* is also refused while a model plays the clip that has it as a shared clip or through a rig template.
+- **The editor's script says when a control is disabled:** `clickon` on a greyed-out control prints `"NAME" is disabled: not clicked` instead of the line of a click that did nothing.
 
 ## 0.46.0-alpha.1 — 2026-12-28
 

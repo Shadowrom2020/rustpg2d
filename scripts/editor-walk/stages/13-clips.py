@@ -25,6 +25,14 @@ def made_of(proj, model):
     return file, names, [a for a, c in re.findall(r'anim: "([^"]+)",\s+clip: "([^"]+)"', own) if c in names]
 
 
+def same_file(defs, file, made):
+    """Whether exactly the models drawn from `file` list `made`; what is said when not."""
+    own = {re.search(r'\n        id: "([^"]+)"', b).group(1): b for b in defs.split("\n    ),") if '\n        id: "' in b}
+    of = {m for m, b in own.items() if f'\n        file: "{file}"' in b}
+    has = {m for m, b in own.items() if f'"{made}"' in b}
+    return len(of) > 1 and of == has, f"drawn from it: {sorted(of)}; listing it: {sorted(has)}"
+
+
 def places(output, *names):
     """Where the bones and the key asked for were said to be (`model boneat`, `model keyat`: the last answer of each)."""
     found = {n: re.findall(rf"\[model\] {re.escape(n)}@(-?\d+),(-?\d+)", output) for n in names}
@@ -121,6 +129,24 @@ def stage(t):
     with open(os.path.join(proj, "defs", "models.ron")) as f:
         defs = f.read()
     t.expect("the definition lists it and plays it", "models/human_m_made.glb" in defs and 'clip: "salute"' in defs)
+
+    # The farmer and the elder (a build with other bone widths) are drawn from the hero's file: the clip is there for them too.
+    made = "models/human_m_made.glb"
+    t.expect("every model of the file lists it, no other does", *same_file(defs, "models/human_m.glb", made))
+    o = t.editor(proj, "shared")
+    o.do("tab def:model:farmer", "wait 3")
+    o.check("a clip saved on the hero is offered on the farmer", ["model clip salute", "model time 0.25", "model"], has=" clip=salute at=0.25/1.00 ", hasnt=["no clip salute", "=salute@"])
+    o.do("model turn 0 0", "wait 0.4")
+    o.shot("24-the-heros-clip-on-the-farmer")
+    o.check("and played there", ["model play wave salute", "wait 0.4", "model"], has="wave=salute@12")
+    o.check("the elder has it too", ["tab def:model:elder", "wait 3", "model clip salute", "model"], has=" clip=salute ", hasnt="no clip salute")
+    o.check("a new clip saved on the elder is undone on the farmer too", ["model newclip nod", "model saveclip", "wait 0.6", "tab def:model:farmer", "wait 1", "model clip nod", "edit.undo", "wait 0.6", "model clip nod"],
+            has=["Saved the clip nod in models/human_m_made.glb", "farmer: no clip nod"])
+    o.check("saved, the button is disabled and says so", ["model editclip salute", "wait 0.4", "clickon Save clip"], has='[clickon] "Save clip" is disabled: not clicked')
+    o.do("model discardclip", "tab def:model:hero", "wait 3", "model play wave -", "wait 0.3")
+    o.check("not deleted while the farmer plays it", "model deleteclip salute", has="salute is played by wave of farmer")
+    o.do("edit.undo", "wait 0.4", "tab def:model:farmer", "model play wave -", "file.save_all", "wait 0.5")
+    o.run()
 
     # The gimbal on an elbow: numbers by words, handles dragged by their places, one axis at a time; the switch; undone.
     (ex, ey), turn, move = at["RightForeArm"], elbow["Turn about X"], elbow["Move along Y"]

@@ -75,6 +75,11 @@ impl Control {
         }
         s
     }
+
+    /// Why a click on it does nothing: it is greyed out.
+    pub fn unusable(&self) -> Option<String> {
+        self.disabled.then(|| format!("\"{}\" is disabled: not clicked ({})", self.name, self.describe()))
+    }
 }
 
 /// Keeps the named nodes of the accessibility tree egui makes at the end of every frame.
@@ -242,6 +247,13 @@ pub fn pick<'a>(controls: &'a [Control], words: &[String]) -> Result<&'a Control
     }
 }
 
+/// Whether the control that `clickon` with these words would click is greyed out in what was drawn last.
+pub fn greyed_out(ctx: &egui::Context, words: &[String]) -> bool {
+    let controls = on_screen(ctx);
+    let (words, _) = how(&controls, words);
+    pick(&controls, words).is_ok_and(|c| c.disabled)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,6 +264,27 @@ mod tests {
 
     fn words(line: &str) -> Vec<String> {
         line.split_whitespace().map(str::to_string).collect()
+    }
+
+    /// A greyed-out control is there, and says that a click would do nothing.
+    #[test]
+    fn a_disabled_control_says_so_instead_of_being_clicked() {
+        let mut started = false;
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(300.0, 100.0)).build_ui(move |ui| {
+            if !std::mem::replace(&mut started, true) {
+                start(ui.ctx());
+            }
+            let _ = ui.add_enabled(false, egui::Button::new("Save clip"));
+            let _ = ui.add_enabled(false, egui::Button::new("X")).widget_info_named("Remove it");
+            let _ = ui.button("Discard");
+        });
+        h.run_steps(4);
+        let list = on_screen(&h.ctx);
+        let said = |line: &str| pick(&list, &words(line)).unwrap().unusable();
+        assert!(said("Save clip").is_some_and(|s| s.starts_with("\"Save clip\" is disabled: not clicked (")), "{list:?}");
+        assert!(said("Remove it").is_some(), "also one named by hand: {list:?}");
+        assert_eq!(said("Discard"), None);
+        assert!(greyed_out(&h.ctx, &words("Save clip right")) && !greyed_out(&h.ctx, &words("Discard")) && !greyed_out(&h.ctx, &words("Nothing")));
     }
 
     #[test]

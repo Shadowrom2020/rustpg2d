@@ -1,10 +1,14 @@
 #head headc.txt
 tab def:model:wolf
-wait 2
+wait 3
 model anim walk
 model face turn
+model turn 60 12
+model clip Walking
+model time 0.3
 wait 3
 model
-hover 1000 880
+hover 1000 960
+wait 0.5
 shot $S/out/model.png
 quit

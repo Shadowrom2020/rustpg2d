@@ -471,6 +471,7 @@
 /icons/props/ruin_blocks.png
 /icons/props/ruin_rubble_m.png
 /icons/props/ruin_rubble_s.png
+/icons/props/ruin_statue.png
 /icons/props/ruin_tower.png
 /icons/props/ruin_wall_end.png
 /icons/props/ruin_wall_low.png
@@ -2519,6 +2520,7 @@
 /models/ruin_blocks_a_3d.glb
 /models/ruin_rubble_m_a_3d.glb
 /models/ruin_rubble_s_a_3d.glb
+/models/ruin_statue_3d.glb
 /models/ruin_tower_a_3d.glb
 /models/ruin_wall_end_a_3d.glb
 /models/ruin_wall_low_a_3d.glb

@@ -1631,7 +1631,7 @@ impl Placed<'_> {
             return Vec::new();
         }
         let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
-        let t = s.room_wall.clamp(1.0, hw.min(hd) - 1.0);
+        let t = s.room_wall.clamp(1.0, (hw.min(hd) - 1.0).max(1.0));
         s.openings
             .iter()
             .filter(|o| o.sill > 0.0)
@@ -1648,7 +1648,7 @@ impl Placed<'_> {
     /// each covers (a rectangle round its piece of wall), in the order of the model's parts.
     pub fn sectors(&self, flip: bool) -> Vec<gfx::math::Rect> {
         let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
-        let t = self.shape.room_wall.clamp(1.0, hw.min(hd) - 1.0);
+        let t = self.shape.room_wall.clamp(1.0, (hw.min(hd) - 1.0).max(1.0));
         room_sectors(self.hitbox)
             .windows(2)
             .map(|s| {

@@ -6,7 +6,7 @@ def stage(t):
     project = t.example()
 
     s = t.editor(project, "sheet")
-    s.do("tab def:prop:chest", "wait 1.5", "hover 800 450", "wheel -900", "wait 1")
+    s.do("tab def:prop:chest", "wait 1.5", "hover 800 450", "wheel -1100", "wait 1")
     s.check("add an event to a prop", ["clickon + Add an event…", "wait 0.8", "clickon When the player uses it or talks to it", "wait 0.8", "status"], has="history=1/")
     s.check("add a line to it", ["clickon + Line", "wait 0.8", "labels", "status"], has="history=")
     s.check("the line's text", ["clickon Line #1", "type Hello from the walk", "press Escape", "wait 1", "status"], has="[dialog]")

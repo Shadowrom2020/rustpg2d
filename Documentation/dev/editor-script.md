@@ -120,7 +120,7 @@ Controls are found by their names in egui's accessibility tree of the running wi
 
 - `tab NAME` opens a tab (`tab_named` in `shell.rs`): `def:KIND:ID` (`def:item:potion`),
   `kind:item` (everything of a kind as cards or a list, `Tab::Kind`), `map:NAME`, `graph:MAP`,
-  `settings:rules`, `settings:hero-party`…, `script:main.rhai`, `overview`, `world`, `names`,
+  `settings:rules`, `settings:hero-party`…, `script:main.rhai`, `overview`, `world`, `names`, `balance`,
   `publish`, `library`, `art`, `help`, `agents`, `prefs`, `play`, `problems`, `history`.
 - `panel NAME SHARE` gives the group of panels holding the tab `NAME` (named as for `tab`:
   `project` is the Project browser, `problems`, `overview` the documents' place) `SHARE` of the
@@ -329,6 +329,11 @@ with the tab not shown these say so and do nothing.
   the history, *Scale encounter ZONE*), *Cancel*; prints `encounter zone=Z@MAP difficulty= size= level=
   xp= rating=low|moderate|high|deadly budgets=L/M/H group=[…] list=[id:XPxN …] aim= proposal=-|id:OLD>NEW,…
   xp=A>B rating=… said="…"`.
+- `balance [view fights|creatures|items|size N|own|level N|own|accept low|moderate|high|marked on|off|find TEXT…|-|sort COLUMN [down]|-|list|go K]`
+  the Balance page (`tab balance` shows it; the words work without it): the table, the party asked about (`own`: the game's size, each
+  place's level), the hardest acceptable fight, only the marked ones, *Search*, a column by its head (`hit-points`, `lone-hero`); prints
+  `balance view= size= level=own|N accept= fights=N marked=N creatures=N items=N rows=N sort=-|COLUMN[:down]`. `list` prints the rows shown, a
+  line each (`K: map | place | Too hard|- | level | xp | difficulty | rounds | lone hero | foes`; `-` = empty), `go K` goes where a click on row K does.
 - `factions [add NAME…|name ID NAME…|id OLD NEW|remove ID|set A B hostile|neutral|friendly|kills_dont_matter ID on|off]`
   prints `factions=[id:name …] player=ID table=[a/b:attitude …] kills_dont_matter=[id …]`.
 - `hooks [add HOOK FUNCTION|new HOOK|on|off K|priority K N|function K F|up|down K|remove K]` (K = the

@@ -14,7 +14,7 @@ const AIMS: [Difficulty; 3] = [Difficulty::Low, Difficulty::Moderate, Difficulty
 
 #[derive(Default)]
 pub struct EncounterBlock {
-    /// The zone shown: (map, zone uid), and the level it said when the party's numbers were taken from it.
+    /// The zone shown: (map, zone uid), and the level it is meant for (its own, else its map's) when the party's numbers were taken from it.
     at: Option<(String, u32)>,
     zone_level: u32,
     /// The party asked about (from the project's party size and the zone's level when the zone is first shown).
@@ -38,9 +38,9 @@ impl EncounterBlock {
     fn point_at(&mut self, ws: &Workspace, map: &str, uid: u32) -> Option<EncounterFacts> {
         let first = ws.encounter_facts(map, &uid.to_string(), None, None).ok()?;
         let same = self.at.as_ref().is_some_and(|(m, u)| m == map && *u == uid);
-        if !same || first.zone_level != self.zone_level {
+        if !same || first.level != self.zone_level {
             self.at = Some((map.to_string(), uid));
-            self.zone_level = first.zone_level;
+            self.zone_level = first.level;
             self.size = first.size;
             self.level = first.level;
             self.proposal = None;

@@ -97,6 +97,9 @@ pub struct Meta {
     /// The ways its bodies of water flow (0.42).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub water_ways: Vec<crate::map::WaterWay>,
+    /// The level the party is meant to have here (0.47); 0 = not said, not written.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub party_level: u32,
 }
 
 impl Meta {
@@ -117,6 +120,7 @@ impl Meta {
             battle_music: map.battle_music.clone(),
             wind: map.wind,
             water_ways: map.water_ways.clone(),
+            party_level: map.party_level,
         }
     }
 
@@ -136,6 +140,7 @@ impl Meta {
         map.battle_music = self.battle_music.clone();
         map.wind = self.wind;
         map.water_ways = self.water_ways.clone();
+        map.party_level = self.party_level;
     }
 }
 
@@ -156,6 +161,7 @@ impl Default for Meta {
             battle_music: None,
             wind: Default::default(),
             water_ways: Vec::new(),
+            party_level: 0,
         }
     }
 }
@@ -308,6 +314,7 @@ fn decode_parts(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<(Map, Stri
         battle_music: meta.battle_music,
         wind: meta.wind,
         water_ways: meta.water_ways,
+        party_level: meta.party_level,
     };
     if map.width == 0 || map.height == 0 || map.width > MAX_MAP_SIZE || map.height > MAX_MAP_SIZE {
         bail!("corrupt map: {} x {} tiles", map.width, map.height);
@@ -646,6 +653,10 @@ mod tests {
         // aren't written (a map from before reads as the default breeze and no ways).
         assert!(!ron::to_string(&Meta::default()).unwrap().contains("wind") && !ron::to_string(&Meta::default()).unwrap().contains("water_ways"));
         assert_eq!((back.wind, back.water_ways.len()), (crate::map::Wind::default(), 0));
+        // (The party's level, 0.47: not written when not said.)
+        assert!(!ron::to_string(&Meta::default()).unwrap().contains("party_level") && back.party_level == 0);
+        m.party_level = 3;
+        assert_eq!(decode(&encode(&m).unwrap()).unwrap().party_level, 3);
         m.wind = crate::map::Wind { toward: 200.0, strength: 0.8 };
         m.water_ways = vec![crate::map::WaterWay { at: (12.5, 30.0), way: crate::map::WaterFlow::Toward(180.0) }, crate::map::WaterWay { at: (3.0, 4.0), way: crate::map::WaterFlow::Still }];
         let back = decode(&encode(&m).unwrap()).unwrap();

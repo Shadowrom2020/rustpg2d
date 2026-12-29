@@ -33,7 +33,7 @@ into a window of its own: a map on one screen, an item on the other. From top to
 - **The Project browser** on the left: everything in the game in fixed groups, the same place for
   the same kind of thing. *Game* holds the game's own pages (the Overview, Game, Hero & party,
   Rules, World, Look & feel, Title & menus, Sound, Languages, Scripts & plugins,
-  Generate art, AI agents, Publishing); *World* the World view, the maps, structures, ground
+  Generate art, AI agents, Publishing); *World* the World view, the [Balance page](04-objects-and-zones.md#the-balance-page), the maps, structures, ground
   materials and scatter sets; then *Objects*, *Characters*, *Items*, *Rules*, *Story* and *Art &
   sound* with their kinds and how many there are. A click opens it as a tab, *+ New* beside a
   kind makes one. The filter at the top keeps what fits; **From the library…** under it opens

@@ -50,6 +50,8 @@ pub enum Tab {
     Script(String),
     /// Every flag and variable with where it is set and read.
     Names,
+    /// Every fight of the game against the party it is meant for, its creatures and items.
+    Balance,
     /// The game exported to play without the editor.
     Publish,
     /// The asset library: what it holds, added to the project.
@@ -73,6 +75,7 @@ impl Tab {
             Tab::Graph(m) => format!("Events: {m}"),
             Tab::Script(file) => file.clone(),
             Tab::Names => "Flags and variables".into(),
+            Tab::Balance => "Balance".into(),
             Tab::Publish => "Publishing".into(),
             Tab::Library => "Library".into(),
             Tab::Art => "Generate art".into(),
@@ -109,6 +112,7 @@ impl Tab {
             Tab::Graph(m) => format!("graph:{m}"),
             Tab::Script(file) => format!("script:{file}"),
             Tab::Names => "names".into(),
+            Tab::Balance => "balance".into(),
             Tab::Publish => "publish".into(),
             Tab::Library => "library".into(),
             Tab::Art => "art".into(),
@@ -375,6 +379,8 @@ pub struct Pages {
     pub anim_stages: std::collections::HashMap<String, crate::animshop::AnimStage>,
     /// Generate art.
     pub art: crate::artpage::ArtPage,
+    /// The Balance page.
+    pub balance: crate::balancepage::BalancePage,
     /// How hard the encounter zone selected on a map is for the party, with *Scale to the party*.
     pub encounter: crate::encounterblock::EncounterBlock,
     /// The workshops of the characters open in tabs, by id.
@@ -671,7 +677,7 @@ impl Shell {
             return;
         }
         // Next to another document when there is one, else in the first leaf.
-        let doc = self.dock.find_tab_from(|t| matches!(t, Tab::Overview | Tab::World | Tab::Graph(_) | Tab::Settings(_) | Tab::Kind(_) | Tab::Def(..) | Tab::Map(_) | Tab::Script(_) | Tab::Names | Tab::Publish | Tab::Library | Tab::Art | Tab::Help | Tab::Agents | Tab::Prefs | Tab::Play));
+        let doc = self.dock.find_tab_from(|t| matches!(t, Tab::Overview | Tab::World | Tab::Graph(_) | Tab::Settings(_) | Tab::Kind(_) | Tab::Def(..) | Tab::Map(_) | Tab::Script(_) | Tab::Names | Tab::Balance | Tab::Publish | Tab::Library | Tab::Art | Tab::Help | Tab::Agents | Tab::Prefs | Tab::Play));
         match doc {
             Some(path) => {
                 self.dock.set_focused_node_and_surface(path.node_path());
@@ -1101,6 +1107,7 @@ impl Shell {
             Some(Tab::World) => ("04-objects-and-zones.md", words(&["transitions"])),
             Some(Tab::Graph(_)) => ("07-events.md", words(&["graph"])),
             Some(Tab::Script(_)) => ("08-scripting.md", Vec::new()),
+            Some(Tab::Balance) => ("04-objects-and-zones.md", words(&["the balance page"])),
             Some(Tab::Names) => ("07-events.md", words(&["variables", "flags"])),
             Some(Tab::Publish) => ("14-publishing.md", Vec::new()),
             Some(Tab::Library) => ("11-asset-library.md", Vec::new()),
@@ -2533,6 +2540,7 @@ pub fn tab_named(ws: &Workspace, name: &str) -> Option<Tab> {
         ("overview", None, _) => Tab::Overview,
         ("world", None, _) => Tab::World,
         ("names", None, _) => Tab::Names,
+        ("balance", None, _) => Tab::Balance,
         ("publish", None, _) => Tab::Publish,
         ("library", None, _) => Tab::Library,
         ("art", None, _) => Tab::Art,
@@ -2762,6 +2770,11 @@ impl egui_dock::TabViewer for Viewer<'_> {
                     Some(editor_core::export::Lead::Languages) => self.asks.push(Ask::Open(Tab::Settings("Languages"))),
                     Some(editor_core::export::Lead::Cleanup) => self.asks.push(Ask::Run("assets.cleanup".into())),
                     None => {}
+                }
+            }
+            Tab::Balance => {
+                if let Some(target) = self.pages.balance.show(ui, self.ws) {
+                    self.go(&target);
                 }
             }
             Tab::Names => {

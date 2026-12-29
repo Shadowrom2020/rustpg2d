@@ -818,6 +818,7 @@ const LABELS: &[(&str, &str)] = &[
     ("WaterLook.bed", "Bed"),
     ("WaterLook.sea", "The sea"),
     ("WaterLook.surf", "Surf on its shores"),
+    ("MapSettings.party_level", "Meant for level"),
     ("MapSettings.water_ways", "The water's ways"),
     ("WaterWay.at", "Point in the water (tiles)"),
     ("WaterWay.way", "Runs"),
@@ -1049,7 +1050,7 @@ pub fn entity_sections(kind: &str) -> Sections {
 }
 
 /// The sections of a map's settings.
-pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather wind fog background"), ("Water", "water_ways"), ("Sound", "music battle_music"), ("Beyond the edges", "edges parallax"), ("Events", "triggers")];
+pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather wind fog background"), ("Water", "water_ways"), ("Sound", "music battle_music"), ("Beyond the edges", "edges parallax"), ("Events", "triggers"), ("Balance", "party_level")];
 
 /// The Inspector's sections of a world map's place (the World map document; its id is in the
 /// Inspector's head).
@@ -1563,7 +1564,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.force_dc", "DC", 0.0, 99.0), ("*.escape_dc", "DC", 0.0, 99.0), ("Aftermath.rest_dc", "DC", 0.0, 99.0), ("MaxHpLoss.least", "HP", 0.0, 9999.0), ("PropDef.climb_dc", "DC", 0.0, 99.0),
     ("Buff.AbilityScore.score", "", 1.0, 30.0), ("Buff.CheckFloor.at_least", "", 1.0, 20.0), ("Buff.Carries.pounds", "lb", 0.0, f64::NAN), ("FeatureEffect.AbilityScore.score", "", 1.0, 30.0),
     ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("StatAction.spell_level", "", 0.0, 9.0), ("SpellPart.Mode.from_slot", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
-    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("ZoneKind.Encounter.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0), ("ClassDef.multiclass_skills", "", 0.0, 18.0), ("HeroClass.level", "", 0.0, 20.0),
+    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("ZoneKind.Encounter.level", "", 0.0, 20.0), ("MapSettings.party_level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0), ("ClassDef.multiclass_skills", "", 0.0, 18.0), ("HeroClass.level", "", 0.0, 20.0),
     // The rest.
     ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("LoadingSign.after", "s", 0.0, 10.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN), ("ProjectConfig.party_size", "characters", 1.0, 8.0),
     ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),

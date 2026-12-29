@@ -36,6 +36,9 @@ pub const WORDS: &[(&str, Run)] = &[
     // `art extras A,B`, `art draw` (the cost confirmed), `art redo JOB PICTURE`, `art add JOB [ID]`.
     ("art", Page(|s, _, a| s.art_word(a))),
     ("back", Window(Studio::nav_words)),
+    // The Balance page: `balance view fights|creatures|items`, `balance size N|own`, `balance level N|own`, `balance accept
+    // low|moderate|high`, `balance marked on|off`, `balance find TEXT|-`, `balance sort COLUMN [down]|-`, `balance list`, `balance go K`.
+    ("balance", Page(|s, _, a| crate::balancepage::script_word(s, a))),
     ("bulk", Window(Studio::bulk_word)),
     // A character's workshop (its tab in front): `char model ID`, `char part SLOT ID|-|own`,
     // `char color FEATURE RRGGBB|-`, `char random`, `char face front|left|back|right|turn`, `char anim walk|idle|attack|hurt|die`.

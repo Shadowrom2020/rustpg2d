@@ -68,6 +68,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   proportions), each with *Put back as built*. A rebuild of the kit keeps these changes, the files of made clips, and the builds saved as models of their own with their places in the races and the pieces;
   before, applying a build wrote every definition whole and dropped them. `scripts/art/kit/built.json` says what the kit built last, `byhand.py --list` what was changed since; `sync.py` lists it and stops
   when a build would lose some of it. Words: `model kit`, `model kit putback clips|fits|build`; for agents a line of `model_info`.
+- **Balance**, a page of the editor (*World* in the Project browser): every fight of the game, by map and place, with its XP, its difficulty by the
+  SRD 5.2.1's budget for the party and for a lone hero, and about how many rounds it takes. Placed foes near each other or beside an encounter zone
+  count as one fight. A fight harder than what you call acceptable is marked *Too hard*, a click goes there. Two more tables compare the creatures
+  (challenge, XP, hit points, armour class, damage a round, where they stand) and the items (price, weight, damage, armour class, rarity).
+  Script word: `balance`.
+  - A map can say the level the party is **meant** to have there (*Meant for level* in the map's settings, `party_level`); an encounter zone
+    that says none of its own is rated by it. The example's Whisperwood says 1, the mine and its depths 2, the Wilds 3.
 - **No creature lacks an animation:** every figure of the example and the starter library now has what the game asks of it. People stand ready
   with a bow or a spear and aim a crossbow level; orcs, goblins, trolls and brutes also sleep, mine and run; guards stand with their spears;
   cows butt and flinch; the mannequin, the bird and the dragon rigs have their fall. The clips were made and carried over in the editor

@@ -656,7 +656,7 @@ pub struct AddTriggerParams {
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct MapSettingsParams {
     pub map: Option<String>,
-    /// Merge patch over {background: [r,g,b], music: sound id, battle_music: null (the project's battle music) | "" (none) | sound id, lighting: {mode: "Bright"|"Outdoor"|"Dark"|"Indoors", darkness}, fog: bool, weather: {kind: "None"|"Rain"|"Snow"|"Fog", intensity}, wind: {toward: compass degrees (0 north, 90 east), strength: 0 calm .. 0.25 breeze .. 1 storm}, parallax: [..], edges: {north|south|east|west: {target_map, offset, depth} | null}, water_ways: [{at: [x, y] in tiles, a point in the water, way: "Still" | {Toward: degrees}}] (one a body of water; the map.water_way command sets one)}.
+    /// Merge patch over {background: [r,g,b], music: sound id, battle_music: null (the project's battle music) | "" (none) | sound id, lighting: {mode: "Bright"|"Outdoor"|"Dark"|"Indoors", darkness}, fog: bool, weather: {kind: "None"|"Rain"|"Snow"|"Fog", intensity}, wind: {toward: compass degrees (0 north, 90 east), strength: 0 calm .. 0.25 breeze .. 1 storm}, parallax: [..], edges: {north|south|east|west: {target_map, offset, depth} | null}, water_ways: [{at: [x, y] in tiles, a point in the water, way: "Still" | {Toward: degrees}}] (one a body of water; the map.water_way command sets one), party_level: 0..20, the level the party is meant to have on the map (0 = not said; only the editor's Balance page and encounter_difficulty read it)}.
     pub patch: Value,
 }
 

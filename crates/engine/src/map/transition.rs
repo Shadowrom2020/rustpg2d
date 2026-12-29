@@ -45,7 +45,7 @@ pub enum ZoneKind {
         #[serde(default)]
         difficulty: crate::srd::encounter::Difficulty,
         respawn: Respawn,
-        /// The level the party is meant to have here (0 = not said: level 1). The game never reads it: the editor
+        /// The level the party is meant to have here (0 = not said: the map's own *Meant for level*, else 1). The game never reads it: the editor
         /// says how hard the encounter is for the game's party at this level, and scales it to the party on request.
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         level: u32,

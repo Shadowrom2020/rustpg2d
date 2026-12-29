@@ -984,6 +984,14 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        // (As a creator's own model comes: without the clips the example's models were given with these tools, so there is something to make.)
+        for m in ws.project.db.models.iter_mut().filter(|m| ids.contains(&m.id.as_str())) {
+            m.clips.retain(|c| !c.as_made);
+            for made in m.clip_files.iter().filter(|f| f.ends_with("_made.glb")) {
+                let _ = std::fs::remove_file(dir.join(made));
+            }
+            m.clip_files.retain(|f| !f.ends_with("_made.glb"));
+        }
         ws.history_frame(None);
         let mut few = rustpg_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| ids.contains(&m.id.as_str())).cloned().collect(), ..Default::default() };
         few.reindex();

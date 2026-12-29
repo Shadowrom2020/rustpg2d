@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+use crate::kitmade::{base_of, merged, Built, Table};
 use crate::workspace::Workspace;
 
 use super::exec::Reply;
@@ -22,6 +23,8 @@ pub struct KitPlan {
     pub cmd: std::process::Command,
     /// The scratch folder the build writes into; removed when the build is taken (or fails).
     pub out: PathBuf,
+    /// The kit's folder: its `built.json` says what it built the last time.
+    pub kit: PathBuf,
     pub ids: Vec<String>,
     pub timeout: Duration,
     /// Told when the build is over (the agents page shows the whole call's time).
@@ -31,6 +34,8 @@ pub struct KitPlan {
 /// A build that ended well: what the main thread takes into the project.
 pub struct KitBuilt {
     pub out: PathBuf,
+    /// The kit's folder ([`KitPlan::kit`]).
+    pub kit: PathBuf,
     pub ids: Vec<String>,
     /// How long the build took.
     pub took: Duration,
@@ -58,12 +63,12 @@ pub fn plan(python: &str, kit: &Path, ids: Vec<String>, timeout: Duration) -> Ki
     let _ = std::fs::remove_dir_all(&out);
     let mut cmd = std::process::Command::new(python);
     cmd.arg(kit.join("build.py")).arg("--out").arg(&out).args(&ids);
-    KitPlan { cmd, out, ids, timeout, finish: None }
+    KitPlan { cmd, out, kit: kit.to_path_buf(), ids, timeout, finish: None }
 }
 
 /// Agent thread: runs the build, at most its limit, and says what went wrong in a sentence.
 pub async fn run(plan: KitPlan) -> Result<KitBuilt, String> {
-    let KitPlan { cmd, out, ids, timeout, finish: _ } = plan;
+    let KitPlan { cmd, out, kit, ids, timeout, finish: _ } = plan;
     let scratch = KitScratch(out);
     let python = cmd.get_program().to_string_lossy().into_owned();
     let mut cmd = tokio::process::Command::from(cmd);
@@ -81,7 +86,7 @@ pub async fn run(plan: KitPlan) -> Result<KitBuilt, String> {
     }
     let out = scratch.0.clone();
     std::mem::forget(scratch);
-    Ok(KitBuilt { out, ids, took: started.elapsed() })
+    Ok(KitBuilt { out, kit, ids, took: started.elapsed() })
 }
 
 impl Workspace {
@@ -94,8 +99,9 @@ impl Workspace {
         Ok(Reply::KitPlan(Box::new(plan(&python, &kit, p.ids.unwrap_or_default(), timeout()))))
     }
 
-    /// Takes a finished build into the project: the files under `models/`, the definitions, how
-    /// the items that use the kit's item models are held. Saves.
+    /// Takes a finished build into the project: the files under `models/`, the definitions with what was
+    /// changed by hand on them laid over (`kitmade::merged`: made clips, fits, proportions, the project's
+    /// own bodies a piece fits), how the items that use the kit's item models are held. Saves.
     pub(crate) fn mcp_kit_take(&mut self, built: KitBuilt) -> Result<Reply, String> {
         let _scratch = KitScratch(built.out.clone());
         self.mcp_writable()?;
@@ -125,10 +131,32 @@ impl Workspace {
             files += 1;
         }
         let names: Vec<String> = defs.iter().map(|d| d.id.clone()).collect();
+        // (What the kit built last: this editor's own last build of it, else the kit's table, else the one the editor carries.)
+        let table = std::fs::read_to_string(built.kit.join("built.json")).ok().and_then(|t| match Table::read(&t) {
+            Ok(t) => Some(t),
+            Err(e) => {
+                rustpg_engine::say!(Editor, "{e}");
+                None
+            }
+        });
+        let table = table.as_ref().unwrap_or(Table::own());
+        let mut kept = Vec::new();
         for d in defs {
+            let fresh = Built::of(&d);
             match self.project.db.models.iter_mut().find(|m| m.id == d.id) {
-                Some(m) => *m = d,
-                None => self.project.db.models.push(d),
+                Some(m) => {
+                    let base = base_of(m, self.made.kit.get(&d.id), table.get(&d.id));
+                    let new = merged(m, base, d, |f| table.get(f).is_some() || names.iter().any(|n| n == f));
+                    if Built::of(&new) != fresh || new.part.as_ref().is_some_and(|p| !p.fitted.is_empty()) {
+                        kept.push(new.id.clone());
+                    }
+                    self.made.kit.insert(new.id.clone(), fresh);
+                    *m = new;
+                }
+                None => {
+                    self.made.kit.insert(d.id.clone(), fresh);
+                    self.project.db.models.push(d);
+                }
             }
         }
         // The gear: every item that uses one of its model files is held as the kit says.
@@ -146,8 +174,9 @@ impl Workspace {
         self.reload_assets();
         let shown = if names.len() > 12 { format!("{} … ({} models)", names[..12].join(", "), names.len()) } else { names.join(", ") };
         self.mcp_after_write(format!(
-            "Built {files} files of the figure kit in {:.0} s and wrote their definitions: {shown}; {held} item(s) hold the kit's {} item model(s) as it says. Look at one with model_sheet and check it with model_check.",
+            "Built {files} files of the figure kit in {:.0} s and wrote their definitions: {shown}; {}{held} item(s) hold the kit's {} item model(s) as it says. Look at one with model_sheet and check it with model_check.",
             built.took.as_secs_f32(),
+            if kept.is_empty() { String::new() } else { format!("what was changed by hand on {} is kept ({}{}); ", crate::words::count_of(kept.len(), "model"), kept[..kept.len().min(12)].join(", "), if kept.len() > 12 { "…" } else { "" }) },
             holds.len()
         ))
     }
@@ -205,6 +234,41 @@ mod tests {
         assert!(ws.project.db.model("stand_in").is_some(), "the definition is in the project");
         assert!(ws.project.root.join("models/stand_in.glb").is_file(), "the file is in the project");
         assert!(!out.exists(), "the scratch folder is gone");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// What was changed by hand on a kit model stays when a build is taken; the kit's own changes since `built.json` arrive, also twice in a row, and also
+    /// when the kit's table still says what it built before.
+    #[test]
+    fn a_build_keeps_what_was_changed_by_hand() {
+        use rustpg_engine::defs::ModelDef;
+        let (dir, mut ws) = project("byhand");
+        let kit = dir.join("kit");
+        std::fs::create_dir_all(&kit).unwrap();
+        std::fs::write(kit.join("built.json"), r#"{"clips": [[{"anim": "walk", "clip": "W", "fps": 12}]], "models": {"man": {"clips": 0}, "hat": {}}}"#).unwrap();
+        let def = |json: &str| serde_json::from_str::<ModelDef>(json).unwrap();
+        ws.project.db.models.push(def(
+            r#"{"id": "man", "file": "models/man.glb", "clip_files": ["models/man_made.glb"], "clips": [{"anim": "walk", "clip": "W", "fps": 12}, {"anim": "wave", "clip": "wave", "fps": 12, "as_made": true}], "bone_scales": [{"bone": "Hips", "width": 1.2, "depth": 1}]}"#,
+        ));
+        ws.project.db.models.push(ModelDef { bone_scales: vec![], ..ModelDef::new("man_stout", "models/man.glb") });
+        ws.project.db.models.push(def(r#"{"id": "hat", "file": "models/hat.glb", "part": {"slot": "headwear", "fits": ["man", "man_stout"], "fitted": [{"scale": 1.1}]}}"#));
+        ws.project.db.reindex();
+        std::fs::create_dir_all(ws.project.root.join("models")).unwrap();
+        std::fs::write(ws.project.root.join("models/man_made.glb"), "made here").unwrap();
+        for (k, clip) in ["W2", "W3"].into_iter().enumerate() {
+            let out = dir.join(format!("out{k}"));
+            std::fs::create_dir_all(out.join("models")).unwrap();
+            std::fs::write(out.join("models/man.glb"), "glTF").unwrap();
+            std::fs::write(out.join("kit.json"), format!(r#"[{{"id": "man", "file": "models/man.glb", "clips": [{{"anim": "walk", "clip": "{clip}", "fps": 12}}]}}, {{"id": "hat", "file": "models/hat.glb", "part": {{"slot": "headwear", "fits": ["man"]}}}}]"#)).unwrap();
+            let Ok(Reply::Text(said)) = ws.mcp_kit_take(KitBuilt { out, kit: kit.clone(), ids: vec![], took: Duration::ZERO }) else { panic!("taken") };
+            assert!(said.contains("what was changed by hand on 2 models is kept (man, hat); "), "{said}");
+            let man = ws.project.db.model("man").unwrap();
+            assert_eq!(man.clips.iter().map(|c| (c.anim.as_str(), c.clip.as_str())).collect::<Vec<_>>(), [("walk", clip), ("wave", "wave")]);
+            assert!(man.clip_files == ["models/man_made.glb"] && man.bone_scales.len() == 1 && ws.project.db.model("man_stout").is_some());
+            let hat = ws.project.db.model("hat").unwrap().part.as_ref().unwrap();
+            assert!(hat.fits == ["man", "man_stout"] && hat.fitted.len() == 1);
+            assert_eq!(std::fs::read_to_string(ws.project.root.join("models/man_made.glb")).unwrap(), "made here");
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 

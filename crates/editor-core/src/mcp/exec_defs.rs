@@ -643,7 +643,7 @@ impl Workspace {
         text(format!("{} ({}), {} ({size} KB): {}\n{}", d.label(), d.id, d.file, if problems == 0 { "no problems".to_string() } else { format!("{problems} problem(s), marked !") }, lines.into_iter().chain(self.model_lacks(&p.model).into_iter().flat_map(|l| l.lines())).collect::<Vec<_>>().join("\n")))
     }
 
-    /// `kit_build`: runs the figure kit's build script and takes its models into the project.
+    /// `model_info`: a model's bones, clips, animations, fits, build and colours, and what was changed by hand on one of the figure kit's.
     pub(crate) fn mcp_model_info(&mut self, p: ModelInfoParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         let d = self.project.db.model(&p.model).ok_or_else(|| format!("no model \"{}\"{}", p.model, suggestions(&p.model, self.project.db.models.iter().map(|m| m.id.as_str()))))?.clone();
@@ -675,6 +675,7 @@ impl Workspace {
             out.push(format!("sneaking and weapon animations: {}", more.join(", ")));
         }
         out.extend(self.clip_lines(&d.id));
+        out.extend(self.kit_line(&d.id));
         out.extend(d.part.iter().flat_map(|p| &p.fitted).map(|f| format!("{} (upsert_def model `part.fitted`)", f.said())));
         let built = self.build_changed(&d.id);
         if !built.is_empty() {

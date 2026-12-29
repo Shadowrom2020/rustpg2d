@@ -86,7 +86,7 @@ fn as_built(b: &BoneScale) -> bool {
 }
 
 /// What `scales` say of `bone` together (one listed twice is widened twice, as the engine does).
-fn of_bone(scales: &[BoneScale], bone: &str) -> BoneScale {
+pub(crate) fn of_bone(scales: &[BoneScale], bone: &str) -> BoneScale {
     let start = BoneScale { bone: bone.to_string(), width: 1.0, depth: 1.0 };
     scales.iter().filter(|b| b.bone.eq_ignore_ascii_case(bone)).fold(start, |a, b| BoneScale { width: a.width * b.width, depth: a.depth * b.depth, ..a })
 }
@@ -316,11 +316,17 @@ impl Workspace {
         end.chars().take(1).flat_map(char::to_uppercase).chain(end.chars().skip(1)).collect()
     }
 
+    /// Whether the character creator offers model `id`: a race lists it, or it is playable.
+    pub fn build_offered(&self, id: &str) -> bool {
+        let db = &self.project.db;
+        db.model(id).is_some_and(|m| m.playable) || db.races.iter().any(|r| r.bodies_male.iter().chain(&r.bodies_female).any(|b| b == id))
+    }
+
     /// *Save as a new build*: model `new_id`, called `name`, on the same file with the proportions `id` has now, everything else as *Duplicate* copies it.
     /// What names bodies names it beside `id`: the pieces that fit `id` fit it (sitting on it as on `id`), the races that list `id` list it, so the
-    /// character creator offers it where it offers `id`. With `leave` model `id` gets back the proportions it had before they were changed here
-    /// ([`Workspace::build_was`]). One step.
-    pub fn build_save(&mut self, id: &str, new_id: &str, name: &str, leave: bool) -> Result<String, String> {
+    /// character creator offers it where it offers `id`; without `offer` they don't, and it isn't playable: only characters have it. With `leave` model
+    /// `id` gets back the proportions it had before they were changed here ([`Workspace::build_was`]). One step.
+    pub fn build_save(&mut self, id: &str, new_id: &str, name: &str, offer: bool, leave: bool) -> Result<String, String> {
         let def = self.build_model(id)?.0.clone();
         if def.bone_scales.is_empty() {
             return Err("no bone is changed yet: it would be the same figure again".into());
@@ -328,7 +334,10 @@ impl Workspace {
         let (new_id, name) = (new_id.trim(), name.trim());
         let name = if name.is_empty() { self.build_named(id, new_id) } else { name.to_string() };
         self.duplicate_def(RefKind::Model, id, new_id)?;
-        self.change_model(new_id, "", |d, _| d.name = name.clone())?;
+        self.change_model(new_id, "", |d, _| {
+            d.name = name.clone();
+            d.playable &= offer;
+        })?;
         let worn: Vec<String> = self.project.db.models.iter().filter(|m| m.part.as_ref().is_some_and(|p| p.fits.iter().any(|f| f == id) || p.fitted.iter().any(|f| f.body == id))).map(|m| m.id.clone()).collect();
         for piece in &worn {
             self.change_model(piece, "", |d, _| {
@@ -341,8 +350,9 @@ impl Workspace {
                 }
             })?;
         }
+        let offered = self.build_offered(id);
         let mut races = Vec::new();
-        for r in &mut self.project.db.races {
+        for r in self.project.db.races.iter_mut().filter(|_| offer) {
             for bodies in [&mut r.bodies_male, &mut r.bodies_female] {
                 if bodies.iter().any(|b| b == id) {
                     bodies.push(new_id.to_string());
@@ -363,7 +373,9 @@ impl Workspace {
         if !worn.is_empty() {
             said.push(format!("it can wear all that {label} can ({})", crate::words::count_of(worn.len(), "piece")));
         }
-        if !races.is_empty() {
+        if !offer && offered {
+            said.push("the character creator doesn't offer it".into());
+        } else if !races.is_empty() {
             said.push(format!("the character creator offers it with {label} ({})", races.join(", ")));
         } else if def.playable {
             said.push("the character creator offers it".into());
@@ -466,9 +478,9 @@ mod tests {
         ws.build_set("hero", "Spine02", Across::Depth, 1.2, true).unwrap();
         ws.history_frame(None);
         let changed = ws.project.db.clone();
-        assert!(ws.build_save("hero", "hat", "", true).unwrap_err().contains("exists") && ws.build_save("hero", "two words", "", true).is_err() && ws.build_save("hat", "x", "", true).unwrap_err().contains("piece"));
+        assert!(ws.build_save("hero", "hat", "", true, true).unwrap_err().contains("exists") && ws.build_save("hero", "two words", "", true, true).is_err() && ws.build_save("hat", "x", "", true, true).unwrap_err().contains("piece"));
         assert_eq!(ws.project.db, changed, "a refused one changes nothing");
-        let said = ws.build_save("hero", "hero_stout", "", true).unwrap();
+        let said = ws.build_save("hero", "hero_stout", "", true, true).unwrap();
         ws.history_frame(None);
         assert_eq!(said, "Stout (hero_stout) is a model of its own; it can wear all that Slim can (1 piece); the character creator offers it with Slim (New race); Slim (hero) is as it was");
         let db = &ws.project.db;
@@ -486,11 +498,18 @@ mod tests {
         // Changed again and saved with the first keeping it.
         ws.build_set("hero", "Hips", Across::Width, 1.2, true).unwrap();
         ws.history_frame(None);
-        ws.build_save("hero", "hero_wide", "Wide in the hips", false).unwrap();
+        ws.build_save("hero", "hero_wide", "Wide in the hips", true, false).unwrap();
         assert!(ws.project.db.model("hero").unwrap().bone_scales == ws.project.db.model("hero_wide").unwrap().bone_scales && ws.project.db.model("hero_wide").unwrap().name == "Wide in the hips");
         assert_eq!(ws.build_was("hero").unwrap().len(), 2, "from here on that is how it was");
+        // Not offered: no race lists it, it isn't playable, and it wears all the first can.
+        let said = ws.build_save("hero", "hero_smith", "", false, false).unwrap();
+        ws.history_frame(None);
+        let db = &ws.project.db;
+        assert!(said == "Smith (hero_smith) is a model of its own; it can wear all that Slim can (1 piece); the character creator doesn't offer it", "{said}");
+        assert!(!db.model("hero_smith").unwrap().playable && !ws.build_offered("hero_smith") && ws.build_offered("hero_wide") && !db.races[0].bodies_male.iter().any(|b| b == "hero_smith"));
+        assert!(db.model("hat").unwrap().part.as_ref().unwrap().fits.iter().any(|f| f == "hero_smith") && db.model("hero").unwrap().playable);
         ws.build_reset("hero", None, true).unwrap();
-        assert!(ws.build_save("hero", "x", "", true).unwrap_err().contains("no bone is changed"));
+        assert!(ws.build_save("hero", "x", "", true, true).unwrap_err().contains("no bone is changed"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

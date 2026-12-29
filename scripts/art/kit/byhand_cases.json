@@ -1,0 +1,61 @@
+{
+ "about": "What a build of the kit does to a definition the project holds: `was` in the project, `base` what the kit built last (null: unknown), `fresh` what it builds now, `kit` the ids it makes, `want` the definition after. Read by byhand_test.py and by crates/editor-core/src/kitmade.rs: both lay what was made by hand over a build the same way.",
+ "cases": [
+  {
+   "name": "nothing changed by hand: the build as it is",
+   "was": {"id": "a", "file": "models/a.glb", "height": 40, "clips": [{"anim": "walk", "clip": "W", "fps": 12}], "bone_scales": [{"bone": "Hips", "width": 0.92, "depth": 1}]},
+   "base": {"file": "models/a.glb", "clip_files": [], "clips": [{"anim": "walk", "clip": "W", "fps": 12}], "bone_scales": [{"bone": "Hips", "width": 0.92, "depth": 1}]},
+   "fresh": {"id": "a", "file": "models/a.glb", "height": 41, "clips": [{"anim": "walk", "clip": "W2", "fps": 10}], "bone_scales": [{"bone": "Hips", "width": 0.8999999999999999, "depth": 1}]},
+   "kit": ["a"],
+   "want": {"id": "a", "file": "models/a.glb", "height": 41, "clips": [{"anim": "walk", "clip": "W2", "fps": 10}], "bone_scales": [{"bone": "Hips", "width": 0.9, "depth": 1}]}
+  },
+  {
+   "name": "an unchanged kit built again changes nothing, not the order either",
+   "was": {"id": "a", "file": "models/a.glb", "clip_files": ["models/a_clips.glb", "models/a_made.glb"], "clips": [{"anim": "idle", "clip": "I", "fps": 8}, {"anim": "walk", "clip": "stroll", "fps": 12, "as_made": true}, {"anim": "wave", "clip": "wave", "fps": 12, "as_made": true}]},
+   "base": {"file": "models/a.glb", "clip_files": ["models/a_clips.glb"], "clips": [{"anim": "walk", "clip": "W", "fps": 12}, {"anim": "idle", "clip": "I", "fps": 8}], "bone_scales": []},
+   "fresh": {"id": "a", "file": "models/a.glb", "clip_files": ["models/a_clips.glb"], "clips": [{"anim": "walk", "clip": "W", "fps": 12.0}, {"anim": "idle", "clip": "I", "fps": 8.0}]},
+   "kit": ["a"],
+   "want": {"id": "a", "file": "models/a.glb", "clip_files": ["models/a_clips.glb", "models/a_made.glb"], "clips": [{"anim": "idle", "clip": "I", "fps": 8}, {"anim": "walk", "clip": "stroll", "fps": 12, "as_made": true}, {"anim": "wave", "clip": "wave", "fps": 12, "as_made": true}]}
+  },
+  {
+   "name": "the kit's new clips arrive, those set by hand stay, one taken away stays away",
+   "was": {"id": "a", "file": "models/a.glb", "clip_files": ["models/a_clips.glb", "models/a_made.glb"], "clips": [{"anim": "walk", "clip": "stroll", "fps": 12, "as_made": true}, {"anim": "idle", "clip": "I", "fps": 8}, {"anim": "chop", "clip": "C", "fps": 24, "hit": 0.5}, {"anim": "wave", "clip": "wave", "fps": 12, "as_made": true}]},
+   "base": {"file": "models/a.glb", "clip_files": ["models/a_clips.glb"], "clips": [{"anim": "walk", "clip": "W", "fps": 12}, {"anim": "idle", "clip": "I", "fps": 8}, {"anim": "chop", "clip": "C", "fps": 12}, {"anim": "sit", "clip": "S", "fps": 8}, {"anim": "old", "clip": "O", "fps": 8}], "bone_scales": []},
+   "fresh": {"id": "a", "file": "models/a.glb", "clip_files": ["models/a_all.glb"], "clips": [{"anim": "walk", "clip": "W3", "fps": 12}, {"anim": "idle", "clip": "I3", "fps": 8}, {"anim": "chop", "clip": "C", "fps": 12}, {"anim": "sit", "clip": "S", "fps": 8}, {"anim": "mine", "clip": "M", "fps": 12}]},
+   "kit": ["a"],
+   "want": {"id": "a", "file": "models/a.glb", "clip_files": ["models/a_all.glb", "models/a_made.glb"], "clips": [{"anim": "walk", "clip": "stroll", "fps": 12, "as_made": true}, {"anim": "idle", "clip": "I3", "fps": 8}, {"anim": "chop", "clip": "C", "fps": 24, "hit": 0.5}, {"anim": "mine", "clip": "M", "fps": 12}, {"anim": "wave", "clip": "wave", "fps": 12, "as_made": true}]}
+  },
+  {
+   "name": "proportions set by hand stay, also a slim figure's put to as wide as the body",
+   "was": {"id": "a", "file": "models/a.glb", "bone_scales": [{"bone": "Hips", "width": 1.2, "depth": 1.1}]},
+   "base": {"file": "models/a.glb", "clip_files": [], "clips": [], "bone_scales": []},
+   "fresh": {"id": "a", "file": "models/a.glb", "bone_scales": [{"bone": "neck", "width": 0.9, "depth": 0.9}]},
+   "kit": ["a"],
+   "want": {"id": "a", "file": "models/a.glb", "bone_scales": [{"bone": "Hips", "width": 1.2, "depth": 1.1}]}
+  },
+  {
+   "name": "a slim figure's proportions taken away stay away",
+   "was": {"id": "a", "file": "models/a.glb"},
+   "base": {"file": "models/a.glb", "clip_files": [], "clips": [], "bone_scales": [{"bone": "neck", "width": 0.9, "depth": 0.9}]},
+   "fresh": {"id": "a", "file": "models/a.glb", "bone_scales": [{"bone": "neck", "width": 0.9, "depth": 0.9}]},
+   "kit": ["a"],
+   "want": {"id": "a", "file": "models/a.glb"}
+  },
+  {
+   "name": "a piece keeps where it was moved and the project's own bodies, not one the kit gave up",
+   "was": {"id": "hat", "file": "models/hat.glb", "part": {"slot": "headwear", "fits": ["a", "gone", "a_stout"], "fitted": [{"bone": "Head", "offset": [0, 0.02, 0]}, {"body": "a_stout", "scale": 1.1}]}},
+   "base": {"file": "models/hat.glb", "clip_files": [], "clips": [], "bone_scales": []},
+   "fresh": {"id": "hat", "file": "models/hat.glb", "part": {"slot": "headwear", "style": "hat", "fits": ["a", "b"]}},
+   "kit": ["a", "b", "gone", "hat"],
+   "want": {"id": "hat", "file": "models/hat.glb", "part": {"slot": "headwear", "style": "hat", "fits": ["a", "b", "a_stout"], "fitted": [{"bone": "Head", "offset": [0, 0.02, 0]}, {"body": "a_stout", "scale": 1.1}]}}
+  },
+  {
+   "name": "a model the table doesn't know: what is surely the editor's stays",
+   "was": {"id": "new", "file": "models/new.glb", "clip_files": ["models/new_old.glb", "models/new_made.glb"], "clips": [{"anim": "walk", "clip": "W", "fps": 12}, {"anim": "wave", "clip": "wave", "fps": 12, "as_made": true}], "bone_scales": [{"bone": "Hips", "width": 1.2, "depth": 1}]},
+   "base": null,
+   "fresh": {"id": "new", "file": "models/new.glb", "clip_files": ["models/new_clips.glb"], "clips": [{"anim": "walk", "clip": "W2", "fps": 12}]},
+   "kit": ["new"],
+   "want": {"id": "new", "file": "models/new.glb", "clip_files": ["models/new_clips.glb", "models/new_made.glb"], "clips": [{"anim": "walk", "clip": "W2", "fps": 12}, {"anim": "wave", "clip": "wave", "fps": 12, "as_made": true}]}
+  }
+ ]
+}

@@ -276,6 +276,42 @@ fn the_figure_kit_is_built_and_applied() {
     }
 }
 
+/// `scripts/art/kit/built.json`, which says what the figure kit built last (so what was changed by hand is known: `kitmade.rs`), is
+/// of the build the manifest names and has the kit's models: each is in the starter library on the file it says, with the clip files the
+/// kit gave it. (Its clips and proportions may differ: those were changed by hand, which is what the table is for.)
+#[test]
+fn the_kits_table_is_of_its_last_build() {
+    use rustpg_editor_core::kitmade::Table;
+    let read = |f: &str| std::fs::read_to_string(repo().join("scripts/art/kit").join(f)).unwrap_or_else(|e| panic!("{f}: {e}"));
+    let (table, manifest): (serde_json::Value, serde_json::Value) = (serde_json::from_str(&read("built.json")).unwrap(), serde_json::from_str(&read("manifest.json")).unwrap());
+    assert_eq!(table["sources"], manifest["sources"], "the kit was built again: run `python3 scripts/art/kit/byhand.py DIR` when the build in DIR is in the example and the starter library (sync.py --yes does it)");
+    let table = Table::read(&read("built.json")).unwrap();
+    let files = manifest["files"].as_object().unwrap();
+    let drawn: BTreeSet<&str> = table.iter().map(|(_, b)| b.file.as_str()).collect();
+    assert!(drawn.iter().all(|f| files.contains_key(*f)), "a file the kit doesn't build");
+    for root in [rustpg_editor_core::repo_mode::STARTER, rustpg_editor_core::repo_mode::EXAMPLE] {
+        let db = Project::load(&repo().join(root)).unwrap().db;
+        for (id, b) in table.iter() {
+            let Some(d) = db.model(id) else {
+                assert_eq!(root, rustpg_editor_core::repo_mode::EXAMPLE, "{id} isn't in the starter library");
+                continue;
+            };
+            assert_eq!(d.file, b.file, "{id} of {root}");
+            assert!(b.clip_files.iter().all(|f| d.clip_files.contains(f)), "{id} of {root}: its clip files");
+        }
+    }
+}
+
+/// The kit's scripts keep what was changed by hand in the editor: their own test (`byhand_test.py`, the standard library only).
+#[test]
+fn the_kits_scripts_keep_what_was_made_by_hand() {
+    let test = repo().join("scripts/art/kit/byhand_test.py");
+    match std::process::Command::new(if cfg!(windows) { "python" } else { "python3" }).arg("-B").arg(&test).output() {
+        Ok(o) => assert!(o.status.success(), "{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)),
+        Err(e) => eprintln!("skipped: no python3 ({e})"),
+    }
+}
+
 /// No two different things share an icon (since 0.36.1): items with the same picture (the same
 /// pixels) are versions of one thing, drawn from the same 3D model (a +1 dagger and a dagger).
 /// Render a new item's icon from its model (`scripts/art/kit/icons.py`, the editor's

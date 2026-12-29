@@ -853,7 +853,7 @@ builds only the gear in the editor (`kit_build`: seconds, no Blender), when only
 Building everything also writes `manifest.json`: the hash of the sources and of every output. A
 test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the
 starter library and the example, so a change to the kit that was not rebuilt and applied fails CI.
-After applying, run `cargo run -p rustpg-editor-core --example starter_history` and `cargo xtask fill-example --list` (the example's
+After applying, run `python3 scripts/art/kit/byhand.py DIR` (*What was changed by hand in the editor*, below), `cargo run -p rustpg-editor-core --example starter_history` and `cargo xtask fill-example --list` (the example's
 files that are the library's are on a list and in git only once).
 
 **A rebuild of an unchanged kit changes nothing** (checked 2026-12-18: two full builds in a row, manifest and every output byte for byte
@@ -903,6 +903,43 @@ what is not the kit's before applying and puts it back after):
 
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.
+
+## What was changed by hand in the editor
+
+The scripts are the source of the kit's figures. The editor's model workshop changes them all the same, and lays what it changes over what they build. **A rebuild keeps that layer** (`byhand.py`):
+
+| Changed in the editor | Where it is | How a rebuild keeps it |
+|---|---|---|
+| a clip made or carried over | `models/<file>_made.glb`, listed in the model's `clip_files` | no script writes or removes a file of that name; the list keeps the file |
+| the clip an animation plays, its speed, blow and *Keep as made*, one taken away | the model's `clips` | an animation set by hand stays as it was set, the others follow the kit |
+| a piece moved, turned or sized on its bone | the piece's `part.fitted` | kept whole (the kit never writes it) |
+| a figure's proportions | `bone_scales` | kept whole when they were changed by hand, else the kit's |
+| a build saved as a model of its own | its definition, the pieces' `fits`, the races' `bodies_male` / `bodies_female` | its definition isn't the kit's; pieces and races keep the bodies the kit doesn't make; a kit file such a model is drawn from isn't removed |
+
+**Everything else of a kit model's definition is the scripts'** (name, height, features, `parts`, `sway`, `grip`…): changed in the editor's form it is written anew by the next build. Change it here.
+
+A definition says only what is so now, so `built.json` keeps what the kit built **last** (per model `clip_files`, `clips`, `bone_scales`); what differs from it was changed by hand. The editor carries the file
+(`crates/editor-core/src/kitmade.rs`): the block *Made by the figure kit* in a model's tab comes from it, and `kit_build` lays the changes over a build with the kit folder's own copy; `apply.py --mesh` does it
+in `byhand.merged`. Both follow the cases in `byhand_cases.json`.
+
+```sh
+python3 scripts/art/kit/byhand.py --list              # what was changed by hand in the starter library (or: --list PROJECT)
+python3 scripts/art/kit/byhand.py DIR                 # DIR (build.py --out) is in the example AND the starter library: note what was built
+python3 scripts/art/kit/byhand_test.py                # the tests (cargo test runs them too)
+```
+
+- `sync.py` lists the layer under *changed by hand in the editor*, apart from what applying changes, and stops before writing when a copy lost some of it. `sync.py --yes` notes the new build in `built.json` as its last
+  step. **Applying by hand, run `byhand.py DIR` last**: written before both projects have the build, the second one's old values would pass for changes made by hand and stay. A test
+  (`the_kits_table_is_of_its_last_build`) fails while `built.json` is of another build than `manifest.json`. Build the editor again afterwards.
+- `build.py --check` compares only what the scripts build with `manifest.json`: it neither sees nor reports the layer.
+- Trying a change with `kit_build` several times: the editor remembers what it took last while it runs. Started again it goes by `built.json`, and a value of the earlier try then counts as changed by hand:
+  *Put back as built* in the model's tab, or `byhand.py DIR`.
+- A made clip turns bones of the skeleton it was made on. A build that changes a body's skeleton or rest pose keeps the clip, but look at it again.
+
+**Checked 2026-12-29 without a full build:** `sync.py --built` with a stand-in for one (every model file from the starter library with its picture back inside, the definitions as the last apply wrote them) on copies of the example and
+the library that also had a build of the hero, a moved hat and hood, and other proportions: 0 of 9,098 assets changed, where the scripts before lost the changes of 59 models in each; the same with `apply.py --mesh` on the library's copy (0 against 54). The figures on mesh bodies built for real, all bodies (`meshbody.py`, no Blender): the clips, clip files
+and proportions of the 119 figures equal `built.json`, and it has all 899 pieces. **Not checked:** a real full build
+(half an hour, Blender). The next one should show in `sync.py` *changed by hand … all kept* for both projects and no difference in a model's `clips`, `clip_files` or `bone_scales` that no change of the scripts explains.
 
 ## One command: what applying would change
 

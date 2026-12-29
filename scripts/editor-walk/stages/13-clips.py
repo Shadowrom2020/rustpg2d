@@ -14,6 +14,17 @@ def clips_of(path):
     return {a["name"]: {g["nodes"][c["target"]["node"]]["name"] for c in a["channels"]} for a in g.get("animations", [])}
 
 
+def made_of(proj, model):
+    """What `model` has of clips made in the editor: its file of them, their names, the animations that play one of them."""
+    with open(os.path.join(proj, "defs", "models.ron")) as f:
+        defs = f.read()
+    own = defs[defs.index(f'\n        id: "{model}",'):]
+    own = own[:own.index("\n    ),")]
+    file = os.path.join(proj, re.search(r'file: "([^"]+)\.glb"', own).group(1) + "_made.glb")
+    names = list(clips_of(file)) if os.path.isfile(file) else []
+    return file, names, [a for a, c in re.findall(r'anim: "([^"]+)",\s+clip: "([^"]+)"', own) if c in names]
+
+
 def places(output, *names):
     """Where the bones and the key asked for were said to be (`model boneat`, `model keyat`: the last answer of each)."""
     found = {n: re.findall(rf"\[model\] {re.escape(n)}@(-?\d+),(-?\d+)", output) for n in names}
@@ -38,6 +49,17 @@ FRONT = ["model turn 0 0", "model zoom 1", "wait 0.3"]
 def stage(t):
     proj = t.example()
     hero = ["tab def:model:hero", "wait 3"]
+    # The example's hero and cow got made clips of their own (the weapons' poses, the wolf's attack and flinch): taken off this copy by the
+    # editor's words, so that there are gaps to list and to close, and a file of made clips that this stage begins.
+    gaps = t.editor(proj, "gaps")
+    had = {m: made_of(proj, m) for m in ("hero", "cow")}
+    for m, (_, names, anims) in had.items():
+        gaps.do(f"tab def:model:{m}", "wait 3", *(f"model play {a} -" for a in anims), *(f"model deleteclip {n}" for n in names))
+        gaps.check(f"{m}: its made clips taken away leave gaps", ["wait 0.4", "model"], hasnt=[" kept=[", "=wolf_", "failed"], match=r" lacks=[1-9]")
+    gaps.do("file.save_all", "wait 0.5")
+    gaps.run()
+    if not t.expect("the copy has no made clips to begin with", all(made_of(proj, m)[1:] == ([], []) and not os.path.isfile(f) for m, (f, _, _) in had.items()), f"{had}"):
+        return
     # Where things are: the window is always as large, so a second start finds them there again.
     ask = t.editor(proj, "where")
     ask.do(*hero, *FRONT, "model newclip salute", "model bone RightArm", "wait 0.5", "model boneat RightArm", "model boneat Head", "model boneat Hips", "model boneat RightHand")

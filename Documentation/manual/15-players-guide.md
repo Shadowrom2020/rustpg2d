@@ -295,7 +295,7 @@ Outside fights too the world waits while a window is open: no clock and no count
 
 **Your turn** (and each companion's, unless you handed it to the AI):
 
-- **Move** up to your speed (30 ft = 9 m = 6 tiles; the blue tiles show where you reach): move the
+- **Move** up to your speed (30 ft = 9 m = 6 tiles; the blue tiles show where you reach, the green ones where a jump takes you): move the
   **cursor** with the arrows (or point with the mouse) and press E / Enter (or click). The line
   shows the way. Walking away from an enemy next to you lets it strike at you (an **opportunity
   attack**), even a single step, unless you *Disengage* first; stepping around it (staying next to
@@ -391,7 +391,8 @@ has room.
 crack and you leap it, clearing your Strength score in feet; clicking (left or right) on the far
 side does the same when there is no way round. In a fight you can leap a pit or a crack as part of
 your move: walk two tiles straight at it, and you clear your Strength score in feet (half from
-standing). A fight
+standing). The green tiles past it are those a jump reaches: click one, and the run-up is walked for you; from right at the
+edge of a wide one there may be too little movement for it: start farther back, or Dash (over a chasm you are asked *Jump across* first). A fight
 also ends when you get 15 tiles away from every foe, or when none of them can reach you any more
 (they can't cross the gap, fly or shoot).
 

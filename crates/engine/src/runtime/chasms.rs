@@ -814,7 +814,7 @@ impl Game {
         }
         if input::act_pressed(Act::Cancel) || input::mouse_pressed(MouseButton::Right) {
             self.chasms.menu = None;
-            self.chasms.stayed |= matches!(m.offer, Offer::Climb { .. }) && self.fight.is_none();
+            self.chasm_refused(&m.offer);
             return true;
         }
         let n = 2;
@@ -842,11 +842,20 @@ impl Game {
         true
     }
 
+    /// The menu was left without what it offers: *Stay* holds at the bottom outside a fight; in a fight what the move was
+    /// for (a foe to strike, items to take) is off with it.
+    fn chasm_refused(&mut self, offer: &Offer) {
+        self.chasms.stayed |= matches!(offer, Offer::Climb { .. }) && self.fight.is_none();
+        if let (Offer::FightMove { .. }, Some(c)) = (offer, &mut self.fight) {
+            (c.then_attack, c.then_pick_up) = (None, None);
+        }
+    }
+
     /// Row `k` of the menu was chosen (0: the jump or the climb, 1: *Stay*).
     fn choose_chasm(&mut self, k: usize) {
         let Some(m) = self.chasms.menu.take() else { return };
         if k != 0 {
-            self.chasms.stayed |= matches!(m.offer, Offer::Climb { .. }) && self.fight.is_none();
+            self.chasm_refused(&m.offer);
             return;
         }
         match m.offer {

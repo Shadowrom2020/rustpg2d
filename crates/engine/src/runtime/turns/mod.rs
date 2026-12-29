@@ -224,7 +224,7 @@ pub(super) struct Combat {
     /// How the aimed Attack uses a weapon that can be thrown too: Some(true) = throw it,
     /// Some(false) or None = strike.
     pub attack_mode: Option<bool>,
-    pub reach_key: Option<(usize, u32, u32, u32, TilePos, u64)>,
+    pub reach_key: Option<(usize, u32, u32, u32, TilePos, usize, u64)>,
     /// The mouse's last screen position (the cursor follows it when it moves).
     pub mouse_last: Vec2,
     /// Once-per-turn features used in the current turn (Sneak Attack…), by whom.

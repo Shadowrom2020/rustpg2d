@@ -92,6 +92,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ### Fixed
+- **Jumping pits and chasms in a fight:** the far side was within reach only from a spot already in line with the jump, on even ground, with the
+  shortest walk to the edge being the run-up itself; from anywhere else (the crack in the old mine, with its rubble) the move said *Too far*. Now a move past the gap
+  walks the run-up as part of the way, also a step back for it and over difficult ground, as long as the movement lasts. The tiles reached by a jump are green, the
+  landings framed. Movement along the gap, or before an attack, no longer counts as a run-up, nobody jumps through a thin wall, and *Stay* also drops the attack or the
+  picking up the move was for. Monsters jump by the same rules. For scripts: `turn reach X Y`.
 - **A teleport into a zone counts as entering it:** a *Teleport* to a spawn point of the same map (an event, `teleport()`, a portal), a
   fall's landing, a fall into a chasm and the climb out of it now run the *Enter* events of the zones there and the *Leave* events of those left, as walking does, and
   a quest step that asks to reach the zone is done; a trap there springs. A portal, a drop or a way out one is put down in doesn't lead on. Events that

@@ -1,0 +1,20 @@
+# The old mine's crack jumped in a fight: the hero beside the straight way to it walks the run-up and leaps (30 ft of movement);
+# Milo leaps after it on his own turn.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@timeout 120
+seed 9; wait 1; press f9; wait 4; console teleport("mine", "entrance"); waitmap mine; wait 3; console place("player", 4, 7); console place("milo", 5, 5); console light_at(5, 8, 9, 900); console light_at(4, 12, 9, 900); wait 1
+console place("giant-rat", 2, 14); console start_combat(); wait 2; waitturn 60; wait 0.5; status; turn reach 5 11; hover 5 11; wait 0.5; shot {shots}/shown.png
+click 5 11; wait 5; status; turn action dash; wait 0.5; turn move 6 12; wait 2; turn log 30; shot {shots}/across.png
+turn end; wait 6; turn reach 5 11; turn move 5 11; wait 6; status; turn log 30; shot {shots}/milo.png
+quit
+@log [turn] reach 5 11: 30:jump
+@log Alex jumps across
+@log [turn] move 5 11: ok
+@log Milo jumps across
+@expect 1 tile=(4,7)
+@expect 2 tile=(5,11)
+@expect 2 combat=1:player:30/30
+@expect 3 combat=1:milo:30/30
+@expect * chasm_menu=-
+@expect * fall=-

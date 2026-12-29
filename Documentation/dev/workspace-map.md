@@ -501,7 +501,7 @@ crates/engine/src/      library: everything shared by game and editor
                         runtime/entity.rs (`Body`, `RtEntity` with its `Rare` parts, `Loaded`: made (`new_rt_entity`, `build_placed`), found by name, moved (`update_entities`), kept (`persist`)),
                         runtime/entermap.rs (`Arrival`, `Fade`, `take_map`, `enter_map`, `transition`, `finish_transition`),
                         runtime/collide.rs (`Mover`, `tile_solid`, `rebuild_occupancy`, `rect_blocked_by`, `free_spot`, `try_move`),
-                        runtime/firing.rs (`Source`, `zones_at`, `collect`, `fire`, `check_clock`; *Try it*: `raise`, `raise_one`, `add_stand_in`),
+                        runtime/firing.rs (`Source`, `zones_at`, `put_down`, `zones_changed`, `collect`, `fire`, `check_clock`; *Try it*: `raise`, `raise_one`, `add_stand_in`),
                         runtime/record.rs (`Dev::record`, only in the editor's Play tab: what events did, `record_events`, `recorded_events`, `recorded_changes`, `running_events`),
                         runtime/overlays.rs (`Overlays`, only in the editor's Play tab: zones, hitboxes, use spots, ways and senses drawn over the world),
                         runtime/interact.rs (`update_player`, counters, what is in front and in reach, `interact_entity`, `use_item`),

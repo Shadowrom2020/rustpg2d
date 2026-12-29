@@ -113,7 +113,7 @@ and the placeholders in their texts, as one step.
 | Event | When it happens |
 |---|---|
 | **Interact** | The player presses E at the entity (in front of them), or inside the zone. Picking up an item lying on the map happens by itself on Interact. |
-| **Enter** / **Leave** | The player walks into / out of a trigger zone. |
+| **Enter** / **Leave** | The player walks into / out of a trigger zone. *Since 0.47* a teleport on the same map, or a fall's landing, counts as walking in and out (loading a save or arriving from another map inside a zone doesn't; events that teleport from zone to zone run each zone's *Enter* once). |
 | **Use item** | The player uses an item (or a particular one) on the entity in front of them. If nothing reacts, the item's own *On use* triggers run. |
 | **Map enter** | The player arrives on the map. Not when a save game is loaded: loading resumes the game. A character's own *Map enter* triggers (since 0.35) run in both cases, as the map is loaded with the character on it: what they change about it, such as its [shape](#shapes), isn't kept in save games. |
 | **Custom event** | An *Emit event* action or `emit("name")` with that name. It reaches the map, all zones and all active entities on the map. |

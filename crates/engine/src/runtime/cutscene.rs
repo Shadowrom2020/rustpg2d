@@ -221,6 +221,8 @@ impl Game {
         if target == "player" {
             self.player_mut().pos = p;
             self.player_mut().move_target = None;
+            // (Put, not walked: `zones_changed` ends events that put the hero to and fro. A portal there does take it.)
+            self.events.put_in = Some(Default::default());
             return;
         }
         // A placed name first, then a character of that definition (one placed without a name, as the spawners' are).

@@ -320,8 +320,9 @@ impl Game {
         self.place_companions();
         self.player_mut().move_target = None;
         self.world.place.map = self.loaded.map.name.clone();
-        // Zones we arrive in don't fire Enter (avoids bouncing back through portals).
-        self.events.zones_inside = self.zones_at(self.player().pos);
+        // Zones we arrive in don't fire Enter (avoids bouncing back through portals; a loaded game goes on where it stood).
+        self.events.zones_inside = self.zones_at(self.walked_body().pos);
+        (self.events.put_in, self.events.passed) = Default::default();
         self.effects.entering_map();
         self.forget_shown();
         self.mouse.order = None;
@@ -429,7 +430,8 @@ impl Game {
                     }
                 }
             }
-            self.events.zones_inside = self.zones_at(self.walked_body().pos);
+            // (A teleport counts as entering: the zones there fire.)
+            self.put_down();
             return;
         }
         // A real map change (not loading a save) is autosaved once its Map enter triggers ran.

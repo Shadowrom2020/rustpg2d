@@ -283,7 +283,8 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
     c.check("clip_edit delete of a clip that plays is refused", is_error(&r) && text(&r).contains("played by wave"), text(&r));
     let r = call(client, "clip_edit", json!({"model": "hero", "op": "discard"})).await?;
     c.check("clip_edit discard closes a saved clip", text(&r).contains("smoke_wave is no longer edited") && text(&r).contains("made here (clip_edit open): ") && text(&r).contains("smoke_wave (played by wave)"), text(&r));
-    // A clip carried over: the wolf's attack for the cow, whose skeleton is another. (Only where the project has them.)
+    // A clip carried over: the wolf's attack for the cow, whose skeleton is another, under a name of the walk's own (the example's cow has
+    // the same attack as wolf_attack since 0.47: nothing would be written). Once more, it is there already. (Only where the project has them.)
     let r = call(client, "carry_clips", json!({"model": "hero", "from": "hero"})).await?;
     c.check("carry_clips from itself is refused", is_error(&r) && text(&r).contains("from itself"), text(&r));
     let r = call(client, "carry_clips", json!({"model": "cow", "from": "wolf"})).await?;
@@ -291,10 +292,14 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
         c.check("carry_clips says which bone is which", text(&r).contains("  hips = hips (same name)") && text(&r).contains("wolf's clips: "), text(&r));
         let r = call(client, "carry_clips", json!({"model": "cow", "from": "wolf", "bones": {"head": "nose"}})).await?;
         c.check("carry_clips with a bone that isn't there is refused", is_error(&r) && text(&r).contains("wolf has no bone nose"), text(&r));
-        let r = call(client, "carry_clips", json!({"model": "cow", "from": "wolf", "clips": [{"clip": "wolf_attack", "plays": "attack"}]})).await?;
-        c.check("carry_clips", !is_error(&r) && text(&r).contains("Carried over from wolf: wolf_attack, played by attack"), text(&r));
+        let bite = json!({"model": "cow", "from": "wolf", "clips": [{"clip": "wolf_attack", "name": "smoke_bite", "plays": "attack"}]});
+        let r = call(client, "carry_clips", bite.clone()).await?;
+        c.check("carry_clips", !is_error(&r) && text(&r).contains("Carried over from wolf: wolf_attack as smoke_bite, played by attack") && !text(&r).contains("Nothing written"), text(&r));
         let r = call(client, "model_info", json!({"model": "cow"})).await?;
-        c.check("the carried clip is a made one", text(&r).contains("made here (clip_edit open): wolf_attack (played by attack)"), text(&r));
+        let made = text(&r).lines().find(|l| l.contains("made here (clip_edit open): ")).unwrap_or_default().to_string();
+        c.check("the carried clip is a made one", made.contains("smoke_bite (played by attack)"), text(&r));
+        let r = call(client, "carry_clips", bite).await?;
+        c.check("carry_clips again writes nothing", !is_error(&r) && text(&r).contains("Nothing written for what ") && text(&r).contains("smoke_bite, played by attack") && !text(&r).contains("Carried over"), text(&r));
     }
     if on.play {
         let r = call(client, "play_test", json!({"map": on.map, "script": "wait 1; status; shot a", "timeout_secs": 30})).await?;

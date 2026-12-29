@@ -291,10 +291,10 @@ pub struct BonePose {
     pub turn: Option<[f32; 3]>,
     /// Degrees round the bone's own axes from how it is at that moment (after `turn`, if both are given): a nudge.
     pub turn_by: Option<[f32; 3]>,
-    /// Hips only: its place from the rest place in parts of the model's height (x to the model's left, y up, z to the front). The game shows only the up and down of it.
+    /// Its place from its rest place in parts of the model's height (x to the model's left, y up, z to the front, as the body stands at rest). Mostly for the hips, of which the game shows only the up and down; any other bone moved leaves its joint and stretches what hangs between (hands, feet and paws: `reach` instead).
     #[serde(rename = "move")]
     pub place: Option<[f32; 3]>,
-    /// Hips only: moved on by so much from where they are at that moment.
+    /// Moved on by so much from where it is at that moment.
     pub move_by: Option<[f32; 3]>,
     /// Hands, feet and paws only (model_info marks them "can reach"): the place it comes to, in parts of the model's height from the floor between its feet (x to the model's left, y up, z to the front); the two bones above it turn for it and are keyed too, bent the way they are. Out of reach, the limb is stretched towards it and the answer says where it ended. Done in the order of `bones`: the hips first.
     pub reach: Option<[f32; 3]>,

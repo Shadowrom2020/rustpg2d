@@ -418,13 +418,17 @@ pub struct CarriedClip {
 pub struct CarryClipsParams {
     /// The model that gets the clips: one with a skeleton of its own (no piece, none with a rig template).
     pub model: String,
-    /// The model whose clips it gets: any with a skeleton and clips.
-    pub from: String,
-    /// Pairs set by hand first: a bone of `model` -> the bone of `from` it goes by, or null for none (it keeps its rest pose). Kept in the project for these two models when it differs from the guess.
+    /// The model of the project whose clips it gets: any with a skeleton and clips. Exactly one of `from`, `from_library` and `from_file`.
+    pub from: Option<String>,
+    /// In place of `from`: a model of the asset library (its id), read there: it isn't taken into the project.
+    pub from_library: Option<String>,
+    /// In place of `from`: a .glb file anywhere on the disk with a skeleton and clips (a Mixamo or Meshy animation; one without a mesh too). Nothing of it but the clips carried comes into the project.
+    pub from_file: Option<String>,
+    /// Pairs set by hand first: a bone of `model` -> the bone of the source it goes by, or null for none (it keeps its rest pose). Kept in the project for these two models when it differs from the guess.
     pub bones: Option<std::collections::BTreeMap<String, Option<String>>>,
     /// true: what was set by hand between the two is let go of and the bones are guessed again (before `bones`).
     pub guess: Option<bool>,
-    /// The clips to carry over. Omitted: nothing is written, the answer is the map and `from`'s clips.
+    /// The clips to carry over. Omitted: nothing is written, the answer is the map and the source's clips.
     pub clips: Option<Vec<CarriedClip>>,
     /// true: a clip made here (or carried before) of the same name is replaced, e.g. after a pair was corrected.
     pub replace: Option<bool>,
@@ -1149,7 +1153,7 @@ with_params {
     /// Lets a rigged model play another rigged model's animations (same bone names, e.g. clips bought for one Meshy figure): the clip files they come from become the model's shared clips, fitted to its bones when it loads, and the animations are mapped with the same clips and hit points. Typical: the weapon animations (attack_1h, attack_2h, attack_thrust, attack_bow, attack_crossbow, attack_cast, attack_unarmed, idle_1h, idle_2h, idle_bow, idle_spear, block_shield, block_weapon, block_2h) that items name (upsert_def item `anims: {attack, idle, walk, block}`, empty = estimated from the weapon). Saves.
     #[tool]
     share_model_clips: ShareModelClips(p: ShareClipsParams) => ed.mcp_share_clips(p);
-    /// Carries clips of one model over to another whose skeleton has other bones (a wolf's attack for a cow, a Mixamo figure's wave for a kit figure): through a map of their bones, guessed by names and by the shape of the skeletons, corrected with `bones` (kept in the project then). The clips become `model`'s own made clips (clip_edit opens them), in the list of every model of the same file; one that file holds already as it would be carried is used, not written again. First without `clips` to read the map, then with them, then look with model_sheet `clip` beside the same clip of `from`: a limb that goes wrong is a wrong pair. No feet are planted: proportions far apart make them slide or sink. For the same bone names share_model_clips needs no copy. One undo step.
+    /// Carries clips of one model over to another whose skeleton has other bones (a wolf's attack for a cow, a Mixamo figure's wave for a kit figure): from another model of the project (`from`), from one of the asset library (`from_library`) or from a .glb file (`from_file`), neither of which is taken into the project; through a map of their bones, guessed by names and by the shape of the skeletons, corrected with `bones` (kept in the project then). The clips become `model`'s own made clips (clip_edit opens them), in the list of every model of the same file; one that file holds already as it would be carried is used, not written again. First without `clips` to read the map, then with them, then look with model_sheet `clip` beside the same clip of the source (where it is a model of the project): a limb that goes wrong is a wrong pair. No feet are planted: proportions far apart make them slide or sink. For the same bone names share_model_clips needs no copy. One undo step.
     #[tool]
     carry_clips: CarryClips(p: CarryClipsParams) => ed.mcp_carry_clips(p);
     /// Edits the frames of a texture's image: copy / clear a row, duplicate a frame into the next column, nudge a frame's pixels, replace a colour (in a frame, a row or the whole texture). Writes the PNG and reloads the art; view_image shows the result.

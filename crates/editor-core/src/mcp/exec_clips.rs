@@ -238,12 +238,32 @@ impl Workspace {
     /// `carry_clips`: the map of two skeletons said and corrected, clips carried through it.
     pub(crate) fn mcp_carry_clips(&mut self, p: CarryClipsParams) -> Result<Reply, String> {
         self.mcp_writable()?;
-        let (id, from) = (p.model.as_str(), p.from.as_str());
-        self.clip_model_there(id)?;
+        self.clip_model_there(&p.model)?;
+        let held: Vec<String> = self.sources.keys().cloned().collect();
+        let from = match (&p.from, &p.from_library, &p.from_file) {
+            (Some(m), None, None) => m.clone(),
+            (None, Some(m), None) => match self.carry_from_library(m) {
+                Err(e) if e.contains("has no model") => return Err(format!("{e}{}", suggestions(m, self.carry_library(None)?.iter().map(|i| i.0.as_str())))),
+                key => key?,
+            },
+            (None, None, Some(f)) => self.carry_from_file(&crate::files::typed_path(f))?,
+            _ => return Err("name one source: from (a model of the project), from_library (a model of the asset library) or from_file (a .glb file)".into()),
+        };
+        let said = self.carry_through(p, &from);
+        // (Opened for this call alone, not for a window that shows it.)
+        if !held.contains(&from) {
+            self.carry_let_go(&from);
+        }
+        said
+    }
+
+    /// `carry_clips` from the source `from` (a model's id, or the key of one opened).
+    fn carry_through(&mut self, p: CarryClipsParams, from: &str) -> Result<Reply, String> {
+        let (id, there) = (p.model.as_str(), self.carry_said(from));
         // (Asked first: a wrong name changes nothing.)
         let (own, theirs) = self.carry_bones(id, from)?;
         for (b, f) in p.bones.iter().flatten() {
-            for (name, of, model) in [(Some(b), &own, id), (f.as_ref(), &theirs, from)] {
+            for (name, of, model) in [(Some(b), &own, id), (f.as_ref(), &theirs, there.as_str())] {
                 if let Some(n) = name.filter(|n| !of.iter().any(|o| o.0 == **n)) {
                     return Err(format!("{model} has no bone {n}{}", suggestions(n, of.iter().map(|o| o.0.as_str()))));
                 }
@@ -262,8 +282,9 @@ impl Workspace {
             return self.mcp_after_write(said.join("\n"));
         }
         said.extend(self.bone_map_lines(id, from)?);
-        let list = self.carry_clips_of(from).into_iter().map(|(c, s, a)| format!("{c} ({} s{})", secs(s), a.map_or(String::new(), |a| format!(", {a} there"))));
-        said.push(format!("{from}'s clips: {}", list.collect::<Vec<_>>().join(", ")));
+        let how = if p.from_file.is_some() { "by its name" } else { "there" };
+        let list = self.carry_clips_of(from).into_iter().map(|(c, s, a)| format!("{c} ({} s{})", secs(s), a.map_or(String::new(), |a| format!(", {a} {how}"))));
+        said.push(format!("{there}'s clips: {}", list.collect::<Vec<_>>().join(", ")));
         text(said.join("\n"))
     }
 
@@ -373,7 +394,22 @@ mod tests {
         assert!(carry(json!({"model": "cow", "from": "wolf", "guess": true})).contains("tail1 = tail1 (same name)"));
         let r = carry(json!({"model": "cow", "from": "wolf", "clips": [{"clip": "wolf_attack", "name": "butt", "plays": "attack"}]}));
         assert!(r.contains("Carried over from wolf: wolf_attack as butt, played by attack. In models/cow_made.glb"), "{r}");
-        assert!(ws.made_clips("cow") == ["butt"] && !ws.is_dirty());
+        // From a file and from the library, in place of a model of the project: one of the three, and nothing stays open.
+        let file = dir.join("models/wolf_clips.glb");
+        let r = carry(json!({"model": "cow", "from_file": file.to_string_lossy()}));
+        assert!(r.starts_with("bones of cow on those of wolf_clips.glb: ") && r.contains("wolf_clips.glb's clips: ") && r.contains("wolf_attack (0.6 s, attack by its name)"), "{r}");
+        let r = carry(json!({"model": "cow", "from_file": file.to_string_lossy(), "clips": [{"clip": "wolf_hurt"}]}));
+        assert!(r.contains("Carried over from wolf_clips.glb: wolf_hurt. In models/cow_made.glb"), "{r}");
+        for p in [json!({"model": "cow"}), json!({"model": "cow", "from": "wolf", "from_library": "wolf"})] {
+            assert!(carry(p).starts_with("refused: name one source: "));
+        }
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library")).unwrap());
+        let mut carry = |p: serde_json::Value| said(ws.mcp_exec(Call::CarryClips(serde_json::from_value(p).unwrap())));
+        let r = carry(json!({"model": "cow", "from_library": "wolff"}));
+        assert!(r.starts_with("refused: the asset library has no model \"wolff\"") && r.contains("wolf"), "{r}");
+        let r = carry(json!({"model": "cow", "from_library": "cat", "clips": [{"clip": "cat_sleep", "plays": "sleep"}]}));
+        assert!(r.contains("Carried over from cat of the library: cat_sleep, played by sleep"), "{r}");
+        assert!(ws.made_clips("cow") == ["butt", "wolf_hurt", "cat_sleep"] && !ws.is_dirty() && ws.sources.is_empty() && ws.project.db.model("cat").is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 

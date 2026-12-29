@@ -62,6 +62,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - The model check asks only figures for hands and for walk, idle, attack and hurt: a chest or a tree is no longer told that it lacks them.
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
+### Fixed
+- **A clip made for one model is there for every model of the same file:** *Save clip* put the file of made clips (`models/<file>_made.glb`) only into the list of the
+  model it was made on, so a guard and a farmer of one body didn't see each other's clips, and a clip of the same name was refused there without one to be seen. Now the save
+  lists it on every model drawn from that model file, in the same step of the history. A model that has a clip of such a name from another file keeps its own and is left out, which the line at the bottom says.
+  *Delete clip* is also refused while a model plays the clip that has it as a shared clip or through a rig template.
+- **The editor's script says when a control is disabled:** `clickon` on a greyed-out control prints `"NAME" is disabled: not clicked` instead of the line of a click that did nothing.
+
 ## 0.46.0-alpha.1 — 2026-12-28
 
 ### Added

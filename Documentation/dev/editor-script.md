@@ -105,8 +105,9 @@ Controls are found by their names in egui's accessibility tree of the running wi
 - `clickon LABEL… [#K] [ctrl|shift|right]` clicks the control of that name: the exact name, else
   its start; a field over its row's label, a usable control over a greyed-out one; several are
   refused with their places, `#K` = the K-th in reading order. A last word `label` after a label
-  means the row's label, not its field (`hoveron Stack size label; press F1`).
-- `hoveron LABEL… [#K]` the pointer over it.
+  means the row's label, not its field (`hoveron Stack size label; press F1`). A control still
+  greyed out after a few frames is not clicked: `[clickon] "Save clip" is disabled: not clicked (X,Y WxH Button "Save clip" (disabled))`.
+- `hoveron LABEL… [#K]` the pointer over it (a greyed-out one too, for its tooltip: its line ends with `(disabled)`).
 - `where LABEL…` prints `[where] X,Y WxH Role "name"` for each.
 - `labels [TEXT]` the named controls on screen: only what shows, canvases' controls where they are
   drawn; a control covered by a window or modal at its middle is left out. A colour well is named

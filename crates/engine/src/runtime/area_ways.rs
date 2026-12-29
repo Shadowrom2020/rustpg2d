@@ -133,7 +133,7 @@ impl Game {
         let foe_tiles: Vec<TilePos> = foes.iter().flat_map(|w| self.who_space(*w)).collect();
         let Some(straight) = foe_tiles.iter().map(|t| far(here, *t)).min() else { return false };
         // (Round it in a few steps more: it walks.)
-        let round = self.walk_distances(&foe_tiles, 48, self.who_flies(me)).get(&here).copied();
+        let round = self.way_distances(me, &foe_tiles, 48).get(&here).copied();
         if round.is_some_and(|n| n <= straight + 6) {
             return false;
         }

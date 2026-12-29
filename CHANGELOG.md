@@ -97,6 +97,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   walks the run-up as part of the way, also a step back for it and over difficult ground, as long as the movement lasts. The tiles reached by a jump are green, the
   landings framed. Movement along the gap, or before an attack, no longer counts as a run-up, nobody jumps through a thin wall, and *Stay* also drops the attack or the
   picking up the move was for. Monsters jump by the same rules. For scripts: `turn reach X Y`.
+- **Monsters plan their way over a gap:** until now a foe jumped a pit or a chasm only when one turn's move took it across, and a fight across a gap ended
+  ("Your foes can't reach you.") although a foe could have jumped it. Now it walks to where its run-up begins and jumps on a later turn, the fight goes on while a foe can
+  get across, and one that notices the party over such a gap begins a fight. A foe too weak for the jump, or too slow to make it in a turn, does as before.
+- **A move past others costs what it says:** the reachable tiles counted an ally's space double, the walk paid the normal cost. By the SRD 5.2.1 an ally's space
+  and a Tiny creature's cost nothing extra, another creature's that can be passed is difficult terrain, for the reach and the walk alike; an incapacitated foe can be passed too.
+  A creature squeezed into a narrow opening, or with a part of its space on difficult ground, now also pays for it.
 - **The marks of a move in the dark:** the reachable tiles, the jumps' landings, the way, a spell's area and the cursor in a fight, and outside fights the way of a click and the
   pointer's tile, were dimmed with the world and hardly seen in an unlit place. They are drawn over the darkness now, in their own colours; the world stays as dark as it was.
 - **A teleport into a zone counts as entering it:** a *Teleport* to a spawn point of the same map (an event, `teleport()`, a portal), a

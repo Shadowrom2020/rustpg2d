@@ -2,7 +2,9 @@
 //! from standing), on a scratch copy of the example: a room with a gap two tiles (10 ft) wide right across it, a *Drop* zone
 //! (a pit) or a chasm, the hero with 30 ft of speed west of it and a rat with hit points enough for everything. The run-up is
 //! walked as part of the move also when a shorter walk leads to the edge; without the Strength, the movement or the run-up
-//! the far side is out of reach; over a chasm the jump is asked first; a foe beside the hero strikes as it leaves.
+//! the far side is out of reach; over a chasm the jump is asked first; a foe beside the hero strikes as it leaves. A foe plans
+//! its jump over turns, one too weak for it ends the fight ("can't reach you"). In a corridor: the movement paid for a walk
+//! past an ally, a Tiny and an Incapacitated foe is what the reach said.
 
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::gfx::prelude::*;
@@ -18,6 +20,11 @@ use crate::common::{example_copy, field, frames, until, Scratch};
 /// The hero's turn in a fight in the room (20 x 9 tiles of grass, the gap on columns 9 and 10): on tile `at` with
 /// `strength`, the rat on `rat`.
 fn fight(root: &std::path::Path, chasm: bool, at: (i32, i32), strength: i32, rat: (i32, i32)) -> Game {
+    fight_with(root, chasm, at, strength, rat, 7)
+}
+
+/// [`fight`], the rat with `rat_strength`.
+fn fight_with(root: &std::path::Path, chasm: bool, at: (i32, i32), strength: i32, rat: (i32, i32), rat_strength: i32) -> Game {
     rustpg_engine::srd::dice::seed(7);
     let mut project = Project::load(root).expect("the example loads");
     let grass = project.db.materials.iter().find(|m| m.id == "grass").expect("grass").clone();
@@ -43,7 +50,8 @@ fn fight(root: &std::path::Path, chasm: bool, at: (i32, i32), strength: i32, rat
     hero.stats = Some(StatBlock { abilities: Abilities([strength, 14, 14, 8, 12, 10]), hp: 1000, ac: 10, speed_ft: 30, ..Default::default() });
     let def = project.db.characters.iter_mut().find(|c| c.id == "giant-rat").expect("the giant rat");
     def.behavior = rustpg_engine::defs::Behavior::Static;
-    def.stats.as_mut().expect("the rat's stat block").hp = 5000;
+    let stats = def.stats.as_mut().expect("the rat's stat block");
+    (stats.hp, stats.abilities.0[0], stats.speed_ft) = (5000, rat_strength, 30);
     let pos = vec2(at.0 as f32 * 32.0 + 16.0, at.1 as f32 * 32.0 + 16.0);
     let mut game = Game::new(project, StartOptions { map: Some("gaproom".into()), pos: Some(pos), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 300, |g| field(g, "map") == "gaproom" && !g.fading()), "{}", game.status());
@@ -146,4 +154,133 @@ fn a_fighter_is_asked_before_it_jumps_a_chasm() {
         assert!(field(&g, "combat").contains(combat), "{row}: {}", field(&g, "combat"));
     }
     assert!(field(&g, "chasm").starts_with('-'), "nobody fell: {}", field(&g, "chasm"));
+}
+
+/// The tile the rat stands on.
+fn rat_at(g: &Game) -> (i32, i32) {
+    let t = g.named_entity_tile("Rat").expect("the rat");
+    (t.0.floor() as i32, t.1.floor() as i32)
+}
+
+/// Ends the hero's turn and waits for the next one, or the fight's end.
+fn round(g: &mut Game) {
+    let round = |g: &Game| field(g, "combat").split(':').next().and_then(|r| r.parse::<i32>().ok());
+    let now = round(g);
+    g.turn_command("end");
+    assert!(until(g, 1200, |g| field(g, "combat") == "off" || (round(g) != now && g.heros_turn())), "{}", field(g, "combat"));
+}
+
+#[test]
+fn a_foe_takes_its_run_up_and_jumps_on_a_later_turn() {
+    if !crate::common::start("fight_jumps::a_foe_takes_its_run_up_and_jumps_on_a_later_turn", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("fight_jumps_foe");
+    let root = tmp.join("proj");
+    example_copy(&root);
+    for chasm in [false, true] {
+        // At the edge the run-up there and back and the jump are more than its 30 ft: back for the run-up first, then across.
+        let mut g = fight_with(&root, chasm, (12, 4), 10, (8, 4), 15);
+        round(&mut g);
+        let at = rat_at(&g);
+        assert_eq!(at.0, 6, "to where its run-up begins: {at:?}, {}", g.turn_command("log 9"));
+        round(&mut g);
+        let at = rat_at(&g);
+        assert!((11..=13).contains(&at.0) && g.turn_command("log 9").contains("jumps across"), "{at:?}: {}", g.turn_command("log 9"));
+        assert_ne!(field(&g, "combat"), "off", "nobody called the fight off");
+        assert_eq!((field(&g, "fall"), field(&g, "chasm_menu")), ("-".into(), "-".into()));
+
+        // One too weak for it (7 ft with a run-up) stays there, and the fight is over.
+        let mut g = fight_with(&root, chasm, (12, 4), 10, (8, 4), 7);
+        round(&mut g);
+        assert_eq!(field(&g, "combat"), "off");
+        assert!(crate::testroom::list(&g, "toasts").iter().any(|t| t.starts_with("Your foes can't reach you.")), "{}", g.status());
+        assert!(rat_at(&g).0 <= 8);
+    }
+}
+
+#[test]
+fn a_walk_past_others_costs_what_the_reach_says() {
+    if !crate::common::start("fight_jumps::a_walk_past_others_costs_what_the_reach_says", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    use crate::testroom::{self, put, run, FOE, FRIEND};
+    let tmp = Scratch::new("fight_past");
+    // A corridor along row 6: whoever stands at 5,6 can't be walked round.
+    let mut game = testroom::open(
+        &tmp,
+        "pastroom",
+        24,
+        (3, 6),
+        |m| {
+            for x in 0..24 {
+                m.set_collision(x, 5, rustpg_engine::map::CollisionOverride::Solid);
+                m.set_collision(x, 7, rustpg_engine::map::CollisionOverride::Solid);
+            }
+            put(m, EntityKind::Character, FRIEND, "Anna", 5, 6);
+            put(m, EntityKind::Character, FOE, "Foe", 12, 6);
+            put(m, EntityKind::Character, "t_tiny", "Mite", 14, 6);
+        },
+        |p| {
+            let mut c = p.db.character(FOE).expect("the foe").clone();
+            c.id = "t_tiny".into();
+            c.stats.as_mut().expect("its stat block").size = rustpg_engine::srd::statblock::Size::Tiny;
+            p.db.characters.push(c);
+        },
+    );
+    let g = &mut game;
+    run(g, r#"follow("Anna")"#, 5);
+    testroom::take_levels(g);
+    testroom::hit_points(g, 1000, 1000);
+    // (Their turns pass at once: held where the test puts them.)
+    run(g, r#"apply_condition("Foe", "stunned", 6000); apply_condition("Mite", "restrained", 6000)"#, 5);
+    g.turn_command("ai Anna on");
+    g.turn_command("fast on");
+    g.turn_command("start");
+    let mut feet = Vec::new();
+    for past in ["Anna", "Mite", "Foe"] {
+        assert!(until(g, 1200, |g| g.heros_turn() && field(g, "combat").contains(":player:0/30")), "{}", field(g, "combat"));
+        let places: Vec<String> = [("Anna", 1), ("Mite", 20), ("Foe", 22)].iter().map(|(n, x)| format!(r#"place("{n}", {}, 6)"#, if *n == past { 5 } else { *x })).collect();
+        run(g, &format!(r#"place("player", 3, 6); {}"#, places.join("; ")), 5);
+        assert_eq!(g.turn_command("reach 5 6"), "-", "nobody ends a move on {past}'s space");
+        let said = g.turn_command("reach 7 6");
+        assert_eq!(g.turn_command("move 7 6"), "ok", "past {past}: {said}");
+        assert!(until(g, 200, |g| field(g, "tile") == "(7,6)" && field(g, "combat").contains(&format!(":player:{said}/30"))), "past {past}: said {said}, paid {}", field(g, "combat"));
+        feet.push(said);
+        g.turn_command("end");
+        frames(g, 3);
+    }
+    // (SRD 5.2.1: another's space is Difficult Terrain, but not an ally's nor a Tiny creature's.)
+    assert_eq!(feet, ["20", "20", "25"]);
+}
+
+#[test]
+fn a_foe_across_a_gap_begins_a_fight_only_when_it_can_jump_it() {
+    if !crate::common::start("fight_jumps::a_foe_across_a_gap_begins_a_fight_only_when_it_can_jump_it", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    use crate::testroom::{self, put, FOE};
+    // (The strong one a run-up and the jump, 10 ft and 15; the slow one is strong too, but 20 ft of movement are too few for both.)
+    for (name, strength, speed, begins) in [("strong", 15, 30, true), ("weak", 7, 30, false), ("slow", 15, 20, false)] {
+        let tmp = Scratch::new(&format!("fight_gap_{name}"));
+        let mut g = testroom::open(
+            &tmp,
+            "watchroom",
+            20,
+            (12, 6),
+            |m| {
+                let uid = m.alloc_uid();
+                m.zones.push(Zone { uid, name: "pit".into(), x: 9, y: 0, w: 2, h: 12, kind: ZoneKind::Drop { height_ft: 20, target_map: String::new(), target_spawn: String::new() }, triggers: vec![], loot: None, shape: ZoneShape::default() });
+                put(m, EntityKind::Character, FOE, "Foe", 8, 6);
+            },
+            |p| {
+                let s = p.db.characters.iter_mut().find(|c| c.id == FOE).and_then(|c| c.stats.as_mut()).expect("the foe's stat block");
+                (s.abilities.0[0], s.speed_ft) = (strength, speed);
+                s.attacks.retain(|a| a.range_ft == 0);
+            },
+        );
+        testroom::hit_points(&mut g, 1000, 1000);
+        g.turn_command("fast on");
+        assert_eq!(until(&mut g, 200, |g| field(g, "combat") != "off"), begins, "{name}: {}", g.status());
+    }
 }

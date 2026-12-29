@@ -169,9 +169,9 @@ round ([Time of day](#time-of-day)).
   fight shows it. It fits through a **narrow opening** sized for a creature one size smaller (a
   Large troll in a one-tile corridor): there the opening is difficult terrain for it, every step
   costs double, and nothing else changes (SRD 5.2.1, *Difficult Terrain*; until 0.42 the SRD 5.1's
-  squeezing also gave it disadvantage on attacks and DEX saves). Anyone can move through an ally's space (as
-  difficult terrain) and through a foe's only when one of the two is two sizes larger or more; nobody
-  ends a move there.
+  squeezing also gave it disadvantage on attacks and DEX saves). Anyone can move through an ally's space
+  at no extra cost, and through a foe's when it is Tiny (no extra cost either), incapacitated, or one of the two is two sizes
+  larger or more (difficult terrain: double; SRD 5.2.1, since 0.47); nobody ends a move there.
 - **Seeing:** dim light (night outdoors, a lamp's edge), the weather's fog a few tiles away and
   foliage (bushes, tall grass: props marked *Obscures*) **lightly obscure**; darkness (caves, dark
   rooms without lights) and dense fog farther away **heavily obscure**. Darkvision sees darkness
@@ -290,12 +290,14 @@ round ([Time of day](#time-of-day)).
   "jumps across"). A move past the gap walks the run-up by itself, going back a tile or two for it when
   the movement allows; an attack in between ends a run-up. The move overlay shows the tiles reached by a jump in **green**, the
   landings framed; right at the edge of a crack two tiles wide the run-up there and back takes 20 ft and the jump 15: more than
-  a move of 30 ft, so start farther back or Dash. Monsters jump too, with their stat block's Strength; a Thief's *Second-Story Work* counts its Dexterity
+  a move of 30 ft, so start farther back or Dash. Monsters jump too, with their stat block's Strength:
+  one that can't get across this turn walks to where its run-up begins and jumps on the next (since 0.47). A Thief's *Second-Story Work* counts its Dexterity
   when that is higher (since 0.45, everywhere it jumps). A chasm is such a gap, but
   whoever the player plays is asked first ([Chasms and ravines](#chasms-and-ravines)).
 - **Getting away:** at the start of a new round the fight ends when every foe is 15 tiles or more
   from the whole party ("You got away."), or when no foe can get at the party any more: none can
-  walk to it, fly or shoot ("Your foes can't reach you.": across a chasm too wide for them). A
+  walk to it, fly or shoot ("Your foes can't reach you.": across a chasm too wide for them to jump
+  in one turn's movement). A
   monster that notices the hero across such a gap doesn't start a fight at all, and none starts
   while the hero is in the air over one: it starts when they land.
 - **The AI's spells:** a party member with a casting class handed to the AI and a monster with
@@ -2114,7 +2116,8 @@ hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the
   when the move of a fighter the player plays would leap a chasm (*Move* then a green square past it): the run-up and the jump
   cost their movement, as over any gap. Walking never jumps on its own. Monsters jump
   across in fights where they would jump any gap: a melee walker whose route leads over a chasm
-  narrow enough for its Strength leaps it; nobody else jumps.
+  narrow enough for its Strength goes to where its run-up begins and leaps it, on a later turn when this one's movement is too short;
+  nobody else jumps.
 - **Fliers** cross a chasm and are never pushed in. In a fight a flier may end its move over one
   (hovering, as over water) and lands on the nearest walkable tile when the fight ends. The hero
   flying (*Fly*) walks over chasms outside fights too; other fliers go round outside fights. One who

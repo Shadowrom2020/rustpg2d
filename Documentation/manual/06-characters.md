@@ -305,7 +305,7 @@ enough. *Mirror the clip* does that to the whole clip. Left and right are found 
 
 ### Carrying clips from another model
 
-A cow without an attack, a figure from another program that is to walk as your hero does: since 0.47 a clip can be **carried over** from one skeleton to
+An imported animal without an attack, a figure from another program that is to walk as your hero does: since 0.47 a clip can be **carried over** from one skeleton to
 another whose bones have other names and rest another way. The workshop's *Carry clips over…* (under *More clips*), or *Carry over…* beside a gap in
 [What a model still lacks](#what-a-model-still-lacks), opens the window:
 

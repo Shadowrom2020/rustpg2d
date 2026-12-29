@@ -135,6 +135,7 @@ pub const WORDS: &[(&str, Run)] = &[
     ("pixels", Page(|s, _, a| s.pixels_word(a))),
     ("play", Window(Studio::play_word)),
     ("playconsole", Window(Studio::console_words)),
+    ("playdebug", Page(|s, _, a| crate::playdebug::script_word(s, a))),
     ("playerrors", Window(Studio::console_words)),
     ("playflag", Window(Studio::play_bar_words)),
     ("playinspect", Window(Studio::play_bar_words)),

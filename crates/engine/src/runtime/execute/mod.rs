@@ -65,6 +65,14 @@ impl ActionHost for Game {
         }
     }
 
+    fn action_begins(&mut self, action: &Action, ctx: &mut ActionCtx) {
+        self.record_begins(action, ctx);
+    }
+
+    fn action_done(&mut self, _ctx: &ActionCtx, branch: Option<bool>, waits: bool) {
+        self.record_done(branch, waits);
+    }
+
     fn blocked(&mut self) -> bool {
         // (Only those that really move: a stale target of one away or inactive would hold it for ever.)
         // (Nor those on a move route the event doesn't wait for: a scene's next line is said while they walk.)

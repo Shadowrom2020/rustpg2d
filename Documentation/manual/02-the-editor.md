@@ -324,7 +324,7 @@ it on that tile. Everything is saved first (the game reads the project's files).
 playing opens a little menu: **Its place on** its map, the map's tab with it selected, or **Its
 definition**; something that came in play, a spawned monster, has only its definition; Alt+click
 does it any time), *State* (the running game's flags, variables, quests, party and bag, seen and
-changed), **Console** (the developer console under the game: its lines, and a line to type and
+changed), **Debug** (what events did, and what can be drawn over the game: *Debugging events* below), **Console** (the developer console under the game: its lines, and a line to type and
 **Run**), **Script errors** (what went wrong in the scripts while the game ran, red with their
 count, and shown by themselves when a new one comes; a click on one opens the script at its line;
 a line run in the Console or by *Run in the game…* that fails is listed there too, as
@@ -339,6 +339,32 @@ started with *Own window* instead),
 game's own window, as players run it: for the last check). *Own window* refuses a game runner
 built from another engine version than the editor (a build from source whose game wasn't
 rebuilt): the message line says so, and `cargo build -p rustpg-game` mends it.
+
+### Debugging events
+
+*Debug* opens a panel beside the game (since 0.47). At its top are five switches for what is **drawn over the game**, all off at first; they
+stay on when the panel is closed, until the game is started again:
+
+| Switch | Draws |
+|---|---|
+| **Zones and events** | The zones of the map with their names and what their events wait for, placed things with events of their own, and the map's own events, listed at the left edge as they have no place |
+| **Hitboxes** | What stops walking: blocked tiles, scenery, and the box of every character, prop and item |
+| **Use spots** | Where a seat, a bed or a workplace is used from, and the way its user faces |
+| **Ways** | The ways characters are walking now, and where to |
+| **Sight and senses** | How far hunting creatures see the party now, by the light, and what they sense without seeing (blindsight, tremorsense, truesight). The filled ring is their sight in the light the hero stands in, the thinner one half of it, which reaches behind walls and trees too, the smallest where they always notice; the label says the tiles. Hearing isn't drawn: the game has no hearing range |
+
+Under them the panel tells what the game's events do:
+
+- **Running now**: the events under way, each with the action it is at and how many are still to come.
+- **Changed just now**: every flag, variable, quest, item, sum of coins and so on that changed in the last ten seconds, from what to
+  what, and **by event** N; *by no event* is what the player, a fight or the *State* panel did.
+- **Last events**: the newest at the top, 200 are kept from the start of the game. A click on the **place** (*village, Mira*) goes to where the
+  event is written: the character or zone on its map, the item, the quest. A click on the event itself shows it below.
+- **The event** picked: its actions one after another and what each changed, whether an *If* held, which event set it off. **Back** and
+  **Forward** go through its actions, and *Until here* says all it had changed by then. This only looks at what was recorded: the game isn't taken back.
+- **Flags, Variables and Quests** as they are now, searched by name, those changed in the last ten seconds marked with their event.
+
+Nothing of this is in a game played by itself or exported: neither the record nor the drawings.
 
 What you **save while you play** here, in the Play tab or in *Own window*, is no part of the project file: it goes to a
 folder of the project's own, `~/.local/share/rustpg/games/<project>/saves` (Windows: `%LOCALAPPDATA%\rustpg\games\<project>\saves`,

@@ -6,6 +6,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **What events did, in the Play tab:** the *Debug* panel lists the events of the running game with what each action changed (a flag from off to
+  on, a variable, a quest's step, an item), marks the flags, variables and quests changed in the last seconds with the event that did it, and
+  shows an event action by action, back and forward; a click goes to where the event is written. Five switches draw over the game: zones and
+  events with their names, hitboxes and blocked tiles, use spots, the ways characters walk, sight and senses. For scripts: `playdebug`.
+  Nothing of it is in a game played by itself or exported.
 - **Castle ruins** in the starter library: 29 building props in each of two looks (grey ashlar with moss, sandstone): walls whole,
   overgrown, broken and low, corners, a window wall, a gate arch and a doorway walked through (two solid sides and a top that doesn't
   block), a chimney stump, a round tower and its stump, a stair (solid), pillars, rubble and fallen blocks; and the structures

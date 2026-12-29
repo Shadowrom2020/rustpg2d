@@ -266,24 +266,24 @@ impl Game {
             let line = crate::lang::tr_ui(line).replacen("{}", &self.who_name(by), 1).replacen("{}", &what, 1).replacen("{}", &self.who_name(target), 1);
             self.fight_log(line);
         }
-        self.item_acts(&d, by, target, actions.into_iter().map(|a| a.0).collect());
+        self.item_acts(&d, by, target, actions);
         Ok(())
     }
 
     /// `by`'s item `d` acts on `target`: one is used up (when consumable; first, so that a pack's things go into the slot it
     /// leaves), its animation, its magic's own effect, then `actions`, its *on use* triggers', with a target who isn't the
     /// hero as "self" (*Heal player* heals that one) and what they give or take in `by`'s bag.
-    fn item_acts(&mut self, d: &crate::defs::ItemDef, by: Who, target: Who, actions: Vec<crate::events::Action>) {
+    fn item_acts(&mut self, d: &crate::defs::ItemDef, by: Who, target: Who, actions: Vec<(crate::events::Action, ActionCtx)>) {
         if d.consumable {
             self.bag_take(by, &d.id, 1);
         }
         self.animate_on(&d.use_anim, target);
         self.use_magic(d, by, target);
         let owner = target.npc();
-        for a in actions {
+        for (a, ActionCtx { event, .. }) in actions {
             // (Actions say "player" for the hero, "self" for anyone else.)
             let a = if owner.is_some() { super::healing::redirect_heals(a) } else { a };
-            self.events.runner.push(&[a], &ActionCtx { owner, item: d.id.clone(), subject: Some(by) });
+            self.events.runner.push(&[a], &ActionCtx { owner, item: d.id.clone(), subject: Some(by), event });
         }
     }
 
@@ -294,7 +294,7 @@ impl Game {
         self.item_use.user = Some(giver);
         let actions = self.collect(&GameEvent::UseItem { item: item.to_string() }, &super::Source::Item(item.to_string()));
         self.item_use.user = None;
-        self.item_acts(&d, giver, target, actions.into_iter().map(|a| a.0).collect());
+        self.item_acts(&d, giver, target, actions);
     }
 
     /// In a fight: whether `who` can use an item now, on its own turn with its Bonus Action (`bonus`: a potion, a poison

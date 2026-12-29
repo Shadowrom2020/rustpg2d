@@ -593,6 +593,11 @@ Each of these works while its tab is in front.
   opened).
 - `playconsole` the Play tab's Console: prints its last lines; `playconsole LINE…` runs one,
   `playconsole on|off` shows it.
+- `playdebug` the Play tab's *Debug* panel: a line for every change of the last 10 seconds (`[playdebug] changed 1.2 s ago by event 7: flag
+  gate_open: off -> on`, `by no event` for the player's own doing), one for each of the last 20 events, the newest last (`event 7: 12.3 s  village, Mira  the player uses it or talks to it
+  (set off by 6): Set flag … [flag gate_open: off -> on] | …`), then `on|off overlays=zones,paths|- events=N running=ID:LEFT,…|- changed=N
+  event=ID:ACTION/ACTIONS|-`. `playdebug on|off` shows the panel, `playdebug zones|hitboxes|spots|paths|senses|all on|off` what is drawn over the game, `event N|TEXT|-` picks an event
+  by its number, or the last one whose line has TEXT, `step K` / `back` / `forward` one of its actions, `goto N|TEXT` goes to where it is written (`gone to`).
 - `playerrors` prints `[scripterror] K: …`, also a failed Console or *Run in the game* line as
   `console LINE: …`; `playerrors K` goes to the K-th's script.
 - `playmessages` the game's messages shown in the Play tab's *Messages*, a line each (`[playmessages] K: 12.3 s  village, Mira  [events] …`), then

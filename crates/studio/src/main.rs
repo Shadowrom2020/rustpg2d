@@ -77,6 +77,7 @@ mod pick;
 mod pictures;
 mod pixeledit;
 mod play;
+mod playdebug;
 mod playmessages;
 mod pluginspage;
 mod prefs;

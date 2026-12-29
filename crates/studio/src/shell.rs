@@ -1242,6 +1242,10 @@ impl Shell {
                 Some(t) => self.go_to(&t),
                 None => self.ws.set_status("That message names no place"),
             },
+            PlayAsk::Event(e) => match self.ws.event_place(&e) {
+                Some(t) => self.go_to(&t),
+                None => self.ws.set_status(crate::playdebug::NO_PLACE),
+            },
             _ => {}
         }
     }
@@ -2843,6 +2847,13 @@ impl Viewer<'_> {
                             Some(t) => Ask::GoTo(t),
                             None => {
                                 self.ws.set_status("That message names no place");
+                                continue;
+                            }
+                        },
+                        PlayAsk::Event(e) => match self.ws.event_place(&e) {
+                            Some(t) => Ask::GoTo(t),
+                            None => {
+                                self.ws.set_status(crate::playdebug::NO_PLACE);
                                 continue;
                             }
                         },

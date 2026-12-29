@@ -926,6 +926,7 @@ impl Game {
         if self.debug {
             self.draw_debug(view);
         }
+        self.draw_overlays(view);
 
         // The outline round what the pointer is on, over the finished world (the night and the
         // grade don't dim it; not in a save's picture nor a photo), in the scene's own pixels.
@@ -938,6 +939,7 @@ impl Game {
         set_default_camera();
         let _hud = crate::perf::span("draw_hud");
         if !self.on_title() {
+            self.draw_overlay_labels();
             self.draw_lock_popup();
             self.draw_barks(&cam);
             self.draw_quest_markers(&cam);
@@ -1262,20 +1264,7 @@ impl Game {
     fn draw_debug(&self, view: Rect) {
         let ts = self.ts();
         let m = &self.loaded.map;
-        let x0 = (view.x / ts).floor().max(0.0) as u32;
-        let y0 = (view.y / ts).floor().max(0.0) as u32;
-        let x1 = ((view.x + view.w) / ts).ceil().min(m.width as f32) as u32;
-        let y1 = ((view.y + view.h) / ts).ceil().min(m.height as f32) as u32;
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let i = (y * m.width + x) as usize;
-                if self.loaded.solid[i] {
-                    // Red: stops walking and shots; yellow: low, stops only walking.
-                    let c = if self.loaded.shot.get(i).copied().unwrap_or(true) { Color::new(1., 0., 0., 0.25) } else { Color::new(1., 0.85, 0., 0.25) };
-                    draw_rectangle(x as f32 * ts, y as f32 * ts, ts, ts, c);
-                }
-            }
-        }
+        self.draw_solid_tiles(view);
         for z in &m.zones {
             let r = z.pixel_rect(ts);
             match z.shape {

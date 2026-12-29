@@ -1,14 +1,15 @@
-# The orc camp of the wilds (two orcs and two orc women), the party at level 4, AI plays all.
-# (The seed is one with the patrolling orc at the camp when the fight starts: on its round elsewhere it is not in the fight, and `orcx` is not met.)
+# The orc camp of the wilds (its chief and the orc women), the party at level 4, AI plays all.
+# (Who of the camp is in the first fight is the dice's: the patrolling orc may be on its round, and those who did not notice stay
+# where they are. So this expects a fight won, with a body of the camp and the party whole, whatever the seed.)
 @args --dev --no-title --map house --spawn entrance
 @from 17-leveled
 @at wilds 551 558
 @timeout 280
-seed 2; wait 1; press f9; wait 5; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+seed 4; wait 1; press f9; wait 5; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
 click 557 558; wait 6; status; shot {shots}/camp.png
 waitpeace 150; wait 3; status; shot {shots}/camp-after.png
 @expect * map=wilds
-@expect * orcx
-@expect * orc_fx
+@expect * :body
+@expect * party=4/4
 @expect * combat=off
 quit

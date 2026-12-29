@@ -136,8 +136,8 @@ impl Viewer<'_> {
                 .filter(|(_, rows): &(RefKind, Vec<(String, String)>)| !filtering || !rows.is_empty())
                 .collect();
             // (What else a group holds: the World view, the flags' page and the scripts.)
-            let (world_view, names, scripts) = (*group == "World" && word("world view"), *group == "Story" && word("flags and variables"), *group == "Story" && self.ws.script_names().iter().any(|(n, _)| word(&n.to_lowercase())));
-            if filtering && found.is_empty() && !world_view && !names && !scripts {
+            let (world_view, balance, names, scripts) = (*group == "World" && word("world view"), *group == "World" && word("balance"), *group == "Story" && word("flags and variables"), *group == "Story" && self.ws.script_names().iter().any(|(n, _)| word(&n.to_lowercase())));
+            if filtering && found.is_empty() && !world_view && !balance && !names && !scripts {
                 continue;
             }
             found_any = true;
@@ -147,6 +147,9 @@ impl Viewer<'_> {
             let group_header = egui::CollapsingHeader::new(*group).default_open(*group == "World").open((filtering || revealed.is_some()).then_some(true)).show(ui, |ui| {
                 if world_view && ui.selectable_label(false, "World view").on_hover_text("Every map and the ways between them").clicked() {
                     self.asks.push(Ask::Open(Tab::World));
+                }
+                if balance && ui.selectable_label(false, "Balance").on_hover_text("Every fight against the party it is meant for; the creatures and the items compared").clicked() {
+                    self.asks.push(Ask::Open(Tab::Balance));
                 }
                 if *group == "Story" {
                     if names && ui.selectable_label(false, "Flags and variables").on_hover_text("What the game remembers: where each is set and read, a note, rename").clicked() {

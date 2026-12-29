@@ -7,6 +7,7 @@ use crate::common_events::CommonTrigger;
 use crate::events::runner::ActionCtx;
 use crate::events::Action;
 
+use super::record::Cause;
 use super::Game;
 
 impl Game {
@@ -38,7 +39,7 @@ impl Game {
                 }
                 CommonTrigger::Autorun { flag } => {
                     if autorun.is_none() && !flag.is_empty() && self.world.flag(flag) {
-                        autorun = Some(d.actions.clone());
+                        autorun = Some((d.id.clone(), d.actions.clone()));
                     }
                 }
             }
@@ -52,16 +53,19 @@ impl Game {
                     if d.actions.is_empty() {
                         continue;
                     }
-                    runner.push(&d.actions, &ActionCtx::default());
+                    let actions = d.actions.clone();
+                    let event = self.recorded(None, |_| Cause::Common(id.clone()));
+                    runner.push(&actions, &ActionCtx { event, ..Default::default() });
                 }
             }
             runner.update(self, dt);
             // A parallel event that cleared its own flag is gone next frame.
             self.events.common.insert(id, runner);
         }
-        if let Some(actions) = autorun {
+        if let Some((id, actions)) = autorun {
             if !self.events.runner.busy() && !actions.is_empty() && !self.modal() {
-                self.events.runner.push(&actions, &ActionCtx::default());
+                let event = self.recorded(None, |_| Cause::Common(id));
+                self.events.runner.push(&actions, &ActionCtx { event, ..Default::default() });
             }
         }
     }

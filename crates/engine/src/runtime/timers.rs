@@ -32,7 +32,8 @@ impl Game {
             if run.is_empty() {
                 crate::say!(Timers, "timer '{name}' ran out (it runs nothing)");
             }
-            self.events.runner.push(&run, &ActionCtx::default());
+            let event = self.recorded(None, |_| super::record::Cause::Timer(name));
+            self.events.runner.push(&run, &ActionCtx { event, ..Default::default() });
         }
     }
 

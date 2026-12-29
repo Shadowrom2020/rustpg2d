@@ -162,9 +162,16 @@ impl Game {
                 GameEvent::UseItem { item } => item.clone(),
                 _ => String::new(),
             };
-            let ctx = ActionCtx { owner, item, subject };
+            let mut ctx = ActionCtx { owner, item, subject, event: 0 };
             if !conditions_met(self, &trigger.conditions, &ctx) {
                 continue;
+            }
+            if !trigger.actions.is_empty() {
+                ctx.event = self.recorded(owner, |g| {
+                    let (whose, at) = g.trigger_place(&key, owner);
+                    let (EventAt::Own(at) | EventAt::Definition(at)) = at;
+                    record::Cause::Trigger { on: trigger.on.clone(), whose, at }
+                });
             }
             if trigger.once {
                 self.world.story.fired.insert(key);

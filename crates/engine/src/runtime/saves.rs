@@ -279,6 +279,7 @@ impl Game {
     pub(super) fn forget_game_left(&mut self) {
         // (Events queued for the game left, a new game's map enter, its intro, don't run on the other one: entering its
         // map queues its own.)
+        self.record_forgotten();
         self.events.runner.clear();
         self.events.pending.clear();
         self.reset_common_events();

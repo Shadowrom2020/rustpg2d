@@ -120,7 +120,7 @@ Controls are found by their names in egui's accessibility tree of the running wi
 
 - `tab NAME` opens a tab (`tab_named` in `shell.rs`): `def:KIND:ID` (`def:item:potion`),
   `kind:item` (everything of a kind as cards or a list, `Tab::Kind`), `map:NAME`, `graph:MAP`,
-  `settings:rules`, `settings:hero-party`…, `script:main.rhai`, `overview`, `world`, `names`,
+  `settings:rules`, `settings:hero-party`…, `script:main.rhai`, `overview`, `world`, `names`, `balance`,
   `publish`, `library`, `art`, `help`, `agents`, `prefs`, `play`, `problems`, `history`.
 - `panel NAME SHARE` gives the group of panels holding the tab `NAME` (named as for `tab`:
   `project` is the Project browser, `problems`, `overview` the documents' place) `SHARE` of the
@@ -329,6 +329,11 @@ with the tab not shown these say so and do nothing.
   the history, *Scale encounter ZONE*), *Cancel*; prints `encounter zone=Z@MAP difficulty= size= level=
   xp= rating=low|moderate|high|deadly budgets=L/M/H group=[…] list=[id:XPxN …] aim= proposal=-|id:OLD>NEW,…
   xp=A>B rating=… said="…"`.
+- `balance [view fights|creatures|items|size N|own|level N|own|accept low|moderate|high|marked on|off|find TEXT…|-|sort COLUMN [down]|-|list|go K]`
+  the Balance page (`tab balance` shows it; the words work without it): the table, the party asked about (`own`: the game's size, each
+  place's level), the hardest acceptable fight, only the marked ones, *Search*, a column by its head (`hit-points`, `lone-hero`); prints
+  `balance view= size= level=own|N accept= fights=N marked=N creatures=N items=N rows=N sort=-|COLUMN[:down]`. `list` prints the rows shown, a
+  line each (`K: map | place | Too hard|- | level | xp | difficulty | rounds | lone hero | foes`; `-` = empty), `go K` goes where a click on row K does.
 - `factions [add NAME…|name ID NAME…|id OLD NEW|remove ID|set A B hostile|neutral|friendly|kills_dont_matter ID on|off]`
   prints `factions=[id:name …] player=ID table=[a/b:attitude …] kills_dont_matter=[id …]`.
 - `hooks [add HOOK FUNCTION|new HOOK|on|off K|priority K N|function K F|up|down K|remove K]` (K = the
@@ -588,6 +593,11 @@ Each of these works while its tab is in front.
   opened).
 - `playconsole` the Play tab's Console: prints its last lines; `playconsole LINE…` runs one,
   `playconsole on|off` shows it.
+- `playdebug` the Play tab's *Debug* panel: a line for every change of the last 10 seconds (`[playdebug] changed 1.2 s ago by event 7: flag
+  gate_open: off -> on`, `by no event` for the player's own doing), one for each of the last 20 events, the newest last (`event 7: 12.3 s  village, Mira  the player uses it or talks to it
+  (set off by 6): Set flag … [flag gate_open: off -> on] | …`), then `on|off overlays=zones,paths|- events=N running=ID:LEFT,…|- changed=N
+  event=ID:ACTION/ACTIONS|-`. `playdebug on|off` shows the panel, `playdebug zones|hitboxes|spots|paths|senses|all on|off` what is drawn over the game, `event N|TEXT|-` picks an event
+  by its number, or the last one whose line has TEXT, `step K` / `back` / `forward` one of its actions, `goto N|TEXT` goes to where it is written (`gone to`).
 - `playerrors` prints `[scripterror] K: …`, also a failed Console or *Run in the game* line as
   `console LINE: …`; `playerrors K` goes to the K-th's script.
 - `playmessages` the game's messages shown in the Play tab's *Messages*, a line each (`[playmessages] K: 12.3 s  village, Mira  [events] …`), then

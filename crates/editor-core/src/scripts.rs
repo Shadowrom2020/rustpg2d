@@ -505,6 +505,33 @@ impl Workspace {
         Some((file, start))
     }
 
+    /// Where an event the running game recorded (`Game::recorded_events`) is written: the placed thing or the zone whose event
+    /// it is, on its map; the map's own events; the definition of a character, prop, item, quest or common event. What the
+    /// game does of itself leads to the thing it was about. `None`: nothing of this project (a timer, a thing gone since).
+    pub fn event_place(&self, event: &rustpg_engine::runtime::Event) -> Option<crate::search::Target> {
+        use crate::search::Target;
+        use rustpg_engine::refactor::RefKind;
+        use rustpg_engine::runtime::{Cause, Whose};
+        let on_map = |map: &str, there: &dyn Fn(&rustpg_engine::map::Map) -> bool| match &self.doc {
+            Some(d) if d.map.name == map => there(&d.map),
+            _ => self.maps.iter().any(|m| m == map) && self.project.load_map(map).is_ok_and(|m| there(&m)),
+        };
+        let placed = |map: &str, uid: u32| on_map(map, &|m| m.entity(uid).is_some()).then(|| Target::Entity(map.to_string(), uid));
+        let def = |kind: RefKind, id: &str| self.project.db.has(kind, id).then(|| Target::Def(kind, id.to_string()));
+        match &event.cause {
+            Cause::Trigger { whose, .. } => match whose {
+                Whose::Placed { map, uid } => placed(map, *uid),
+                Whose::Definition { kind, def: id } => def(crate::mapedit::kind_ref(*kind), id),
+                Whose::Zone { map, uid, .. } => on_map(map, &|m| m.zones.iter().any(|z| z.uid == *uid)).then(|| Target::Zone(map.clone(), *uid)),
+                Whose::Map(map) => self.maps.contains(map).then(|| Target::MapTriggers(map.clone())),
+                Whose::Item(id) => def(RefKind::Item, id),
+            },
+            Cause::Quest(id) => def(RefKind::Quest, id),
+            Cause::Common(id) => def(RefKind::CommonEvent, id),
+            Cause::Timer(_) | Cause::Game => event.owner.as_ref().and_then(|(uid, _)| placed(&event.map, *uid)),
+        }
+    }
+
     /// Where a message of the running game was said (`Game::said`): a script error's line, the script function that ran,
     /// the thing on its map whose event it was, else the map. `None`: it names no place of this project.
     pub fn said_place(&self, line: &rustpg_engine::say::Line) -> Option<crate::search::Target> {
@@ -642,6 +669,41 @@ mod tests {
         assert_eq!(at("no character", Some(uid), "", &map), Some(Target::Entity(map.clone(), uid)));
         assert_eq!(at("no character", Some(uid + 1), "gone", &map), Some(Target::Map(map.clone())), "what is gone leads to the map");
         assert_eq!(at("no character", None, "", ""), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// An event the running game recorded leads to where it is written, and nowhere once that is gone.
+    #[test]
+    fn a_recorded_event_leads_to_its_place() {
+        use crate::search::Target;
+        use rustpg_engine::events::TriggerOn;
+        use rustpg_engine::refactor::RefKind;
+        use rustpg_engine::runtime::{Cause, Event, Whose};
+        let dir = rustpg_engine::paths::test_scratch("event-place");
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let map = ws.maps[0].clone();
+        let mut m = ws.project.load_map(&map).unwrap();
+        let (uid, zone) = (m.alloc_uid(), m.alloc_uid());
+        m.entities.push(rustpg_engine::entity::EntityInstance::new(uid, rustpg_engine::entity::EntityKind::Prop, "none", 16.0, 16.0));
+        m.zones.push(rustpg_engine::map::Zone { name: "gate".into(), uid: zone, x: 1, y: 1, w: 2, h: 2, triggers: Vec::new(), kind: rustpg_engine::map::ZoneKind::Trigger, loot: None, shape: Default::default() });
+        rustpg_engine::map::io::save(&m, &ws.project.map_path(&map)).unwrap();
+        ws.doc = None;
+        ws.project.db.items.push(rustpg_engine::defs::ItemDef { id: "bell".into(), ..Default::default() });
+        ws.project.db.reindex();
+        let at = |cause: Cause, owner: Option<u32>| ws.event_place(&Event { id: 1, cause, owner: owner.map(|u| (u, "it".into())), map: map.clone(), at: 0.0, steps: Vec::new(), more: 0, from: 0, times: 1 });
+        let of = |whose: Whose| at(Cause::Trigger { on: TriggerOn::Interact, whose, at: 0 }, None);
+        assert_eq!(of(Whose::Placed { map: map.clone(), uid }), Some(Target::Entity(map.clone(), uid)));
+        assert_eq!(of(Whose::Placed { map: map.clone(), uid: 9999 }), None, "a thing that came in play, or is gone");
+        assert_eq!(of(Whose::Zone { map: map.clone(), uid: zone, name: "gate".into() }), Some(Target::Zone(map.clone(), zone)));
+        assert_eq!(of(Whose::Zone { map: "nowhere".into(), uid: zone, name: "gate".into() }), None);
+        assert_eq!(of(Whose::Map(map.clone())), Some(Target::MapTriggers(map.clone())));
+        assert_eq!(of(Whose::Item("bell".into())), Some(Target::Def(RefKind::Item, "bell".into())));
+        assert_eq!(of(Whose::Definition { kind: rustpg_engine::entity::EntityKind::Item, def: "bell".into() }), Some(Target::Def(RefKind::Item, "bell".into())));
+        assert_eq!(at(Cause::Quest("none".into()), None), None);
+        assert_eq!(at(Cause::Game, Some(uid)), Some(Target::Entity(map.clone(), uid)));
+        assert_eq!((at(Cause::Game, None), at(Cause::Timer("t".into()), None)), (None, None));
         let _ = std::fs::remove_dir_all(dir);
     }
 

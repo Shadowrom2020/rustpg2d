@@ -3,7 +3,7 @@
 //! The SRD 5.2.1's encounter budget (`rustpg_engine::srd::encounter`): the XP of a group's monsters against the
 //! budget per character (Low, Moderate, High) times the party's size, at a level. The party is the game's own
 //! (`ProjectConfig::party_size`) unless asked about another; the level the one the zone says it is meant for
-//! (`ZoneKind::Encounter::level`, 1 when it says none) unless asked about another. A zone with a difficulty picks its
+//! (`ZoneKind::Encounter::level`, the map's `party_level` when it says none, else 1) unless asked about another. A zone with a difficulty picks its
 //! group in the game for the party it meets (`srd::encounter::pick`, the same seed as the game's): the group named
 //! here is the one a party of this size and level would meet. Scaling changes only how many of each of its monsters
 //! there are (at least one of each, never other kinds), as one step of the history.
@@ -161,11 +161,11 @@ impl Scaling {
     }
 }
 
-/// The level a zone says it is meant for, 1 when it says none.
-pub fn zone_level(z: &Zone) -> u32 {
+/// The level a zone is meant for: its own, its map's (`Map::party_level`, 0 = not said) when it says none, 1 when neither does.
+pub fn zone_level(map_level: u32, z: &Zone) -> u32 {
     match &z.kind {
         ZoneKind::Encounter { level, .. } if *level > 0 => *level,
-        _ => 1,
+        _ => map_level.max(1),
     }
 }
 
@@ -190,13 +190,18 @@ impl Workspace {
     }
 
     /// How hard encounter zone `zone` of map `map` is for `size` characters (none: the game's party size) of `level`
-    /// (none: the level the zone is meant for, else 1).
+    /// (none: the level the zone is meant for, else the map's, else 1).
     pub fn encounter_facts(&self, map: &str, zone: &str, size: Option<u32>, level: Option<u32>) -> Result<EncounterFacts, String> {
         let m = self.map_now(map).ok_or_else(|| format!("map \"{map}\" can't be read"))?;
         let z = m.zones.iter().find(|z| z.name == zone || z.uid.to_string() == zone).ok_or_else(|| format!("map \"{map}\" has no zone \"{zone}\""))?;
+        self.facts_of(map, m.party_level, z, size, level)
+    }
+
+    /// [`Self::encounter_facts`] of zone `z`, which is on map `map`, whose own level is `map_level` (0: not said).
+    pub(crate) fn facts_of(&self, map: &str, map_level: u32, z: &Zone, size: Option<u32>, level: Option<u32>) -> Result<EncounterFacts, String> {
         let ZoneKind::Encounter { monsters, difficulty, level: zone_level, .. } = z.kind.clone() else { return Err(format!("zone \"{}\" is no encounter", z.name)) };
         let size = size.unwrap_or(self.project.config.party_size).clamp(1, 8);
-        let level = level.filter(|l| *l > 0).unwrap_or(self::zone_level(z)).clamp(1, 20);
+        let level = level.filter(|l| *l > 0).unwrap_or(self::zone_level(map_level, z)).clamp(1, 20);
         let list = self.monsters_of(&monsters);
         let xp_of = |id: &str| list.iter().find(|m| m.character == id).map_or(0, |m| m.xp);
         let group: Vec<String> = if difficulty == Difficulty::Fixed {
@@ -364,6 +369,14 @@ mod tests {
         let f = ws.encounter_facts("den", "rats", None, None).unwrap();
         assert_eq!((f.level, f.zone_level, f.budgets[0]), (3, 3, 600));
         assert_eq!(ws.encounter_facts("den", "rats", None, Some(1)).unwrap().level, 1);
+        // One that says none: the map's.
+        let (other, mut ws) = den("map-level", Difficulty::Fixed, 0);
+        let mut v = ws.map_settings_value().unwrap();
+        v["party_level"] = 4.into();
+        ws.set_map_settings_value(v).unwrap();
+        let f = ws.encounter_facts("den", "rats", None, None).unwrap();
+        assert_eq!((f.level, f.zone_level), (4, 0));
+        let _ = std::fs::remove_dir_all(other);
         let _ = std::fs::remove_dir_all(dir);
     }
 

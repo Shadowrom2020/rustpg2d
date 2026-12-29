@@ -88,7 +88,8 @@ impl Game {
                 _ => own_name.clone(),
             };
             let acts = q.talk_actions(p.stage, &speaker);
-            self.events.runner.push(&acts, &ctx);
+            let event = self.recorded(ctx.owner, |_| super::record::Cause::Quest(q.id.clone()));
+            self.events.runner.push(&acts, &ActionCtx { event, ..ctx });
             return true;
         }
         if !awake {
@@ -103,7 +104,8 @@ impl Game {
             if acts.is_empty() {
                 continue;
             }
-            self.events.runner.push(&acts, &ctx);
+            let event = self.recorded(ctx.owner, |_| super::record::Cause::Quest(q.id.clone()));
+            self.events.runner.push(&acts, &ActionCtx { event, ..ctx });
             return true;
         }
         // 3. What it says while one of its quests is under way.
@@ -113,7 +115,8 @@ impl Game {
             }
             let Some(p) = self.world.quest(&q.id).filter(|p| p.status == QuestStatus::Active) else { continue };
             let Some(line) = q.step(p.stage).map(|s| s.giver_line.clone()).filter(|l| !l.trim().is_empty()) else { continue };
-            self.events.runner.push(&[Action::Dialog { speaker: giver_speaker(q), text: line }], &ctx);
+            let event = self.recorded(ctx.owner, |_| super::record::Cause::Quest(q.id.clone()));
+            self.events.runner.push(&[Action::Dialog { speaker: giver_speaker(q), text: line }], &ActionCtx { event, ..ctx });
             return true;
         }
         false
@@ -134,7 +137,8 @@ impl Game {
             }
             if q.target_of(p.stage).is_some_and(|t| t.map.trim() == map && t.name.trim() == name) {
                 let ctx = ActionCtx { owner: self.quest_owner(&q.giver), ..Default::default() };
-                self.events.runner.push(&[q.step_done_action(p.stage)], &ctx);
+                let event = self.recorded(ctx.owner, |_| super::record::Cause::Quest(q.id.clone()));
+                self.events.runner.push(&[q.step_done_action(p.stage)], &ActionCtx { event, ..ctx });
             }
         }
     }
@@ -153,7 +157,8 @@ impl Game {
             let Some(StepGoal::Conditions(conds)) = q.step(p.stage).map(|s| &s.done) else { continue };
             let ctx = ActionCtx { owner: self.quest_owner(&q.giver), ..Default::default() };
             if self.party_conditions_met(conds, &ctx) {
-                self.events.runner.push(&[q.step_done_action(p.stage)], &ctx);
+                let event = self.recorded(ctx.owner, |_| super::record::Cause::Quest(q.id.clone()));
+                self.events.runner.push(&[q.step_done_action(p.stage)], &ActionCtx { event, ..ctx });
                 return; // one at a time: the next check sees the new stage
             }
         }

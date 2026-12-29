@@ -41,7 +41,7 @@ pub(super) enum Goal {
 
 pub(super) struct Order {
     goal: Goal,
-    path: VecDeque<TilePos>,
+    pub(super) path: VecDeque<TilePos>,
     repath: f32,
     stuck: f32,
     last_pos: Vec2,

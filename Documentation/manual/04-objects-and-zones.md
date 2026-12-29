@@ -235,7 +235,8 @@ companions, Moderate: 3 x 225 = 675 XP).
 *(since 0.44)* An encounter zone selected on the map shows under its name in the Inspector how hard it
 is: **Low**, **Moderate**, **High**, or **Deadly** past High, with the XP of its monsters, the three
 budgets and the group. The party it is measured against has the game's *party size* (*Settings ›
-Hero & party*, 4 by default) and the level in the zone's **Meant for level** (0: level 1); both
+Hero & party*, 4 by default) and the level in the zone's **Meant for level** (0: the map's own *Meant for level*,
+*since 0.47*, else level 1); both
 can be changed in the block (*Party of … at level …*) to ask *what if* (a lone hero; the party a level
 higher) without changing the zone. Example: four rats and a wolf (150 XP) are Low for four characters
 of level 1 (Low up to 200, Moderate up to 300, High up to 400 XP), Deadly for a lone hero of level 1
@@ -244,7 +245,7 @@ of level 1 (Low up to 200, Moderate up to 300, High up to 400 XP), Deadly for a 
 A zone with a fixed group is rated by its group; a zone with a difficulty by the group the game would
 pick for that party (the same pick as the game's), and the block says when its list can't fill the
 budget ("its monsters can't fill it (at most 150 XP)"). Monsters placed near the zone by hand (a
-camp's chief) aren't counted: they are no part of the zone. A monster with a class (*since 0.46*, [a class for a
+camp's chief) aren't counted: they are no part of the zone (the [Balance page](#the-balance-page) adds them). A monster with a class (*since 0.46*, [a class for a
 foe](06-characters.md#a-class-for-a-foe)) counts for more than its own XP, in the game's pick too, and its line says by how much.
 
 **Scale to the party:** pick the difficulty to aim at and press *Propose*: the zone's own monsters get
@@ -270,6 +271,45 @@ challenge, from its stat block); defeating it gives that XP to the hero. The SRD
 asset library ([Characters › Monsters](06-characters.md#monsters)): *New…* › Character › *as one of
 the asset library* brings one into a project, then name it in the zone. An encounter's *Loot of spawned characters* works like a
 spawner's. `status` prints `encounters=` (each zone with its difficulty, budget and group).
+
+### The Balance page
+
+*(since 0.47)* **Balance** (*World* in the Project browser) shows every fight of the game against the party it is for, so one that is
+Deadly where it should be Low is seen without playing there. It only reads: a click on a **Place** goes there on its map.
+
+![The Balance page: the example's fights, one marked Too hard after three dire wolves were placed beside it](../images/editor-balance.webp)
+
+At the top is the party: **Party of** (the game's party size to start with) and **at each place's level**: the zone's *Meant for level*,
+else the map's (select nothing on a map: *Balance* in its settings), else 1, which is then shown in brackets. Untick it to ask about one
+level everywhere. **Acceptable up to** is the hardest a fight may be: one above it says **Too hard**, and the button *Too hard (N)* shows only those.
+
+A row is one fight:
+
+- An **encounter zone** or a **spawner** is a fight; zones that overlap are one.
+- **Placed foes** (*Hostile*, or of a faction hostile to the hero's, and taking part in fights) belong to the zone nearest within 6 tiles, else
+  to the foes within 6 tiles of them, one bringing the next: as far as a creature that notices the party calls its kind. Walls
+  between them aren't looked at. In the game a fight takes in who has noticed the party within 12 tiles of the hero, so a party that
+  sneaks can meet fewer, and one that runs on into the next room more.
+- Foes that aren't *Active* at first are fights of their own, *(by an event)*.
+- Not listed: encounters on journeys, and characters who turn hostile only by an event or a dialog.
+
+**XP** and **Difficulty** are the budget above; **Lone hero** is the same fight for a hero alone (point at it for the numbers). **Rounds** is
+an estimate from averages, not a fight played: the foes' hit points divided by what the party deals in a round, rounded up; when the party's
+hit points would be gone sooner by the same count it says so (*4, party down in 3*). It counts like this:
+
+- Everyone stands and strikes to the end, so real fights are a little longer and hurt less.
+- A **party member** is a plain fighter of the level: 10 hit points and 7 more a level; armour class 15, 16 from level 5, 17 from 11, 18 from 17;
+  one attack a round, two from level 5, three from 11, four from 17; each hits with the ability modifier (+3, +4 from level 4, +5 from 8) and the
+  proficiency bonus, for 1d8 and the modifier.
+- A **foe** makes the attacks of its action (its Multiattack, else its best one), each by its chance to hit. An action with a saving
+  throw counts if it deals more: half the party fails it. One that recharges or has few uses (a breath) counts in one round of three, on one target.
+- Not counted: spells, a class's features, bonus and legendary actions, areas, resistances, critical hits. A foe that lives by its spells is harder than its row says.
+
+**Creatures** compares everyone who takes part in fights: challenge, XP, hit points, armour class, the damage of a round when everything hits, whether it
+casts spells, and on which maps it stands. **Items** compares price, weight, damage, armour class and rarity. A click on a column's
+head sorts by it, another turns the order round, a third takes it back; *Search* narrows any of the three tables.
+
+### The example's encounters
 
 In the example every group of monsters is an encounter, so a lone hero meets fewer than a party. Since 0.44 the
 groups are made for a party of four at the level each area expects with the experience shared four ways (each

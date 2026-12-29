@@ -27,7 +27,7 @@ pub(super) struct Patrol {
     pub index: usize,
     pub back: bool,
     pub wait: f32,
-    walker: Walker,
+    pub(super) walker: Walker,
     /// The waypoint an "unreachable" warning was logged for (once, not every round).
     warned: Option<usize>,
 }

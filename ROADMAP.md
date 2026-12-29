@@ -863,7 +863,7 @@ the ruins. (*Houses of any outline* moved to 0.49.0 on 2026-12-28.) The studio's
 2026-12-29): parts moved and turned on their bone, proportions by bone, the kit's figures opened in the workshop, clips
 carried over from a library asset or a file.
 
-- [~] feature/creature-studio — Creature studio (the animation editor's plan agreed 2026-12-28, being built)
+- [x] Creature studio — `feature/creature-studio` (the animation editor's plan agreed 2026-12-28; built 2026-12-28 and 29)
 
   **Goal.** One workshop in the editor where a creature is brought in, looked at from every side, changed and animated: a
   rigged mesh from a file (glTF / GLB, Meshy's exports) and the kit's figures and their parts alike. A creator makes a
@@ -925,13 +925,13 @@ carried over from a library asset or a file.
   *Mirror*, *Save as a new build…*, offered in the character creator by a checkbox; stage 15), the made clips listed on every
   model of the same body (81 more), and the kit's figures guarded: what a creator made by hand on one (clips, fits, a build) is
   kept by a kit build (`scripts/art/kit/byhand.py`, `built.json`), the block *Made by the figure kit* puts it back as built.
-  Tests keep their files in `paths::test_scratch`. Being checked: sources from the library or a file for carrying, and a
-  full kit build that confirms the guard.
+  Tests keep their files in `paths::test_scratch`. Clips are carried from the library or a file too, and a full kit
+  build (2026-12-29) confirmed the guard: nothing made by hand was lost.
 
   **Verify.** A rigged file imported, a part put on, a new clip made by keys and played by a character in the game; a kit
   figure changed and still drawn as before where it was not touched; UI tests for the workshop, the editor walk's stage.
 
-- [ ] Prop workshop on the 3D view — `feature/prop-workshop-3d` (a plan first; after the creature studio's view)
+- [x] Prop workshop on the 3D view (built 2026-12-29: marks dragged on the model from any side; the editor walk's stage 16)
 
   **Goal.** A prop's hitbox, use spot, light and anchor set on its model by dragging, in the studio's 3D view, instead of
   numbers in a form: for the castle ruins and every other prop.
@@ -941,7 +941,7 @@ carried over from a library asset or a file.
   **Verify.** A prop's parts dragged in the window and found so in the game (where the hero stands to use it, what blocks);
   UI tests; the editor walk's stage.
 
-- [ ] Balance view — `feature/balance-view` (a plan first; the maintainer, 2026-12-28)
+- [x] Balance view (the maintainer, 2026-12-28; built 2026-12-29: the tab *Balance*, a map's *Meant for level*; stage 18)
 
   **Goal.** One page of the editor that shows every fight of a game against the party it is for: the placed foes and
   encounter zones of each map, their XP and difficulty for the expected level and party size (and for a lone hero), so a
@@ -952,7 +952,7 @@ carried over from a library asset or a file.
   goes to the place. **Engine.** None expected (a field for the expected level). **Verify.** The example's fights listed,
   one made too hard and marked; UI tests; the editor walk's stage.
 
-- [ ] Debug overlay in the Play tab — `feature/play-debug` (a plan first; the maintainer, 2026-12-28)
+- [x] Debug overlay in the Play tab (the maintainer, 2026-12-28; built 2026-12-29: the panel *Debug*, no hearing ranges as the engine has none; stage 17)
 
   **Goal.** While a game plays in the editor, flags, variables, quest steps and running events are seen changing live,
   and the last event can be looked at step by step.

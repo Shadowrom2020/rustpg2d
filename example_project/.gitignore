@@ -468,6 +468,12 @@
 /icons/props/prismatic_light.png
 /icons/props/room_door.png
 /icons/props/rubble.png
+/icons/props/ruin_blocks.png
+/icons/props/ruin_rubble_m.png
+/icons/props/ruin_rubble_s.png
+/icons/props/ruin_tower.png
+/icons/props/ruin_wall_end.png
+/icons/props/ruin_wall_low.png
 /icons/props/sack.png
 /icons/props/sawhorse.png
 /icons/props/scarecrow.png
@@ -2510,6 +2516,12 @@
 /models/rig_quadruped.glb
 /models/rock_cliff_3d.glb
 /models/rubble_3d.glb
+/models/ruin_blocks_a_3d.glb
+/models/ruin_rubble_m_a_3d.glb
+/models/ruin_rubble_s_a_3d.glb
+/models/ruin_tower_a_3d.glb
+/models/ruin_wall_end_a_3d.glb
+/models/ruin_wall_low_a_3d.glb
 /models/sack_3d.glb
 /models/sawhorse_3d.glb
 /models/scarecrow_3d.glb
@@ -2570,6 +2582,7 @@
 /models/textures/1924e4e8c9962dae.jpg
 /models/textures/1a87cbf9b5d52c11.jpg
 /models/textures/1db76ee41f2a39d1.jpg
+/models/textures/245f9e0e358baa12.jpg
 /models/textures/28dac326211ed925.jpg
 /models/textures/2bb4f47513181bc9.jpg
 /models/textures/2d99a93287200f01.jpg

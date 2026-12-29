@@ -2,8 +2,11 @@
 gimbal (its rings and arrows dragged and by words, local and parent axes, undone) and by numbers, keyed, a pose copied and pasted mirrored, single changes undone and redone (keys over the view, buttons),
 saved, given to an animation, the save undone and redone in the history; the wolf's foreleg the same way; a hand and a paw dragged,
 the limb after them; the files looked at; a clip kept as made or turned; a gap in what the model lacks made, saved and gone; the wolf's
-attack carried over to the cow, a pair of bones set wrong and put right, its head raised through the whole clip; the hero with a crossbow in hand."""
-import json, math, os, re, struct
+attack carried over to the cow, a pair of bones set wrong and put right, its head raised through the whole clip; clips carried from a
+model of the asset library and from files on the disk; the hero with a crossbow in hand."""
+import json, math, os, re, shutil, struct
+
+from walk import ROOT
 
 
 def clips_of(path):
@@ -258,3 +261,35 @@ def stage(t):
     c.do("edit.redo", "wait 0.8")
     c.run()
     t.expect("the carried clip lies beside the cow", list(clips_of(os.path.join(proj, "models", "cow_made.glb"))) == ["wolf_attack"])
+
+    # Clips from outside the project: the library's cat (picked from the cards), files on the disk (the kit's animations: no figure in it).
+    away = t.work.dir(t.name, "downloads")
+    models = os.path.join(proj, "models")
+    kit = os.path.join(away, "kit moves.glb")
+    shutil.copyfile(os.path.join(ROOT, "assets", "starter_library", "models", "kit_clips.glb"), kit)
+    with open(os.path.join(away, "notes.glb"), "w") as f:
+        f.write("no model at all")
+    before = set(os.listdir(models))
+    o = t.editor(proj, "outside")
+    o.do("tab def:model:cow", "wait 3")
+    o.check("the library's models as cards", ["model carryfrom library", "wait 1", "model"], has=" carry=- for=- from=library listed=")
+    o.do("wait 3")
+    o.shot("25-the-librarys-models")
+    o.check("one of them taken", ["clickon Find #2", "type cat", "wait 1.5", "clickon Cat", "wait 1", "model", "model bonemap"], has=[" carry=library:cat ", "bones of cow on those of cat of the library: ", "hips = hips (same name)"])
+    o.do("model carryturn 60 10", "model carryclip cat_sleep 0.5", "wait 0.8")
+    o.shot("26-the-librarys-cat-beside-the-cow")
+    o.check("a pair set by hand", ["model bonemap head -", "model bonemap"], has=["head goes by none", "no partner, kept at rest: "])
+    o.check("carried from the library", ["model carryover cat_sleep=sleep", "wait 0.8", "model"], has=["Carried over from cat of the library: cat_sleep, played by sleep", "sleep=cat_sleep@"], hasnt=" carry=")
+    o.check("the map set by hand is there again", ["model carryfrom library cat", "wait 0.5", "model bonemap", "model bonemap guess", "model carryclose"], has="no partner, kept at rest: ", hasnt="head = head")
+    o.do("tab def:model:wolf", "wait 3", "tab def:model:hero", "wait 3")
+    o.check("a file that is no model is refused", ["model carryfrom file", "wait 0.5", f"pickanswer {away}/notes.glb", "clickon Browse…", "wait 0.8", "model", "labels notes.glb"], has=[" carry=- for=- from=file", "notes.glb is no .glb file"])
+    o.shot("27-refused-in-a-sentence")
+    o.check("a file of animations alone", [f"pickanswer {kit}", "clickon Browse…", "wait 1", "model"], has=" carry=file:kit moves.glb:66 ")
+    o.do("model carryturn 30 10")
+    o.shot("28-a-files-clip-on-the-hero")
+    o.do("model carryclose", "file.save_all", "wait 0.5")
+    o.run()
+    t.expect("nothing of the library or the files came along but the clip", set(os.listdir(models)) - before == set(), f"{set(os.listdir(models)) - before}")
+    t.expect("the library's clip lies beside the cow", list(clips_of(os.path.join(models, "cow_made.glb"))) == ["wolf_attack", "cat_sleep"])
+    with open(os.path.join(proj, "defs", "models.ron")) as f:
+        t.expect("the cat isn't in the project's definitions twice", f.read().count('id: "cat"') <= 1)

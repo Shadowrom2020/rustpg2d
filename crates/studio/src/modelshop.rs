@@ -16,7 +16,7 @@ use rustpg_engine::entity::Facing;
 use rustpg_engine::render::model::Gear;
 
 use crate::charshop::{PREVIEW, SIDES};
-use crate::carrywin::CarryWindow;
+use crate::carrywin::{CarryWindow, Place};
 use crate::modellacks::Close;
 
 pub struct ModelStage {
@@ -224,7 +224,7 @@ impl ModelStage {
     /// `face front|left|back|right|turn`, `anim NAME`, `check` (prints the check's lines),
     /// `clips FILE` (a file of clips added), `share SOURCE [ANIM…] [replace]` (clips taken from
     /// another model with the same skeleton; no animations named: all of them), `lacks` (prints what the
-    /// model still lacks), `make ANIM` and `carry ANIM` (its *Make it* and *Carry over…*); `carryfrom SOURCE`, `bonemap [BONE PARTNER|-]`, `bonemap guess`, `carryover [CLIP[=ANIM]…]`,
+    /// model still lacks), `make ANIM` and `carry ANIM` (its *Make it* and *Carry over…*); `carryfrom SOURCE`, `carryfrom library [ID]`, `carryfrom file [PATH]`, `bonemap [BONE PARTNER|-]`, `bonemap guess`, `carryover [CLIP[=ANIM]…]`,
     /// `carryclose` and the open window's ([`CarryWindow::word`]); the 3D view's
     /// ([`crate::modelview::ModelView::word`]).
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> Result<(), String> {
@@ -249,12 +249,23 @@ impl ModelStage {
             "make" => self.close(ws, id, Close::Make(arg(1).to_string()))?,
             "carry" => self.close(ws, id, Close::Carry(editor_core::clipedit::anim_name(arg(1))))?,
             "carryfrom" => {
-                self.open_carry(ws, id, None)?;
-                self.carry.as_mut().map_or(Ok(()), |c| c.take_from(ws, id, arg(1)))?
+                // (For the animation it was opened for, when it is open.)
+                if self.carry.is_none() || !matches!(arg(1), "library" | "file") {
+                    self.open_carry(ws, id, None)?;
+                }
+                let path = args[2.min(args.len())..].join(" ");
+                let Some(c) = self.carry.as_mut() else { return Ok(()) };
+                match (arg(1), path.as_str()) {
+                    ("library", "") => c.turn_to(ws, Place::Library),
+                    ("file", "") => c.turn_to(ws, Place::File),
+                    ("library", from) => c.take_from_library(ws, id, from)?,
+                    ("file", path) => c.take_from_file(ws, id, &editor_core::files::typed_path(path))?,
+                    (source, _) => c.take_from(ws, id, source)?,
+                }
             }
-            "carryclose" => self.carry = None,
+            "carryclose" => self.shut_carry(ws),
             w if w.starts_with("carry") || w == "bonemap" => {
-                let c = self.carry.as_mut().filter(|c| !c.source.is_empty()).ok_or("open the window with a model first: carryfrom SOURCE")?;
+                let c = self.carry.as_mut().filter(|c| !c.source.is_empty()).ok_or("open the window with a model first: carryfrom SOURCE | library ID | file PATH")?;
                 let source = c.source.clone();
                 match (w, arg(1)) {
                     ("bonemap", "") => ws.bone_map_lines(id, &source)?.iter().for_each(|l| println!("[model] {l}")),
@@ -270,7 +281,7 @@ impl ModelStage {
                             c.ticks = args[1..].iter().map(|a| a.split_once('=').map_or((a.clone(), String::new()), |(c, a)| (c.to_string(), a.to_string()))).collect();
                         }
                         self.said = c.carry(ws, id)?;
-                        self.carry = None;
+                        self.shut_carry(ws);
                         println!("[model] {}", self.said);
                     }
                     _ => c.word(ws, args)?,
@@ -378,21 +389,33 @@ impl ModelStage {
         });
         if let Some(mut c) = self.carry.take() {
             match c.show(ui.ctx(), ws, rs, id) {
-                Some(said) if !said.is_empty() => self.said = said,
-                Some(_) => {}
+                Some(said) => {
+                    c.leave(ws);
+                    if !said.is_empty() {
+                        self.said = said;
+                    }
+                }
                 None => self.carry = Some(c),
             }
         }
     }
 
     /// *Carry clips over*, for animation `anim` when it is one of the gaps.
-    fn open_carry(&mut self, ws: &Workspace, id: &str, anim: Option<String>) -> Result<(), String> {
+    fn open_carry(&mut self, ws: &mut Workspace, id: &str, anim: Option<String>) -> Result<(), String> {
         if let Some(why) = ws.clip_refusal(id) {
             return Err(why);
         }
         self.share = None;
+        self.shut_carry(ws);
         self.carry = Some(CarryWindow::new(anim));
         Ok(())
+    }
+
+    /// *Carry clips over* closed, what it had opened let go of.
+    fn shut_carry(&mut self, ws: &mut Workspace) {
+        if let Some(mut c) = self.carry.take() {
+            c.leave(ws);
+        }
     }
 
     /// One of what the model lacks is seen to: a clip begun in the 3D view, one of its files mapped, the clips of other models opened
@@ -2151,6 +2174,63 @@ mod ui_tests {
         let s = h.state();
         assert!(s.stage.carry.is_none() && s.stage.said.starts_with("Carried over from wolf: wolf_attack, played by attack"), "{}", s.stage.said);
         assert_eq!((s.ws.made_clips("cow"), s.ws.model_lacks("cow").unwrap().count()), (vec!["wolf_attack".to_string()], lacks - 1));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// *Carry clips over* from the asset library's cards and from a `.glb` picked with *Browse…*: neither model comes into the project.
+    #[test]
+    fn a_clip_is_carried_over_from_the_library_and_from_a_file() {
+        let (mut h, dir) = harness("carry-from", "cow", &["cow"]);
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        // (The starter library as it is in the repository: never the machine's own.)
+        h.state_mut().ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "cow");
+        let steps = |h: &mut Harness<'static, State>| (0..3).for_each(|_| { h.run(); });
+        h.run();
+        h.get_by_label("Carry over: Attack").click();
+        steps(&mut h);
+        assert!(status(&h).contains(" carry=- for=attack from=project "), "{}", status(&h));
+        h.get_by_label("The library").click();
+        steps(&mut h);
+        assert!(status(&h).contains(" from=library listed="), "{}", status(&h));
+        let find = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Find");
+        find.focus();
+        find.type_text("wolf");
+        steps(&mut h);
+        assert!(h.query_by_label("Cat").is_none(), "only what is called that");
+        h.get_by_label("Wolf").click();
+        steps(&mut h);
+        assert!(status(&h).contains(" carry=library:wolf ") && status(&h).contains(" ticked=wolf_attack:attack "), "{}", status(&h));
+        h.get_by_label("There: Wolf");
+        h.get_by_label_contains("48 bones, ");
+        assert!(h.query_by_label("Share them instead").is_none());
+        // Back to the list and on to a file: a wrong one is said, the window stays.
+        h.get_by_label("Another model").click();
+        steps(&mut h);
+        assert!(status(&h).contains(" from=library listed="), "{}", status(&h));
+        h.get_by_label("A file…").click();
+        steps(&mut h);
+        let notes = dir.join("notes.glb");
+        std::fs::write(&notes, "nothing").unwrap();
+        crate::pick::answer_next(&notes);
+        h.get_by_label("Browse…").click();
+        steps(&mut h);
+        h.get_by_label("notes.glb is no .glb file (a glTF model or its animations in one file)");
+        let file = dir.join("downloaded wolf.glb");
+        std::fs::copy(root.join("assets/starter_library/models/wolf_clips.glb"), &file).unwrap();
+        crate::pick::answer_next(&file);
+        h.get_by_label("Browse…").click();
+        steps(&mut h);
+        assert!(status(&h).contains(" carry=file:downloaded wolf.glb:48 ") && status(&h).contains(" ticked=wolf_attack:attack "), "{}", status(&h));
+        h.get_by_label("There: downloaded wolf.glb");
+        assert!(h.query_all_by_label_contains("Attack by its name").next().is_some());
+        let models = h.state().ws.project.db.models.len();
+        h.get_by_label("Carry over").click();
+        steps(&mut h);
+        let s = h.state();
+        assert!(s.stage.carry.is_none() && s.stage.said.starts_with("Carried over from downloaded wolf.glb: wolf_attack, played by attack"), "{}", s.stage.said);
+        assert_eq!((s.ws.made_clips("cow"), s.ws.project.db.models.len()), (vec!["wolf_attack".to_string()], models));
+        assert!(!s.ws.carry_open("file:downloaded wolf.glb:48") && !dir.join("models/downloaded wolf.glb").exists(), "nothing of it is held or copied");
         let _ = std::fs::remove_dir_all(dir);
     }
 

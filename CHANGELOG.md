@@ -44,6 +44,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   the shape of the skeletons) and shown as a table to correct by hand, beside both models in the same moment of the clip. The clips become the model's own made
   clips, one step of the history. Models drawn from one file share them: a clip that is there already is mapped, not written again. A table corrected by hand is kept in the editor's data of the project. For scripts: `model carryfrom`, `bonemap`, `carryclip`, `carryturn`, `carrytick`,
   `carryreplace`, `carryover`, `carryclose`; for agents the tool `carry_clips`. In the engine: `Model::clip_carried`.
+  - The clips can also come from a model of the asset library, picked from cards with their pictures, or from a `.glb` file anywhere on the disk (a Mixamo or Meshy animation, with or
+    without its figure): neither is taken into the project, only the clips carried over are. Words: `model carryfrom library ID`, `model carryfrom file PATH`; for agents `from_library` or
+    `from_file` in place of `from`.
 - **What this model still lacks:** the model workshop lists the animations this project asks of a figure's model and it hasn't got (the five every
   figure plays, those of the weapons its characters hold, their work, seats and beds) with who asks for each and what the game does meanwhile, and the bones held
   things hang on. *Make it* starts a new clip that the animation plays once it is saved, *Use …* and *Map a clip* give it one of the model's files,

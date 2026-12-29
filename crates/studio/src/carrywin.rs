@@ -1,29 +1,59 @@
-//! *Carry clips over*, a window of the model workshop: clips of another model carried to this one through a map of their bones. The two
+//! *Carry clips over*, a window of the model workshop: clips of another model (of the project, of the asset library, or a `.glb` file's)
+//! carried to this one through a map of their bones. The two
 //! models beside each other in the same moment of a clip, this one as it would play it with the map as it is; the map as a table, each
 //! bone with its partner to pick and how it was found; the source's clips to tick, with the animation each will play.
 //!
-//! The logic is `editor_core::carry` and `editor_core::bonemap`.
+//! The logic is `editor_core::carry`, `editor_core::carryfrom` and `editor_core::bonemap`.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
 use editor_core::bonemap::BoneMap;
 use editor_core::carry::Carried;
+use editor_core::carryfrom::library_id;
 use editor_core::modelcheck::{BASE, EXTRAS};
 use editor_core::Workspace;
 use rustpg_engine::defs::Appearance;
 use rustpg_engine::refactor::RefKind;
 
+use crate::charshop::LibPictures;
 use crate::modelshop::anim_label;
 use crate::modelview::ModelView;
 
 /// The size of each of the two pictures.
 const PICTURE: egui::Vec2 = egui::vec2(290.0, 270.0);
 
+/// Where the clips come from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Place {
+    #[default]
+    Project,
+    Library,
+    File,
+}
+
+impl Place {
+    const ALL: [(Place, &'static str, &'static str); 3] = [
+        (Place::Project, "This project", "The clips of another model of the project"),
+        (Place::Library, "The library", "The clips of a model of the asset library, read there: the model itself isn't taken into the project"),
+        (Place::File, "A file…", "The clips of a .glb file: a Mixamo or Meshy animation, any model with a skeleton. Nothing of it but the clips carried over comes into the project"),
+    ];
+}
+
 pub struct CarryWindow {
-    /// The model the clips come from ("" = none picked yet).
+    /// Where the clips come from.
+    pub place: Place,
+    /// The model the clips come from ("" = none picked yet): its id, or the key of one opened from the library or a file.
     pub source: String,
+    /// The file it was opened from.
+    file: Option<PathBuf>,
+    /// What the library's models are looked through for.
+    search: String,
+    /// The library's models with clips, as the list was made when its place was chosen.
+    offered: Result<Vec<(String, String)>, String>,
+    lib_pictures: LibPictures,
     /// The animation the window was opened for.
     pub wanted: Option<String>,
     /// The source's clips to carry, with the animation each will play ("" = none).
@@ -51,7 +81,12 @@ pub struct CarryWindow {
 impl CarryWindow {
     pub fn new(wanted: Option<String>) -> CarryWindow {
         CarryWindow {
+            place: Place::default(),
             source: String::new(),
+            file: None,
+            search: String::new(),
+            offered: Ok(Vec::new()),
+            lib_pictures: LibPictures::default(),
             wanted,
             ticks: BTreeMap::new(),
             replace: false,
@@ -70,16 +105,71 @@ impl CarryWindow {
     }
 
     /// Another model to take from: the clip that plays the animation asked for is ticked and shown, else its first one is shown.
-    pub fn take_from(&mut self, ws: &Workspace, id: &str, source: &str) -> Result<(), String> {
+    pub fn take_from(&mut self, ws: &mut Workspace, id: &str, source: &str) -> Result<(), String> {
         ws.bone_map(id, source)?;
+        if self.source != source {
+            ws.carry_let_go(&self.source);
+        }
         let clips = ws.carry_clips_of(source);
-        let wanted = self.wanted.as_ref().and_then(|a| ws.project.db.model(source)?.clip_of(a)).map(|c| c.clip.clone()).filter(|c| clips.iter().any(|k| k.0 == *c));
+        let wanted = self.wanted.as_ref().and_then(|a| ws.carry_def(source)?.clip_of(a)).map(|c| c.clip.clone()).filter(|c| clips.iter().any(|k| k.0 == *c));
         self.source = source.to_string();
         self.ticks = wanted.iter().map(|c| (c.clone(), self.wanted.clone().unwrap_or_default())).collect();
         (self.map, self.shown, self.bone) = (None, None, None);
         self.said.clear();
         self.show_clip(wanted.or_else(|| clips.first().map(|c| c.0.clone())));
         Ok(())
+    }
+
+    /// Clips are to come from `place`: another one than before has nothing picked yet.
+    pub fn turn_to(&mut self, ws: &mut Workspace, place: Place) {
+        if place != self.place {
+            self.leave(ws);
+            (self.place, self.file) = (place, None);
+        }
+        if place == Place::Library {
+            self.offered = ws.carry_library(self.wanted.as_deref());
+        }
+    }
+
+    /// Nothing is picked any more.
+    pub fn leave(&mut self, ws: &mut Workspace) {
+        ws.carry_let_go(&std::mem::take(&mut self.source));
+        self.ticks.clear();
+        (self.map, self.shown, self.bone, self.playing) = (None, None, None, false);
+        self.own.given = None;
+        self.said.clear();
+        self.show_clip(None);
+    }
+
+    /// Library model `from`, read in the library.
+    pub fn take_from_library(&mut self, ws: &mut Workspace, id: &str, from: &str) -> Result<(), String> {
+        let key = ws.carry_from_library(from)?;
+        self.turn_to(ws, Place::Library);
+        self.take_from(ws, id, &key)
+    }
+
+    /// The `.glb` at `path`, read where it lies.
+    pub fn take_from_file(&mut self, ws: &mut Workspace, id: &str, path: &Path) -> Result<(), String> {
+        let key = ws.carry_from_file(path)?;
+        self.turn_to(ws, Place::File);
+        self.file = Some(path.to_path_buf());
+        self.take_from(ws, id, &key)
+    }
+
+    /// The source is opened again when it was let go of meanwhile (another model's window had the same one).
+    fn hold(&mut self, ws: &mut Workspace) {
+        if ws.carry_open(&self.source) {
+            return;
+        }
+        let again = match (library_id(&self.source), &self.file) {
+            (Some(l), _) => ws.carry_from_library(l),
+            (None, Some(f)) => ws.carry_from_file(f),
+            _ => Err("pick the model again".into()),
+        };
+        if again.as_ref() != Ok(&self.source) {
+            self.leave(ws);
+            self.said = again.err().unwrap_or_else(|| "the file has changed: pick it again".into());
+        }
     }
 
     fn show_clip(&mut self, clip: Option<String>) {
@@ -110,10 +200,12 @@ impl CarryWindow {
         self.map.as_ref()?.1.as_ref().ok()?.of(bone)
     }
 
-    /// `carry=SOURCE|- paired=N/N on=CLIP@S ticked=CLIP:ANIM,…` for scripts.
+    /// `carry=SOURCE|- paired=N/N on=CLIP@S ticked=CLIP:ANIM,…` for scripts (`carry=- for=ANIM|- from=project|library|file [listed=N]`
+    /// while nothing is picked).
     pub fn status(&self, ws: &Workspace, id: &str) -> String {
         if self.source.is_empty() {
-            return format!("carry=- for={}", self.wanted.as_deref().unwrap_or("-"));
+            let listed = if self.place == Place::Library { format!(" listed={}", self.offered.as_ref().map_or(0, Vec::len)) } else { String::new() };
+            return format!("carry=- for={} from={}{listed}", self.wanted.as_deref().unwrap_or("-"), format!("{:?}", self.place).to_lowercase());
         }
         let paired = ws.bone_map(id, &self.source).map_or(0, |m| m.paired());
         let all = ws.carry_bones(id, &self.source).map_or(0, |b| b.0.len());
@@ -168,9 +260,16 @@ impl CarryWindow {
         let size = egui::vec2(1010.0, 640.0);
         let at = (ctx.content_rect().center() - size / 2.0).max(ctx.content_rect().min);
         egui::Window::new(title).id(egui::Id::unique(("carry clips over", id))).open(&mut open).collapsible(false).resizable(true).default_size(size).default_pos(at).order(egui::Order::Foreground).show(ctx, |ui| {
-            self.from(ui, ws, id, &mut done);
+            self.hold(ws);
+            self.from(ui, ws, rs, id, &mut done);
             if self.source.is_empty() {
                 ui.weak("Pick the model whose clips this one is to get. Their skeletons may differ: which bone is which is guessed, and corrected here by hand.");
+                if !self.said.is_empty() {
+                    ui.colored_label(ui.visuals().warn_fg_color, &self.said);
+                }
+                if self.place == Place::Library {
+                    self.offers(ui, ws, rs, id);
+                }
                 return;
             }
             self.look_again(ws, id);
@@ -207,29 +306,32 @@ impl CarryWindow {
         done.or((!open).then(String::new))
     }
 
-    /// Whose clips: the models to choose from, how many bones found a partner, *Guess again*, the quick way for the same skeleton.
-    fn from(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, done: &mut Option<String>) {
+    /// Whose clips: the place they come from, then the model there; the quick way for the same skeleton.
+    fn from(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, id: &str, done: &mut Option<String>) {
+        self.lib_pictures.begin_frame(rs);
         ui.horizontal(|ui| {
-            let list = ws.carry_sources(id, self.wanted.as_deref());
-            let l = ui.label("Clips of");
-            let mut pick = None;
-            let shown = list.iter().find(|m| m.0 == self.source).map_or("pick a model".to_string(), |m| m.1.clone());
-            egui::ComboBox::from_id_salt(("carry from", id)).selected_text(shown).width(220.0).show_ui(ui, |ui| {
-                for (mid, name) in &list {
-                    if ui.selectable_label(self.source == *mid, name).clicked() && self.source != *mid {
-                        pick = Some(mid.clone());
-                    }
+            ui.label("From");
+            for (place, name, help) in Place::ALL {
+                if ui.selectable_label(self.place == place, name).on_hover_text(help).clicked() && self.place != place {
+                    self.turn_to(ws, place);
                 }
-            })
-            .response
-            .labelled_by(l.id);
-            if let Some(a) = &self.wanted {
-                ui.weak(format!("for {}: those that play it first", anim_label(a)));
             }
-            if let Some(source) = pick {
-                if let Err(e) = self.take_from(ws, id, &source) {
-                    self.said = e;
+            ui.separator();
+            let taken = match self.place {
+                Place::Project => self.of_the_project(ui, ws, id),
+                Place::Library => self.of_the_library(ui, ws, rs),
+                Place::File => {
+                    let want = || crate::pick::Want::File("3D models", &["glb"]);
+                    let picked = crate::pick::browse(ui, crate::pick::Key::CarryFile, "Browse…", "A .glb with a skeleton and clips: a Mixamo or Meshy animation, with or without its figure", want, self.file.clone());
+                    if !self.source.is_empty() {
+                        ui.label(ws.carry_said(&self.source));
+                        self.counted(ui, ws);
+                    }
+                    picked.map_or(Ok(()), |f| self.take_from_file(ws, id, &f))
                 }
+            };
+            if let Err(e) = taken {
+                self.said = e;
             }
             if self.source.is_empty() {
                 return;
@@ -246,6 +348,93 @@ impl CarryWindow {
                 }
             }
         });
+    }
+
+    /// How many bones and clips the source has.
+    fn counted(&self, ui: &mut egui::Ui, ws: &Workspace) {
+        if let Some((bones, clips)) = ws.carry_counts(&self.source) {
+            ui.weak(format!("{}, {}", editor_core::words::count_of(bones, "bone"), editor_core::words::count_of(clips, "clip")));
+        }
+    }
+
+    /// The project's models to choose from.
+    fn of_the_project(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str) -> Result<(), String> {
+        let list = ws.carry_sources(id, self.wanted.as_deref());
+        let l = ui.label("Clips of");
+        let mut pick = None;
+        let shown = list.iter().find(|m| m.0 == self.source).map_or("pick a model".to_string(), |m| m.1.clone());
+        egui::ComboBox::from_id_salt(("carry from", id)).selected_text(shown).width(220.0).show_ui(ui, |ui| {
+            for (mid, name) in &list {
+                if ui.selectable_label(self.source == *mid, name).clicked() && self.source != *mid {
+                    pick = Some(mid.clone());
+                }
+            }
+        })
+        .response
+        .labelled_by(l.id);
+        self.offered_first(ui);
+        pick.map_or(Ok(()), |source| self.take_from(ws, id, &source))
+    }
+
+    /// Which models the lists begin with.
+    fn offered_first(&self, ui: &mut egui::Ui) {
+        if let Some(a) = &self.wanted {
+            ui.weak(format!("for {}: those that play it first", anim_label(a)));
+        }
+    }
+
+    /// The library's model picked, with its picture; before that the field its list is looked through with.
+    fn of_the_library(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>) -> Result<(), String> {
+        let Some(from) = library_id(&self.source).map(str::to_string) else {
+            let l = ui.label("Find");
+            ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(180.0)).labelled_by(l.id);
+            self.offered_first(ui);
+            return Ok(());
+        };
+        if let Some(t) = rs.and_then(|rs| self.lib_pictures.of(ws, rs, RefKind::Model, &from)) {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(30.0, 22.0), egui::Sense::hover());
+            t.paint(ui, rect);
+        }
+        let name = ws.carry_def(&self.source).map_or(from.clone(), |d| d.label().to_string());
+        ui.label(if name == from { name } else { format!("{name} ({from})") });
+        self.counted(ui, ws);
+        if ui.button("Another model").on_hover_text("Back to the library's list").clicked() {
+            self.leave(ws);
+        }
+        Ok(())
+    }
+
+    /// The library's models with clips as cards: a click takes one.
+    fn offers(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, id: &str) {
+        let list = match &self.offered {
+            Ok(l) => l,
+            Err(e) => {
+                ui.colored_label(ui.visuals().error_fg_color, e);
+                return;
+            }
+        };
+        let find = self.search.trim().to_lowercase();
+        let (mut pick, mut any) = (None, false);
+        egui::ScrollArea::vertical().id_salt("models of the library").auto_shrink([false, false]).show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for (mid, name) in list.iter().filter(|(m, n)| m.to_lowercase().contains(&find) || n.to_lowercase().contains(&find)) {
+                    any = true;
+                    let pics = &mut self.lib_pictures;
+                    let twice = list.iter().filter(|m| m.1 == *name).count() > 1;
+                    if crate::thumbs::card_with_id(ui, name, mid, twice, false, None, || rs.and_then(|rs| pics.of(ws, rs, RefKind::Model, mid))).clicked() {
+                        pick = Some(mid.clone());
+                    }
+                }
+            });
+            if !any {
+                ui.weak(if find.is_empty() { "The library has no model with clips." } else { "None is called that." });
+            }
+        });
+        if let Some(from) = pick {
+            if let Err(e) = self.take_from_library(ws, id, &from) {
+                self.said = e;
+            }
+        }
     }
 
     /// The two models in the same moment, turned and zoomed together; the clip, *Play* and the time under them.
@@ -267,7 +456,9 @@ impl CarryWindow {
         self.theirs.clip = self.clip.clone();
         let was = self.own.orbit;
         ui.horizontal_top(|ui| {
-            for (view, id, title) in [(&mut self.theirs, source.as_str(), "There"), (&mut self.own, id, "Here")] {
+            for (view, key, title) in [(&mut self.theirs, source.as_str(), "There"), (&mut self.own, id, "Here")] {
+                let (ws, id) = ws.carry_look(key);
+                let id = id.as_str();
                 ui.vertical(|ui| {
                     let name = ws.project.db.model(id).map_or(id, |m| m.label()).to_string();
                     ui.label(egui::RichText::new(format!("{title}: {name}")).strong());
@@ -328,7 +519,9 @@ impl CarryWindow {
                             self.ticks.remove(&clip);
                         }
                     }
-                    let there = plays.map_or(String::new(), |a| format!(", {} there", anim_label(&a)));
+                    // (A file says nothing of it: what its name sounds like.)
+                    let how = if self.place == Place::File { "by its name" } else { "there" };
+                    let there = plays.map_or(String::new(), |a| format!(", {} {how}", anim_label(&a)));
                     if ui.selectable_label(self.clip.as_ref() == Some(&clip), format!("{clip} ({seconds:.2} s{there})")).clicked() {
                         show = Some(clip.clone());
                     }

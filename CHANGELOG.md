@@ -15,6 +15,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   right or middle button moves it, the wheel zooms, *Centre on the bone* looks at the picked bone, *As the game sees it* goes back to the game's view. Its skeleton lies over it in the pose shown, a click picks the nearest bone and
   names it, and any clip the model's files hold (not only those its animations play) can be played, looped and stopped at a moment.
   For scripts: `model turn`, `zoom`, `pan`, `centre`, `bone`, `boneat`, `bones`, `clip`, `time`, `play`, `pause` and `loop`.
+- **A prop's numbers dragged on its model:** a prop's workshop shows it from any side on a ground of tiles, with the hitbox's sides and corners, the use spot,
+  the work spot, the light with its reach and glow, and the model's height as marks to drag, the same numbers beside the picture, and its states to step
+  through. The anchor and the places a chest is used from are shown where the engine derives them. *In the game* goes back to the picture as it was; buildings open there. For scripts:
+  `prop view any|game`, `turn`, `zoom`, `hitbox`, `usespot`, `workspot`, `light`, `anchor`, `height`, `state` and `drag`.
 - **Clips made in the editor:** in the model workshop's 3D view *New clip* starts an animation from the standing pose and *Copy of …*
   from any clip of the model. A picked bone is turned and moved by a gimbal or by numbers, and *Key* keeps the pose at
   the playhead; a strip of time shows a row of keys for each bone, which are clicked, dragged and removed. *Save clip* writes it into one

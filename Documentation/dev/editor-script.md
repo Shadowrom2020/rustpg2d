@@ -448,6 +448,15 @@ Each of these works while its tab is in front.
   a prop with a model, `lightat=X,Y` / `picture=X,Y` when moved, `user=sit|lie|stand|off`, a
   building's `roof=RIDGE:pitch=:overhang=` and `placing=door|window`, and the handles `lightat@`,
   `picture@`, `ridge@`, `overhang@`, `openK@`, `size@`.
+  From any side (`propview.rs`; how a prop with a model opens, a building doesn't) the status ends in
+  `view=any yaw= tilt= zoom= anchor=0,Y [uselooks=] [workspot=X,Y worklooks=]`, where each mark is in the window
+  (`n@X,Y e@ s@ w@ ne@ se@ sw@ nw@ usespot@ workspot@ light@ reach@ anchor@ height@`, those on the picture) and
+  `dragged=MARK` while one is held; on the game's picture in `view=game` and the handles above. `prop view any|game` switches,
+  `prop view turn YAW TILT` (0 0 from the front, 0 90 from above), `prop view zoom N`, `prop view state NAME`,
+  `prop view hitbox W D`, `prop view usespot X Y [down|left|right|up]`, `prop view workspot X Y [down|left|right|up]` (from the front edge's middle, east and south),
+  `prop view light X Y [REACH]` (Y below 0: that high over the front edge) or `prop view light usual`,
+  `prop view anchor X Y` (a picture prop's `picture_offset`; a model's follows from its hitbox and it says so), `prop view height N` (the model's),
+  `prop view drag MARK A B` (a mark by that many pixels, as a fine drag does: a side or corner outward, A across and B along the depth; a spot east A, south B; the light east A, up B; the reach outward A; the height up A).
 - `pixels` the pixel editor of a texture's tab, and of a ground material's `def:material:ID` (its
   texture, seamless: pixels beside the frame are its own again): prints `ID closed` or
   `ID frame=K WxH tool= colors=a/b saved|changed used=N [sel=X,Y+WxH [floating]] canvas@X,Y zoom=Z`:

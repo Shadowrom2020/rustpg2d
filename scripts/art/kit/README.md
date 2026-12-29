@@ -938,8 +938,7 @@ python3 scripts/art/kit/byhand_test.py                # the tests (cargo test ru
 
 **Checked 2026-12-29 without a full build:** `sync.py --built` with a stand-in for one (every model file from the starter library with its picture back inside, the definitions as the last apply wrote them) on copies of the example and
 the library that also had a build of the hero, a moved hat and hood, and other proportions: 0 of 9,098 assets changed, where the scripts before lost the changes of 59 models in each; the same with `apply.py --mesh` on the library's copy (0 against 54). The figures on mesh bodies built for real, all bodies (`meshbody.py`, no Blender): the clips, clip files
-and proportions of the 119 figures equal `built.json`, and it has all 899 pieces. **Not checked:** a real full build
-(half an hour, Blender). The next one should show in `sync.py` *changed by hand … all kept* for both projects and no difference in a model's `clips`, `clip_files` or `bone_scales` that no change of the scripts explains.
+and proportions of the 119 figures equal `built.json`, and it has all 899 pieces. **Checked with a real full build** (2026-12-29: `build.py`, `build.py --check`, `sync.py --yes`): *changed by hand in the editor … 138 models of the kit, all kept* for both projects, nothing written, `models.ron` and the 56 made clip files byte for byte as before. That run had made clips and clip mappings only: fitted pieces, proportions changed by hand and a saved build are covered by `byhand_test.py` and the editor's tests.
 
 ## One command: what applying would change
 

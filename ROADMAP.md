@@ -921,8 +921,12 @@ carried over from a library asset or a file.
   items in a clip, numbers read and nudged, whole clips), the gaps of 64 models of the example and the library closed with the
   tools themselves (no figure lacks an animation), a gimbal on the picked bone in place of the dot and circle (the maintainer's
   wish: arrows and rings on the local x, y, z; any bone can be moved), and pieces fitted on their bone (`ModelPart::fitted`: moved,
-  turned and sized, for every figure or for one; the editor walk's stage 14). Still open, in this order: proportions by bone, the
-  kit's figures opened in the workshop, sources from the library or a file for carrying.
+  turned and sized, for every figure or for one; the editor walk's stage 14), proportions by bone (bars for width and depth,
+  *Mirror*, *Save as a new build…*, offered in the character creator by a checkbox; stage 15), the made clips listed on every
+  model of the same body (81 more), and the kit's figures guarded: what a creator made by hand on one (clips, fits, a build) is
+  kept by a kit build (`scripts/art/kit/byhand.py`, `built.json`), the block *Made by the figure kit* puts it back as built.
+  Tests keep their files in `paths::test_scratch`. Being checked: sources from the library or a file for carrying, and a
+  full kit build that confirms the guard.
 
   **Verify.** A rigged file imported, a part put on, a new clip made by keys and played by a character in the game; a kit
   figure changed and still drawn as before where it was not touched; UI tests for the workshop, the editor walk's stage.

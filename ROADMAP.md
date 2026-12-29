@@ -917,8 +917,12 @@ carried over from a library asset or a file.
   first, then retargeting through a bone map (one engine addition: carrying a clip between skeletons whose bones are named
   differently), which hangs on the list's *Carry over* button; after those parts on their bone, proportions, the kit's figures.
   **Built since** (2026-12-28): *Keep as made*, the list *What this model still lacks*, and clips carried between skeletons
-  through a bone map (the window *Carry clips over*, the agents' `carry_clips`). Still open: parts moved and turned on their
-  bone, proportions by bone, the kit's figures opened in the workshop, sources from the library or a file for carrying.
+  through a bone map (the window *Carry clips over*, the agents' `carry_clips`). On 2026-12-29: the clip tools' mends (held
+  items in a clip, numbers read and nudged, whole clips), the gaps of 64 models of the example and the library closed with the
+  tools themselves (no figure lacks an animation), a gimbal on the picked bone in place of the dot and circle (the maintainer's
+  wish: arrows and rings on the local x, y, z; any bone can be moved), and pieces fitted on their bone (`ModelPart::fitted`: moved,
+  turned and sized, for every figure or for one; the editor walk's stage 14). Still open, in this order: proportions by bone, the
+  kit's figures opened in the workshop, sources from the library or a file for carrying.
 
   **Verify.** A rigged file imported, a part put on, a new clip made by keys and played by a character in the game; a kit
   figure changed and still drawn as before where it was not touched; UI tests for the workshop, the editor walk's stage.
@@ -954,7 +958,7 @@ carried over from a library asset or a file.
   through an event is only looking at what was recorded, not undoing the game. **Engine.** A record of what events did
   (kept only in editor play). **Verify.** A quest step seen changing in the Play tab; UI tests; the editor walk's stage.
 
-- [~] New building props — `feature/building-props` (the look study is being made, 2026-12-29)
+- [x] New building props (2026-12-29: the castle ruins in two looks, 58 props, six structures, a statue and a fallen head from Meshy (66 credits), a watchtower in the example's wilds)
 
   **Goal.** More to build places with: castle ruins (broken walls and towers, a fallen arch, rubble, a stair that ends in
   the air), and what the study finds missing beside them.

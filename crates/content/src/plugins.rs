@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn a_plugin_packs_installs_and_applies() {
-        let root = std::env::temp_dir().join(format!("rustpg_plugin_{}", std::process::id()));
+        let root = rustpg_engine::paths::test_scratch("plugin");
         let _ = std::fs::remove_dir_all(&root);
         let src = root.join("src");
         let def = PluginDef {

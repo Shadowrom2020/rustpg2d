@@ -799,7 +799,7 @@ mod ui_tests {
     /// The document of the example's *Emberbrook Region*, on a scratch copy of the example
     /// (without a graphics adapter: the picture is a texture all the same).
     fn region(test: &str) -> Harness<'static, State> {
-        let dir = std::env::temp_dir().join(format!("rustpg-worlddoc-{}-{test}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("worlddoc-{test}"));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

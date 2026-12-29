@@ -699,7 +699,7 @@ mod ui_tests {
 
     #[test]
     fn a_structure_is_worked_on_as_a_map_with_its_facts_in_the_inspector() {
-        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-structure", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("mapview-structure");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

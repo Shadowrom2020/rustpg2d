@@ -737,7 +737,7 @@ mod ui_tests {
 
     /// [`village`] with the tab of map `map`, which `ready` may make first.
     pub(super) fn tab(test: &str, map: &'static str, ready: impl FnOnce(&mut Workspace)) -> Harness<'static, State> {
-        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-{test}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("mapview-{test}"));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -809,7 +809,7 @@ mod ui_tests {
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
-        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-canvas", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("mapview-canvas");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
@@ -838,7 +838,7 @@ mod ui_tests {
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
-        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-needs", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("mapview-needs");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
@@ -882,7 +882,7 @@ mod ui_tests {
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
-        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-picks", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("mapview-picks");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();

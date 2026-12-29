@@ -86,7 +86,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
         eprintln!("skipped (no graphics adapter): {e}");
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg-editor-play-{}", std::process::id()));
+    let tmp: PathBuf = rustpg_engine::paths::test_scratch("editor-play");
     let _ = std::fs::remove_dir_all(&tmp);
     std::env::set_var("RUSTPG_MUTE", "1");
     std::env::set_var("RUSTPG_SETTINGS_DIR", tmp.join("settings"));

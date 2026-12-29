@@ -578,7 +578,7 @@ mod ui_tests {
     #[test]
     fn a_new_game_takes_a_house_look_from_the_library_in_the_panel() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-build-looks-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-looks");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -619,7 +619,7 @@ mod ui_tests {
     /// flat). The script's words set the same, and the status line says it.
     #[test]
     fn the_round_switch_makes_rooms_and_houses_round() {
-        let dir = std::env::temp_dir().join(format!("rustpg-build-round-ui-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-round-ui");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -673,7 +673,7 @@ mod ui_tests {
     /// or down with the new map's name; the script's words set the same and the status says them.
     #[test]
     fn rooms_get_doors_and_windows_and_the_level_mode_goes_up_or_down() {
-        let dir = std::env::temp_dir().join(format!("rustpg-build-level-ui-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-level-ui");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

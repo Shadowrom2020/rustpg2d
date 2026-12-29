@@ -1112,7 +1112,10 @@ files is left.
 **The play tests use the example** and load only what they need (A12), instead of a second, smaller project to keep up.
 
 **The example's shared files are in git once** (A24, §5). The figure kit stays Python scripts beside the editor; `scripts/art/kit/sync.py` shows
-what a build would change before it writes (A22).
+what a build would change before it writes (A22). The scripts are the source, and the editor's changes on what they build lie over it: clips, fits and
+proportions are fields of the definitions, so `scripts/art/kit/built.json` keeps what the kit built last, and what differs from it was made by hand. A build
+is merged three ways with it (`editor-core/src/kitmade.rs` `merged`, `byhand.py` for the scripts), and the workshop shows and undoes the difference
+(`kit_changes`, `kit_put_back`). The engine knows nothing of the kit.
 
 **Left as it is, on purpose:** `Game::new` and `Game::update` stay long, since their order is what they say; the shaders repeat
 `VertexOutput`; the editor's map view draws with default graphics options.

@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn what_nothing_uses_is_listed_deleted_with_a_copy_and_what_is_kept_is_remembered() {
-        let dir = std::env::temp_dir().join(format!("rustpg-cleanup-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("cleanup");
         let _ = std::fs::remove_dir_all(&dir);
         let game = dir.join("game");
         std::fs::create_dir_all(&game).unwrap();
@@ -322,7 +322,7 @@ mod tests {
     #[test]
     fn the_basics_a_new_game_came_with_are_not_offered() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-cleanup-basics-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("cleanup-basics");
         let _ = std::fs::remove_dir_all(&dir);
         let game = dir.join("game");
         std::fs::create_dir_all(&game).unwrap();
@@ -345,7 +345,7 @@ mod tests {
 
     #[test]
     fn what_is_offered_on_leaving_is_what_is_on_disk_and_was_not_kept() {
-        let dir = std::env::temp_dir().join(format!("rustpg-cleanup-offer-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("cleanup-offer");
         let _ = std::fs::remove_dir_all(&dir);
         let game = dir.join("game");
         std::fs::create_dir_all(&game).unwrap();

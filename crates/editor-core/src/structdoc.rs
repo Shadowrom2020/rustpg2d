@@ -269,7 +269,7 @@ mod tests {
 
     fn scratch(tag: &str) -> (Workspace, std::path::PathBuf) {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-structdoc-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("structdoc-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

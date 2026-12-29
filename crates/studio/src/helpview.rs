@@ -602,7 +602,7 @@ mod ui_tests {
 
     #[test]
     fn the_help_tab_opens_where_it_was_left() {
-        let dir = std::env::temp_dir().join(format!("rustpg-helpat-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("helpat");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::config_dir_here(Some(dir.clone()));
         // Never opened: the first chapter.

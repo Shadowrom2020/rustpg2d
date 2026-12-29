@@ -2341,7 +2341,7 @@ mod tests {
     #[test]
     fn a_files_clips_are_named_from_its_json_alone() {
         let glb = fixture();
-        let dir = std::env::temp_dir().join(format!("rustpg-clip-names-{}", std::process::id()));
+        let dir = crate::paths::test_scratch("clip-names");
         std::fs::create_dir_all(&dir).unwrap();
         let (file, clips) = (dir.join("m.glb"), dir.join("clips.glb"));
         std::fs::write(&file, &glb).unwrap();
@@ -2723,7 +2723,7 @@ mod tests {
         same_clip(m.clip("nod").unwrap(), &nodding);
         assert!(m.clip("bend").is_some(), "the model's own clips stay");
         // Through a file on disk, as the game reads it.
-        let dir = std::env::temp_dir().join(format!("rustpg-put-clip-{}", std::process::id()));
+        let dir = crate::paths::test_scratch("put-clip");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("m_made.glb"), &file).unwrap();
         assert_eq!(clip_names_in_file(&dir.join("m_made.glb")).unwrap(), ["nod"]);

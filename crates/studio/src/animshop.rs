@@ -354,7 +354,7 @@ mod ui_tests {
 
     #[test]
     fn the_strip_shows_every_part_and_the_playhead_moves_with_the_time() {
-        let dir = std::env::temp_dir().join(format!("rustpg-animshop-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("animshop");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -414,7 +414,7 @@ mod ui_tests {
         // Played to its end without looping: the one at the very end too.
         assert_eq!(passed(&d, 0.45, 0.5, Some(0.5)), ["end"]);
         // On the stage: heard while it plays (sound is off in tests: counted all the same).
-        let dir = std::env::temp_dir().join(format!("rustpg-animshop-sound-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("animshop-sound");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

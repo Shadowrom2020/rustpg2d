@@ -396,7 +396,7 @@ mod ui_tests {
     /// of the editor's complete test).
     #[test]
     fn the_browsers_filter_says_when_nothing_fits() {
-        let base = std::env::temp_dir().join(format!("rustpg-filter-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("filter");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.run("defs.new item lantern").unwrap();

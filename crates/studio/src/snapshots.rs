@@ -141,7 +141,7 @@ fn copy(from: &Path, to: &Path) {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("rustpg-snapshots-{}-{name}", std::process::id()));
+    let base = rustpg_engine::paths::test_scratch(&format!("snapshots-{name}"));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     // (The editor's settings of this test: none yet, nothing remembered.)

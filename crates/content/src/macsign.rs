@@ -478,7 +478,7 @@ pub(crate) mod tests {
 
     #[test]
     fn seals_the_bundle() {
-        let tmp = std::env::temp_dir().join(format!("rustpg-macsign-{}", std::process::id()));
+        let tmp = rustpg_engine::paths::test_scratch("macsign");
         let c = tmp.join("A.app/Contents");
         std::fs::create_dir_all(c.join("MacOS")).unwrap();
         std::fs::create_dir_all(c.join("Resources/data/maps")).unwrap();

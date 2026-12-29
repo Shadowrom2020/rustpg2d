@@ -306,7 +306,7 @@ mod ui_tests {
 
     #[test]
     fn leaving_with_unsaved_changes_asks_and_each_answer_does_what_it_says() {
-        let base = std::env::temp_dir().join(format!("rustpg-leaving-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("leaving");
         // (The editor's settings are the test's own.)
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
@@ -353,7 +353,7 @@ mod ui_tests {
 
     #[test]
     fn the_clean_up_is_offered_once_on_leaving_and_keep_all_is_not_asked_again() {
-        let base = std::env::temp_dir().join(format!("rustpg-leaving-cleanup-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("leaving-cleanup");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);

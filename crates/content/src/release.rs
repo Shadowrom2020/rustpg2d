@@ -638,7 +638,7 @@ mod tests {
 
     #[test]
     fn export_bundle() {
-        let tmp = std::env::temp_dir().join(format!("rustpg_release_test_{}", std::process::id()));
+        let tmp = rustpg_engine::paths::test_scratch("release_test");
         let _ = std::fs::remove_dir_all(&tmp);
         let root = tmp.join("proj");
         std::fs::create_dir_all(root.join("textures")).unwrap();

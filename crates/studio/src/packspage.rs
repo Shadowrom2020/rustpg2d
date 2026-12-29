@@ -1161,7 +1161,7 @@ mod ui_tests {
     /// The example as the project and an empty library of its own.
     fn scratch(tag: &str) -> (Workspace, PathBuf) {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-packspage-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("packspage-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         std::fs::create_dir_all(dir.join("library")).unwrap();

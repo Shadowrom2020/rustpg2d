@@ -221,7 +221,7 @@ mod ui_tests {
 
     /// A scratch project whose map `den` has a listed encounter of two giant rats (25 XP each) and a wolf (50 XP).
     fn harness(tag: &str) -> (Harness<'static, State>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-encounterblock-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("encounterblock-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

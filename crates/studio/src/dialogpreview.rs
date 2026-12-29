@@ -157,7 +157,7 @@ mod tests {
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
-        let dir = std::env::temp_dir().join(format!("rustpg-dialogpreview-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("dialogpreview");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let project = Project::load(&dir).unwrap();

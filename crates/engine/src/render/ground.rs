@@ -1441,7 +1441,7 @@ mod tests {
     /// second texture and a detail picture, one with no file: its stand-in).
     #[test]
     fn an_atlas_of_pictures_read_again_is_the_held_ones() {
-        let dir = std::env::temp_dir().join(format!("rustpg-atlas-files-{}", std::process::id()));
+        let dir = crate::paths::test_scratch("atlas-files");
         std::fs::create_dir_all(&dir).unwrap();
         let picture = |name: &str, w: u32, h: u32, seed: u32| {
             // (Clear pixels too: the reading bleeds colour into them, as the loading does.)

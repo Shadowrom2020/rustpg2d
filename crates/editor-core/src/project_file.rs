@@ -566,22 +566,17 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rustpg_pf_{name}_{}", std::process::id()));
+        let d = rustpg_engine::paths::test_scratch(&format!("pf_{name}"));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
     }
 
     /// Working copies in a temporary folder, not the user's (one for all tests: the
-    /// environment is shared by the tests running at the same time). It can't be removed after the
-    /// last of them, so it has a fixed name and is emptied by the first: one is left, not one a run.
+    /// environment is shared by the tests running at the same time): in this test binary's own home, which
+    /// is swept once it ended.
     fn work_in(_base: &Path) {
-        static FIRST: std::sync::Once = std::sync::Once::new();
-        let work = std::env::temp_dir().join("rustpg_pf_work");
-        FIRST.call_once(|| {
-            let _ = std::fs::remove_dir_all(&work);
-        });
-        std::env::set_var("RUSTPG_PROJECT_WORK", work);
+        std::env::set_var("RUSTPG_PROJECT_WORK", rustpg_engine::paths::under_test().unwrap().join("project-work"));
     }
 
     #[test]

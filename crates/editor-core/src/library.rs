@@ -798,7 +798,7 @@ mod tests {
     /// has is placed as the project's. Its listing says whose it is and its tags.
     #[test]
     fn a_library_asset_dropped_on_a_map_comes_in_and_stands_there_as_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg-library-drop-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("library-drop");
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
@@ -871,7 +871,7 @@ mod tests {
     /// was; undone in one step.
     #[test]
     fn many_library_assets_are_added_as_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg-library-many-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("library-many");
         let _ = std::fs::remove_dir_all(&dir);
         spell_library(&dir.join("library"));
         crate::files::create_project(&dir.join("game")).unwrap();
@@ -917,7 +917,7 @@ mod tests {
     #[test]
     fn a_send_replaces_only_what_was_named() {
         use rustpg_engine::events::{Action, Trigger, TriggerOn};
-        let dir = std::env::temp_dir().join(format!("rustpg-library-send-named-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("library-send-named");
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
@@ -965,7 +965,7 @@ mod tests {
     /// translations go into the library.
     #[test]
     fn translations_come_and_go_with_library_assets() {
-        let dir = std::env::temp_dir().join(format!("rustpg-library-lang-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("library-lang");
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
@@ -1021,7 +1021,7 @@ mod tests {
     #[test]
     fn a_character_takes_the_look_of_a_library_character_with_what_it_needs() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-look-from-library-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("look-from-library");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1052,7 +1052,7 @@ mod tests {
         use rustpg_engine::project::SexChoice;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let starter = Project::load(&root.join("assets/starter_library")).unwrap();
-        let base = std::env::temp_dir().join(format!("rustpg-new-game-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("new-game");
         let _ = std::fs::remove_dir_all(&base);
         let make = |name: &str, game: &NewGame| {
             let dir = base.join(name);

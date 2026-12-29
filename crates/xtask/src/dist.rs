@@ -399,7 +399,7 @@ mod tests {
     /// and installs from.
     #[test]
     fn the_starter_library_is_offered_by_an_index_beside_it() {
-        let dir = std::env::temp_dir().join(format!("rustpg-xtask-index-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("xtask-index");
         let _ = std::fs::remove_dir_all(&dir);
         let pack = starter_pack(Some(&dir)).unwrap();
         let index_file = starter_index(&pack).unwrap();

@@ -249,7 +249,7 @@ mod ui_tests {
     #[test]
     fn an_item_takes_a_model_file_and_its_hold_is_set_by_the_buttons() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-itemshop-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("itemshop");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
@@ -304,7 +304,7 @@ mod ui_tests {
             return;
         }
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-itemshop-{}-icons", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("itemshop-icons");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::Yes).unwrap();

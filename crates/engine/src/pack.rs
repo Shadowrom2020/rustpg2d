@@ -299,7 +299,7 @@ mod tests {
         let old = [OLD_MAGIC.as_slice(), &bytes[8..]].concat();
         assert_eq!(read_all(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_045);
         // From disk: the index, then single files.
-        let dir = std::env::temp_dir().join(format!("rustpg_pack_{}", std::process::id()));
+        let dir = crate::paths::test_scratch("pack");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(PACK_FILE);
         std::fs::write(&path, &bytes).unwrap();
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn folders_pack_and_unpack() {
-        let base = std::env::temp_dir().join(format!("rustpg_packdir_{}", std::process::id()));
+        let base = crate::paths::test_scratch("packdir");
         let _ = std::fs::remove_dir_all(&base);
         let src = base.join("game");
         std::fs::create_dir_all(src.join("maps")).unwrap();

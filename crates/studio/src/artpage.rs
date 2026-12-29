@@ -695,7 +695,7 @@ mod ui_tests {
     #[test]
     fn a_figure_sheet_is_picked_to_model_from_and_a_3d_result_turned() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-artpage-figure-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("artpage-figure");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         // A figure sheet in the character layout: 4 x 8 frames of 16 x 24, each row its colour.
@@ -757,7 +757,7 @@ mod ui_tests {
 
     #[test]
     fn the_examples_follow_the_kind_and_what_was_typed_stays() {
-        let dir = std::env::temp_dir().join(format!("rustpg-artpage-hints-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("artpage-hints");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -806,7 +806,7 @@ mod ui_tests {
     #[test]
     fn a_workshop_fills_the_form_and_a_finished_job_is_added_to_the_project() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-artpage-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("artpage");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

@@ -266,7 +266,7 @@ mod ui_tests {
 
     /// A project with a character Mara who stands on the start map and gives a quest.
     fn project(name: &str) -> (std::path::PathBuf, Workspace) {
-        let dir = std::env::temp_dir().join(format!("rustpg-defwin-{name}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("defwin-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

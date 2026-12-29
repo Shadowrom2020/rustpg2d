@@ -38,7 +38,37 @@ pub fn under_test() -> Option<PathBuf> {
     .clone()
 }
 
-/// How a test binary's home is named in the temp folder, before its process id.
+/// Where the test called `tag` keeps its files: `rustpg-under-test-PID/scratch/TAG` in the temp folder, inside this
+/// test binary's own home ([`under_test`]). Nothing lies there yet unless the test made it before: the folder (or
+/// file) itself is the test's to make. It is removed when the thread that asked for it ends, which for a test is its
+/// end, passed or panicked; what a stopped run leaves goes with the home when the next test binary starts
+/// ([`sweep_test_homes`]). Tests keep their copies here and nowhere else in the temp folder: one of the example is some
+/// 500 MB, and nothing knows a folder of another name for a leftover. (What several tests share lies in the home itself.)
+pub fn test_scratch(tag: &str) -> PathBuf {
+    thread_local!(static MADE: TestScratch = const { TestScratch(std::cell::RefCell::new(Vec::new())) });
+    let mut parts = std::path::Path::new(tag).components();
+    assert!(matches!((parts.next(), parts.next()), (Some(std::path::Component::Normal(_)), None)), "a test's scratch folder is named by one word, not {tag:?}");
+    let all = under_test().expect("only a test has a scratch folder").join("scratch");
+    std::fs::create_dir_all(&all).expect("the temp folder can be written");
+    let path = all.join(tag);
+    MADE.with(|made| made.0.borrow_mut().push(path.clone()));
+    path
+}
+
+/// What the tests on this thread asked [`test_scratch`] for: removed with the thread.
+struct TestScratch(std::cell::RefCell<Vec<PathBuf>>);
+
+impl Drop for TestScratch {
+    fn drop(&mut self) {
+        for path in self.0.get_mut() {
+            // (Mostly gone already: a test that passes removes its own. One of the two fits what it is.)
+            let _ = std::fs::remove_dir_all(&*path).or_else(|_| std::fs::remove_file(&*path));
+        }
+    }
+}
+
+/// How a test binary's home is named in the temp folder, before its process id (`crates/checkout`'s
+/// tests, which know nothing of the engine, name theirs the same).
 const TEST_HOME: &str = "rustpg-under-test-";
 
 /// Removes from `temp` the homes of test binaries that run no longer (`rustpg-under-test-PID`):
@@ -271,23 +301,59 @@ mod tests {
     #[test]
     fn the_homes_of_test_runs_that_ended_are_swept() {
         use std::path::Path;
-        let temp = std::env::temp_dir().join(format!("rustpg-sweep-{}", std::process::id()));
+        let temp = test_scratch("sweep");
         let _ = std::fs::remove_dir_all(&temp);
         let own = std::process::id();
         // (No process has an id this high: Linux stops at 4,194,304.)
         let ended = temp.join(format!("{TEST_HOME}4999999"));
         let mine = temp.join(format!("{TEST_HOME}{own}"));
+        // (The first process of the system: another's that runs.)
+        let running = temp.join(format!("{TEST_HOME}1"));
         let other = temp.join("rustpg-something-else-4999999");
-        for d in [&ended, &mine, &other] {
+        for d in [&ended, &mine, &running, &other] {
             std::fs::create_dir_all(d.join("home")).unwrap();
+            std::fs::create_dir_all(d.join("scratch/copy/maps")).unwrap();
+            std::fs::write(d.join("scratch/copy/project.ron"), "()").unwrap();
         }
         sweep_test_homes(&temp, own);
         if Path::new("/proc/self").exists() {
-            assert!(!ended.exists(), "the home of a process that ended is removed");
+            assert!(!ended.exists(), "the home of a process that ended is removed, its tests' copies with it");
         }
-        assert!(mine.exists(), "this run's own home stays");
+        assert!(mine.join("scratch/copy/project.ron").exists(), "this run's own home stays");
+        assert!(running.join("scratch/copy/project.ron").exists(), "that of another run going on stays");
         assert!(other.exists(), "only test homes are swept");
         let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn a_tests_scratch_folder_goes_with_the_test_however_it_ends() {
+        let make = |tag: &'static str, fails: bool| {
+            let (said, path) = std::sync::mpsc::channel();
+            let test = std::thread::spawn(move || {
+                let dir = test_scratch(tag);
+                assert!(!dir.exists(), "the test makes it");
+                std::fs::create_dir_all(dir.join("maps")).unwrap();
+                std::fs::write(dir.join("maps/a.map"), "x").unwrap();
+                said.send(dir).unwrap();
+                // (Without the panic's message, which would look like a failure in the tests' output.)
+                if fails {
+                    std::panic::resume_unwind(Box::new("the test fails"));
+                }
+            });
+            assert_eq!(test.join().is_err(), fails);
+            path.recv().unwrap()
+        };
+        let kept = test_scratch("scratch-kept");
+        std::fs::write(&kept, "a file does too").unwrap();
+        for (tag, fails) in [("scratch-passes", false), ("scratch-fails", true)] {
+            let dir = make(tag, fails);
+            assert!(dir.starts_with(under_test().unwrap()), "in the home the sweep knows: {}", dir.display());
+            assert!(!dir.exists(), "{tag}");
+        }
+        assert!(kept.exists(), "another test's stays");
+        for outside in ["", "..", "a/b", "/tmp"] {
+            assert!(std::panic::catch_unwind(|| test_scratch(outside)).is_err(), "{outside:?}");
+        }
     }
 
     fn tree(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
@@ -309,7 +375,7 @@ mod tests {
 
     #[test]
     fn what_lies_under_the_old_name_is_taken_over_as_a_copy() {
-        let base = std::env::temp_dir().join(format!("rustpg-takeover-{}", std::process::id()));
+        let base = test_scratch("takeover");
         let _ = std::fs::remove_dir_all(&base);
         // Neither folder: nothing happens, nothing is made.
         std::fs::create_dir_all(&base).unwrap();

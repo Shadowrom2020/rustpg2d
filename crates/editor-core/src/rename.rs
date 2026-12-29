@@ -333,7 +333,7 @@ mod tests {
     /// disk, so the definitions must too), it says so, and undo writes everything back.
     #[test]
     fn a_rename_is_written_at_once_and_undo_writes_it_back() {
-        let dir = std::env::temp_dir().join(format!("rustpg-rename-written-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("rename-written");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

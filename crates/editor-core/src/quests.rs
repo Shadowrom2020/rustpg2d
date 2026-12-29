@@ -964,7 +964,7 @@ mod tests {
     /// a quest without one is an error in both, once each (not doubled after the check).
     #[test]
     fn the_check_lists_what_the_quests_tab_worries_about() {
-        let dir = std::env::temp_dir().join(format!("rustpg-quests-check-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("quests-check");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1010,7 +1010,7 @@ mod tests {
 
     #[test]
     fn steps_are_added_moved_and_removed_with_their_markers_each_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg-quests-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("quests");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

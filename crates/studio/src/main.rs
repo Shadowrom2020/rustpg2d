@@ -51,6 +51,7 @@ mod iconblock;
 mod itemshop;
 mod keys;
 mod kindpage;
+mod kitblock;
 mod labels;
 mod langpage;
 mod layout;
@@ -650,7 +651,7 @@ mod tests {
     /// window: none panics (a bare `publish` did, slicing words that weren't there).
     #[test]
     fn every_script_word_survives_missing_words() {
-        let base = std::env::temp_dir().join(format!("rustpg-script-words-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("script-words");
         let _ = std::fs::remove_dir_all(&base);
         // (Settings, library and the game's settings of the test's own: nothing of the person running it.)
         editor_core::files::config_dir_here(Some(base.join("config")));

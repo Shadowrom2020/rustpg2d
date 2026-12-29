@@ -1795,7 +1795,7 @@ mod tests {
     #[test]
     fn a_new_game_with_the_basics_checks_with_nothing_to_say() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-basics-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-basics");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1879,7 +1879,7 @@ mod tests {
 
     #[test]
     fn a_problem_is_found_at_its_field() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-field-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-field");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1918,7 +1918,7 @@ mod tests {
 
     #[test]
     fn items_props_and_characters_nothing_places_or_names_are_unused() {
-        let dir = std::env::temp_dir().join(format!("rustpg-unused-things-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("unused-things");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1949,7 +1949,7 @@ mod tests {
     #[test]
     fn a_broken_reference_is_fixed_by_making_what_is_missing_or_taking_it_from_the_library() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-fix-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-fix");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2037,7 +2037,7 @@ mod tests {
 
     #[test]
     fn a_missing_spawn_point_and_a_plugin_too_new_are_fixed_in_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-quick-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-quick");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2060,7 +2060,7 @@ mod tests {
 
     #[test]
     fn a_character_without_a_stat_block_is_said_and_given_the_commoners() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-commoner-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-commoner");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2089,7 +2089,7 @@ mod tests {
 
     #[test]
     fn the_player_character_and_the_start_map_are_chosen_from_the_list() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-choose-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-choose");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2118,7 +2118,7 @@ mod tests {
 
     #[test]
     fn world_maps_and_their_exits_are_checked() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-world-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-world");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2168,7 +2168,7 @@ mod tests {
     /// with no deck over it is said (walked over thin air); one under the bridge is not.
     #[test]
     fn walkable_paint_on_a_chasm_needs_a_bridge() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-chasm-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-chasm");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2211,7 +2211,7 @@ mod tests {
     /// script names it).
     #[test]
     fn what_a_drawn_world_map_gets_wrong_is_checked() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-drawn-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-drawn");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2263,7 +2263,7 @@ mod tests {
     /// world map, and its way out may name no world map.
     #[test]
     fn encounters_and_events_on_the_way_are_checked() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-road-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-road");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2322,7 +2322,7 @@ mod tests {
     /// problem (a ship may come with the story).
     #[test]
     fn vehicles_and_passage_are_checked() {
-        let dir = std::env::temp_dir().join(format!("rustpg-problem-vehicles-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problem-vehicles");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2373,7 +2373,7 @@ mod tests {
     fn files_written_again_at_once_are_checked_again() {
         use crate::filestamp::tests::{coarse_clock, rename_zone_at_once, rewrite_at_once};
         coarse_clock();
-        let dir = std::env::temp_dir().join(format!("rustpg_problems_again_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("problems_again");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

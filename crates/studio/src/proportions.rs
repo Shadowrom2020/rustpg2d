@@ -12,7 +12,7 @@ use gfx::prelude::{Mat4, Vec2, Vec3};
 const COLORS: [Color32; 2] = [Color32::from_rgb(255, 170, 60), Color32::from_rgb(200, 140, 255)];
 /// The list of changed bones is as tall as this before it scrolls (window points).
 const LIST: f32 = 96.0;
-const HELP: &str = "build width|depth [BONE] NUMBER | build mirror on|off | build reset [all] | build leave on|off | build save ID [NAME]";
+const HELP: &str = "build width|depth [BONE] NUMBER | build mirror on|off | build reset [all] | build offer on|off | build leave on|off | build save ID [NAME]";
 
 /// *Save as a new build…* while it is open.
 #[derive(Default)]
@@ -29,6 +29,8 @@ pub struct Proportions {
     pub mirror: bool,
     /// Saving a new build gives the model it is made from its proportions back.
     pub leave: bool,
+    /// The character creator offers a new build where it offers the model it is made from.
+    pub offer: bool,
     saving: Option<NewBuild>,
     /// The bars as last drawn, one of them being dragged, how many drags there were (each is a step of its own).
     bars: Option<Bars>,
@@ -40,7 +42,7 @@ pub struct Proportions {
 
 impl Default for Proportions {
     fn default() -> Proportions {
-        Proportions { mirror: true, leave: true, saving: None, bars: None, held: None, drags: 0, under: None }
+        Proportions { mirror: true, leave: true, offer: true, saving: None, bars: None, held: None, drags: 0, under: None }
     }
 }
 
@@ -225,7 +227,7 @@ impl Proportions {
         done
     }
 
-    /// *Save as a new build…*: its name and id, whether the model it is made from is left as it was.
+    /// *Save as a new build…*: its name and id, whether the character creator offers it, whether the model it is made from is left as it was.
     fn new_build(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str) -> Option<Result<String, String>> {
         let new = self.saving.as_mut()?;
         let label = ws.project.db.model(id).map_or(id.to_string(), |m| m.label().to_string());
@@ -245,12 +247,16 @@ impl Proportions {
                 Some(w) => format!("{} changed", editor_core::words::count_of(w.len(), "bone")),
                 None => "it wasn't changed".to_string(),
             };
+            let offered = ws.build_offered(id);
+            let help = "On: the races that have this figure among their bodies get the new one too, so a player can choose it. Off: only the characters you give it to have it. What this figure can wear fits it either way";
+            let mut never = false;
+            ui.add_enabled(offered, egui::Checkbox::new(if offered { &mut self.offer } else { &mut never }, "Offer it in the character creator")).on_hover_text(help).on_disabled_hover_text(format!("The character creator doesn't offer {label} either"));
             ui.checkbox(&mut self.leave, format!("and leave {label} as it was ({back})")).on_hover_text("The model it is made from gets back the proportions it had before they were changed here");
             ui.horizontal(|ui| {
                 let named = !new.name.trim().is_empty() || !new.id.trim().is_empty();
                 if ui.add_enabled(named, egui::Button::new("Save the build")).on_disabled_hover_text("Name it first").clicked() {
                     let own = if new.id.trim().is_empty() { made } else { new.id.trim().to_string() };
-                    done = Some(ws.build_save(id, &own, &new.name, self.leave));
+                    done = Some(ws.build_save(id, &own, &new.name, self.offer, self.leave));
                 }
                 if ui.button("Cancel").clicked() {
                     done = Some(Ok(String::new()));
@@ -295,20 +301,24 @@ impl Proportions {
                 self.leave = on(arg(2))?;
                 Ok(format!("Saving a new build {}", if self.leave { "leaves this one as it was" } else { "keeps these proportions here too" }))
             }
+            "offer" => {
+                self.offer = on(arg(2))?;
+                Ok(format!("A new build {}", if self.offer { "is offered in the character creator" } else { "isn't offered in the character creator" }))
+            }
             "reset" if arg(2) == "all" => ws.build_reset(id, None, self.mirror),
             "reset" if arg(2).is_empty() => ws.build_reset(id, Some(&bone.clone().ok_or("pick a bone first (bone NAME), or reset all")?), self.mirror),
-            "save" if !arg(2).is_empty() => ws.build_save(id, arg(2), &args[3..].join(" "), self.leave),
+            "save" if !arg(2).is_empty() => ws.build_save(id, arg(2), &args[3..].join(" "), self.offer, self.leave),
             _ => Err(HELP.into()),
         }
     }
 
-    /// `build=N [width=N depth=N] [mirror=off] [leave=off] [stretched=width|depth:N] ` (nothing for what has no build): `Workspace::build_status`, the switches when they are off, the bar being dragged.
+    /// `build=N [width=N depth=N] [mirror=off] [offer=off] [leave=off] [stretched=width|depth:N] ` (nothing for what has no build): `Workspace::build_status`, the switches when they are off, the bar being dragged.
     pub fn status(&self, ws: &Workspace, id: &str, bone: Option<&str>) -> String {
         let own = ws.build_status(id, bone);
         if own.is_empty() {
             return own;
         }
         let held = self.held.map_or(String::new(), |h| format!(" stretched={}:{:.2}", h.across.label().to_lowercase(), h.value));
-        format!("{own}{}{}{held} ", if self.mirror { "" } else { " mirror=off" }, if self.leave { "" } else { " leave=off" })
+        format!("{own}{}{}{}{held} ", if self.mirror { "" } else { " mirror=off" }, if self.offer { "" } else { " offer=off" }, if self.leave { "" } else { " leave=off" })
     }
 }

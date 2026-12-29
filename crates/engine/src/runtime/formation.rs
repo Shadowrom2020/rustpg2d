@@ -278,7 +278,6 @@ impl Game {
             (e.body.pos, e.body.facing, e.body.moving, e.home) = (spot, facing, false, spot);
             e.follow.forget();
             self.occupy(li);
-            self.events.zones_inside = self.zones_at(spot);
         }
         self.reform();
         let order = self.party.formation.order.clone();

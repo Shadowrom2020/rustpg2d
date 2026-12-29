@@ -487,7 +487,7 @@ impl Game {
         let m = &self.loaded.map;
         if let Some(z) = t.exit.and_then(|uid| m.zones.iter().find(|z| z.uid == uid)) {
             self.player_mut().pos = z.beside_point(m.width, m.height, ts);
-            self.events.zones_inside = self.zones_at(self.player().pos);
+            self.put_down();
         }
     }
 

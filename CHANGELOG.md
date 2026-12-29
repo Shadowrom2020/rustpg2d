@@ -44,6 +44,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   things hang on. *Make it* starts a new clip that the animation plays once it is saved, *Use …* and *Map a clip* give it one of the model's files,
   *Carry over…* opens other models' clips. For agents it is in `model_check`; words: `model lacks`, `make`, `carry`, and `lacks=` in the status.
 
+- **No creature lacks an animation:** every figure of the example and the starter library now has what the game asks of it. People stand ready
+  with a bow or a spear and aim a crossbow level; orcs, goblins, trolls and brutes also sleep, mine and run; guards stand with their spears;
+  cows butt and flinch; the mannequin, the bird and the dragon rigs have their fall. The clips were made and carried over in the editor
+  (`models/*_made.glb`, library content).
+
 ### Changed
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.
 - The model check asks only figures for hands and for walk, idle, attack and hurt: a chest or a tree is no longer told that it lacks them.

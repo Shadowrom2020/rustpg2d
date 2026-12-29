@@ -144,6 +144,21 @@ smoothing) and `fill_ground` ([chapter 13](13-ai-agents.md)), or with the comman
 [brush|line|rect|circle|ellipse|smooth|fill] [WIDTH] [square] [snap] [ring]` and then `mapdrag` /
 `mapclick` ([Testing](17-testing.md)).
 
+**Castle ruins** (starter library, category *Ruins*): building props in two looks, grey ashlar with moss
+and sandstone (the ids of the second end in `_sandstone`, its names in *, sandstone*). There are walls
+(whole, overgrown, broken, low, low and overgrown, a crumbled end), the two runs of a corner, a window
+wall, a chimney stump, a round tower and its stump, a stair that leads nowhere (it is solid and not
+walked on), pillars (whole, broken, fallen), rubble and fallen blocks, a fallen gate, and two openings.
+Three structures of each look use them: *Ruined gate*, *Ruined wall with tower* and *Ruined keep*.
+
+An opening to walk through is put together from three props on one row, so that nobody walks through
+its stones: the **gate arch** is *Ruin gate pier, left* (1 x 1 tile), *Ruin gate arch* (2 x 1, not
+solid: the hero walks under it) and *Ruin gate pier, right* (1 x 1); the **doorway** is *Ruin doorway,
+left jamb*, *Ruin doorway lintel* and *Ruin doorway, right jamb*, a tile each. Place them side by side
+in that order; turned (**R**), turn all three alike and keep the order as seen from the piece's front.
+The *Ruined gate* and the *Ruined keep* have them ready. In the example, a ruined watchtower stands in
+the wilds south-east of the signpost by the way in.
+
 ## Scenery
 
 Trees, rocks, flowers, fences, walls and buildings stand on a map as **scenery**: props drawn as

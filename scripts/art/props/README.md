@@ -125,3 +125,10 @@ and write the starter history.
   curling crest of foam); the bars and the light glow, the ice a little (`emissiveFactor`). It prints each model's triangles and
   the `height` for its definition (32, 42, 50.1 and 38). The props `force_bars`, `prismatic_light`, `ice_wall` and
   `tsunami_wave` are not solid; their pictures are `assets.render_prop ID`.
+- `python3 scripts/art/props/ruin_kit.py assets/starter_library OUT_DIR [PIECE...]` (Python with numpy and Pillow, no
+  Blender): the castle ruin kit of the starter library, 29 pieces in two looks (`ruin_<piece>_a_3d.glb` grey ashlar with
+  moss, `..._b_3d.glb` sandstone), built stone by stone under 5,000 triangles each, with vertex colours and one picture per
+  look embedded in every model of it. The same input gives the same bytes. It writes each model's height and triangle
+  count to `OUT_DIR/ruin_kit_report.json`. Into the library: `write_asset` and `upsert_def` the models (height from the
+  report) and props, then `compact_models` on the files, which moves the two embedded pictures into `models/textures/`
+  (`ModelDef.texture`); the props' pictures are `assets.render_prop ID`.

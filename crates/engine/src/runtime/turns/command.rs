@@ -83,7 +83,7 @@ impl Game {
         down.into_iter().map(|(w, s)| format!("{}:{}/{}{}", self.who_key(w), s.successes, s.failures, if s.stable { ":stable" } else { "" })).collect()
     }
 
-    /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `attack NAME`,
+    /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `reach X Y`, `attack NAME`,
     /// `action dash|disengage|dodge|hide|ready|search`, `help|grapple NAME`, `offhand NAME [throw|strike]`,
     /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME | X Y] [mode N]`, `use ITEM`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off` (`ai player on`: the hero's turns too),
     /// `fast [on|off]`, `start`). Returns what happened (or why not).
@@ -181,6 +181,12 @@ impl Game {
                 let path = Self::path_to(&c.reach, here, t);
                 self.walk(path);
                 if self.chasm_menu_open() { "jump offered".into() } else { "ok".into() }
+            }
+            // `reach X Y`: the feet of movement the way there costs, `:jump` when it leaps a gap, `-` when out of reach.
+            "reach" => {
+                let t = (arg(1).parse().unwrap_or(-1), arg(2).parse().unwrap_or(-1));
+                let Some(c) = self.fight.as_ref() else { return "no fight".into() };
+                c.reach.get(&t).map_or("-".into(), |(feet, _)| format!("{feet}{}", if c.reach.jumped().contains(&t) { ":jump" } else { "" }))
             }
             // `attack NAME` strikes (walking up first); `attack NAME throw` throws the weapon
             // (Attack › Throw), `attack NAME strike` as Attack › Strike. NAME may be words (a name shown: "Goblin Archer").

@@ -70,3 +70,4 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 65-old-mine-chest | 10 | the old mine's trapped chest: opened by Edda alone (its window, her bag), by the hero, whom its trap fells (no fight); back over the shaft by a click, and jumped by the keys |
 | 66-depths-magmin | 17 | the magmin by the pool in the depths (its burst, its fire) |
 | 67-burning-chest | 17 | the old mine's chest set alight with alchemist's fire in a fight: it burns each round and breaks; a flask at a rat (its save) |
+| 68-fight-jump | 17 | the old mine's crack jumped in a fight, from beside the straight way to it, and the movement it takes |

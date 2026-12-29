@@ -285,10 +285,13 @@ round ([Time of day](#time-of-day)).
   falling](03-maps.md#climbing-jumping-and-falling)). In a fight walkers never step into a drop,
   but they **long-jump** one as part of their move: up to their Strength score in feet when the
   two tiles before the gap are walked straight at it this turn, half from standing, each foot
-  jumped costing a foot of movement (the move overlay shows the tile past the gap; the log says
-  "jumps across"). Monsters jump too, with their stat block's Strength; a Thief's *Second-Story Work* counts its Dexterity
-  when that is higher (since 0.45, everywhere it jumps). A chasm is such a gap, but the
-  hero is asked first ([Chasms and ravines](#chasms-and-ravines)).
+  jumped costing a foot of movement, the landing tile included (a crack two tiles wide: 15 ft; the log says
+  "jumps across"). A move past the gap walks the run-up by itself, going back a tile or two for it when
+  the movement allows; an attack in between ends a run-up. The move overlay shows the tiles reached by a jump in **green**, the
+  landings framed; right at the edge of a crack two tiles wide the run-up there and back takes 20 ft and the jump 15: more than
+  a move of 30 ft, so start farther back or Dash. Monsters jump too, with their stat block's Strength; a Thief's *Second-Story Work* counts its Dexterity
+  when that is higher (since 0.45, everywhere it jumps). A chasm is such a gap, but
+  whoever the player plays is asked first ([Chasms and ravines](#chasms-and-ravines)).
 - **Getting away:** at the start of a new round the fight ends when every foe is 15 tiles or more
   from the whole party ("You got away."), or when no foe can get at the party any more: none can
   walk to it, fly or shoot ("Your foes can't reach you.": across a chasm too wide for them). A
@@ -2107,8 +2110,8 @@ hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the
   like the lock menu). A jump clears the hero's Strength score in feet after two tiles walked straight
   at the edge (the hero walks the run-up first), half from standing, three times as far under *Jump*;
   a chasm wider than that is "Too far to jump." and is not offered. In a fight the same menu opens
-  when the hero's move would leap a chasm (*Move* then a square past it): the jump costs a foot of
-  movement for each foot jumped, as over any gap. Walking never jumps on its own. Monsters jump
+  when the move of a fighter the player plays would leap a chasm (*Move* then a green square past it): the run-up and the jump
+  cost their movement, as over any gap. Walking never jumps on its own. Monsters jump
   across in fights where they would jump any gap: a melee walker whose route leads over a chasm
   narrow enough for its Strength leaps it; nobody else jumps.
 - **Fliers** cross a chasm and are never pushed in. In a fight a flier may end its move over one

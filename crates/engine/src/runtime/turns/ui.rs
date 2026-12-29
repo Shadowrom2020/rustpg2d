@@ -287,7 +287,8 @@ impl Game {
             self.fighter_tiles(who).iter().map(|(_, s, t)| (*s == Side::Party, *t)).collect::<Vec<_>>().hash(&mut h);
             h.finish()
         };
-        let key = (c.current, c.round, c.turn.moved, c.turn.speed, self.who_tile(who), others);
+        // (An attack ends a run-up, `Turn::run`.)
+        let key = (c.current, c.round, c.turn.moved, c.turn.speed, self.who_tile(who), c.turn.run.len(), others);
         if c.reach_key == Some(key) {
             return;
         }
@@ -401,10 +402,16 @@ impl Game {
         let threats = self.threatening_foes(me.who);
         let mn = self.space_n(me.who);
         let provokes = |t: TilePos| !c.turn.disengaged && threats.iter().any(|(f, fnn, r)| crate::srd::combat::space_dist(crate::srd::combat::space_anchor(t, mn), mn, *f, *fnn) > *r);
+        // Those reached by a jump over a gap in green, the landings framed.
+        let jumped = c.reach.jumped();
         for t in c.reach.keys() {
             let r = tile_rect(*t);
-            let col = if *t != here && provokes(*t) { Color::new(1.0, 0.35, 0.25, 0.2) } else { Color::new(0.3, 0.6, 1.0, 0.16) };
+            let jump = jumped.contains(t);
+            let col = if *t != here && provokes(*t) { Color::new(1.0, 0.35, 0.25, 0.2) } else if jump { Color::new(0.35, 0.95, 0.5, 0.2) } else { Color::new(0.3, 0.6, 1.0, 0.16) };
             draw_rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0, col);
+            if c.reach.leaps.contains_key(t) {
+                draw_rectangle_lines(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0, 2.0, Color::new(0.45, 1.0, 0.6, 0.6));
+            }
         }
         if c.aim == Aim::Move && c.reach.contains_key(&c.cursor) && self.who_at(c.cursor).is_none() {
             // (A big mover: the square it would take there.)

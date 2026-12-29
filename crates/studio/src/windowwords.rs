@@ -669,10 +669,13 @@ impl Studio {
         let arg = args(cmd);
         let controls = labels::on_screen(ctx);
         let (words, how) = labels::how(&controls, &cmd[1..]);
+        let click = arg(0) == "clickon";
         match labels::pick(&controls, words) {
+            // (Said plainly: a script that goes on as if it had been clicked fails somewhere else.)
+            Ok(c) if click && c.disabled => println!("[clickon] {}", c.unusable().unwrap_or_default()),
             Ok(c) => {
                 println!("[{}] {}", arg(0), c.describe());
-                self.script.pointer_at(c.rect.center(), arg(0) == "clickon", how);
+                self.script.pointer_at(c.rect.center(), click, how);
             }
             Err(e) => println!("[{}] {e}", arg(0)),
         }

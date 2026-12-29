@@ -282,7 +282,7 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
     let r = call(client, "clip_edit", json!({"model": "hero", "op": "delete", "name": "smoke_wave"})).await?;
     c.check("clip_edit delete of a clip that plays is refused", is_error(&r) && text(&r).contains("played by wave"), text(&r));
     let r = call(client, "clip_edit", json!({"model": "hero", "op": "discard"})).await?;
-    c.check("clip_edit discard closes a saved clip", text(&r).contains("smoke_wave is no longer edited") && text(&r).contains("made here (clip_edit open): smoke_wave (played by wave)"), text(&r));
+    c.check("clip_edit discard closes a saved clip", text(&r).contains("smoke_wave is no longer edited") && text(&r).contains("made here (clip_edit open): ") && text(&r).contains("smoke_wave (played by wave)"), text(&r));
     // A clip carried over: the wolf's attack for the cow, whose skeleton is another. (Only where the project has them.)
     let r = call(client, "carry_clips", json!({"model": "hero", "from": "hero"})).await?;
     c.check("carry_clips from itself is refused", is_error(&r) && text(&r).contains("from itself"), text(&r));

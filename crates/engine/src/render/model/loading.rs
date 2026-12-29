@@ -980,7 +980,10 @@ pub(super) fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitte
         let fore = parent.map_or(Vec3::ZERO, |p| (wrist - rest[p].w_axis.truncate()).normalize_or_zero());
         let axes = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z];
         let across = axes.into_iter().filter(|a| (rot * *a).normalize_or_zero().dot(fore).abs() < 0.7);
-        let thumb = across.clone().max_by(|a, b| (rot * *a).normalize_or_zero().z.total_cmp(&(rot * *b).normalize_or_zero().z))?;
+        // (The bone's own +Z gets a head start: on a body whose rest pose turns the hand a little, two axes
+        // point to the front almost alike, and the kit's hands all have their thumb on +Z.)
+        let front = |a: &Vec3| (rot * *a).normalize_or_zero().z + if *a == Vec3::Z { 0.15 } else { 0.0 };
+        let thumb = across.clone().max_by(|a, b| front(a).total_cmp(&front(b)))?;
         // The palm: square to the thumb and the forearm, toward the body's middle.
         let inward = if wrist.x < 0.0 { Vec3::X } else { -Vec3::X };
         let palm = across.filter(|a| a.dot(thumb).abs() < 0.5).max_by(|a, b| (rot * *a).normalize_or_zero().dot(inward).total_cmp(&(rot * *b).normalize_or_zero().dot(inward))).unwrap_or(Vec3::ZERO);

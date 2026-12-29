@@ -24362,11 +24362,15 @@
         "model:brute": (
             defs: [
                 10950339633335067193,
+                11669608039860373811,
             ],
             files: {
                 "models/brute.glb": [
                     15268889651568630543,
                     16511021178196359359,
+                ],
+                "models/brute_made.glb": [
+                    1084703863896741858,
                 ],
                 "models/kit_clips.glb": [
                     3311917529095869731,
@@ -25124,11 +25128,15 @@
         ),
         "model:cow": (
             defs: [
+                1338160072856853000,
                 13778496352033068169,
             ],
             files: {
                 "models/cow.glb": [
                     15961919616224167595,
+                ],
+                "models/cow_made.glb": [
+                    5789509144136906422,
                 ],
             },
         ),
@@ -25613,6 +25621,7 @@
         ),
         "model:dragonborn": (
             defs: [
+                2999207213040446790,
                 14447899032996418874,
             ],
             files: {
@@ -25624,6 +25633,9 @@
                     2482821327043448028,
                     14818667713146737807,
                 ],
+                "models/dragonborn_m_made.glb": [
+                    2540188988813338493,
+                ],
                 "models/dragonborn_m_skin_mask.png": [
                     7514519515163841932,
                 ],
@@ -25632,6 +25644,7 @@
         "model:dragonborn_f": (
             defs: [
                 5331620185736756465,
+                12392702591196089716,
             ],
             files: {
                 "models/dragonborn_f.glb": [
@@ -25641,6 +25654,9 @@
                 "models/dragonborn_f_clips.glb": [
                     6743843794209167244,
                     14053112612900819889,
+                ],
+                "models/dragonborn_f_made.glb": [
+                    9229191636375978569,
                 ],
                 "models/dragonborn_f_skin_mask.png": [
                     12490799550759961001,
@@ -25804,6 +25820,7 @@
         "model:dragonborn_f_heavy": (
             defs: [
                 85070333697781280,
+                5857117999625840119,
             ],
             files: {
                 "models/dragonborn_f_clips.glb": [
@@ -25817,6 +25834,9 @@
                 "models/dragonborn_f_heavy_clips.glb": [
                     1156547705271102748,
                     16874061303423215099,
+                ],
+                "models/dragonborn_f_heavy_made.glb": [
+                    6368470162956070593,
                 ],
                 "models/dragonborn_f_skin_mask.png": [
                     12490799550759961001,
@@ -26343,6 +26363,7 @@
         ),
         "model:dragonborn_f_strong": (
             defs: [
+                7175569872084357725,
                 12794221894035031210,
             ],
             files: {
@@ -26360,6 +26381,9 @@
                 "models/dragonborn_f_strong_clips.glb": [
                     1040945179524633804,
                     14176225118736562325,
+                ],
+                "models/dragonborn_f_strong_made.glb": [
+                    14959692647566010823,
                 ],
             },
         ),
@@ -26759,6 +26783,7 @@
         "model:dragonborn_heavy": (
             defs: [
                 160127772964492972,
+                2710324667697500656,
             ],
             files: {
                 "models/dragonborn_m_clips.glb": [
@@ -26772,6 +26797,9 @@
                 "models/dragonborn_m_heavy_clips.glb": [
                     6747471691038859782,
                     12701454607793861019,
+                ],
+                "models/dragonborn_m_heavy_made.glb": [
+                    12829522831061778341,
                 ],
                 "models/dragonborn_m_skin_mask.png": [
                     7514519515163841932,
@@ -27765,6 +27793,7 @@
         "model:dragonborn_strong": (
             defs: [
                 6614124373747980708,
+                6672671104951768502,
             ],
             files: {
                 "models/dragonborn_m_clips.glb": [
@@ -27781,6 +27810,9 @@
                 "models/dragonborn_m_strong_clips.glb": [
                     16099164196862176972,
                     17125230199651656783,
+                ],
+                "models/dragonborn_m_strong_made.glb": [
+                    2730709574748436511,
                 ],
             },
         ),
@@ -27950,6 +27982,7 @@
         "model:dwarf": (
             defs: [
                 216585030330472065,
+                6160621825835611617,
             ],
             files: {
                 "models/dwarf_m.glb": [
@@ -27959,6 +27992,9 @@
                 "models/dwarf_m_clips.glb": [
                     9783930088896108095,
                     11204308312851791204,
+                ],
+                "models/dwarf_m_made.glb": [
+                    819587842246077896,
                 ],
                 "models/dwarf_m_skin_mask.png": [
                     9248877370175850481,
@@ -27975,6 +28011,7 @@
         ),
         "model:dwarf_f": (
             defs: [
+                12274266048257859412,
                 16279530110837133717,
             ],
             files: {
@@ -27985,6 +28022,9 @@
                 "models/dwarf_f_clips.glb": [
                     3950756149042202340,
                     5437924058675359761,
+                ],
+                "models/dwarf_f_made.glb": [
+                    8720358664667509,
                 ],
                 "models/dwarf_f_skin_mask.png": [
                     1063138695785427595,
@@ -28300,6 +28340,7 @@
         "model:dwarf_f_heavy": (
             defs: [
                 5475347768376915562,
+                9467988430587998407,
             ],
             files: {
                 "models/dwarf_f_clips.glb": [
@@ -28313,6 +28354,9 @@
                 "models/dwarf_f_heavy_clips.glb": [
                     15611809391366764346,
                     18287017211001792603,
+                ],
+                "models/dwarf_f_heavy_made.glb": [
+                    7594716293070676181,
                 ],
                 "models/dwarf_f_skin_mask.png": [
                     1063138695785427595,
@@ -28903,6 +28947,7 @@
         ),
         "model:dwarf_f_strong": (
             defs: [
+                4490648455522839817,
                 16696238620463660602,
             ],
             files: {
@@ -28920,6 +28965,9 @@
                 "models/dwarf_f_strong_clips.glb": [
                     6677916850934443575,
                     10760745310567706446,
+                ],
+                "models/dwarf_f_strong_made.glb": [
+                    15296375231329987375,
                 ],
             },
             lang: {
@@ -29364,6 +29412,7 @@
         "model:dwarf_heavy": (
             defs: [
                 1140153663104283637,
+                14748595177739483581,
             ],
             files: {
                 "models/dwarf_m_clips.glb": [
@@ -29377,6 +29426,9 @@
                 "models/dwarf_m_heavy_clips.glb": [
                     1758498085376764029,
                     16788734514114848102,
+                ],
+                "models/dwarf_m_heavy_made.glb": [
+                    6741173936018392008,
                 ],
                 "models/dwarf_m_skin_mask.png": [
                     9248877370175850481,
@@ -30687,6 +30739,7 @@
         "model:dwarf_strong": (
             defs: [
                 2182089944449094459,
+                8008427402406302161,
             ],
             files: {
                 "models/dwarf_m_clips.glb": [
@@ -30703,6 +30756,9 @@
                 "models/dwarf_m_strong_clips.glb": [
                     13132216845785497122,
                     13993229670087486071,
+                ],
+                "models/dwarf_m_strong_made.glb": [
+                    17139836873723388914,
                 ],
                 "models/textures/469ecfdae6cd9c0f.jpg": [
                     11318727740790074359,
@@ -30802,6 +30858,7 @@
         "model:elf": (
             defs: [
                 5112790803311574629,
+                16126944043853023032,
             ],
             files: {
                 "models/elf_m.glb": [
@@ -30811,6 +30868,9 @@
                 "models/elf_m_clips.glb": [
                     2895487463574025828,
                     7358679476943315037,
+                ],
+                "models/elf_m_made.glb": [
+                    3262361530346791997,
                 ],
                 "models/elf_m_skin_mask.png": [
                     18133254500033281971,
@@ -30825,6 +30885,7 @@
         "model:elf_f": (
             defs: [
                 337566667160182717,
+                15618352124903554229,
             ],
             files: {
                 "models/elf_f.glb": [
@@ -30834,6 +30895,9 @@
                 "models/elf_f_clips.glb": [
                     11012985102163472655,
                     17497424412051143116,
+                ],
+                "models/elf_f_made.glb": [
+                    7954122044270497346,
                 ],
                 "models/elf_f_skin_mask.png": [
                     4724851299978655634,
@@ -31106,6 +31170,7 @@
         ),
         "model:elf_f_heavy": (
             defs: [
+                1455656415441613251,
                 6159962140673219479,
             ],
             files: {
@@ -31120,6 +31185,9 @@
                 "models/elf_f_heavy_clips.glb": [
                     8778068901558910457,
                     13620229743206363876,
+                ],
+                "models/elf_f_heavy_made.glb": [
+                    8557533601424043122,
                 ],
                 "models/elf_f_skin_mask.png": [
                     4724851299978655634,
@@ -31690,6 +31758,7 @@
         "model:elf_f_strong": (
             defs: [
                 955122880984660981,
+                12981458573246082147,
             ],
             files: {
                 "models/elf_f_clips.glb": [
@@ -31706,6 +31775,9 @@
                 "models/elf_f_strong_clips.glb": [
                     6591000593137486160,
                     8908101616464052989,
+                ],
+                "models/elf_f_strong_made.glb": [
+                    4514394752939023828,
                 ],
             },
             lang: {
@@ -32129,6 +32201,7 @@
         "model:elf_heavy": (
             defs: [
                 6896537079426282568,
+                15076569726162848485,
             ],
             files: {
                 "models/elf_m_clips.glb": [
@@ -32142,6 +32215,9 @@
                 "models/elf_m_heavy_clips.glb": [
                     6867039369749065251,
                     7973618913395675246,
+                ],
+                "models/elf_m_heavy_made.glb": [
+                    13451624246811116669,
                 ],
                 "models/elf_m_skin_mask.png": [
                     18133254500033281971,
@@ -33387,6 +33463,7 @@
         ),
         "model:elf_strong": (
             defs: [
+                1347017449097308153,
                 17914359696926130300,
             ],
             files: {
@@ -33404,6 +33481,9 @@
                 "models/elf_m_strong_clips.glb": [
                     10766174204025637000,
                     11280555761450470131,
+                ],
+                "models/elf_m_strong_made.glb": [
+                    3196275299543178207,
                 ],
             },
             lang: {
@@ -34203,6 +34283,7 @@
         "model:gnome": (
             defs: [
                 6344908960941735248,
+                11755376499135548904,
             ],
             files: {
                 "models/gnome_m.glb": [
@@ -34212,6 +34293,9 @@
                 "models/gnome_m_clips.glb": [
                     2061369663403733412,
                     6013618711239035223,
+                ],
+                "models/gnome_m_made.glb": [
+                    6041516894639131390,
                 ],
                 "models/gnome_m_skin_mask.png": [
                     11850374070060534582,
@@ -34228,6 +34312,7 @@
         ),
         "model:gnome_f": (
             defs: [
+                2814987629636230741,
                 16188163209668165806,
             ],
             files: {
@@ -34238,6 +34323,9 @@
                 "models/gnome_f_clips.glb": [
                     16734395865196342351,
                     17654699741580278174,
+                ],
+                "models/gnome_f_made.glb": [
+                    4676529102118883650,
                 ],
                 "models/gnome_f_skin_mask.png": [
                     10036369412088914593,
@@ -34511,6 +34599,7 @@
         "model:gnome_f_heavy": (
             defs: [
                 591512373134916257,
+                2870971541863442142,
             ],
             files: {
                 "models/gnome_f_clips.glb": [
@@ -34524,6 +34613,9 @@
                 "models/gnome_f_heavy_clips.glb": [
                     4262617243670567353,
                     8119247020252349054,
+                ],
+                "models/gnome_f_heavy_made.glb": [
+                    14425841293471415570,
                 ],
                 "models/gnome_f_skin_mask.png": [
                     10036369412088914593,
@@ -35094,6 +35186,7 @@
         "model:gnome_f_strong": (
             defs: [
                 3245312624207789357,
+                3434480432599608436,
             ],
             files: {
                 "models/gnome_f_clips.glb": [
@@ -35110,6 +35203,9 @@
                 "models/gnome_f_strong_clips.glb": [
                     1028134869430809690,
                     9739316732767103175,
+                ],
+                "models/gnome_f_strong_made.glb": [
+                    7045010058877282984,
                 ],
             },
             lang: {
@@ -35532,6 +35628,7 @@
         ),
         "model:gnome_heavy": (
             defs: [
+                7035707452057078298,
                 11768032468040565226,
             ],
             files: {
@@ -35546,6 +35643,9 @@
                 "models/gnome_m_heavy_clips.glb": [
                     9389455675989558792,
                     15593547555988237345,
+                ],
+                "models/gnome_m_heavy_made.glb": [
+                    16927447860309818070,
                 ],
                 "models/gnome_m_skin_mask.png": [
                     11850374070060534582,
@@ -36855,6 +36955,7 @@
         ),
         "model:gnome_strong": (
             defs: [
+                1921975185773861888,
                 15642965252909303554,
             ],
             files: {
@@ -36872,6 +36973,9 @@
                 "models/gnome_m_strong_clips.glb": [
                     9921017359376363293,
                     15790243075589096126,
+                ],
+                "models/gnome_m_strong_made.glb": [
+                    3923231129479500378,
                 ],
                 "models/textures/479a30634be2b007.jpg": [
                     9262289715333285007,
@@ -36896,12 +37000,16 @@
         ),
         "model:goblin": (
             defs: [
+                13159117837137914228,
                 16080283554101701289,
             ],
             files: {
                 "models/goblin.glb": [
                     4389830815400587330,
                     15974156576220220649,
+                ],
+                "models/goblin_made.glb": [
+                    11963209982619757841,
                 ],
                 "models/kit_clips.glb": [
                     3311917529095869731,
@@ -36917,11 +37025,15 @@
         "model:goblin_scout": (
             defs: [
                 1539651294509522534,
+                5167556282805807848,
             ],
             files: {
                 "models/goblin_scout.glb": [
                     4262815488430895080,
                     13129351710165754000,
+                ],
+                "models/goblin_scout_made.glb": [
+                    7624546231570086849,
                 ],
                 "models/kit_clips.glb": [
                     3311917529095869731,
@@ -36948,6 +37060,7 @@
         "model:goliath": (
             defs: [
                 7271014765030955203,
+                14239996643104107194,
             ],
             files: {
                 "models/human_m_clips.glb": [
@@ -36965,6 +37078,9 @@
                     14913541272899288865,
                     16398354627453443578,
                 ],
+                "models/human_m_strong_made.glb": [
+                    9738416852908082253,
+                ],
                 "models/textures/509247d0575f6598.jpg": [
                     16235490358708191963,
                 ],
@@ -36978,6 +37094,7 @@
         "model:goliath_f": (
             defs: [
                 775024142005696841,
+                10463480635878379051,
             ],
             files: {
                 "models/human_f_clips.glb": [
@@ -36995,6 +37112,9 @@
                     2781890160084798562,
                     6308198202155928101,
                 ],
+                "models/human_f_strong_made.glb": [
+                    13591143208579553561,
+                ],
                 "models/textures/b5d6a3dd3733cf08.jpg": [
                     8075765284936844778,
                 ],
@@ -37007,6 +37127,7 @@
         ),
         "model:goliath_f_heavy": (
             defs: [
+                2035837432312901290,
                 13182279877122150154,
             ],
             files: {
@@ -37021,6 +37142,9 @@
                 "models/human_f_heavy_clips.glb": [
                     2915341231300858406,
                     6075637007976799315,
+                ],
+                "models/human_f_heavy_made.glb": [
+                    6862031620109473311,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -37038,6 +37162,7 @@
         "model:goliath_heavy": (
             defs: [
                 3589128084327915506,
+                15093557201056216497,
             ],
             files: {
                 "models/human_m_clips.glb": [
@@ -37051,6 +37176,9 @@
                 "models/human_m_heavy_clips.glb": [
                     5877376624864597656,
                     6692810952485489845,
+                ],
+                "models/human_m_heavy_made.glb": [
+                    488191013431469767,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -37194,6 +37322,7 @@
         ),
         "model:guard": (
             defs: [
+                1120111384212787115,
                 13592524981966997256,
             ],
             files: {
@@ -37212,6 +37341,9 @@
                     14913541272899288865,
                     16398354627453443578,
                 ],
+                "models/human_m_strong_made.glb": [
+                    9738416852908082253,
+                ],
                 "models/textures/509247d0575f6598.jpg": [
                     16235490358708191963,
                 ],
@@ -37225,6 +37357,7 @@
         "model:guard_f": (
             defs: [
                 7566365566601823747,
+                17798333967394240095,
             ],
             files: {
                 "models/human_f_clips.glb": [
@@ -37242,6 +37375,9 @@
                     2781890160084798562,
                     6308198202155928101,
                 ],
+                "models/human_f_strong_made.glb": [
+                    13591143208579553561,
+                ],
                 "models/textures/b5d6a3dd3733cf08.jpg": [
                     8075765284936844778,
                 ],
@@ -37255,6 +37391,7 @@
         "model:half_orc": (
             defs: [
                 4424445690622164006,
+                16846779008540022206,
             ],
             files: {
                 "models/half_orc_m.glb": [
@@ -37264,6 +37401,10 @@
                 "models/half_orc_m_clips.glb": [
                     7218958920171359316,
                     9866795235164733573,
+                ],
+                "models/half_orc_m_made.glb": [
+                    16782422750132784618,
+                    17998555364842300470,
                 ],
                 "models/half_orc_m_skin_mask.png": [
                     1460158149783091957,
@@ -37278,6 +37419,7 @@
         "model:half_orc_f": (
             defs: [
                 1476097511492310760,
+                6360805984200540233,
             ],
             files: {
                 "models/half_orc_f.glb": [
@@ -37287,6 +37429,9 @@
                 "models/half_orc_f_clips.glb": [
                     12011513932299555217,
                     13311171336261987266,
+                ],
+                "models/half_orc_f_made.glb": [
+                    11775742535546420615,
                 ],
                 "models/half_orc_f_skin_mask.png": [
                     5886681578684942301,
@@ -37571,6 +37716,7 @@
         ),
         "model:half_orc_f_heavy": (
             defs: [
+                13639923218110992596,
                 14587906943379037647,
             ],
             files: {
@@ -37585,6 +37731,9 @@
                 "models/half_orc_f_heavy_clips.glb": [
                     288138242753783496,
                     9376006861314542219,
+                ],
+                "models/half_orc_f_heavy_made.glb": [
+                    13701223705520021367,
                 ],
                 "models/half_orc_f_skin_mask.png": [
                     5886681578684942301,
@@ -38179,6 +38328,7 @@
         ),
         "model:half_orc_f_strong": (
             defs: [
+                13700730886948511592,
                 17183574898085746179,
             ],
             files: {
@@ -38196,6 +38346,9 @@
                 "models/half_orc_f_strong_clips.glb": [
                     1155974830098165257,
                     4004211270366975784,
+                ],
+                "models/half_orc_f_strong_made.glb": [
+                    4063654041168295935,
                 ],
             },
             lang: {
@@ -38636,6 +38789,7 @@
         ),
         "model:half_orc_heavy": (
             defs: [
+                1695031913392702654,
                 3256717702045941622,
             ],
             files: {
@@ -38650,6 +38804,10 @@
                 "models/half_orc_m_heavy_clips.glb": [
                     5942659263329349527,
                     11001055669272380730,
+                ],
+                "models/half_orc_m_heavy_made.glb": [
+                    9886510457735944351,
+                    12591322019236423115,
                 ],
                 "models/half_orc_m_skin_mask.png": [
                     1460158149783091957,
@@ -40016,6 +40174,7 @@
         "model:half_orc_strong": (
             defs: [
                 4413493763638061362,
+                8430321869778428040,
             ],
             files: {
                 "models/half_orc_m_clips.glb": [
@@ -40032,6 +40191,10 @@
                 "models/half_orc_m_strong_clips.glb": [
                     245165811351987384,
                     2719243986228204255,
+                ],
+                "models/half_orc_m_strong_made.glb": [
+                    8248873476726571465,
+                    14605910589750144001,
                 ],
             },
             lang: {
@@ -42608,6 +42771,7 @@
         "model:halfling": (
             defs: [
                 9873228355415947074,
+                14604798913064072011,
             ],
             files: {
                 "models/halfling_m.glb": [
@@ -42617,6 +42781,9 @@
                 "models/halfling_m_clips.glb": [
                     4757338711820995768,
                     4908415423355465597,
+                ],
+                "models/halfling_m_made.glb": [
+                    15386797196284615163,
                 ],
                 "models/halfling_m_skin_mask.png": [
                     5492496071143912369,
@@ -42631,6 +42798,7 @@
         "model:halfling_f": (
             defs: [
                 17121362988516379823,
+                17433890688118599219,
             ],
             files: {
                 "models/halfling_f.glb": [
@@ -42640,6 +42808,9 @@
                 "models/halfling_f_clips.glb": [
                     2474760490315453828,
                     6046240557799490467,
+                ],
+                "models/halfling_f_made.glb": [
+                    12574859929639208683,
                 ],
                 "models/halfling_f_skin_mask.png": [
                     17968291656434079490,
@@ -42912,6 +43083,7 @@
         ),
         "model:halfling_f_heavy": (
             defs: [
+                2198187788503426157,
                 4504768318034258713,
             ],
             files: {
@@ -42926,6 +43098,9 @@
                 "models/halfling_f_heavy_clips.glb": [
                     3463943273387813330,
                     14791745566908841005,
+                ],
+                "models/halfling_f_heavy_made.glb": [
+                    6810636253538121779,
                 ],
                 "models/halfling_f_skin_mask.png": [
                     17968291656434079490,
@@ -43495,6 +43670,7 @@
         ),
         "model:halfling_f_strong": (
             defs: [
+                5313236933844806037,
                 7719893900148905159,
             ],
             files: {
@@ -43512,6 +43688,9 @@
                 "models/halfling_f_strong_clips.glb": [
                     47340824895935812,
                     7717280833615231065,
+                ],
+                "models/halfling_f_strong_made.glb": [
+                    6900507044882422113,
                 ],
             },
             lang: {
@@ -43935,6 +44114,7 @@
         "model:halfling_heavy": (
             defs: [
                 6872861380399714407,
+                18074788722237500744,
             ],
             files: {
                 "models/halfling_m_clips.glb": [
@@ -43948,6 +44128,9 @@
                 "models/halfling_m_heavy_clips.glb": [
                     746318573798344095,
                     3512100238185406926,
+                ],
+                "models/halfling_m_heavy_made.glb": [
+                    535705107298307499,
                 ],
                 "models/halfling_m_skin_mask.png": [
                     5492496071143912369,
@@ -45255,6 +45438,7 @@
         "model:halfling_strong": (
             defs: [
                 2305387415625670025,
+                10138968396465958680,
             ],
             files: {
                 "models/halfling_m_clips.glb": [
@@ -45271,6 +45455,9 @@
                 "models/halfling_m_strong_clips.glb": [
                     7645374670461385949,
                     9579726129929374214,
+                ],
+                "models/halfling_m_strong_made.glb": [
+                    8655906865616686985,
                 ],
             },
             lang: {
@@ -45433,6 +45620,7 @@
         "model:hero": (
             defs: [
                 3500756138408310305,
+                7926642257218864350,
             ],
             files: {
                 "models/human_m.glb": [
@@ -45442,6 +45630,9 @@
                 "models/human_m_clips.glb": [
                     6148695738207887961,
                     14640863606226299034,
+                ],
+                "models/human_m_made.glb": [
+                    5265513538265161768,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -45458,6 +45649,7 @@
         ),
         "model:hero_heavy": (
             defs: [
+                13608319516710898953,
                 14706215331274770546,
             ],
             files: {
@@ -45472,6 +45664,9 @@
                 "models/human_m_heavy_clips.glb": [
                     5877376624864597656,
                     6692810952485489845,
+                ],
+                "models/human_m_heavy_made.glb": [
+                    488191013431469767,
                 ],
                 "models/human_m_skin_mask.png": [
                     7179430537322496321,
@@ -45488,6 +45683,7 @@
         ),
         "model:hero_strong": (
             defs: [
+                15309695660427053531,
                 17585150557245431948,
             ],
             files: {
@@ -45506,6 +45702,9 @@
                     14913541272899288865,
                     16398354627453443578,
                 ],
+                "models/human_m_strong_made.glb": [
+                    9738416852908082253,
+                ],
                 "models/textures/509247d0575f6598.jpg": [
                     16235490358708191963,
                 ],
@@ -45518,6 +45717,7 @@
         ),
         "model:heroine": (
             defs: [
+                2496860168017143513,
                 4921917750374160021,
             ],
             files: {
@@ -45528,6 +45728,9 @@
                 "models/human_f_clips.glb": [
                     1163946023591747285,
                     12763694395556464497,
+                ],
+                "models/human_f_made.glb": [
+                    2029000060276964720,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -45545,6 +45748,7 @@
         "model:heroine_heavy": (
             defs: [
                 7549344504524971,
+                11475000713976636755,
             ],
             files: {
                 "models/human_f_clips.glb": [
@@ -45558,6 +45762,9 @@
                 "models/human_f_heavy_clips.glb": [
                     2915341231300858406,
                     6075637007976799315,
+                ],
+                "models/human_f_heavy_made.glb": [
+                    6862031620109473311,
                 ],
                 "models/human_f_skin_mask.png": [
                     12890455828372396365,
@@ -45575,6 +45782,7 @@
         "model:heroine_strong": (
             defs: [
                 11630037321541715727,
+                16789154216488956441,
             ],
             files: {
                 "models/human_f_clips.glb": [
@@ -45591,6 +45799,9 @@
                 "models/human_f_strong_clips.glb": [
                     2781890160084798562,
                     6308198202155928101,
+                ],
+                "models/human_f_strong_made.glb": [
+                    13591143208579553561,
                 ],
                 "models/textures/b5d6a3dd3733cf08.jpg": [
                     8075765284936844778,
@@ -50847,6 +51058,7 @@
         ),
         "model:mannequin": (
             defs: [
+                8382107586078421389,
                 17142914143804892939,
             ],
             files: {
@@ -50882,6 +51094,9 @@
                 ],
                 "models/mannequin_clips.glb": [
                     16997188012568385956,
+                ],
+                "models/mannequin_made.glb": [
+                    4524101188531068069,
                 ],
             },
         ),
@@ -51701,6 +51916,7 @@
         "model:orc": (
             defs: [
                 7765899368981574506,
+                9423777008316295886,
             ],
             files: {
                 "models/kit_clips.glb": [
@@ -51709,6 +51925,9 @@
                 ],
                 "models/orc.glb": [
                     13394491704715167218,
+                ],
+                "models/orc_made.glb": [
+                    8199829849842076253,
                 ],
             },
             lang: {
@@ -51733,6 +51952,7 @@
         ),
         "model:orc_f": (
             defs: [
+                10045348225594753960,
                 10281867647123917009,
             ],
             files: {
@@ -51742,6 +51962,9 @@
                 ],
                 "models/orc_f.glb": [
                     6898360904949807767,
+                ],
+                "models/orc_f_made.glb": [
+                    7693309330300400389,
                 ],
             },
             lang: {
@@ -52372,6 +52595,7 @@
         "model:rig_bird": (
             defs: [
                 8919362118750572197,
+                11969455404334238447,
             ],
             files: {
                 "models/rig_bird.glb": [
@@ -52391,6 +52615,7 @@
         ),
         "model:rig_dragon": (
             defs: [
+                2142461731265601350,
                 11015606600337079030,
             ],
             files: {
@@ -53514,6 +53739,7 @@
         "model:tiefling": (
             defs: [
                 7478667848559817745,
+                11028894158360438813,
             ],
             files: {
                 "models/tiefling_m.glb": [
@@ -53523,6 +53749,9 @@
                 "models/tiefling_m_clips.glb": [
                     2923701634288953544,
                     3304112659552541035,
+                ],
+                "models/tiefling_m_made.glb": [
+                    9292013382009832744,
                 ],
                 "models/tiefling_m_skin_mask.png": [
                     11678508126091961583,
@@ -53537,6 +53766,7 @@
         "model:tiefling_f": (
             defs: [
                 4154687625911871056,
+                16800124757029860819,
             ],
             files: {
                 "models/tiefling_f.glb": [
@@ -53546,6 +53776,9 @@
                 "models/tiefling_f_clips.glb": [
                     13346048420562657438,
                     15019237004033789281,
+                ],
+                "models/tiefling_f_made.glb": [
+                    2465956209931653377,
                 ],
                 "models/tiefling_f_skin_mask.png": [
                     11114070601649949536,
@@ -53819,6 +54052,7 @@
         "model:tiefling_f_heavy": (
             defs: [
                 2124263249504810203,
+                14684932734045681442,
             ],
             files: {
                 "models/tiefling_f_clips.glb": [
@@ -53832,6 +54066,9 @@
                 "models/tiefling_f_heavy_clips.glb": [
                     16292089310260891507,
                     18152533935746932216,
+                ],
+                "models/tiefling_f_heavy_made.glb": [
+                    12346735365465017113,
                 ],
                 "models/tiefling_f_skin_mask.png": [
                     11114070601649949536,
@@ -54418,6 +54655,7 @@
         ),
         "model:tiefling_f_strong": (
             defs: [
+                1867114549249378676,
                 12800697511134793671,
             ],
             files: {
@@ -54435,6 +54673,9 @@
                 "models/tiefling_f_strong_clips.glb": [
                     1346420243028527453,
                     14058977572811226352,
+                ],
+                "models/tiefling_f_strong_made.glb": [
+                    11059191588396368043,
                 ],
             },
             lang: {
@@ -54889,6 +55130,7 @@
         "model:tiefling_heavy": (
             defs: [
                 5412659650080378255,
+                13311256999626945119,
             ],
             files: {
                 "models/tiefling_m_clips.glb": [
@@ -54902,6 +55144,9 @@
                 "models/tiefling_m_heavy_clips.glb": [
                     11773962418071525011,
                     11826223997680395750,
+                ],
+                "models/tiefling_m_heavy_made.glb": [
+                    1330230313542387752,
                 ],
                 "models/tiefling_m_skin_mask.png": [
                     11678508126091961583,
@@ -56251,6 +56496,7 @@
         "model:tiefling_strong": (
             defs: [
                 1442448413301139949,
+                17193050248877044503,
             ],
             files: {
                 "models/tiefling_m_clips.glb": [
@@ -56267,6 +56513,9 @@
                 "models/tiefling_m_strong_clips.glb": [
                     2974778126938505538,
                     5327499655045577981,
+                ],
+                "models/tiefling_m_strong_made.glb": [
+                    14592662931863317212,
                 ],
             },
             lang: {
@@ -56471,6 +56720,7 @@
         "model:troll": (
             defs: [
                 10185820351427932430,
+                17864119805411334001,
             ],
             files: {
                 "models/kit_clips.glb": [
@@ -56479,6 +56729,9 @@
                 ],
                 "models/troll.glb": [
                     14884356869476208895,
+                ],
+                "models/troll_made.glb": [
+                    3815254649261934008,
                 ],
             },
         ),

@@ -80,6 +80,7 @@ mod pluginspage;
 mod prefs;
 mod problemspage;
 mod propshop;
+mod proportions;
 mod publish;
 mod questshop;
 mod scene;

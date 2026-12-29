@@ -27,6 +27,10 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
   files carry alike shared as one picture under models/textures);
 - with `--library`, the models are also sent to the editor's asset library.
 
+What was changed by hand in the editor on the kit's figures and pieces is kept too (`byhand.py`, `built.json`): made clips and the
+animations that play them, pieces moved on their bone, proportions (the editor's `kit_build` lays them over the build, `--mesh` here),
+the races' bodies saved as new builds, every `models/*_made.glb`, and a file or a model of the kit's a hand-made one still draws.
+
 What is not the kit's is left as it was (`Keep`): the figures a piece also fits that the kit doesn't make (the goliaths, written by hand
 on the human's builds), the project's own model files (`compact_models` is given the kit's files only), the definitions files the kit
 doesn't write (the editor writes every one again when it saves). What it takes is written to a file before the build
@@ -46,6 +50,7 @@ sys.stdout.reconfigure(line_buffering=True)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import byhand  # noqa: E402
 import gear  # noqa: E402
 import items  # noqa: E402
 import kit  # noqa: E402
@@ -333,21 +338,29 @@ def give_wares(ed):
     print(f"{n} wares props written")
 
 
-def prune(ed, root):
-    """The kit's pieces the build no longer makes (renamed or retired: the build-named outfits the per-head ones replaced) go, with
-    their files, when nothing of the project names them any more (a project's own figure that wears one keeps it)."""
-    built = {os.path.basename(k)[:-4] for k in json.load(open(f"{HERE}/manifest.json"))["files"]}
-    old = sorted(f[:-4] for f in os.listdir(f"{root}/models") if f.startswith("kit_") and f.endswith(".glb") and f[:-4] not in built)
-    texts = []
+def texts_of(root):
+    """The definitions, maps and scripts of a project (not its saves): what may name a model or its file."""
+    out = []
     for d, _, fs in os.walk(root):
         if os.sep + "saves" in d or d.endswith(os.sep + "models"):
             continue
-        texts += [(os.path.join(d, f), open(os.path.join(d, f), errors="replace").read()) for f in fs if f.endswith((".ron", ".rhai", ".json"))]
+        out += [open(os.path.join(d, f), errors="replace").read() for f in fs if f.endswith((".ron", ".rhai", ".json"))]
+    return out
+
+
+def prune(ed, root):
+    """The kit's pieces the build no longer makes (renamed or retired: the build-named outfits the per-head ones replaced) go, with
+    their files, when nothing of the project names them any more (a project's own figure that wears one keeps it, and so does a model of
+    its own on the same file). A file of clips made in the editor is never one of them."""
+    built = {os.path.basename(k)[:-4] for k in json.load(open(f"{HERE}/manifest.json"))["files"]}
+    old = sorted(f[:-4] for f in os.listdir(f"{root}/models") if f.startswith("kit_") and f.endswith(".glb") and not f.endswith(byhand.MADE) and f[:-4] not in built)
+    texts = texts_of(root)
+    drawn = byhand.files_named(texts)
     n = 0
     for m in old:
         # (Its own definition names it once.)
-        named = sum(t.count(f'"{m}"') for _, t in texts) - 1
-        if named > 0:
+        named = sum(t.count(f'"{m}"') for t in texts) - 1
+        if named > 0 or drawn.get(f"models/{m}.glb", 0) > 1:
             continue
         try:
             ed.call("delete_def", kind="models", id=m, force=True)
@@ -361,14 +374,23 @@ def prune(ed, root):
 
 
 def set_races(ed):
-    """The races pointed at their bodies (`kit.RACE_BODIES`, `kit.RACE_BODY`: per sex the present body and its builds, `kit.race_bodies`)."""
+    """The races pointed at their bodies (`kit.RACE_BODIES`, `kit.RACE_BODY`: per sex the present body and its builds, `kit.race_bodies`);
+    a body listed by hand (*Save as a new build* in the editor) stays after them."""
     races = ed.call("list_defs", kind="races")
-    for race, (m, f) in kit.RACE_BODIES.items():
-        if re.search(rf"(?m)^\W*{race}\b", races):
-            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.race_bodies(m), "bodies_female": kit.race_bodies(f), "size": 1.0}})
-    for race, (m, f) in kit.RACE_BODY.items():
-        if re.search(rf"(?m)^\W*{race}\b", races):
-            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.race_bodies(m), "bodies_female": kit.race_bodies(f)}})
+    made = set(byhand.load()) | {m[0] for m in kit.everything()[0]} | set(kit.RETIRED)
+
+    def exists(body):
+        try:
+            return bool(json.loads(ed.call("get_def", kind="models", id=body)))
+        except (ValueError, SystemExit):
+            return False
+    for table, more in ((kit.RACE_BODIES, {"size": 1.0}), (kit.RACE_BODY, {})):
+        for race, (m, f) in table.items():
+            if not re.search(rf"(?m)^\W*{race}\b", races):
+                continue
+            have = json.loads(ed.call("get_def", kind="races", id=race))
+            both = {k: byhand.bodies(kit.race_bodies(b), have.get(k, []), made, exists) for k, b in (("bodies_male", m), ("bodies_female", f))}
+            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, **both, **more}})
 
 
 def sha(path):
@@ -394,10 +416,16 @@ def apply_mesh(ed, root, built, keep):
         os.replace(have + ".writing", have)
         written.add(f"models/{f}")
     print(f"{len(written)} files of figures on mesh bodies written ({len(os.listdir(f'{built}/models')) - len(written)} the project has as built)")
-    # (the pieces first: a figure's definition names them)
+    # (the pieces first: a figure's definition names them; what was changed by hand on one is laid over it)
+    before = byhand.load()
+    made = set(before) | {d["id"] for d in defs}
     for d in sorted(defs, key=lambda d: "part" not in d):
         if "part" in d:
             d = dict(d, part=dict(d["part"], fits=keep.fits(d["id"], d["part"].get("fits", []))))
+        try:
+            d = byhand.merged(json.loads(ed.call("get_def", kind="models", id=d["id"])), before.get(d["id"]), d, made)
+        except (ValueError, SystemExit):
+            pass                # (the project has no such model yet)
         ed.call("upsert_def", kind="models", **{"def": d})
     print(f"{len(defs)} definitions of figures on mesh bodies and their pieces")
     # (the kit's pieces whose fits changed: those that no longer fit the figures on mesh bodies)
@@ -416,13 +444,15 @@ def apply_mesh(ed, root, built, keep):
             n += 1
     print(f"{n} kit pieces fit other figures now")
     gone = [os.path.basename(f)[:-4] for f in json.load(open(f"{built}/gone.json"))]
-    texts = []
-    for d, _, fs in os.walk(root):
-        if os.sep + "saves" in d or d.endswith(os.sep + "models"):
-            continue
-        texts += [open(os.path.join(d, f), errors="replace").read() for f in fs if f.endswith((".ron", ".rhai", ".json"))]
+    texts = texts_of(root)
+    drawn = byhand.files_named(texts)
     removed = 0
     for m in gone:
+        # (a model of the project's own is still drawn from it)
+        own = any(d["id"] == m for d in defs)
+        if os.path.exists(f"{root}/models/{m}.glb") and drawn.get(f"models/{m}.glb", 0) > (0 if own else 1):
+            print(f"kept {m}: another model is on its file")
+            continue
         if os.path.exists(f"{root}/models/{m}.glb") and not any(d["id"] == m for d in defs):
             if sum(t.count(f'"{m}"') for t in texts) > 1:
                 print(f"kept {m}: still named")
@@ -541,6 +571,10 @@ def main():
     # (the library keeps them all; `kit_build` brought every one).
     if "--used-creatures" in sys.argv and os.path.exists(chars):
         used = set(re.findall(r'model: "([^"]*)"', open(chars).read()))
+        # (One changed by hand in the editor stays, and the file a model of the project's own is on.)
+        models = {i: byhand.held(e) for i, e in entries(open(f"{root.group(1).strip()}/defs/models.ron").read())}
+        table = byhand.load()
+        used |= {m for m in kit.CREATURE_MODELS if m in models and m in table and byhand.changes(models[m], table[m])}
         gone = [m for m in kit.CREATURE_MODELS if m not in used]
         for m in gone:
             # (Gone already when applied before.)
@@ -549,6 +583,7 @@ def main():
             except SystemExit:
                 pass
         kept = {kit.CREATURE_MODELS[m]["file"] for m in kit.CREATURE_MODELS if m in used}
+        kept |= {os.path.basename(h["file"])[:-4] for i, h in models.items() if i not in kit.CREATURE_MODELS}
         files = {c["file"] for c in kit.CREATURE_MODELS.values()} - kept
         for f in files:
             path = f"{root.group(1).strip()}/models/{f}.glb"
@@ -573,6 +608,7 @@ def main():
         print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
     if keep:
         keep.done()
+    print("applied: once the example and the starter library both hold this build, `byhand.py DIR` notes it as the kit's last (sync.py --yes does)")
 
 
 def compact(ed, keep=None, written=()):

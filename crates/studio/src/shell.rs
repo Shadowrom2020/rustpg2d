@@ -2993,7 +2993,7 @@ mod ui_tests {
     fn the_problems_and_history_panel_comes_with_a_project() {
         let none = Shell::around(Workspace::empty(), Default::default());
         assert!(none.dock.find_tab(&Tab::Problems).is_none() && none.dock.find_tab(&Tab::History).is_none());
-        let dir = std::env::temp_dir().join(format!("rustpg-bottom-panel-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("bottom-panel");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let open = Shell::around(Workspace::new(dir.clone(), Gpu::No).unwrap(), Default::default());
@@ -3003,7 +3003,7 @@ mod ui_tests {
 
     #[test]
     fn the_status_bar_counts_problems_and_says_saved_only_with_a_project() {
-        let base = std::env::temp_dir().join(format!("rustpg-status-bar-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("status-bar");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let said = |h: &Harness<Shell>| (h.query_all_by_label_contains("errors, ").count().min(1), h.query_by_label("saved").is_some());
         let mut h = window(Shell::around(Workspace::empty(), Default::default()));
@@ -3032,7 +3032,7 @@ mod ui_tests {
 
     #[test]
     fn a_script_the_editor_writes_is_taken_by_its_tab_or_asked_about() {
-        let base = std::env::temp_dir().join(format!("rustpg-script-reconcile-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("script-reconcile");
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
@@ -3075,7 +3075,7 @@ mod ui_tests {
 
     #[test]
     fn what_a_load_left_out_is_said_until_dismissed() {
-        let base = std::env::temp_dir().join(format!("rustpg-notices-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("notices");
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
@@ -3108,7 +3108,7 @@ mod ui_tests {
 
     #[test]
     fn back_and_forward_go_through_the_documents_looked_at() {
-        let base = std::env::temp_dir().join(format!("rustpg-nav-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("nav");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut h = window(changed(&base.join("game")));
         h.run();
@@ -3149,7 +3149,7 @@ mod ui_tests {
     /// chapter (E10 of the editor's complete test); `help open` brings the Help tab in front (E20).
     #[test]
     fn every_settings_page_has_its_help() {
-        let base = std::env::temp_dir().join(format!("rustpg-page-help-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("page-help");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         for (page, ..) in editor_core::schema::PAGES {
@@ -3169,7 +3169,7 @@ mod ui_tests {
 
     #[test]
     fn a_definitions_tab_follows_its_rename_and_closes_when_it_is_deleted() {
-        let base = std::env::temp_dir().join(format!("rustpg-gone-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("gone");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.run("defs.new item lantern").unwrap();
@@ -3197,7 +3197,7 @@ mod ui_tests {
 
     #[test]
     fn a_deletion_is_said_in_a_toast_whose_undo_brings_it_back() {
-        let base = std::env::temp_dir().join(format!("rustpg-toasts-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("toasts");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.run("defs.new item lantern").unwrap();
@@ -3233,7 +3233,7 @@ mod ui_tests {
 
     #[test]
     fn the_preferences_set_the_theme_and_the_size_and_keep_them() {
-        let base = std::env::temp_dir().join(format!("rustpg-prefs-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("prefs");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         // (As the window's: what is chosen is written into the editor's settings, the test's own.)
@@ -3273,7 +3273,7 @@ mod ui_tests {
 
     #[test]
     fn a_shortcut_given_on_the_preferences_works_at_once_and_clashes_are_asked() {
-        let base = std::env::temp_dir().join(format!("rustpg-keys-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("keys");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.prefs.kept = true;
@@ -3354,7 +3354,7 @@ mod ui_tests {
 
     #[test]
     fn a_tab_torn_off_is_a_window_of_its_own_comes_back_and_is_kept_with_the_layout() {
-        let base = std::env::temp_dir().join(format!("rustpg-torn-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("torn");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);
@@ -3407,7 +3407,7 @@ mod ui_tests {
 
     #[test]
     fn a_pinned_tab_stays_left_isnt_closed_by_close_others_and_opens_again_with_the_project() {
-        let base = std::env::temp_dir().join(format!("rustpg-pinned-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("pinned");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);

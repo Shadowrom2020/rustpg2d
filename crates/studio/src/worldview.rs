@@ -672,7 +672,7 @@ mod tests {
     /// only while its map or the card is under the pointer, or the place is picked.
     #[test]
     fn the_world_maps_card_lies_beside_the_start_and_its_lines_show_when_asked() {
-        let dir = std::env::temp_dir().join(format!("rustpg-worldview-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("worldview");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

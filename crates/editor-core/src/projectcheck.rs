@@ -118,7 +118,7 @@ mod tests {
     /// the settings; and it answers from memory when nothing changed.
     #[test]
     fn the_memo_answers_what_the_check_answers() {
-        let dir = std::env::temp_dir().join(format!("rustpg_projectcheck_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("projectcheck");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -170,7 +170,7 @@ mod tests {
     #[test]
     fn a_start_map_written_again_at_once_is_checked_again() {
         crate::filestamp::tests::coarse_clock();
-        let dir = std::env::temp_dir().join(format!("rustpg_projectcheck_again_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("projectcheck_again");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

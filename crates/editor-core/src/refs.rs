@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn a_map_written_again_at_once_gives_its_new_names() {
         crate::filestamp::tests::coarse_clock();
-        let dir = std::env::temp_dir().join(format!("rustpg_refs_again_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("refs_again");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

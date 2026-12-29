@@ -157,7 +157,7 @@ fn example_copy(name: &str) -> PathBuf {
             }
         }
     }
-    let to = std::env::temp_dir().join(format!("rustpg-every-{}-{name}", std::process::id()));
+    let to = rustpg_engine::paths::test_scratch(&format!("every-{name}"));
     let _ = std::fs::remove_dir_all(&to);
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &to);
     to
@@ -351,7 +351,7 @@ fn run(ws: &mut Workspace, lines: &str) -> Vec<Result<String, String>> {
 #[test]
 fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
     // (Settings, library and game settings of the test's own.)
-    let base = std::env::temp_dir().join(format!("rustpg-every-{}", std::process::id()));
+    let base = rustpg_engine::paths::test_scratch("every");
     rustpg_editor_core::files::config_dir_here(Some(base.join("cfg")));
     std::env::set_var("RUSTPG_LIBRARY", base.join("lib"));
     std::env::set_var("RUSTPG_SETTINGS_DIR", base.join("settings"));
@@ -448,7 +448,7 @@ fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
 
 #[test]
 fn map_commands_name_things_by_words_and_work_on_what_is_selected() {
-    let base = std::env::temp_dir().join(format!("rustpg-words-{}", std::process::id()));
+    let base = rustpg_engine::paths::test_scratch("words");
     rustpg_editor_core::files::config_dir_here(Some(base.join("cfg")));
     let dir = example_copy("words");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();

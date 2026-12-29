@@ -956,7 +956,7 @@ mod ui_tests {
 
     /// A script of its own in a scratch copy of the example.
     fn script(test: &str, text: &str) -> Harness<'static, State> {
-        let dir = std::env::temp_dir().join(format!("rustpg-script-{}-{test}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("script-{test}"));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let path = dir.join("scripts/test.rhai");

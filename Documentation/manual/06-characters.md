@@ -427,14 +427,30 @@ Since 0.47 a figure is made stouter, slimmer or broader in the shoulders in its 
 2. **Mirror to the other side** (on at first) gives the bone of the same name on the other side the same numbers: both upper arms together.
 3. The bones you changed are listed with their numbers; a click picks one. **Reset** puts the picked bone back, **Reset all** the whole figure.
 4. **Save as a new build…** makes a model of its own out of it, on the same file: give it a name (*Stout*; its id is then `hero_stout`). Its clips, colours and clothes go along, every piece that
-   fits the first figure fits the new one, and where the character creator offers the first it offers the new one too (a figure only your own characters should have is taken out of the
-   bodies in the race's tab again). *and leave … as it was* (ticked at first) gives the figure you started from the proportions it had before.
+   fits the first figure fits the new one, and where the character creator offers the first it offers the new one too. **Offer it in the character creator** (ticked at first) taken off keeps it out of there: no race
+   lists it and only the characters you give it to have it. (Later it is put in or taken out under the bodies in the race's tab.) *and leave … as it was* (ticked at first) gives the figure you started from the proportions it had before.
    Then choose the new model in a character's **Look**.
 
 Only the flesh changes; the joints stay where they are. So every clip fits, hands hold things where they did, and outfits, plate and cloaks worn on the figure widen with it. The picture shows the
 figure in its own clothes: look at it in a clip and from behind too, since wide arms can touch a wide chest. **How long a bone is can't be changed**: that would move the joints, and every clip with them. (A
 smaller or taller figure is its *Height*.) The model's file is never changed, each change is a step *Undo* takes back, and the numbers are in the model's form as *Build: bone scales*
 (`bone_scales: [(bone, width, depth)]`).
+
+#### Figures of the starter library, changed
+
+The people, most of the creatures and what they wear in the starter library are made by the **figure kit**, scripts in the R(ust)PG repository. They open in the workshop like any other model, and since 0.47 a
+block there, **Made by the figure kit**, says what was changed by hand on what the scripts built:
+
+- the **clips** made in the editor, and the animations that play another clip than the kit gave them (many figures of the starter library already come with a few made in the editor: standing ready with a bow or a spear);
+- the **pieces** of the kit moved on their bone for this figure (on a piece's tab: the figures it is moved for);
+- the **proportions** that aren't the ones the kit gave it (a slim figure of the cast is built with narrower bones: that is no change).
+
+Each has **Put back as built**, one step that *Undo* takes back. For the clips it gives the animations the kit's clips again; the clips made in the editor stay in their file (`models/<file>_made.glb`), to be
+played again or deleted there. A piece moved for every figure sits as built on this figure alone; its own tab puts it back for all. A model that isn't the kit's, also a build you saved as a model of its own, has no such
+block. (What the kit built is known to the editor from its own version: a figure taken from a much older starter library may show as changed what the kit has changed since.)
+
+For those who build the kit: **its scripts stay the source, and a rebuild keeps these three**, with the clip files, the builds saved as models of their own, and their places among the bodies of the races and of the
+pieces. Whatever else is changed in the form of a kit model (its name, height, colours) is written anew by a rebuild: that is changed in the scripts (`scripts/art/kit/README.md`).
 
 The 3D models' own tab (*Show all* in the Project browser) sorts them into playable figures, figures,
 pieces and rig templates.

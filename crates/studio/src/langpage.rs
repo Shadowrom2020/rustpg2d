@@ -433,7 +433,7 @@ mod ui_tests {
 
     #[test]
     fn a_language_is_added_and_its_texts_translated_in_the_table() {
-        let dir = std::env::temp_dir().join(format!("rustpg-langpage-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("langpage");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

@@ -104,7 +104,7 @@ mod ui_tests {
 
     #[test]
     fn the_log_shows_the_newest_first_filters_and_says_the_home_as_a_tilde() {
-        let dir = std::env::temp_dir().join(format!("rustpg-logpage-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("logpage");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

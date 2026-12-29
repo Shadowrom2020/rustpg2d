@@ -595,6 +595,8 @@ pub struct Made {
     pub pose: Option<Pose>,
     /// The proportions a model had before they were first changed by hand (`proportions.rs`), by its id.
     pub builds: BTreeMap<String, Vec<rustpg_engine::defs::BoneScale>>,
+    /// What the figure kit built of the models a build was taken of since the editor started (`kitmade.rs`), by their ids.
+    pub kit: BTreeMap<String, crate::kitmade::Built>,
     /// The clips' names in the files of made clips, read again when a file changed.
     names: std::cell::RefCell<BTreeMap<PathBuf, (FileStamp, Vec<String>)>>,
 }
@@ -1597,7 +1599,7 @@ pub(crate) mod tests {
     /// An empty project with model `id` from `files` (its own, then its clips'), `idle` its idle clip; read without a graphics
     /// device.
     pub(crate) fn scratch(tag: &str, id: &str, files: &[&str], idle: &str) -> (Workspace, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-clipedit-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("clipedit-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         std::fs::create_dir_all(dir.join("models")).unwrap();

@@ -1,6 +1,7 @@
 """A figure's build made by hand in the model workshop: the two bars on an upper arm dragged (both arms, a drag is one step of the project's history), by words
 and from the list, put back; saved as a new build,
-the first left as it was, the pieces and the race taking the new one too."""
+the first left as it was, the pieces and the race taking the new one too, or saved without the character creator offering it. Then what was
+changed by hand on a figure of the kit: said in its block, each part put back as built, a step each; no block on a model that isn't the kit's."""
 import os, re
 
 
@@ -66,3 +67,31 @@ def stage(t):
 
     with open(os.path.join(proj, "defs", "races.ron")) as f:
         t.expect("the race lists it, so the character creator offers it", '"hero_smithy"' in f.read())
+
+    kit = t.editor(proj, "kit")
+    kit.do(*hero)
+    kit.check("not offered: the switch, and the build is saved", ["model build width LeftArm 1.4", "clickon Save as a new build…", "wait 0.4", "clickon Offer it in the character creator", "clickon Name of the build", "type Recluse", "wait 0.3", "model"], has=" offer=off ")
+    kit.shot("8-saving-not-offered")
+    kit.check("the first is as it was", ["clickon Save the build", "wait 1", "model"], has=" build=0 ")
+    # (The example's hero has three clips made in the editor; a hat of the kit moved, the hips wider.)
+    kit.check("a kit figure's clips made in the editor are said", ["model", "model kit"], has=["kit=clips:3,played:3,fits:0,build:0", "Made by the figure kit: 3 clips made in the editor; changed animations: idle_bow, idle_spear, attack_crossbow"])
+    kit.do("tab def:model:human_m_helmet", "wait 2", "model fit body hero", "model fit move y 0.03", "wait 0.4")
+    kit.check("a piece says its own", ["model"], has=" kit=clips:0,played:0,fits:1,build:0 ")
+    kit.do("tab def:model:hero", "wait 1", "model turn 0 5", "model zoom 1", "model pan 0 0", "model build width Hips 1.4", "model build depth 1.3", "wait 0.4")
+    kit.check("all three are counted", ["model"], has=" kit=clips:3,played:3,fits:1,build:1 ")
+    # (The block is under the view, in the column beside the model's picture.)
+    kit.do("hover 1200 500", "wheel -500", "wait 0.6")
+    kit.shot("9-the-kits-block")
+    kit.check("each put back by its button", ["clickon Put back as built: fits", "wait 0.4", "model", "clickon Put back as built: build", "wait 0.4", "model"], has=[" kit=clips:3,played:3,fits:0,build:1 ", " kit=clips:3,played:3,fits:0,build:0 "])
+    kit.check("one step each", ["edit.undo", "wait 0.4", "model", "edit.redo", "wait 0.4"], has=" kit=clips:3,played:3,fits:0,build:1 ")
+    kit.check("the clips by words, the made ones kept", ["model kit putback clips", "wait 0.4", "model"], has=["3 clips made in the editor stay in models/human_m_made.glb", " kit=clips:3,played:0,fits:0,build:0 "])
+    kit.shot("10-put-back")
+    kit.check("nothing more to put back is said", ["model kit putback build"], has="its proportions are the kit's")
+    kit.check("a body that isn't the kit's has no block", ["tab def:model:goliath", "wait 2", "model", "model kit"], has="goliath is no model of the figure kit", hasnt=" kit=")
+    kit.shot("11-no-block")
+    kit.do("file.save_all", "wait 0.5")
+    kit.run()
+    with open(os.path.join(proj, "defs", "races.ron")) as f:
+        t.expect("no race lists the one that isn't offered", '"hero_recluse"' not in f.read())
+    t.expect("it isn't playable, and wears what the first does", "playable: true" not in own(proj, "hero_recluse") and open(os.path.join(proj, "defs", "models.ron")).read().count('"hero_recluse",') > 5)
+    t.expect("the made clips' file is still there", os.path.isfile(os.path.join(proj, "models", "human_m_made.glb")))

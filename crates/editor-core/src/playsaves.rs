@@ -211,7 +211,7 @@ mod tests {
     use crate::workspace::Workspace;
 
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rustpg_playsaves_{name}_{}", std::process::id()));
+        let d = rustpg_engine::paths::test_scratch(&format!("playsaves_{name}"));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

@@ -328,7 +328,7 @@ mod tests {
 
     #[test]
     fn maps_changed_by_another_program_are_read_again_or_asked_about() {
-        let dir = std::env::temp_dir().join(format!("rustpg-watcher-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("watcher");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -376,7 +376,7 @@ mod tests {
     /// same frame): the files hold what the editor wrote, nothing was changed by another program.
     #[test]
     fn a_change_right_after_saving_is_no_change_on_disk() {
-        let dir = std::env::temp_dir().join(format!("rustpg-watcher-save-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("watcher-save");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -411,7 +411,7 @@ mod tests {
     fn a_file_written_again_at_once_is_noticed() {
         use crate::filestamp::tests::{coarse_clock, rename_zone_at_once, rewrite_at_once};
         coarse_clock();
-        let dir = std::env::temp_dir().join(format!("rustpg_watcher_again_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("watcher_again");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

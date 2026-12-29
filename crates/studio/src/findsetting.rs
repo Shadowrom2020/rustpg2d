@@ -206,7 +206,7 @@ mod ui_tests {
 
     #[test]
     fn a_setting_is_found_from_any_page_and_its_field_marked() {
-        let base = std::env::temp_dir().join(format!("rustpg-findsetting-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("findsetting");
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");

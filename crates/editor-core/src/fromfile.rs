@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn a_font_file_becomes_a_font_and_a_picture_ground() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-fromfile-font-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("fromfile-font");
         let _ = std::fs::remove_dir_all(&dir);
         let project = dir.join("game");
         std::fs::create_dir_all(&project).unwrap();
@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn a_picture_a_model_and_a_sound_become_definitions() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-fromfile-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("fromfile");
         let _ = std::fs::remove_dir_all(&dir);
         let project = dir.join("game");
         copy(&root.join("example_project"), &project);

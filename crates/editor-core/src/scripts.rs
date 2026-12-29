@@ -589,7 +589,7 @@ mod tests {
 
     #[test]
     fn a_script_error_of_the_game_leads_to_its_file_and_line() {
-        let dir = std::env::temp_dir().join(format!("rustpg-script-errors-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("script-errors");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("main.rhai"), "fn greet() {\n    let a = 1;\n    helper();\n}\n\nfn plain() {\n    no_such_thing();\n}\n").unwrap();
@@ -623,7 +623,7 @@ mod tests {
     fn a_message_of_the_game_leads_to_its_script_its_thing_or_its_map() {
         use crate::search::Target;
         use rustpg_engine::say::{Kind, Line, Place};
-        let dir = std::env::temp_dir().join(format!("rustpg-said-place-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("said-place");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         std::fs::create_dir_all(dir.join("scripts")).unwrap();
@@ -767,7 +767,7 @@ mod tests {
     #[test]
     fn a_call_of_a_function_nothing_has_is_a_problem() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-unknown-call-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("unknown-call");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

@@ -52,7 +52,7 @@ mod tests {
 
     #[test]
     fn a_folders_files_are_read_without_hidden_ones() {
-        let dir = std::env::temp_dir().join(format!("rustpg_starter_pack_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("starter_pack");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("lib/defs")).unwrap();
         std::fs::write(dir.join("lib/project.ron"), "(name: \"Asset library\")").unwrap();

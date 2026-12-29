@@ -62,7 +62,7 @@ fn starter_library_is_consistent() {
 fn the_starter_folder_saved_again_is_the_same() {
     let root = repo().join(rustpg_editor_core::repo_mode::STARTER);
     let mut project = Project::load(&root).expect("the starter library as a project");
-    let out = std::env::temp_dir().join(format!("rustpg-starter-saved-{}", std::process::id()));
+    let out = rustpg_engine::paths::test_scratch("starter-saved");
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(out.join("defs")).unwrap();
     project.root = out.clone();
@@ -151,7 +151,7 @@ fn writing_a_linked_file_leaves_the_librarys_alone() {
     type Writer = fn(&Path, &[u8]) -> std::io::Result<()>;
     let writers: [(&str, Writer); 3] =
         [("files::write_file", |p, b| rustpg_editor_core::files::write_file(p, b)), ("sys::write", rustpg_engine::sys::write), ("sys::write_synced", rustpg_engine::sys::write_synced)];
-    let dir = std::env::temp_dir().join(format!("rustpg-linked-{}", std::process::id()));
+    let dir = rustpg_engine::paths::test_scratch("linked");
     for (name, write) in writers {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -273,6 +273,42 @@ fn the_figure_kit_is_built_and_applied() {
             let want = facts["stored"].as_str().or(facts["sha256"].as_str()).unwrap();
             assert_eq!(hex(&got), want, "{} isn't what the kit builds: run build.py and apply.py", path.display());
         }
+    }
+}
+
+/// `scripts/art/kit/built.json`, which says what the figure kit built last (so what was changed by hand is known: `kitmade.rs`), is
+/// of the build the manifest names and has the kit's models: each is in the starter library on the file it says, with the clip files the
+/// kit gave it. (Its clips and proportions may differ: those were changed by hand, which is what the table is for.)
+#[test]
+fn the_kits_table_is_of_its_last_build() {
+    use rustpg_editor_core::kitmade::Table;
+    let read = |f: &str| std::fs::read_to_string(repo().join("scripts/art/kit").join(f)).unwrap_or_else(|e| panic!("{f}: {e}"));
+    let (table, manifest): (serde_json::Value, serde_json::Value) = (serde_json::from_str(&read("built.json")).unwrap(), serde_json::from_str(&read("manifest.json")).unwrap());
+    assert_eq!(table["sources"], manifest["sources"], "the kit was built again: run `python3 scripts/art/kit/byhand.py DIR` when the build in DIR is in the example and the starter library (sync.py --yes does it)");
+    let table = Table::read(&read("built.json")).unwrap();
+    let files = manifest["files"].as_object().unwrap();
+    let drawn: BTreeSet<&str> = table.iter().map(|(_, b)| b.file.as_str()).collect();
+    assert!(drawn.iter().all(|f| files.contains_key(*f)), "a file the kit doesn't build");
+    for root in [rustpg_editor_core::repo_mode::STARTER, rustpg_editor_core::repo_mode::EXAMPLE] {
+        let db = Project::load(&repo().join(root)).unwrap().db;
+        for (id, b) in table.iter() {
+            let Some(d) = db.model(id) else {
+                assert_eq!(root, rustpg_editor_core::repo_mode::EXAMPLE, "{id} isn't in the starter library");
+                continue;
+            };
+            assert_eq!(d.file, b.file, "{id} of {root}");
+            assert!(b.clip_files.iter().all(|f| d.clip_files.contains(f)), "{id} of {root}: its clip files");
+        }
+    }
+}
+
+/// The kit's scripts keep what was changed by hand in the editor: their own test (`byhand_test.py`, the standard library only).
+#[test]
+fn the_kits_scripts_keep_what_was_made_by_hand() {
+    let test = repo().join("scripts/art/kit/byhand_test.py");
+    match std::process::Command::new(if cfg!(windows) { "python" } else { "python3" }).arg("-B").arg(&test).output() {
+        Ok(o) => assert!(o.status.success(), "{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)),
+        Err(e) => eprintln!("skipped: no python3 ({e})"),
     }
 }
 

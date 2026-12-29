@@ -242,7 +242,7 @@ mod ui_tests {
 
     #[test]
     fn what_is_set_in_the_form_is_the_test_setup() {
-        let base = std::env::temp_dir().join(format!("rustpg-setupwin-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("setupwin");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("game")).unwrap();
         // (The setup is kept in the test's own settings.)
@@ -301,7 +301,7 @@ mod ui_tests {
     /// of the editor's complete test).
     #[test]
     fn a_companion_who_is_nowhere_is_refused_and_marked() {
-        let base = std::env::temp_dir().join(format!("rustpg-setup-party-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("setup-party");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         std::fs::create_dir_all(&dir).unwrap();

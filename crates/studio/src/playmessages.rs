@@ -240,7 +240,7 @@ mod ui_tests {
     /// The log of a game in its own window, read as it grows.
     #[test]
     fn the_own_windows_log_is_read() {
-        let path = std::env::temp_dir().join(format!("rustpg-playmessages-{}.txt", std::process::id()));
+        let path = rustpg_engine::paths::test_scratch("playmessages.txt");
         let _ = std::fs::remove_file(&path);
         let list = Messages { own_window: true, log: LogFile { path: Some(path.clone()), ..Default::default() }, ..Default::default() };
         let mut h = harness(list, Vec::new());

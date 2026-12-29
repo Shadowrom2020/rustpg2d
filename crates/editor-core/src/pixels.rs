@@ -734,7 +734,7 @@ mod tests {
         d.clear();
         assert!(d.frame_pixels().px.iter().all(|b| *b == 0));
         // Saved, the file holds the picture and nothing waits any more.
-        let dir = std::env::temp_dir().join(format!("rustpg-pixels-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("pixels");
         std::fs::create_dir_all(dir.join("textures")).unwrap();
         d.save(&dir).unwrap();
         assert!(!d.is_dirty());
@@ -812,7 +812,7 @@ mod tests {
 
     #[test]
     fn floating_pixels_count_as_a_change_until_saved() {
-        let dir = std::env::temp_dir().join(format!("rustpg-pixels-float-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("pixels-float");
         std::fs::create_dir_all(dir.join("textures")).unwrap();
         let mut d = doc();
         d.shape(PxTool::Rect, (1, 1), (2, 2), RED);

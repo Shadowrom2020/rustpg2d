@@ -229,7 +229,7 @@ mod tests {
     /// A project with a chest and an apple, an empty library and a home of the settings, all under one scratch folder; no
     /// source on the list (the official one, a web address, is taken off it).
     fn setup(tag: &str) -> (Workspace, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-packtools-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("packtools-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game", "config", "shared"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();

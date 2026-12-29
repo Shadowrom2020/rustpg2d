@@ -128,7 +128,7 @@ mod ui_tests {
 
     #[test]
     fn the_item_table_sorts_and_sets_three_prices_in_one_undo_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg-bulkbar-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("bulkbar");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::config_dir_here(Some(dir.join("config")));
         let game = dir.join("game");

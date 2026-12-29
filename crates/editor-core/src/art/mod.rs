@@ -842,7 +842,7 @@ mod tests {
     #[test]
     fn the_key_file_is_the_users_alone() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("rustpg-key-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("key");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::config_dir_here(Some(dir.clone()));

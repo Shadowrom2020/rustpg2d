@@ -546,7 +546,7 @@ mod ui_tests {
 
     #[test]
     fn the_cards_are_drawn_and_a_click_goes_where_the_thing_is_edited() {
-        let dir = std::env::temp_dir().join(format!("rustpg-graphview-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("graphview");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

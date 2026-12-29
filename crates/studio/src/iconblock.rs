@@ -233,7 +233,7 @@ mod ui_tests {
     }
 
     fn harness(tag: &str) -> (Harness<'static, State>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-iconblock-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("iconblock-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

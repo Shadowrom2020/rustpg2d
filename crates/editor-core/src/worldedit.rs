@@ -508,7 +508,7 @@ mod tests {
     use super::*;
 
     fn project(test: &str) -> (std::path::PathBuf, Workspace) {
-        let dir = std::env::temp_dir().join(format!("rustpg-worldedit-{}-{test}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("worldedit-{test}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

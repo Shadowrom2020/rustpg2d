@@ -21,7 +21,7 @@ fn example_copy(name: &str) -> PathBuf {
             }
         }
     }
-    let to = std::env::temp_dir().join(format!("rustpg-core-{}-{name}", std::process::id()));
+    let to = rustpg_engine::paths::test_scratch(&format!("core-{name}"));
     let _ = std::fs::remove_dir_all(&to);
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &to);
     to

@@ -1954,7 +1954,7 @@ mod map_tests {
     #[test]
     fn a_definitions_events_are_tried_for_a_placed_one_of_it() {
         use rustpg_engine::entity::EntityKind;
-        let dir = std::env::temp_dir().join(format!("rustpg-placed-one-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("placed-one");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1981,7 +1981,7 @@ mod map_tests {
     #[test]
     fn a_map_is_deleted_as_a_step_unless_it_starts_the_game_or_is_led_to() {
         use rustpg_engine::map::ZoneKind;
-        let dir = std::env::temp_dir().join(format!("rustpg-delmap-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("delmap");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2034,7 +2034,7 @@ mod map_tests {
 
     #[test]
     fn a_map_is_made_with_its_ground_and_resized_as_a_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg-newmap-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("newmap");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2083,7 +2083,7 @@ mod map_tests {
         use gfx::math::vec2;
         use rustpg_engine::ground::{MaterialDef, WaterLook};
         use rustpg_engine::map::WaterFlow;
-        let dir = std::env::temp_dir().join(format!("rustpg-water-way-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("water-way");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2141,7 +2141,7 @@ mod map_tests {
         use super::Brush;
         use gfx::math::vec2;
         use rustpg_engine::ground::{MaterialDef, CELL};
-        let dir = std::env::temp_dir().join(format!("rustpg-round-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("round");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2216,7 +2216,7 @@ mod map_tests {
     fn placing_says_what_and_where_and_scenery_offers_make_interactive() {
         use rustpg_engine::defs::{PropDef, PropState, TextureRef};
         use rustpg_engine::entity::EntityKind;
-        let dir = std::env::temp_dir().join(format!("rustpg-placing-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("placing");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2270,7 +2270,7 @@ mod map_tests {
         use crate::workspace::Selection;
         use rustpg_engine::entity::{EntityInstance, EntityKind};
         use rustpg_engine::map::CollisionOverride;
-        let dir = std::env::temp_dir().join(format!("rustpg-region-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("region");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -2336,7 +2336,7 @@ mod map_tests {
         use gfx::math::vec2;
         use rustpg_engine::defs::PropDef;
         use rustpg_engine::entity::EntityKind;
-        let dir = std::env::temp_dir().join(format!("rustpg-free-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("free");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

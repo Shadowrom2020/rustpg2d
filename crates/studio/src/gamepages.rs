@@ -400,7 +400,7 @@ mod ui_tests {
     use egui_kittest::Harness;
 
     fn project(name: &str) -> (Workspace, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg_gamepages_{name}_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("gamepages_{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         (Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap(), dir)

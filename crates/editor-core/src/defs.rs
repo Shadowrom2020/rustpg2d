@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn a_new_definition_keeps_the_name_it_was_made_with() {
-        let dir = std::env::temp_dir().join(format!("rustpg-make-def-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("make-def");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -309,7 +309,7 @@ mod tests {
 
     #[test]
     fn a_new_definition_is_a_change_to_save_and_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg-new-def-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("new-def");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -342,7 +342,7 @@ mod tests {
 
     #[test]
     fn a_copied_and_a_deleted_definition_are_changes_to_save_and_a_step_each() {
-        let dir = std::env::temp_dir().join(format!("rustpg-copy-def-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("copy-def");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

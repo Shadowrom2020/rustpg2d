@@ -1048,7 +1048,7 @@ mod ui_tests {
                 }
             }
         }
-        let dir = std::env::temp_dir().join(format!("rustpg-play-{}-status", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("play-status");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut play = PlayView::open(&dir, StartOptions { title: false, map: Some("house".into()), dev: true, ..Default::default() }).expect("the example plays");

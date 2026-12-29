@@ -143,7 +143,7 @@ impl PosedJoint {
 /// y up, its front +Z.
 pub struct ClipPose {
     pub joints: Vec<PosedJoint>,
-    /// The sphere round the model at rest with what it wears: the same in every moment, so a picture of it stays still.
+    /// The sphere round the model at rest with what it wears and holds: the same in every moment, so a picture of it stays still.
     pub middle: Vec3,
     pub radius: f32,
     /// How far the whole clip is turned about the vertical so that it faces the front (radians;
@@ -199,6 +199,12 @@ impl Models {
     /// caller's), with the pieces it wears, nothing in its hands. None when its model isn't loaded or has no clip of
     /// that name.
     pub fn clip_pose(&self, db: &Database, look: &Appearance, clip: ClipOf, time: f32) -> Option<ClipPose> {
+        self.clip_pose_with(db, look, &Gear::default(), clip, time)
+    }
+
+    /// [`Models::clip_pose`] with what `gear` holds and wears, each thing where an animation's picture has it: `gear.ready` keeps a
+    /// weapon in the hand, else it hangs at the hip or on the back. The sphere looked at takes in what it holds at rest.
+    pub fn clip_pose_with(&self, db: &Database, look: &Appearance, gear: &Gear, clip: ClipOf, time: f32) -> Option<ClipPose> {
         let look = self.look_of(look);
         let l = self.get(&look.model)?;
         let (clip, align) = match clip {
@@ -209,20 +215,27 @@ impl Models {
         };
         // (A clip's very end would be its start again: `Model::pose` loops.)
         let time = clip.map_or(0.0, |c| time.min(c.duration.next_down()).max(0.0));
-        let ids = parts_of(db, &look.model, &look, &Gear::default());
+        let ids = parts_of(db, &look.model, &look, gear);
         let worn: Vec<&Loaded> = ids.iter().filter_map(|id| self.get(id)).collect();
         // (A kit's body ends at the trousers: its legs are a piece, and its bones go on to the toes.)
         let rest = l.model.joints_at_rest().into_iter().map(|j| (j.2, j.2));
         let (lo, hi) = worn.iter().map(|p| p.model.bounds()).chain(rest).fold(l.model.bounds(), |(lo, hi), (a, b)| (lo.min(a), hi.max(b)));
+        let (middle, mut radius) = ((lo + hi) / 2.0, (hi - lo).length() / 2.0);
         let parts = if gfx::ready() {
-            let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time, once: true, facing: Facing::Down, turn: 0, bust: false };
+            let req = PoseReq { look: &look, gear, anim: "idle", time, once: true, facing: Facing::Down, turn: 0, bust: false };
+            if [&gear.weapon, &gear.offhand, &gear.back].iter().any(|i| i.is_some()) {
+                // (Of the rest pose, whatever the moment: the picture stays still while the clip plays.)
+                let mut p = posed_in(l, &[], None, &|f: &str| self.item(f), db, &req, (None, 0.0), 0.0, true);
+                p.turn_by(-ISO_TURN);
+                radius = p.held.iter().flat_map(|(m, ..)| &m.vertices).map(|v| (v.position - middle).length()).fold(radius, f32::max);
+            }
             let mut p = posed_in(l, &worn, None, &|f: &str| self.item(f), db, &req, (clip, align), time, true);
             p.turn_by(-ISO_TURN);
             p.parts
         } else {
             Vec::new()
         };
-        Some(ClipPose { joints: posed_joints(l, clip, align, time), middle: (lo + hi) / 2.0, radius: (hi - lo).length() / 2.0, facing: align, parts, scale: l.def.height.max(4.0) / l.height, stand: l.height, near: l.lowest < l.height * 0.1 })
+        Some(ClipPose { joints: posed_joints(l, clip, align, time), middle, radius, facing: align, parts, scale: l.def.height.max(4.0) / l.height, stand: l.height, near: l.lowest < l.height * 0.1 })
     }
 
     /// `pose` seen as `view`, for `w` x `h` pixels (the picture may be twice as large: drawn into that size it is

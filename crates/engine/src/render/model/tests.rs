@@ -1387,3 +1387,63 @@ fn a_clip_kept_as_made_is_not_turned() {
     let l = m.get("man").unwrap();
     assert_eq!(turn_of(l, "walk", Some("Walking")), l.align.get("Walking").copied().unwrap_or(0.0));
 }
+
+/// The starter library's model `id` with its pieces, and its spear.
+fn library_figure(id: &str) -> (Models, Database) {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library");
+    let mut db = crate::project::Project::load(&root).unwrap().db;
+    db.models.retain(|m| m.id == id || m.part.as_ref().is_some_and(|p| p.fits.iter().any(|f| f == id)));
+    db.items.retain(|i| i.id == "spear");
+    db.reindex();
+    let m = Models::load(&db, &|f: &str| std::fs::read(root.join(f)));
+    (m, db)
+}
+
+/// A clip shown by its name has what the figure holds in its hands, inside the sphere looked at; and in a contact sheet a shaft thinner
+/// than a pixel is whole from its head down to the figure, however upright it stands. Skipped without a graphics adapter, unless
+/// `RUSTPG_GPU_TESTS=1`.
+#[test]
+fn a_held_spear_is_drawn_in_a_clip_and_whole_in_a_sheet() {
+    let done = std::thread::spawn(|| {
+        if let Err(e) = gfx::init_headless(64, 64) {
+            assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let (m, db) = library_figure("halfling");
+        let look = Appearance { model: "halfling".into(), ..Default::default() };
+        let spear = Gear { weapon: Some("spear".into()), ready: true, ..Default::default() };
+        let clip = m.get("halfling").unwrap().def.clip_of("rest_spear").unwrap().clip.clone();
+        let (bare, held) = (m.clip_pose(&db, &look, ClipOf::Named(&clip), 0.0).unwrap(), m.clip_pose_with(&db, &look, &spear, ClipOf::Named(&clip), 0.0).unwrap());
+        assert!(held.parts.len() > bare.parts.len() && held.radius > bare.radius, "{} parts, {} without the spear", held.parts.len(), bare.parts.len());
+        assert_eq!(m.clip_pose_with(&db, &look, &spear, ClipOf::Named(&clip), 2.0).unwrap().radius, held.radius, "the picture stays still");
+        // (From the left the spear stands behind the figure, upright: its head over the figure's.)
+        let ground = Color::from_rgba(74, 112, 60, 255);
+        let sheet = |gear: &Gear| m.sheet(&db, &look, gear, &["rest_spear".into()], &[Facing::Left], 1, ground).unwrap().0;
+        let (with, without) = (sheet(&spear), sheet(&Gear::default()));
+        let differs = |y: u32| (0..with.width as u32).any(|x| with.get_pixel(x, y) != without.get_pixel(x, y));
+        let rows = |image: &Image| (0..image.height as u32).find(|y| (0..image.width as u32).any(|x| image.get_pixel(x, *y) != ground)).unwrap();
+        let (tip, head) = (rows(&with), rows(&without));
+        assert!(tip + 5 < head, "its point is above the figure: {tip}, {head}");
+        for y in tip..head {
+            assert!(differs(y), "a gap in the shaft in row {y} of {tip} to {head}");
+        }
+    });
+    done.join().unwrap();
+}
+
+/// The check asks a figure for hands and the four animations, and what is none for neither.
+#[test]
+fn only_a_figure_is_asked_for_animations() {
+    let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+    let mut db = Database::default();
+    let clips = vec![ClipMap { anim: "open".into(), clip: "gone".into(), fps: 8.0, hit: None, as_made: false }, ClipMap { anim: "idle".into(), clip: "gone".into(), fps: 8.0, hit: None, as_made: false }];
+    db.models.push(ModelDef { clips, ..ModelDef::new("m", "models/m.glb") });
+    db.reindex();
+    let m = Models::load(&db, &|_| Ok(glb.clone()));
+    let (figure, thing) = (m.check(&db, "m", true).unwrap(), m.check(&db, "m", false).unwrap());
+    let has = |lines: &[String], s: &str| lines.iter().any(|l| l.contains(s));
+    assert!(has(&figure, "a figure ") && has(&figure, "hands: none") && has(&figure, "! no clip for the animation walk"), "{figure:?}");
+    assert!(has(&thing, "no figure, ") && !has(&thing, "hands") && !has(&thing, "no clip for"), "{thing:?}");
+    assert!(has(&thing, "! the animation idle plays the clip gone"), "a mapped clip that is missing is wrong for both: {thing:?}");
+}

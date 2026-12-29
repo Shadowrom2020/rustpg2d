@@ -3,8 +3,9 @@
 //! before a clip is saved.
 
 use rustpg_engine::defs::Appearance;
-use rustpg_engine::render::model::{ClipOf, Orbit};
+use rustpg_engine::render::model::{ClipOf, Gear, Orbit};
 
+use crate::clipedit::Numbers;
 use crate::workspace::Workspace;
 
 use super::exec::{suggestions, text, Reply};
@@ -17,6 +18,15 @@ const CELL: u32 = 120;
 fn secs(t: f32) -> String {
     let s = format!("{t:.3}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// What is held in a picture, and what of it can't be seen there: ` It holds crossbow. rope has no 3D model: it isn't shown.`
+fn held_said(db: &rustpg_engine::defs::Database, gear: &Gear) -> String {
+    let all: Vec<&str> = [&gear.weapon, &gear.offhand, &gear.back].into_iter().flatten().map(String::as_str).collect();
+    let (shown, unseen): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|i| db.item(i).is_some_and(|d| d.model.is_some()));
+    let mut out = if shown.is_empty() { String::new() } else { format!(" It holds {}.", shown.join(", ")) };
+    unseen.iter().for_each(|i| out += &format!(" {i} has no 3D model: it isn't shown."));
+    out
 }
 
 impl Workspace {
@@ -60,21 +70,31 @@ impl Workspace {
         out
     }
 
-    /// Every bone of model `id` with its parent, its place and its axes at rest.
-    pub(crate) fn bone_lines(&self, id: &str) -> Vec<String> {
-        let Some(m) = self.assets.models.model(id) else { return Vec::new() };
+    /// Every bone of model `id` with its parent, its place and its axes at rest; with `at` (a clip, None = the one being made, and a
+    /// moment) how it is there too.
+    pub(crate) fn bone_lines(&self, id: &str, at: Option<(Option<&str>, f32)>) -> Result<Vec<String>, String> {
+        let Some(m) = self.assets.models.model(id) else { return Ok(Vec::new()) };
         let height = self.clip_height(id, m);
         let world = m.pose(None, 0.0);
         let joints = m.joints_at_rest();
         let three = |v: gfx::math::Vec3| format!("{:.2} {:.2} {:.2}", v.x + 0.0, v.y + 0.0, v.z + 0.0);
         let mut out = vec!["bones (NAME < PARENT at PLACE; axes X | Y | Z), x to the model's left, y up, z to the front:".to_string()];
+        let now = at.map(|(clip, at)| self.clip_numbers(id, clip, at)).transpose()?;
+        if let Some((clip, at, _)) = &now {
+            out.push(format!("(turn, move, reach: how it is in {clip} at {} s, as clip_key takes them; * = a key there)", secs(*at)));
+        }
+        let there = |name: &str| {
+            let Some(b) = now.as_ref().and_then(|n| n.2.iter().find(|b| b.0 == name)).map(|b| &b.1) else { return String::new() };
+            let said = |what: &str, v: Option<[f32; 3]>| v.map_or(String::new(), |[x, y, z]| format!(" {what} [{x}, {y}, {z}]"));
+            format!(";{}{}{}{}", said("turn", Some(b.turned)), said("move", b.moved), said("reach", b.place), if b.key { " *" } else if b.draft { " (not keyed)" } else { "" })
+        };
         out.extend(joints.iter().map(|(node, name, at, parent)| {
             let axes = [world[*node].x_axis, world[*node].y_axis, world[*node].z_axis].map(|a| three(a.truncate().normalize_or_zero()));
             let above = parent.map_or("-", |p| m.nodes[p].name.as_str());
             let reach = if self.clip_ends_limb(id, name) { "; can reach" } else { "" };
-            format!("  {name} < {above} at {}; {}{reach}", three(*at / height), axes.join(" | "))
+            format!("  {name} < {above} at {}; {}{reach}{}", three(*at / height), axes.join(" | "), there(name))
         }));
-        out
+        Ok(out)
     }
 
     /// `clip_edit`: a clip begun, opened, changed as a whole, saved, given to animations, let go of.
@@ -155,24 +175,45 @@ impl Workspace {
         let said = match p.op.as_deref().unwrap_or("set") {
             "set" => {
                 let bones = p.bones.as_deref().filter(|b| !b.is_empty()).ok_or("bones: [{bone, turn: [x, y, z]}] is needed for set")?;
-                let put = self.clip_at_once(id, &format!("a pose of {} bone(s) at {at:.2} s", bones.len()), |ws| {
+                let whole = p.whole == Some(true);
+                let step = if whole { format!("{} bone(s) through the whole clip", bones.len()) } else { format!("a pose of {} bone(s) at {at:.2} s", bones.len()) };
+                let put = self.clip_at_once(id, &step, |ws| {
                     let mut put = Vec::new();
                     for b in bones {
                         if let Some(v) = b.turn {
                             ws.clip_turn(id, &b.bone, v, at)?;
                         }
+                        if let Some(v) = b.turn_by {
+                            ws.clip_by(id, &b.bone, Numbers::Turn, v, at)?;
+                        }
                         if let Some(v) = b.place {
                             ws.clip_move(id, &b.bone, v, at)?;
                         }
-                        if let Some(v) = b.reach {
-                            put.push(ws.clip_reach(id, &b.bone, v, at)?.replace(", not keyed yet", ""));
+                        if let Some(v) = b.move_by {
+                            ws.clip_by(id, &b.bone, Numbers::Move, v, at)?;
                         }
-                        ws.clip_key(id, &b.bone, at)?;
+                        let mut there = match b.reach {
+                            Some(v) => Some(ws.clip_reach(id, &b.bone, v, at)?),
+                            None => None,
+                        };
+                        if let Some(v) = b.reach_by {
+                            there = Some(ws.clip_by(id, &b.bone, Numbers::Reach, v, at)?);
+                        }
+                        if whole {
+                            put.push(ws.clip_key_all(id, &b.bone, at)?);
+                        } else {
+                            put.extend(there.map(|t| t.replace(", not keyed yet", "")));
+                            if let Some(t) = b.turn_by.and_then(|_| ws.clip_bone(id, &b.bone, at).ok()).map(|n| n.turned) {
+                                put.push(format!("{} is turned to {} {} {}", b.bone, t[0], t[1], t[2]));
+                            }
+                            ws.clip_key(id, &b.bone, at)?;
+                        }
                     }
                     Ok(put)
                 })?;
                 let named = bones.iter().map(|b| b.bone.as_str()).collect::<Vec<_>>().join(", ");
-                std::iter::once(format!("Keyed at {} s: {named}", secs(at))).chain(put).collect::<Vec<_>>().join("\n")
+                let head = if whole { format!("Changed through the whole clip: {named}") } else { format!("Keyed at {} s: {named}", secs(at)) };
+                std::iter::once(head).chain(put).collect::<Vec<_>>().join("\n")
             }
             op @ ("paste" | "paste_mirrored") => {
                 self.clip_copy_pose(id, Some(p.from_clip.as_deref().unwrap_or(&own)), p.from_at.unwrap_or(0.0))?;
@@ -226,8 +267,8 @@ impl Workspace {
         text(said.join("\n"))
     }
 
-    /// `model_sheet` with `clip`: the model in moments of one clip (a column each) from any side (a row each).
-    pub(crate) fn clip_sheet(&self, look: &Appearance, clip: &str, at: Option<&[f32]>, views: Option<&[[f32; 2]]>, zoom: u32) -> Result<Reply, String> {
+    /// `model_sheet` with `clip`: the model in moments of one clip (a column each) from any side (a row each), wearing and holding `gear`.
+    pub(crate) fn clip_sheet(&self, look: &Appearance, gear: &Gear, clip: &str, at: Option<&[f32]>, views: Option<&[[f32; 2]]>, zoom: u32) -> Result<Reply, String> {
         let id = look.model.as_str();
         let models = &self.assets.models;
         let info = models.info(id).ok_or_else(|| models.error_of(id).unwrap_or_else(|| format!("{id} isn't loaded")))?;
@@ -260,7 +301,7 @@ impl Workspace {
         for (col, t) in times.iter().enumerate() {
             let t = t.clamp(0.0, seconds);
             let given = edited.and_then(|_| self.clip_shown(id, t));
-            let pose = models.clip_pose(&self.project.db, look, given.as_ref().map_or_else(|| self.clip_of(id, clip), ClipOf::Given), t).ok_or_else(|| format!("{id} can't be posed in {clip}"))?;
+            let pose = models.clip_pose_with(&self.project.db, look, gear, given.as_ref().map_or_else(|| self.clip_of(id, clip), ClipOf::Given), t).ok_or_else(|| format!("{id} can't be posed in {clip}"))?;
             for (row, [yaw, elevation]) in views.iter().enumerate() {
                 let orbit = Orbit { yaw: *yaw, elevation: elevation.clamp(-90.0, 90.0), ..Default::default() };
                 let picture = models.clip_picture(&pose, &orbit, cell, cell).ok_or("the picture couldn't be drawn")?.get_texture_data();
@@ -286,11 +327,12 @@ impl Workspace {
         }
         let png = out.encode().map_err(|e| format!("{e:#}"))?;
         let note = format!(
-            "{id} in the clip {clip}{} ({} s): columns at {} s, rows seen from yaw,elevation {}; cells of {cell}x{cell} px.",
+            "{id} in the clip {clip}{} ({} s): columns at {} s, rows seen from yaw,elevation {}; cells of {cell}x{cell} px.{}",
             if edited.is_some_and(|e| !e.saved()) { ", not saved yet" } else { "" },
             secs(seconds),
             times.iter().map(|t| secs(t.clamp(0.0, seconds))).collect::<Vec<_>>().join(", "),
-            views.iter().map(|v| format!("{},{}", v[0], v[1])).collect::<Vec<_>>().join(" | ")
+            views.iter().map(|v| format!("{},{}", v[0], v[1])).collect::<Vec<_>>().join(" | "),
+            held_said(&self.project.db, gear)
         );
         Ok(Reply::TextImages(note, vec![png]))
     }
@@ -374,9 +416,32 @@ mod tests {
         let r = edit(&mut ws, json!({"model": "hero", "op": "save", "plays": ["wave"]}));
         assert!(r.contains("Saved the clip cheer in models/human_m_made.glb") && r.contains("wave plays cheer") && r.contains("made here (clip_edit open): cheer (played by wave)"), "{r}");
         assert!(!ws.is_dirty() && dir.join("models/human_m_made.glb").is_file());
-        let r = said(ws.mcp_exec(Call::ModelInfo(ModelInfoParams { model: "hero".into(), bones: Some(true) })));
+        let r = said(ws.mcp_exec(Call::ModelInfo(ModelInfoParams { model: "hero".into(), bones: Some(true), clip: None, at: None })));
         assert!(r.contains("  LeftArm < LeftShoulder at ") && r.matches("; can reach").count() == 4 && r.contains("cheer (1.5 s)"), "{r}");
         assert!(edit(&mut ws, json!({"model": "hero", "op": "delete", "name": "cheer"})).contains("played by wave"));
+        // How the bones are at a moment, of the clip being made and of any other; nudged from there; and every key at once.
+        let info = |ws: &mut Workspace, p: serde_json::Value| said(ws.mcp_exec(Call::ModelInfo(serde_json::from_value(p).unwrap())));
+        let line = |r: &str, bone: &str| r.lines().find(|l| l.starts_with(&format!("  {bone} < "))).unwrap_or_else(|| panic!("{r}")).to_string();
+        let r = info(&mut ws, json!({"model": "hero", "at": 0.5}));
+        assert!(r.contains("how it is in cheer at 0.5 s") && line(&r, "RightArm").ends_with("; turn [0, 0, 70] *") && line(&r, "Hips").contains(" move [0, -0.05, 0] *") && line(&r, "LeftHand").contains("; can reach; turn ["), "{r}");
+        assert!(line(&info(&mut ws, json!({"model": "hero", "clip": "Walking", "at": 0.3})), "LeftHand").contains(" reach ["));
+        assert!(info(&mut ws, json!({"model": "hero", "clip": "Strolling"})).contains("no clip Strolling"));
+        let r = key(&mut ws, json!({"model": "hero", "at": 0.5, "bones": [{"bone": "RightArm", "turn_by": [0, 0, 10]}, {"bone": "Hips", "move_by": [0, 0.02, 0]}]}));
+        assert!(r.contains("RightArm is turned to 0 0 80\n") && ws.clip_bone("hero", "Hips", 0.5).unwrap().moved.unwrap()[1] == -0.03, "{r}");
+        let was = ws.clip_bone("hero", "RightHand", 0.5).unwrap().place.unwrap();
+        key(&mut ws, json!({"model": "hero", "at": 0.5, "bones": [{"bone": "RightHand", "reach_by": [-0.05, -0.08, 0.0]}]}));
+        let now = ws.clip_bone("hero", "RightHand", 0.5).unwrap().place.unwrap();
+        assert!([-0.05, -0.08, 0.0].iter().enumerate().all(|(k, d)| (now[k] - was[k] - d).abs() < 0.004), "{was:?} {now:?}");
+        assert!(key(&mut ws, json!({"model": "hero", "at": 0.5, "bones": [{"bone": "Head", "move_by": [0, 1, 0]}]})).contains("only be turned"));
+        let keys = |ws: &Workspace| ws.made.edits["hero"].rows(ws.assets.models.model("hero").unwrap());
+        let (rows, at) = (keys(&ws), steps(&ws).0);
+        let r = key(&mut ws, json!({"model": "hero", "at": 0, "whole": true, "bones": [{"bone": "Head", "turn_by": [0, 20, 0]}, {"bone": "Spine", "turn_by": [5, 0, 0]}]}));
+        assert!(r.starts_with("Changed through the whole clip: Head, Spine\nHead changed through the whole clip, at ") && keys(&ws) == rows && steps(&ws).0 == at + 1, "{r}");
+        for _ in 0..3 {
+            edit(&mut ws, json!({"model": "hero", "op": "undo"}));
+        }
+        let r = edit(&mut ws, json!({"model": "hero"}));
+        assert!(r.contains(", saved;"), "{r}");
         // A hand put in a place: its arm is keyed with it. Out of reach is said; what ends no limb is refused.
         let r = key(&mut ws, json!({"model": "hero", "at": 1.1, "bones": [{"bone": "RightHand", "reach": [-0.25, 1.1, 0.15]}]}));
         assert!(r.starts_with("Keyed at 1.1 s: RightHand\nRightHand is at -0.25 1.1 0.15\n") && [("RightArm", 1.1), ("RightForeArm", 1.1)].iter().all(|(b, t)| ws.clip_bone("hero", b, *t).unwrap().key), "{r}");

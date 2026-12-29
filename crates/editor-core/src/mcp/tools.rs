@@ -259,6 +259,10 @@ pub struct ModelInfoParams {
     pub model: String,
     /// List its bones too: each with its parent, its place at rest (x to the model's left, y up, z to the front, in parts of its height) and where its own X, Y and Z axes point at rest: what clip_key's `turn` turns about (default false).
     pub bones: Option<bool>,
+    /// With the bones how each is in this clip at `at`: `turn` and `move` as clip_key takes them and, for those that can reach, the place `reach` would name; * = it has a key there. Any clip the model has; omitted with `at` = the one being made.
+    pub clip: Option<String>,
+    /// The moment for that, in seconds (default 0).
+    pub at: Option<f32>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
@@ -285,11 +289,17 @@ pub struct BonePose {
     pub bone: String,
     /// Degrees round the bone's own X, Y and Z axes from how it is turned at rest (not from the pose before). Omitted: as it is at that moment.
     pub turn: Option<[f32; 3]>,
+    /// Degrees round the bone's own axes from how it is at that moment (after `turn`, if both are given): a nudge.
+    pub turn_by: Option<[f32; 3]>,
     /// Hips only: its place from the rest place in parts of the model's height (x to the model's left, y up, z to the front). The game shows only the up and down of it.
     #[serde(rename = "move")]
     pub place: Option<[f32; 3]>,
+    /// Hips only: moved on by so much from where they are at that moment.
+    pub move_by: Option<[f32; 3]>,
     /// Hands, feet and paws only (model_info marks them "can reach"): the place it comes to, in parts of the model's height from the floor between its feet (x to the model's left, y up, z to the front); the two bones above it turn for it and are keyed too, bent the way they are. Out of reach, the limb is stretched towards it and the answer says where it ended. Done in the order of `bones`: the hips first.
     pub reach: Option<[f32; 3]>,
+    /// Hands, feet and paws only: brought so far on from where it is at that moment, in the same numbers.
+    pub reach_by: Option<[f32; 3]>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
@@ -302,6 +312,8 @@ pub struct ClipKeyParams {
     pub op: Option<String>,
     /// set: the bones and their turns, all keyed as one step. Bones not named go on between their own keys.
     pub bones: Option<Vec<BonePose>>,
+    /// set: through the whole clip. The difference each of `bones` makes at `at` (most plainly turn_by, move_by, reach_by) is given to every key that bone has in the clip instead of keying it at `at`; the keys stay as many as they are. For a clip carried over, which has a key in every frame: correcting a few moments would leave the others as they were.
+    pub whole: Option<bool>,
     /// remove, move: the bones' names; omitted = every bone with a key at `at`.
     pub names: Option<Vec<String>>,
     /// paste: the clip the pose is taken from, any the model has; omitted = the edited one.
@@ -336,7 +348,7 @@ pub struct ModelSheetParams {
     pub colors: Option<std::collections::BTreeMap<String, String>>,
     /// Enlargement, 1-4 (default 2).
     pub zoom: Option<u32>,
-    /// One clip by its name instead of animations: any the model's files hold, or the one being made with clip_edit, saved or not. Then `at` and `views` count, and anims, facings, moments, worn and held items don't.
+    /// One clip by its name instead of animations: any the model's files hold, or the one being made with clip_edit, saved or not. Then `at` and `views` count, and anims, facings and moments don't; what it wears and holds is shown as in an animation.
     pub clip: Option<String>,
     /// With `clip`: the moments in seconds, a column each, at most 8 (default: four, evenly over the clip).
     pub at: Option<Vec<f32>>,
@@ -408,7 +420,7 @@ pub struct CarryClipsParams {
     pub model: String,
     /// The model whose clips it gets: any with a skeleton and clips.
     pub from: String,
-    /// Pairs set by hand first: a bone of `model` -> the bone of `from` it goes by, or null for none (it keeps its rest pose). Kept in the project for these two models.
+    /// Pairs set by hand first: a bone of `model` -> the bone of `from` it goes by, or null for none (it keeps its rest pose). Kept in the project for these two models when it differs from the guess.
     pub bones: Option<std::collections::BTreeMap<String, Option<String>>>,
     /// true: what was set by hand between the two is let go of and the bones are guessed again (before `bones`).
     pub guess: Option<bool>,
@@ -1110,16 +1122,16 @@ with_params {
     /// Imports a rigged 3D character model (a .glb from Meshy, Blender, Mixamo…) as a new model (its clips matched to the animations walk / idle / attack / hurt / sit / … by name), or with clips_for adds the file's clips to that model. Characters use a model with upsert_def `appearance: {model}`; model_info shows what it has. Saves.
     #[tool]
     import_model: ImportModel(p: ImportModelParams) => ed.mcp_import_model(p);
-    /// A 3D model: triangles, bones, hands, its clips with their length, which clip each animation plays, and its texture's colours (most used first, the shades for colour features: upsert_def model `features: [{name, shades, colors, default}]`; `default` = the colour a look without one gets).
+    /// A 3D model: triangles, bones, hands, its clips with their length, which clip each animation plays, and its texture's colours (most used first, the shades for colour features: upsert_def model `features: [{name, shades, colors, default}]`; `default` = the colour a look without one gets). With `bones` and a clip's name also how every bone is turned at a moment of it.
     #[tool(annotations(read_only_hint = true))]
     model_info: ModelInfo(p: ModelInfoParams) => ed.mcp_model_info(p);
-    /// A picture of a 3D model as the game draws it: a contact sheet with a row per animation and the chosen moments of it per facing, with the pieces it wears, what worn items show, what it holds and its colours. Look at it after building or changing a model. With `clip` one clip instead, also one being made and not saved, at chosen moments from any side.
+    /// A picture of a 3D model as the game draws it: a contact sheet with a row per animation and the chosen moments of it per facing, with the pieces it wears, what worn items show, what it holds and its colours. Look at it after building or changing a model. With `clip` one clip instead, also one being made and not saved, at chosen moments from any side, with what it holds (a crossbow's hands are posed by looking).
     #[tool(annotations(read_only_hint = true))]
     model_sheet: ModelSheet(p: ModelSheetParams) => ed.mcp_model_sheet(p);
     /// Makes an animation clip for a 3D model with a skeleton: begins a new one or a copy, opens one made before, sets its length and speed, saves it (into models/FILE_made.glb beside the model; its own files stay as they are), lets animations play it, undoes, mirrors, discards, deletes. Between begin and save the clip is only in the editor, one a model. Typical: clip_edit new, clip_key for each moment, model_sheet with `clip` to look, clip_edit save with `plays`.
     #[tool]
     clip_edit: ClipEditing(p: ClipEditParams) => ed.mcp_clip_edit(p);
-    /// Keys of the clip being made (clip_edit): a pose for several bones at a moment (turns, or a hand, foot or paw put in a place with `reach`), a whole pose pasted from another moment or clip, also mirrored, keys removed or moved. One call is one step of the clip's own undo. Between two keys a bone turns evenly from one to the other. Look at the result with model_sheet `clip`.
+    /// Keys of the clip being made (clip_edit): a pose for several bones at a moment (turns, or a hand, foot or paw put in a place with `reach`), a whole pose pasted from another moment or clip, also mirrored, keys removed or moved; or (`whole`) an offset given to every key a bone has. One call is one step of the clip's own undo. Between two keys a bone turns evenly from one to the other. Look at the result with model_sheet `clip`.
     #[tool]
     clip_key: ClipKeys(p: ClipKeyParams) => ed.mcp_clip_key(p);
     /// Checks a 3D model before it is used: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with "!" are problems.
@@ -1137,7 +1149,7 @@ with_params {
     /// Lets a rigged model play another rigged model's animations (same bone names, e.g. clips bought for one Meshy figure): the clip files they come from become the model's shared clips, fitted to its bones when it loads, and the animations are mapped with the same clips and hit points. Typical: the weapon animations (attack_1h, attack_2h, attack_thrust, attack_bow, attack_crossbow, attack_cast, attack_unarmed, idle_1h, idle_2h, idle_bow, idle_spear, block_shield, block_weapon, block_2h) that items name (upsert_def item `anims: {attack, idle, walk, block}`, empty = estimated from the weapon). Saves.
     #[tool]
     share_model_clips: ShareModelClips(p: ShareClipsParams) => ed.mcp_share_clips(p);
-    /// Carries clips of one model over to another whose skeleton has other bones (a wolf's attack for a cow, a Mixamo figure's wave for a kit figure): through a map of their bones, guessed by names and by the shape of the skeletons, kept in the project and corrected with `bones`. The clips become `model`'s own made clips (clip_edit opens them). First without `clips` to read the map, then with them, then look with model_sheet `clip` beside the same clip of `from`: a limb that goes wrong is a wrong pair. No feet are planted: proportions far apart make them slide or sink. For the same bone names share_model_clips needs no copy. One undo step.
+    /// Carries clips of one model over to another whose skeleton has other bones (a wolf's attack for a cow, a Mixamo figure's wave for a kit figure): through a map of their bones, guessed by names and by the shape of the skeletons, corrected with `bones` (kept in the project then). The clips become `model`'s own made clips (clip_edit opens them), in the list of every model of the same file; one that file holds already as it would be carried is used, not written again. First without `clips` to read the map, then with them, then look with model_sheet `clip` beside the same clip of `from`: a limb that goes wrong is a wrong pair. No feet are planted: proportions far apart make them slide or sink. For the same bone names share_model_clips needs no copy. One undo step.
     #[tool]
     carry_clips: CarryClips(p: CarryClipsParams) => ed.mcp_carry_clips(p);
     /// Edits the frames of a texture's image: copy / clear a row, duplicate a frame into the next column, nudge a frame's pixels, replace a colour (in a frame, a row or the whole texture). Writes the PNG and reloads the art; view_image shows the result.

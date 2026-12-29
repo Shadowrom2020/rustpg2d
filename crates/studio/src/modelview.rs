@@ -6,6 +6,8 @@
 //! keys on a strip of time under it, saved into the model's file of made clips and given to an animation. All of that is
 //! `editor_core::clipedit`; the clip edited is shown by value, as the game will draw it once it is saved. A pose is copied out of
 //! any clip shown and pasted, also mirrored. A picked hand, foot or paw has a square on it: dragged, the two bones above it follow.
+//! What is posed is keyed at the playhead or, *Apply to all keys*, given to every key those bones have. *Holds* puts an item of the project
+//! into its hand, on its arm or its back, where the game puts it.
 //! While the pointer is over the view, Ctrl+Z and Ctrl+Y are the edited clip's own.
 //!
 //! The pose, its joints' places and the camera are the engine's (`Models::clip_pose`, `Orbit`): the
@@ -17,7 +19,8 @@ use editor_core::modelcheck::{BASE, EXTRAS};
 use editor_core::Workspace;
 use gfx::prelude::Vec3;
 use rustpg_engine::defs::Appearance;
-use rustpg_engine::render::model::{ClipOf, ClipPose, Orbit};
+use rustpg_engine::defs::{Database, EquipSlot, ItemDef};
+use rustpg_engine::render::model::{ClipOf, ClipPose, Gear, Orbit};
 
 /// The picture's size.
 const SIZE: egui::Vec2 = vec2(440.0, 380.0);
@@ -36,8 +39,8 @@ const NAMES: f32 = 130.0;
 const ROW: f32 = 18.0;
 const ROWS: f32 = 198.0;
 /// The script's words that are this view's (`ModelStage::word` hands them on).
-pub const WORDS: [&str; 34] = [
-    "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "reach", "key", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip", "copypose", "paste", "pastemirrored",
+pub const WORDS: [&str; 36] = [
+    "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "holds", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "reach", "key", "keyall", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip", "copypose", "paste", "pastemirrored",
     "mirrorclip", "undo", "redo",
 ];
 
@@ -53,6 +56,8 @@ pub struct ModelView {
     pub bone: Option<String>,
     /// The skeleton is drawn over the model.
     pub bones: bool,
+    /// The item it holds or has on its back, by its id.
+    pub holds: Option<String>,
     /// The name typed for a new clip or a copy.
     pub name: String,
     /// What making clips said last.
@@ -89,8 +94,27 @@ pub struct ModelView {
 
 impl Default for ModelView {
     fn default() -> ModelView {
-        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, name: String::new(), said: String::new(), ring: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), given: None, size: SIZE, called: "The model in 3D", alone: false, screen: None, input: Default::default(), texture: None }
+        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, holds: None, name: String::new(), said: String::new(), ring: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), given: None, size: SIZE, called: "The model in 3D", alone: false, screen: None, input: Default::default(), texture: None }
     }
+}
+
+/// Item `id` where a figure has it: a shield or a lantern in the left hand, a backpack on its back, a weapon, a tool and anything else
+/// in the hand its kind goes in.
+fn holding(db: &Database, id: Option<&str>) -> Gear {
+    let Some(d) = id.and_then(|id| db.item(id)) else { return Gear::default() };
+    let item = Some(d.id.clone());
+    let gear = Gear { ready: true, ..Default::default() };
+    match d.equip_slot() {
+        Some(EquipSlot::Offhand) => Gear { offhand: item, ..gear },
+        Some(EquipSlot::Back) => Gear { back: item, ..gear },
+        _ => Gear { weapon: item, ..gear },
+    }
+}
+
+/// An item's name; with its id when another has the same.
+fn item_label(db: &Database, d: &ItemDef) -> String {
+    let name = if d.name.is_empty() { &d.id } else { &d.name };
+    if db.items.iter().filter(|o| o.model.is_some() && o.name == d.name).count() > 1 { format!("{name} ({})", d.id) } else { name.clone() }
 }
 
 /// `yaw` degrees as -180 to 180.
@@ -144,7 +168,7 @@ impl ModelView {
         !self.alone && self.clip.is_some() && ws.made.edits.get(id).map(|e| &e.clip.name) == self.clip.as_ref()
     }
 
-    /// `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off]` for scripts; while a clip is
+    /// `seen=YAW,ELEVATIONxZOOM [pan=X,Y] bone=NAME|- clip=NAME|- at=S/S playing|paused [loop] [bones=off] [holds=ITEM]` for scripts; while a clip is
     /// edited ` edit=NAME keys=N rows=N fps=N [reach=X,Y,Z] facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` after it
     /// (`reach`: where the picked hand, foot or paw is; `facing`: how far the game turns the whole clip to face the front where an animation plays it without *Keep as made*, else 0; `undo`, `redo`: the steps in the clip;
     /// `posed`: not keyed yet). With a pose copied ` copied=CLIP@S` (`copied=rest`) before that.
@@ -167,7 +191,7 @@ impl ModelView {
         };
         let copied = ws.made.pose.as_ref().filter(|p| p.model == id).map_or(String::new(), |p| p.from.as_ref().map_or(" copied=rest".into(), |(c, at)| format!(" copied={c}@{at:.2}")));
         format!(
-            "seen={:.0},{:.0}x{zoom}{pan} bone={} clip={} at={:.2}/{:.2} {}{}{}{copied}{edit}",
+            "seen={:.0},{:.0}x{zoom}{pan} bone={} clip={} at={:.2}/{:.2} {}{}{}{}{copied}{edit}",
             o.yaw,
             o.elevation,
             name(&self.bone),
@@ -176,14 +200,16 @@ impl ModelView {
             self.seconds(&clips(ws, id, look)),
             if self.playing { "playing" } else { "paused" },
             if self.looping { " loop" } else { "" },
-            if self.bones { "" } else { " bones=off" }
+            if self.bones { "" } else { " bones=off" },
+            self.holds.as_ref().map_or(String::new(), |i| format!(" holds={i}"))
         )
     }
 
     /// The script's words ([`WORDS`]): `turn YAW ELEVATION` (degrees) or `turn game`, `zoom N`, `pan X Y`, `centre`, `bone NAME|-`,
-    /// `boneat NAME` (where it is in the window), `bones on|off`, `clip NAME|-`, `time SECONDS`, `play`, `pause`,
+    /// `boneat NAME` (where it is in the window), `bones on|off`, `holds ITEM|-` (an item of the project, by its id), `clip NAME|-`, `time SECONDS`, `play`, `pause`,
     /// `loop on|off`; making clips: `newclip NAME`, `copyclip NAME` (of the clip shown), `editclip NAME`, `deleteclip NAME`,
-    /// `pose X Y Z` / `move X Y Z` (the picked bone, at the playhead), `reach X Y Z` (the picked hand, foot or paw put there), `key`, `unkey`, `movekey FROM TO`, `keyat SECONDS` (where
+    /// `pose X Y Z` / `move X Y Z` (the picked bone, at the playhead), `reach X Y Z` (the picked hand, foot or paw put there), `key`, `keyall` (what is
+    /// posed, given to every key), `unkey`, `movekey FROM TO`, `keyat SECONDS` (where
     /// the picked bone's key is in the window), `length S`, `clipfps N`, `plays ANIM`, `saveclip`, `discardclip`,
     /// `copypose` (of the clip shown, at the playhead), `paste`, `pastemirrored`, `mirrorclip`, `undo`, `redo`.
     pub fn word(&mut self, ws: &mut Workspace, id: &str, look: &Appearance, args: &[String]) -> Result<(), String> {
@@ -212,6 +238,12 @@ impl ModelView {
                 println!("[model] {rest}@{:.0},{:.0}", p.x, p.y);
             }
             "bones" => self.bones = arg(1) != "off",
+            "holds" if rest == "-" => self.holds = None,
+            "holds" => match ws.project.db.item(&rest) {
+                None => return Err(format!("no item {rest}")),
+                Some(d) if d.model.is_none() => return Err(format!("{rest} has no 3D model: there is nothing to hold")),
+                Some(_) => self.holds = Some(rest),
+            },
             "clip" if rest == "-" => self.show_clip(None),
             "clip" => {
                 let clips = clips(ws, id, look);
@@ -247,7 +279,7 @@ impl ModelView {
                 let p = self.marks.iter().find(|m| m.0 == bone && (m.1 - t).abs() < 0.006).ok_or_else(|| format!("no key of {bone} at {t} s is shown"))?.2;
                 println!("[model] key@{:.0},{:.0}", p.x, p.y);
             }
-            w @ ("pose" | "move" | "reach" | "key" | "unkey" | "movekey" | "length" | "clipfps" | "paste" | "pastemirrored" | "mirrorclip" | "undo" | "redo") => {
+            w @ ("pose" | "move" | "reach" | "key" | "keyall" | "unkey" | "movekey" | "length" | "clipfps" | "paste" | "pastemirrored" | "mirrorclip" | "undo" | "redo") => {
                 if !self.editing(ws, id) {
                     return Err("the clip shown isn't being edited (newclip, copyclip or editclip NAME)".into());
                 }
@@ -260,6 +292,7 @@ impl ModelView {
                     "move" => ws.clip_move(id, &bone, three("move X Y Z")?, at),
                     "reach" => ws.clip_reach(id, &bone, three("reach X Y Z")?, at),
                     "key" => ws.clip_key(id, &bone, at),
+                    "keyall" => ws.clip_key_all(id, &bone, at),
                     "unkey" => ws.clip_unkey(id, &bone, at),
                     "movekey" => ws.clip_move_key(id, &bone, number(1, "movekey FROM TO")?, number(2, "movekey FROM TO")?),
                     "length" => ws.clip_length(id, number(1, "length SECONDS")?),
@@ -276,7 +309,7 @@ impl ModelView {
     fn pose(&self, ws: &Workspace, id: &str, look: &Appearance) -> Option<ClipPose> {
         let made = if self.editing(ws, id) { ws.clip_shown(id, self.time) } else { None };
         let clip = made.as_ref().or(self.given.as_ref()).map(ClipOf::Given).unwrap_or_else(|| self.clip.as_deref().map_or(ClipOf::Rest, |c| ws.clip_of(&look.model, c)));
-        ws.assets.models.clip_pose(&ws.project.db, look, clip, self.time)
+        ws.assets.models.clip_pose_with(&ws.project.db, look, &holding(&ws.project.db, self.holds.as_deref()), clip, self.time)
     }
 
     /// *Centre on the bone*: the picked bone's place in the picture's middle.
@@ -366,6 +399,7 @@ impl ModelView {
                     }
                     ui.checkbox(&mut self.bones, "Bones").on_hover_text("Its skeleton drawn over it");
                 });
+                self.holds_row(ui, ws);
                 ui.horizontal(|ui| {
                     ui.label(match &self.bone {
                         Some(b) => format!("Bone: {b}"),
@@ -393,6 +427,33 @@ impl ModelView {
             self.strip(ui, ws, id, seconds);
             self.keys(ui, ws, id, Rect::from_min_max(from, ui.min_rect().max));
         }
+    }
+
+    /// *Holds*: the project's items that have a 3D model, by name.
+    fn holds_row(&mut self, ui: &mut egui::Ui, ws: &Workspace) {
+        let db = &ws.project.db;
+        // (One that was deleted meanwhile, or lost its model.)
+        if self.holds.as_ref().is_some_and(|i| db.item(i).is_none_or(|d| d.model.is_none())) {
+            self.holds = None;
+        }
+        ui.horizontal(|ui| {
+            let l = ui.label("Holds").on_hover_text("An item in its hand, on its arm or its back, where the game puts it: for posing the hands of a bowman or a guard. Only in this picture");
+            let shown = self.holds.as_ref().and_then(|i| db.item(i)).map_or("nothing".to_string(), |d| item_label(db, d));
+            egui::ComboBox::from_id_salt("what it holds").selected_text(shown).width(190.0).height(320.0).show_ui(ui, |ui| {
+                if ui.selectable_label(self.holds.is_none(), "nothing").clicked() {
+                    self.holds = None;
+                }
+                let mut items: Vec<(String, &str)> = db.items.iter().filter(|d| d.model.is_some()).map(|d| (item_label(db, d), d.id.as_str())).collect();
+                items.sort_by_key(|i| i.0.to_lowercase());
+                for (name, id) in items {
+                    if ui.selectable_label(self.holds.as_deref() == Some(id), name).clicked() {
+                        self.holds = Some(id.to_string());
+                    }
+                }
+            })
+            .response
+            .labelled_by(l.id);
+        });
     }
 
     /// Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z over the view (`rect`): the edited clip's own steps, not the project's history. In a field
@@ -552,12 +613,17 @@ impl ModelView {
                             self.stop(ws, id);
                             done = Some(ws.clip_key(id, &bone, self.time));
                         }
+                        // (A hand dragged: its arm is what is posed.)
+                        let posed = now.draft || now.place.is_some() && ws.made.edits[id].not_keyed_at(self.time);
+                        let r = ui.add_enabled(posed, egui::Button::new("Apply to all keys")).on_hover_text("What was just changed here, changed as much at every key the bone has: for the whole clip instead of this moment. No key is added");
+                        if r.on_disabled_hover_text("Turn or move the bone first: the difference is given to all its keys").clicked() {
+                            self.stop(ws, id);
+                            done = Some(ws.clip_key_all(id, &bone, self.time));
+                        }
                         if ui.add_enabled(now.key || now.draft, egui::Button::new("Remove key")).on_disabled_hover_text("The bone has no key at this moment").clicked() {
                             done = Some(ws.clip_unkey(id, &bone, self.time));
                         }
-                        // (A hand dragged: its arm is what is posed.)
-                        let limb = now.place.is_some() && ws.made.edits[id].not_keyed_at(self.time);
-                        match (now.draft || limb, now.key) {
+                        match (posed, now.key) {
                             (true, _) => ui.colored_label(ui.visuals().warn_fg_color, "not keyed yet"),
                             (_, true) => ui.weak("a key is here"),
                             _ => ui.weak("between its keys"),

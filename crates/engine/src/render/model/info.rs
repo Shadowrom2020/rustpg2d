@@ -10,8 +10,9 @@ impl Models {
 
     /// What to know before using model `id`: its size, its colours and
     /// colour features, its bones and animations, and for a piece the bones the figures it fits
-    /// lack. Lines starting with `!` are problems. None = the model isn't loaded.
-    pub fn check(&self, db: &Database, id: &str) -> Option<Vec<String>> {
+    /// lack. Lines starting with `!` are problems. None = the model isn't loaded. `figure`: somebody is or can be drawn as it, so the
+    /// animations every figure plays are asked of it (a chest's or a tree's are not).
+    pub fn check(&self, db: &Database, id: &str, figure: bool) -> Option<Vec<String>> {
         let l = self.get(id)?;
         let m = &l.model;
         let mut out = Vec::new();
@@ -41,12 +42,12 @@ impl Models {
         }
         // The size of one pixel of the drawn figure in the model's units, and the model's finest
         // detail against it (the shortest edge of a triangle).
-        let figure = match &l.def.part {
+        let drawn = match &l.def.part {
             Some(p) => p.fits.iter().find_map(|b| self.get(b)),
             None => Some(l),
         };
         let edge = m.indices.as_chunks::<3>().0.iter().flat_map(|t| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])]).map(|(a, b)| (m.vertices[a as usize].pos - m.vertices[b as usize].pos).length()).filter(|d| *d > 1e-6).fold(f32::MAX, f32::min);
-        if let Some(f) = figure.filter(|_| edge < f32::MAX) {
+        if let Some(f) = drawn.filter(|_| edge < f32::MAX) {
             let px = edge * f.ppu;
             out.push(format!("its finest detail is {px:.2} pixels of the drawn figure{}", if px < 0.75 { " (finer than a pixel: it won't show)" } else { "" }));
         }
@@ -74,15 +75,17 @@ impl Models {
                 }
             }
             None => {
-                out.push(format!("a figure {} px tall ({:.3} of its own units), {} bones, hands: {}", l.def.height, l.height, m.joints.len(), match (l.hands[0].is_some(), l.hands[1].is_some()) {
+                let what = format!("{} px tall ({:.3} of its own units), {} bones", l.def.height, l.height, m.joints.len());
+                out.push(if !figure { format!("no figure, {what}") } else { format!("a figure {what}, hands: {}", match (l.hands[0].is_some(), l.hands[1].is_some()) {
                     (true, true) => "both",
                     (true, false) => "right only",
                     (false, true) => "left only",
                     _ => "none (it can't hold items)",
-                }));
+                }) });
                 // (Work animations, sitting and weapon stances are extras; these four every figure plays.)
                 for anim in ["walk", "idle", "attack", "hurt"] {
                     match l.def.clip_of(anim) {
+                        None if !figure => {}
                         None => out.push(format!("! no clip for the animation {anim}")),
                         Some(c) if m.clip(&c.clip).is_none() => out.push(format!("! the animation {anim} plays the clip {}, which its files don't have", c.clip)),
                         _ => {}

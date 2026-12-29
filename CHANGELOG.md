@@ -26,11 +26,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - **Keep as made:** the game turns the clips of people as a whole so that they face the front; one made in the editor is shown as it was made, and the
     animation that plays it keeps it so (a figure laid on its side stays as it was laid). A checkbox in the animation's row, off for all clips there were
     before: they look as they did. In the file `as_made: true` beside the clip; word: `model asmade ANIM on|off`.
+  - *Holds* puts an item of the project into the figure's hand, on its arm or its back while a clip is made (word: `model holds ITEM`), and the agents' `model_sheet` shows
+    a clip by its name with `weapon`, `offhand`, `back` and `worn` as it does an animation.
+  - *Apply to all keys* gives what was changed at one moment to every key of the bone, as one step: for clips with a key in every frame. Word: `model keyall`; for agents `whole` in `clip_key`.
+  - For agents `model_info` with `clip` and `at` says how every bone is turned and where hands, feet and hips are at that moment, and `clip_key` goes on from there with `turn_by`, `move_by` and `reach_by`.
   - The manual's *Making an animation* (chapter 6) goes through it step by step.
 - **Clips carried over between different skeletons:** *Carry clips over…* in the model workshop gives a model clips of another one whose bones have other
   names and rest another way: a wolf's attack for a cow, a figure's walk for one from another program. Which bone is which is guessed (equal names, names alike,
   the shape of the skeletons) and shown as a table to correct by hand, beside both models in the same moment of the clip. The clips become the model's own made
-  clips, one step of the history. The table is kept in the editor's data of the project. For scripts: `model carryfrom`, `bonemap`, `carryclip`, `carryturn`, `carrytick`,
+  clips, one step of the history. Models drawn from one file share them: a clip that is there already is mapped, not written again. A table corrected by hand is kept in the editor's data of the project. For scripts: `model carryfrom`, `bonemap`, `carryclip`, `carryturn`, `carrytick`,
   `carryreplace`, `carryover`, `carryclose`; for agents the tool `carry_clips`. In the engine: `Model::clip_carried`.
 - **What this model still lacks:** the model workshop lists the animations this project asks of a figure's model and it hasn't got (the five every
   figure plays, those of the weapons its characters hold, their work, seats and beds) with who asks for each and what the game does meanwhile, and the bones held
@@ -44,6 +48,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ### Changed
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.
+- The model check asks only figures for hands and for walk, idle, attack and hurt: a chest or a tree is no longer told that it lacks them.
+- Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ## 0.46.0-alpha.1 — 2026-12-28
 

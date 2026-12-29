@@ -120,12 +120,17 @@ struct Script {
     pointer: egui::Pos2,
     /// Frames since the last of that input was taken in.
     settled: u32,
+    /// Frames a `clickon` has waited for its control, greyed out in what was drawn last, to be usable.
+    greyed: u32,
     /// What the editor put on the clipboard last (a script's Ctrl+V pastes it, as the system's
     /// clipboard would; empty: nothing is pasted, as egui-winit sends no paste then).
     clipboard: String,
     /// Whether a script drives the window (`RUSTPG_STUDIO_SCRIPT` was given).
     drives: bool,
 }
+
+/// How many frames a script's `clickon` waits for a greyed-out control before it says that it is disabled.
+const GREYED_FRAMES: u32 = 5;
 
 impl Script {
     /// The pointer moved to `pos`, and a click there when `click` (`how`: `ctrl` = with Ctrl
@@ -149,7 +154,7 @@ impl Script {
 
     fn from_env() -> Script {
         let text = std::env::var("RUSTPG_STUDIO_SCRIPT").unwrap_or_default();
-        Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new(), drives: !text.trim().is_empty() }
+        Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, greyed: 0, clipboard: String::new(), drives: !text.trim().is_empty() }
     }
 
     /// A key, or a chord (`ctrl+f`, `ctrl+shift+p`, `Enter`), as the window gets it from a
@@ -258,6 +263,13 @@ impl Studio {
                 self.script.cmds.push_front(cmd);
                 return;
             }
+            // (Greyed out in the last frame: what was typed, or the word before this one, may be about to change that.)
+            if cmd[0] == "clickon" && self.script.greyed < GREYED_FRAMES && labels::greyed_out(ctx, &cmd[1..]) {
+                self.script.greyed += 1;
+                self.script.cmds.push_front(cmd);
+                return;
+            }
+            self.script.greyed = 0;
             // (`RUSTPG_PERF`: what each line took, `[perf] editor word=WORD ms=N`.)
             let (word, began) = (rustpg_engine::perf::on().then(|| cmd.iter().take(3).cloned().collect::<Vec<_>>().join("_")), std::time::Instant::now());
             self.word(ctx, cmd);
@@ -647,7 +659,7 @@ mod tests {
         editor_core::files::create_project(&dir).unwrap();
         let ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();
         let shell = shell::Shell::around(ws, Default::default());
-        let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new(), drives: false };
+        let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, greyed: 0, clipboard: String::new(), drives: false };
         let mut studio = Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, perf_frames: 0, perf_time: 0.0, closing: false, window_shots: std::sync::mpsc::channel() };
         let ctx = egui::Context::default();
         let words: Vec<String> = words::WORDS.iter().map(|(w, _)| w.to_string()).collect();

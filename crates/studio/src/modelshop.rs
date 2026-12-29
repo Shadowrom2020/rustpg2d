@@ -1045,6 +1045,25 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// A clip saved on the hero is in the farmer's list of clips, who is drawn from the same file.
+    #[test]
+    fn a_clip_saved_on_the_hero_is_offered_on_the_farmer() {
+        let (mut h, dir) = harness("same-file", "farmer", &["hero", "farmer"]);
+        h.state_mut().ws.clip_new("hero", "salute").unwrap();
+        h.state_mut().ws.clip_save("hero").unwrap();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "The clip of Hurt").click();
+        h.run();
+        // (It lies further down the list than what shows.)
+        h.get_by_label_contains("salute  ·").click_accesskit();
+        h.run();
+        h.run();
+        let played = h.state().ws.project.db.model("farmer").unwrap().clip_of("hurt").cloned().unwrap();
+        assert!(played.clip == "salute" && played.as_made, "{played:?}");
+        assert!(h.state_mut().ws.clip_delete("hero", "salute").unwrap_err().contains("hurt of farmer"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// Falling when defeated (`die`) is offered like the other animations: added from the list,
     /// it gets a clip (the first of its files) and is shown played.
     #[test]

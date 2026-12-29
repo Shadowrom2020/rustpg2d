@@ -603,6 +603,12 @@ pub fn made_file(def: &ModelDef) -> String {
     format!("{stem}_made.glb")
 }
 
+/// What is said of the other models `ids` that have a file of made clips in their lists (None: there are none).
+pub(crate) fn listed_too(ids: &[String]) -> Option<String> {
+    let more = if ids.len() > 3 { format!(" and {} more", ids.len() - 3) } else { String::new() };
+    (!ids.is_empty()).then(|| format!("In the list of {}{more} too: the same model file", ids.iter().take(3).cloned().collect::<Vec<_>>().join(", ")))
+}
+
 impl Workspace {
     /// Model `id` for making clips, or why it can't have any of its own.
     pub(crate) fn clip_model(&self, id: &str) -> Result<(&ModelDef, &Model), String> {
@@ -711,7 +717,44 @@ impl Workspace {
         if m.clip(name).is_some() || self.names_in(&self.project.root.join(made_file(def))).iter().any(|n| n == name) {
             return Err(format!("{id} has a clip {name} already: choose another name"));
         }
+        if let Some(other) = self.clip_held_by(id, name) {
+            return Err(format!("{other} is drawn from the same model file and has a clip {name} already: choose another name"));
+        }
         Ok(())
+    }
+
+    /// The other models drawn from model `id`'s file on that file's own skeleton: what is made for one fits them all (a build,
+    /// `bone_scales`, widens the flesh and leaves the joints where they are).
+    fn of_the_same_file<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a ModelDef> {
+        let file = self.project.db.model(id).map(|d| &d.file);
+        self.project.db.models.iter().filter(move |d| d.id != id && Some(&d.file) == file && d.part.is_none() && d.rig.is_none())
+    }
+
+    /// Which of the clips `names` model `d` has in one of its files besides that of made clips.
+    fn held_beside(&self, d: &ModelDef, names: &[String]) -> Option<String> {
+        let rel = made_file(d);
+        std::iter::once(&d.file).chain(d.clip_paths()).filter(|f| **f != rel).find_map(|f| self.names_in(&self.project.root.join(f)).into_iter().find(|n| names.contains(n)))
+    }
+
+    /// The model of the same file as model `id` that has a clip `name` in another file: one made by that name would take its place there.
+    fn clip_held_by(&self, id: &str, name: &str) -> Option<String> {
+        let name = [name.to_string()];
+        self.of_the_same_file(id).find(|d| self.held_beside(d, &name).is_some()).map(|d| d.id.clone())
+    }
+
+    /// The other models that list the file of clips made for model `id` once it is `now`: every one drawn from the same model file,
+    /// so that a clip made on one is there for all. Then those left out, each with why: a clip of the file would take the place
+    /// of one the model has by that name.
+    pub(crate) fn made_for_too(&self, id: &str, now: &[u8]) -> (Vec<String>, Vec<String>) {
+        let names = rustpg_engine::model::clip_names(now).unwrap_or_default();
+        let (mut with, mut without) = (Vec::new(), Vec::new());
+        for d in self.of_the_same_file(id) {
+            match self.held_beside(d, &names).filter(|_| !d.clip_files.contains(&made_file(d))) {
+                Some(n) => without.push(format!("Not in the list of {}: it has another clip {n}", d.id)),
+                None => with.push(d.id.clone()),
+            }
+        }
+        (with, without)
     }
 
     fn clip_free(&self, id: &str) -> Result<(), String> {
@@ -762,7 +805,7 @@ impl Workspace {
         }
         let (def, m) = self.clip_model(id)?;
         let names = self.names_in(&self.project.root.join(made_file(def)));
-        let free = |n: &String| m.clip(n).is_none() && !names.contains(n);
+        let free = |n: &String| m.clip(n).is_none() && !names.contains(n) && self.clip_held_by(id, n).is_none();
         let name = std::iter::once(anim.clone()).chain((2..).map(|k| format!("{anim}_{k}"))).find(free).unwrap_or_default();
         self.clip_new(id, &name)?;
         if let Some(e) = self.made.edits.get_mut(id) {
@@ -1336,7 +1379,8 @@ impl Workspace {
         (saved, failed)
     }
 
-    /// *Save clip*: the edited clip of model `id` written into its file of made clips, which its definition lists from then on.
+    /// *Save clip*: the edited clip of model `id` written into its file of made clips, which its definition lists from then on and
+    /// that of every other model drawn from the same file: the clip is offered on them too, and none of their animations plays it yet.
     /// One step of the history: undo writes the file back as it was.
     pub fn clip_save(&mut self, id: &str) -> Result<String, String> {
         let (e, m) = self.clip_edit(id)?;
@@ -1352,12 +1396,14 @@ impl Workspace {
         let has = |a: &str| self.project.db.model(id).and_then(|d| d.clip_of(a)).is_some_and(|c| m.clip(&c.clip).is_some());
         let plays = e.for_anim.clone().filter(|a| !e.in_file() && !has(a));
         let map = plays.as_ref().map(|a| ClipMap { anim: a.clone(), clip: name.clone(), fps, hit: None, as_made: true });
+        let (too, without) = self.made_for_too(id, &bytes);
+        let new: Vec<String> = too.iter().filter(|o| self.project.db.model(o).is_some_and(|d| !d.clip_files.contains(&rel))).cloned().collect();
         self.write_made(&rel, was, Some(bytes), &format!("Save the clip {name}"), |d| {
+            if (d.id == id || new.contains(&d.id)) && !d.clip_files.contains(&rel) {
+                d.clip_files.push(rel.clone());
+            }
             if d.id != id {
                 return;
-            }
-            if !d.clip_files.contains(&rel) {
-                d.clip_files.push(rel.clone());
             }
             if let Some(map) = map.clone() {
                 d.clips.retain(|c| c.anim != map.anim);
@@ -1368,7 +1414,10 @@ impl Workspace {
         if let Some(e) = self.made.edits.get_mut(id) {
             e.kept = Some((clip, fps));
         }
-        let said = format!("Saved the clip {name} in {rel}{}", plays.map_or(String::new(), |a| format!(": {a} plays it")));
+        let mut said = format!("Saved the clip {name} in {rel}{}", plays.map_or(String::new(), |a| format!(": {a} plays it")));
+        for more in listed_too(&new).into_iter().chain(without) {
+            said += &format!(". {more}");
+        }
         self.set_status(said.clone());
         Ok(said)
     }
@@ -1384,14 +1433,16 @@ impl Workspace {
     }
 
     /// *Delete*: clip `name`, made for model `id`, leaves its file (the last one takes the file with it). Refused while an
-    /// animation plays it. One step of the history.
+    /// animation plays it, on any model that has it from that file. One step of the history.
     pub fn clip_delete(&mut self, id: &str, name: &str) -> Result<String, String> {
         let (def, _) = self.clip_model(id)?;
         if !self.made_clips(id).iter().any(|n| n == name) {
             return Err(format!("{name} is no clip made for {id}"));
         }
         let rel = made_file(def);
-        let users: Vec<&ModelDef> = self.project.db.models.iter().filter(|d| d.clip_files.contains(&rel)).collect();
+        // (Also one that shares the file as clips of another model, and one on the skeleton of such a model: it plays that one's clips.)
+        let lists = |d: &ModelDef| d.clip_paths().any(|f| *f == rel);
+        let users: Vec<&ModelDef> = self.project.db.models.iter().filter(|d| lists(d) || d.rig.as_ref().and_then(|r| self.project.db.model(&r.template)).is_some_and(lists)).collect();
         let played: Vec<String> = users.iter().flat_map(|d| d.clips.iter().filter(|c| c.clip == name).map(|c| if d.id == id { c.anim.clone() } else { format!("{} of {}", c.anim, d.id) })).collect();
         if !played.is_empty() {
             return Err(format!("{name} is played by {}: give it another clip first", played.join(", ")));
@@ -1406,6 +1457,7 @@ impl Workspace {
         self.write_made(&rel, Some(was), (!last).then_some(left), &format!("Delete the clip {name}"), |d| {
             if last {
                 d.clip_files.retain(|f| *f != rel);
+                d.shared_clips.retain(|f| *f != rel);
             }
         })?;
         let said = format!("Deleted the clip {name} (Undo brings it back)");
@@ -2190,6 +2242,80 @@ pub(crate) mod tests {
         let said: Vec<bool> = (0..3).map(|k| ws.clip_gimbal("hero", &hips, handle(Act::Move, k), 0.1).unwrap().contains("over its feet")).collect();
         assert!(said.iter().filter(|s| **s).count() >= 2, "{said:?}");
         assert!(ws.clip_gimbal("hero", &hips, handle(Act::Turn, 0), f32::NAN).is_err() && ws.clip_grip("hero", "Tail", Axes::Local, 0.5).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Models drawn from one file (a ginger cat, a stout one): a clip saved on one is offered on the others too, in the same step, and
+    /// is not deleted while one of them plays it. A model with a clip of that name from elsewhere keeps its own.
+    #[test]
+    fn a_saved_clip_is_there_for_every_model_of_the_file() {
+        use rustpg_engine::defs::{BoneScale, ModelPart, RigFit};
+        const CLIPS: &str = "models/cat_clips.glb";
+        const MADE: &str = "models/cat_made.glb";
+        let (mut ws, dir) = scratch("shared", "cat", &["assets/starter_library/models/cat.glb", "assets/starter_library/models/cat_clips.glb"], "cat_idle");
+        let cat = ws.project.db.model("cat").unwrap().clone();
+        let more = |id: &str| ModelDef { id: id.into(), clip_files: Vec::new(), ..cat.clone() };
+        ws.project.db.models.extend([
+            ModelDef { clip_files: vec![CLIPS.into()], ..more("ginger") },
+            ModelDef { bone_scales: vec![BoneScale { bone: "hips".into(), width: 1.3, depth: 1.0 }], ..more("stout") },
+            ModelDef { part: Some(ModelPart { slot: "hat".into(), ..Default::default() }), clips: Vec::new(), ..more("piece") },
+            ModelDef { rig: Some(RigFit { template: "cat".into(), ..Default::default() }), ..more("fitted") },
+            ModelDef { file: "models/other.glb".into(), ..more("other") },
+        ]);
+        std::fs::copy(dir.join("models/cat.glb"), dir.join("models/other.glb")).unwrap();
+        ws.project.db.reindex();
+        ws.save_defs().unwrap();
+        ws.assets.models = Models::load(&ws.project.db, &|rel| std::fs::read(dir.join(rel)));
+        ws.history_frame(None);
+        let lists = |ws: &Workspace| ws.project.db.models.iter().filter(|m| m.clip_files.iter().any(|f| f == MADE)).map(|m| m.id.clone()).collect::<Vec<_>>();
+        let steps = ws.timeline.done.len();
+        // (The stout one hasn't the clip file: its name for a clip out of it would take the cat's place all the same.)
+        assert!(ws.clip_new("stout", "cat_attack").unwrap_err().starts_with("cat is drawn from the same model file and has a clip cat_attack already"));
+        ws.clip_new("cat", "stretch").unwrap();
+        assert_eq!(ws.clip_save("cat").unwrap(), format!("Saved the clip stretch in {MADE}. In the list of ginger, stout too: the same model file"));
+        ws.history_frame(None);
+        assert_eq!((lists(&ws), ws.timeline.done.len()), (vec!["cat".to_string(), "ginger".into(), "stout".into()], steps + 1), "not the piece, the one on a template and the other file");
+        for id in ["ginger", "stout"] {
+            assert!(ws.made_clips(id) == ["stretch"] && ws.assets.models.model(id).unwrap().clip("stretch").is_some(), "{id}: read again");
+            assert!(ws.clip_played_by(id, "stretch").is_empty() && ws.project.db.model(id).unwrap().clips == cat.clips, "{id}: nothing plays it by itself");
+        }
+        let disk = rustpg_engine::project::Project::load(&dir).unwrap();
+        assert_eq!(disk.db.model("ginger").unwrap().clip_files, [CLIPS, MADE]);
+        // One step back the file and all three lists are as they were, one forward they have it again.
+        ws.undo().unwrap();
+        assert!(lists(&ws).is_empty() && !dir.join(MADE).exists() && ws.assets.models.model("ginger").unwrap().clip("stretch").is_none());
+        ws.redo().unwrap();
+        assert!(lists(&ws).len() == 3 && ws.assets.models.model("ginger").unwrap().clip("stretch").is_some());
+        // Played by another model, also by one that takes its clips from the cat's skeleton: it stays, and that model is named.
+        ws.model_play("ginger", "wave", Some("stretch")).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.clip_delete("cat", "stretch").unwrap_err(), "stretch is played by wave of ginger: give it another clip first");
+        ws.model_play("ginger", "wave", None).unwrap();
+        ws.model_play("fitted", "wave", Some("stretch")).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.clip_delete("cat", "stretch").unwrap_err(), "stretch is played by wave of fitted: give it another clip first");
+        ws.model_play("fitted", "wave", None).unwrap();
+        ws.history_frame(None);
+        // Edited on another of them it is the same clip; nobody new is said to have it.
+        ws.clip_open("stout", "stretch").unwrap();
+        ws.clip_length("stout", 2.0).unwrap();
+        assert_eq!(ws.clip_save("stout").unwrap(), format!("Saved the clip stretch in {MADE}"));
+        ws.history_frame(None);
+        assert_eq!(ws.assets.models.model("cat").unwrap().clip("stretch").unwrap().duration, 2.0);
+        ws.clip_delete("cat", "stretch").unwrap();
+        ws.history_frame(None);
+        assert!(lists(&ws).is_empty() && !dir.join(MADE).exists());
+        // One that got a clip of that name in a file of its own since: it keeps that and is left out.
+        ws.undo().unwrap();
+        std::fs::copy(dir.join(MADE), dir.join("models/bought.glb")).unwrap();
+        for d in ws.project.db.models.iter_mut().filter(|d| d.id == "ginger") {
+            d.clip_files = vec![CLIPS.into(), "models/bought.glb".into()];
+        }
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        ws.clip_new("cat", "yawn").unwrap();
+        assert_eq!(ws.clip_save("cat").unwrap(), format!("Saved the clip yawn in {MADE}. Not in the list of ginger: it has another clip stretch"));
+        assert_eq!(lists(&ws), ["cat", "stout"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 

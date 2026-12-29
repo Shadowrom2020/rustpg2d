@@ -97,6 +97,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   walks the run-up as part of the way, also a step back for it and over difficult ground, as long as the movement lasts. The tiles reached by a jump are green, the
   landings framed. Movement along the gap, or before an attack, no longer counts as a run-up, nobody jumps through a thin wall, and *Stay* also drops the attack or the
   picking up the move was for. Monsters jump by the same rules. For scripts: `turn reach X Y`.
+- **The marks of a move in the dark:** the reachable tiles, the jumps' landings, the way, a spell's area and the cursor in a fight, and outside fights the way of a click and the
+  pointer's tile, were dimmed with the world and hardly seen in an unlit place. They are drawn over the darkness now, in their own colours; the world stays as dark as it was.
 - **A teleport into a zone counts as entering it:** a *Teleport* to a spawn point of the same map (an event, `teleport()`, a portal), a
   fall's landing, a fall into a chasm and the climb out of it now run the *Enter* events of the zones there and the *Leave* events of those left, as walking does, and
   a quest step that asks to reach the zone is done; a trap there springs. A portal, a drop or a way out one is put down in doesn't lead on. Events that

@@ -354,8 +354,7 @@ impl Game {
         }
     }
 
-    /// Overlays on the map (in the world camera): reachable tiles, the path, foes in reach, the
-    /// cursor and whose turn it is.
+    /// Overlays on the map (in the world camera): everyone's ring, whose turn it is, what a breath covered.
     pub(in crate::runtime) fn draw_fight_world(&self) {
         let Some(c) = &self.fight else { return };
         let ts = self.ts();
@@ -394,9 +393,14 @@ impl Game {
                 draw_rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0, Color::new(1.0, 0.45, 0.15, 0.34 * c.covered.1.min(1.0)));
             }
         }
-        if !self.players_turn() {
-            return;
-        }
+    }
+
+    /// The marks of the player's turn on the ground (in the world camera): reachable tiles, the path, a spell's area, the
+    /// cursor. Drawn after the light map where there is one: they aren't of the world, and are read in the dark as by day.
+    pub(in crate::runtime) fn draw_move_marks(&self) {
+        let Some(c) = self.fight.as_ref().filter(|_| self.players_turn()) else { return };
+        let (ts, me) = (self.ts(), c.current());
+        let tile_rect = |t: TilePos| self.on_deck(Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts));
         // Reachable tiles; those whose way leaves a foe's reach (an opportunity attack) in red.
         let here = self.who_tile(me.who);
         let threats = self.threatening_foes(me.who);

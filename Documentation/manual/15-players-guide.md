@@ -295,7 +295,7 @@ Outside fights too the world waits while a window is open: no clock and no count
 
 **Your turn** (and each companion's, unless you handed it to the AI):
 
-- **Move** up to your speed (30 ft = 9 m = 6 tiles; the blue tiles show where you reach, the green ones where a jump takes you): move the
+- **Move** up to your speed (30 ft = 9 m = 6 tiles; the blue tiles show where you reach, the green ones where a jump takes you; they show in the dark too): move the
   **cursor** with the arrows (or point with the mouse) and press E / Enter (or click). The line
   shows the way. Walking away from an enemy next to you lets it strike at you (an **opportunity
   attack**), even a single step, unless you *Disengage* first; stepping around it (staying next to

@@ -193,7 +193,8 @@ round ([Time of day](#time-of-day)).
   reaction), also by a single step away; a step that stays within its reach doesn't. Reach is the
   foe's melee reach: two tiles for a glaive or a reach monster. The move overlay
   shows the reachable tiles that would leave a foe's reach in red, and the path in red when it
-  provokes.
+  provokes. In the dark the overlay keeps its colours: only
+  the world is dimmed.
 - **0 hit points:** characters die (their *Defeated* triggers run) and stay where they fell as a
   [corpse](#corpses-and-loot) holding their loot and gear: a figure whose model has a *die* clip
   falls in it and lies in its last frame, one without vanishes in a white burst and lies as its

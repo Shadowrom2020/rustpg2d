@@ -50,6 +50,10 @@ pub(super) struct Dev {
     hist: Option<usize>,
     /// Time the console is open (cursor blink).
     time: f32,
+    /// What events did, while the editor's Play tab asks for it (`record.rs`).
+    pub(super) record: Option<Box<super::record::Record>>,
+    /// What the editor's Play tab has drawn over the world (`overlays.rs`).
+    pub(super) overlays: super::overlays::Overlays,
 }
 
 fn snapshot(dir: &Path) -> Vec<Stamp> {

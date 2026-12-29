@@ -20,6 +20,9 @@ pub struct ActionCtx {
     /// particular set off (a timer, a map's start, a quest step) reads the hero, and rolls its checks by the leader.
     /// `None`: nobody in particular; the hero who set it off himself rolls his own checks.
     pub subject: Option<Who>,
+    /// The number of the recorded event it belongs to, while the editor's play keeps a record of what events do
+    /// (`runtime/record.rs`; 0 = none).
+    pub event: u32,
 }
 
 impl ActionCtx {
@@ -43,6 +46,11 @@ pub enum Step {
 pub trait ActionHost {
     fn world(&mut self) -> &mut WorldState;
     fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step;
+    /// The runner carries out `action` now (a recorded game notes it, and gives an event nobody named a number in
+    /// [`ActionCtx::event`]: the rest of its queue gets it too).
+    fn action_begins(&mut self, _action: &Action, _ctx: &mut ActionCtx) {}
+    /// … and has: how an *If* or an *Ability check* went, whether the event waits for it.
+    fn action_done(&mut self, _ctx: &ActionCtx, _branch: Option<bool>, _waits: bool) {}
     /// Whether the last blocking action is still in progress.
     fn blocked(&mut self) -> bool;
     fn script_condition(&mut self, function: &str, ctx: &ActionCtx) -> bool;
@@ -113,11 +121,13 @@ enum Waiting {
 pub struct ActionRunner {
     queue: VecDeque<(Action, ActionCtx)>,
     waiting: Waiting,
+    /// The recorded event of the action it waits for ([`ActionCtx::event`]).
+    event: u32,
 }
 
 impl Default for ActionRunner {
     fn default() -> Self {
-        ActionRunner { queue: VecDeque::new(), waiting: Waiting::None }
+        ActionRunner { queue: VecDeque::new(), waiting: Waiting::None, event: 0 }
     }
 }
 
@@ -145,6 +155,18 @@ impl ActionRunner {
         !self.queue.is_empty() || !matches!(self.waiting, Waiting::None)
     }
 
+    /// The recorded events it is busy with, each with the actions it still has to do, the one it waits for first.
+    pub fn events(&self) -> Vec<(u32, usize)> {
+        let mut out: Vec<(u32, usize)> = if matches!(self.waiting, Waiting::None) || self.event == 0 { Vec::new() } else { vec![(self.event, 0)] };
+        for (_, ctx) in self.queue.iter().filter(|(_, c)| c.event != 0) {
+            match out.iter_mut().find(|(e, _)| *e == ctx.event) {
+                Some((_, left)) => *left += 1,
+                None => out.push((ctx.event, 1)),
+            }
+        }
+        out
+    }
+
     pub fn clear(&mut self) {
         self.queue.clear();
         self.waiting = Waiting::None;
@@ -169,18 +191,24 @@ impl ActionRunner {
         }
 
         for _ in 0..MAX_STEPS_PER_FRAME {
-            let Some((action, ctx)) = self.queue.pop_front() else { return };
+            let Some((action, mut ctx)) = self.queue.pop_front() else { return };
+            let named = ctx.event;
+            host.action_begins(&action, &mut ctx);
+            if ctx.event != named {
+                // (What was queued with it is the same event.)
+                self.queue.iter_mut().take_while(|(_, c)| c.event == named && c.owner == ctx.owner && c.subject == ctx.subject && c.item == ctx.item).for_each(|(_, c)| c.event = ctx.event);
+            }
+            self.event = ctx.event;
+            let mut branch = None;
             match &action {
-                Action::Wait { seconds } => {
-                    self.waiting = Waiting::Timer(*seconds);
-                    return;
-                }
+                Action::Wait { seconds } => self.waiting = Waiting::Timer(*seconds),
                 // Switched off: skipped, as if it weren't there.
                 Action::Off { .. } => {}
                 Action::If { conditions, then, otherwise } => {
                     let met = conditions_met(host, conditions, &ctx);
-                    let branch = if met { then } else { otherwise };
-                    self.push_front(branch.iter().cloned().map(|a| (a, ctx.clone())).collect());
+                    branch = Some(met);
+                    let next = if met { then } else { otherwise };
+                    self.push_front(next.iter().cloned().map(|a| (a, ctx.clone())).collect());
                 }
                 // Answers offered only under their conditions: the question asked with those
                 // that hold, the answer's own number kept.
@@ -191,8 +219,9 @@ impl ActionRunner {
                 }
                 Action::Check { what, save, dc, mode, then, otherwise } => {
                     let passed = host.event_check(&ctx, what, *save, *dc, *mode);
-                    let branch = if passed { then } else { otherwise };
-                    self.push_front(branch.iter().cloned().map(|a| (a, ctx.clone())).collect());
+                    branch = Some(passed);
+                    let next = if passed { then } else { otherwise };
+                    self.push_front(next.iter().cloned().map(|a| (a, ctx.clone())).collect());
                 }
                 Action::Roll { dice, var } => {
                     let w = host.world();
@@ -220,12 +249,18 @@ impl ActionRunner {
                 },
                 _ => match host.execute(&action, &ctx) {
                     Step::Continue => {}
-                    Step::Block => {
-                        self.waiting = Waiting::Host;
-                        return;
+                    Step::Block => self.waiting = Waiting::Host,
+                    Step::Insert(mut items) => {
+                        // (What follows from it is its event's too, but for another one's actions it raised.)
+                        items.iter_mut().filter(|(_, c)| c.event == 0).for_each(|(_, c)| c.event = ctx.event);
+                        self.push_front(items);
                     }
-                    Step::Insert(items) => self.push_front(items),
                 },
+            }
+            let waits = !matches!(self.waiting, Waiting::None);
+            host.action_done(&ctx, branch, waits);
+            if waits {
+                return;
             }
         }
         crate::say!(Events, "action runner hit {MAX_STEPS_PER_FRAME} steps in one frame; possible event loop");

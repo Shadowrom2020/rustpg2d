@@ -62,7 +62,7 @@ pub(super) struct Schedule {
     pub on: bool,
     /// Gone to another map (out of sight here until a stop brings it back).
     pub elsewhere: bool,
-    walker: Walker,
+    pub(super) walker: Walker,
 }
 
 impl Schedule {

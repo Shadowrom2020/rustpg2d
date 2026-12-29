@@ -327,7 +327,7 @@ pub(super) fn tick(g: &mut Game, keys: &[KeyCode]) {
 }
 
 /// One frame drawn: the texts in the order they were drawn.
-fn drawn(g: &mut Game) -> Vec<String> {
+pub(super) fn drawn(g: &mut Game) -> Vec<String> {
     gfx::begin_frame();
     text::drawn();
     g.draw();

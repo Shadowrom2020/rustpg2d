@@ -50,6 +50,13 @@ pub(super) struct Nerves {
     timer: f32,
 }
 
+impl Nerves {
+    /// The way the one with this uid still has to run (none: it doesn't run away).
+    pub(super) fn way(&self, uid: u32) -> &[TilePos] {
+        self.flights.get(&uid).map_or(&[], |f| &f.walker.path)
+    }
+}
+
 /// One on the run: the way out it heads for.
 struct Flight {
     goal: Option<TilePos>,

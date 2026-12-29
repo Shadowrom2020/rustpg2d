@@ -73,6 +73,8 @@ mod menu;
 mod minigame;
 mod image;
 mod orders;
+mod overlays;
+pub use overlays::Overlays;
 mod captions;
 mod battle;
 mod bodies;
@@ -124,6 +126,8 @@ mod area_ways;
 mod areas;
 mod detect;
 mod spawner;
+mod record;
+pub use record::{quest_said, Cause, Change, Did, Event, What, Whose};
 mod rolls;
 mod things;
 mod thumbs;
@@ -164,6 +168,8 @@ use saves::AUTOSAVE;
 mod screens_tests;
 #[cfg(test)]
 mod changes_tests;
+#[cfg(test)]
+mod record_tests;
 mod timing;
 use timing::Perf;
 
@@ -737,6 +743,7 @@ impl Game {
         let _in = self.put_in_place();
         // (Until the timers run: a menu holding the world stops the hero's blink, `combat.rs`.)
         self.combat.ran = false;
+        self.record_frame(dt);
         // The map entered in the update before lets go of what the maps left behind need no more
         // (not in the frame that entered it).
         if std::mem::take(&mut self.map_change.let_go_due) {

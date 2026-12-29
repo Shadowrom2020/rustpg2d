@@ -1408,20 +1408,11 @@ mod ui_tests {
         h.get_by_label("Key").click();
         h.run();
         assert!(now(&h).key && !now(&h).draft && key(&h, "LeftArm", "0.50"));
-        // The ring round the shoulder dragged a quarter round turns the bone, not the view.
-        let (view, c, was) = (h.state().stage.round.orbit, h.state().stage.round.place_of("LeftArm").unwrap(), now(&h).turned);
-        let on = |deg: f32| c + 46.0 * egui::vec2(deg.to_radians().cos(), -deg.to_radians().sin());
-        h.hover_at(on(0.0));
-        h.run();
-        h.drag_at(on(0.0));
-        h.run();
-        for k in 1..=9 {
-            h.hover_at(on(k as f32 * 10.0));
-            h.run();
-        }
-        h.drop_at(on(90.0));
-        h.run();
-        assert!(h.state().stage.round.orbit == view && now(&h).draft && now(&h).turned != was, "{:?}", now(&h));
+        // The gimbal's ring about X dragged turns the bone, not the view.
+        let (view, was) = (h.state().stage.round.orbit, now(&h).turned);
+        drag(&mut h, "Turn about X", egui::vec2(12.0, 30.0));
+        let is = now(&h).turned;
+        assert!(h.state().stage.round.orbit == view && now(&h).draft && (is[0] - was[0]).abs() > 5.0, "{is:?} was {was:?}");
         // *Remove key* takes the pose and the key away; the key at the start stays.
         h.get_by_label("Remove key").click();
         h.run();
@@ -1435,8 +1426,7 @@ mod ui_tests {
         drag(&mut h, "Key of LeftArm at 0.00 s", egui::vec2(by, 0.0));
         assert!(key(&h, "LeftArm", "0.50") && !key(&h, "LeftArm", "0.00"), "{}", h.state().stage.round.said);
         assert_eq!(h.state().stage.round.time, 0.5);
-        // The hips move too, a hand doesn't.
-        assert!(h.query_by_label("Move Y").is_none());
+        // The hips move, an arm too; a hand is put in a place.
         h.get_by_label("Row of Hips").click();
         h.run();
         h.get_by_label("Move Y");
@@ -1547,6 +1537,124 @@ mod ui_tests {
         assert!(word(&mut h, "keyall").unwrap_err().contains("nothing is posed"));
         word(&mut h, "holds -").unwrap();
         assert!(!status(&h).contains("holds="));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The gimbal on a picked bone while its clip is edited: six handles by name, each a drag about or along one axis and one step of the clip, however
+    /// near or far the view; Shift goes finely, Ctrl in steps; the axes of the bone or of its parent; the words do the same. A click on a handle picks no
+    /// other bone, a drag beside them turns the view. (How it looks is seen in the window only.)
+    #[test]
+    fn a_bone_is_turned_and_moved_by_the_gimbal() {
+        let (mut h, dir) = harness("gimbal", "hero", &["hero"]);
+        h.run();
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            let r = s.stage.word(&mut s.ws, "hero", &args);
+            h.run();
+            h.run();
+            r
+        };
+        let names: Vec<String> = editor_core::gimbal::Handle::all().map(|a| a.name()).collect();
+        word(&mut h, "bone RightForeArm").unwrap();
+        assert!(names.iter().all(|n| h.query_by_label(n).is_none()), "only while a clip is edited");
+        for line in ["newclip wave", "time 0.5", "turn 30 20", "pose 0 0 0", "key"] {
+            word(&mut h, line).unwrap_or_else(|e| panic!("{line}: {e}"));
+        }
+        let now = |h: &Harness<'static, State>| h.state().ws.clip_bone("hero", h.state().stage.round.bone.as_deref().unwrap(), 0.5).unwrap();
+        let steps = |h: &Harness<'static, State>| h.state().ws.made.edits["hero"].steps().0;
+        let undo = |h: &mut Harness<'static, State>| {
+            h.get_by_label("Undo in the clip").click();
+            h.run();
+            h.run();
+        };
+        let view = h.state().stage.round.orbit;
+        for (k, name) in names.iter().enumerate() {
+            // (An arrow towards the middle, a ring along itself.)
+            let c = h.state().stage.round.place_of("RightForeArm").unwrap();
+            let from = h.get_by_label(name).rect().center();
+            let way = if k < 3 {
+                (c - from).normalized() * 20.0
+            } else {
+                let ring: Vec<egui::Pos2> = h.state().stage.round.gimbal.unwrap().ring(k - 3).iter().map(|(p, _)| egui::pos2(p.x, p.y)).collect();
+                let i = (0..ring.len()).min_by(|a, b| ring[*a].distance(from).total_cmp(&ring[*b].distance(from))).unwrap();
+                ring[(i + 5) % (ring.len() - 1)] - from
+            };
+            let (had, before) = (steps(&h), now(&h));
+            drag(&mut h, name, way);
+            let after = now(&h);
+            assert!(steps(&h) == had + 1 && after.draft && h.state().stage.round.orbit == view, "{name}: {}", status(&h));
+            if k < 3 {
+                assert!(after.turned == before.turned && after.moved != before.moved, "{name}: {after:?}");
+            } else {
+                let turned: Vec<bool> = (0..3).map(|i| (after.turned[i] - before.turned[i]).abs() > 1.0).collect();
+                assert!(turned == [k == 3, k == 4, k == 5] && after.moved == before.moved, "{name}: {after:?}");
+            }
+            undo(&mut h);
+            assert_eq!(now(&h), before, "{name} taken back");
+        }
+        // The same drag with Shift: a tenth; with Ctrl: whole steps; zoomed in, it turns as far (the ring is as large).
+        let pull = |h: &mut Harness<'static, State>, keys: egui::Modifiers| {
+            let from = h.get_by_label("Turn about X").rect().center();
+            let to = from + egui::vec2(10.0, 24.0);
+            h.hover_at(from);
+            h.run();
+            h.drag_at(from);
+            h.event(egui::Event::ModifiersChanged(keys));
+            h.run();
+            let mut before = String::new();
+            for k in 1..=6 {
+                h.hover_at(from + (to - from) * k as f32 / 6.0);
+                h.run();
+                before = status(h);
+            }
+            h.event(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
+            h.drop_at(to);
+            h.run();
+            assert!(before.contains(" held=turn:x:") && !status(h).contains(" held="), "{before}");
+            let x = now(h).turned[0];
+            if now(h).draft {
+                undo(h);
+            }
+            x
+        };
+        let (plain, fine, steady) = (pull(&mut h, egui::Modifiers::NONE), pull(&mut h, egui::Modifiers::SHIFT), pull(&mut h, egui::Modifiers::CTRL));
+        assert!(plain.abs() > 10.0 && (plain / fine - 10.0).abs() < 0.6, "{plain} and finely {fine}");
+        assert!(steady != 0.0 && (steady / 15.0 - (steady / 15.0).round()).abs() < 1e-3 && (steady - plain).abs() < 7.6, "{plain} in steps {steady}");
+        word(&mut h, "centre").unwrap();
+        word(&mut h, "zoom 6").unwrap();
+        let near = pull(&mut h, egui::Modifiers::NONE);
+        assert!((near - plain).abs() < 1.0, "{near} zoomed in, {plain} before");
+        word(&mut h, "zoom 1").unwrap();
+        // A click on a handle picks nothing else; one drag beside them turns the view.
+        let at = h.get_by_label("Turn about Z").rect().center();
+        h.hover_at(at);
+        h.run();
+        h.drag_at(at);
+        h.drop_at(at);
+        h.run();
+        assert_eq!(h.state().stage.round.bone.as_deref(), Some("RightForeArm"));
+        assert!(!status(&h).contains("posed="));
+        // By the words, in either axes; the switch.
+        word(&mut h, "gimbal turn y 40").unwrap();
+        assert!(status(&h).contains(" axes=local turned=0.0,40.0,0.0 moved=0.000,0.000,0.000 "), "{}", status(&h));
+        word(&mut h, "gimbal turn x 30").unwrap();
+        let local = now(&h).turned;
+        undo(&mut h);
+        h.get_by_label("Its parent's axes").click();
+        h.run();
+        word(&mut h, "gimbal turn x 30").unwrap();
+        assert!(status(&h).contains(" axes=parent ") && now(&h).turned != local, "{}", status(&h));
+        word(&mut h, "axes local").unwrap();
+        word(&mut h, "gimbal move y 0.05").unwrap();
+        assert!(h.state().stage.round.said.contains("Y +0.050 of its height") && (now(&h).moved.iter().map(|v| v * v).sum::<f32>().sqrt() - 0.05).abs() < 1e-3);
+        assert!(word(&mut h, "gimbal turn w 3").is_err() && word(&mut h, "gimbal move x").is_err() && word(&mut h, "axes model").is_err());
+        // A hand has its square and the gimbal; an arrow takes the arm along.
+        word(&mut h, "bone RightHand").unwrap();
+        assert!(h.query_by_label("Drag RightHand").is_some() && names.iter().filter(|n| h.query_by_label(n).is_some()).count() >= 5);
+        word(&mut h, "gimbal move y -0.1").unwrap();
+        assert!(status(&h).contains(" posed=RightForeArm,RightArm@") || status(&h).contains(" posed=RightArm,RightForeArm@"), "{}", status(&h));
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -23,6 +23,7 @@ pub mod filestamp;
 pub mod graph;
 pub mod frame_ops;
 pub mod gamesettings;
+pub mod gimbal;
 pub mod fromfile;
 pub mod history;
 pub mod icons;

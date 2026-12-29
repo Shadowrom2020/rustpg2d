@@ -413,6 +413,11 @@ fn twins(m: &Model) -> Vec<Twin> {
     out
 }
 
+/// The partner of bone `node` on the other side in a pose pasted mirrored; None for one in the middle or without one.
+pub(crate) fn other_side(m: &Model, node: usize) -> Option<usize> {
+    twins(m).into_iter().find(|t| t.from == node).map(|t| t.to).filter(|t| *t != node)
+}
+
 /// Whether the clips are the same but for what storing rounds.
 pub(crate) fn alike(a: &Clip, b: &Clip) -> bool {
     a.duration == b.duration
@@ -588,6 +593,8 @@ pub struct Made {
     pub edits: BTreeMap<String, ClipEdit>,
     /// The pose copied last.
     pub pose: Option<Pose>,
+    /// The proportions a model had before they were first changed by hand (`proportions.rs`), by its id.
+    pub builds: BTreeMap<String, Vec<rustpg_engine::defs::BoneScale>>,
     /// The clips' names in the files of made clips, read again when a file changed.
     names: std::cell::RefCell<BTreeMap<PathBuf, (FileStamp, Vec<String>)>>,
 }

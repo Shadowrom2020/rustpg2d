@@ -27,28 +27,47 @@ pub(super) struct HandBone {
     pub(super) palm: Vec3,
 }
 
+/// Which ways the width and the depth of a bone go ([`crate::defs::BoneScale`]), where it lies at rest: the model's space, each way one long.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoneAcross {
+    /// Its node and its place among the model's joints.
+    pub node: usize,
+    pub joint: usize,
+    /// The joint, which stays where it is, and the way from there to the next one (`Vec3::ZERO` for a bone without a next one).
+    pub at: Vec3,
+    pub to_next: Vec3,
+    /// Sideways, or up and down for a bone that runs sideways.
+    pub width: Vec3,
+    /// Front to back.
+    pub depth: Vec3,
+}
+
+/// [`BoneAcross`] of the bone named `bone` (upper or lower case alike); None when `model` has no such joint.
+pub fn bone_across(model: &Model, bone: &str) -> Option<BoneAcross> {
+    let node = model.nodes.iter().position(|x| x.name.eq_ignore_ascii_case(bone))?;
+    let joint = model.joints.iter().position(|&j| j == node)?;
+    let bind = model.inverse_bind[joint].inverse();
+    let at = bind.w_axis.truncate();
+    // Along the bone: to its first child joint, else its own Y axis.
+    let child = model.joints.iter().enumerate().find(|(_, &j)| model.nodes[j].parent == Some(node)).map(|(kc, _)| model.inverse_bind[kc].inverse().w_axis.truncate() - at).filter(|c| c.length() > 1e-6);
+    let d = child.unwrap_or_else(|| bind.y_axis.truncate()).normalize_or(Vec3::Y);
+    let across = |a: Vec3| a - d * a.dot(d);
+    let width = if across(Vec3::X).length() > 0.3 { across(Vec3::X) } else { across(Vec3::Y) }.normalize_or_zero();
+    Some(BoneAcross { node, joint, at, to_next: child.unwrap_or_default(), width, depth: d.cross(width).normalize_or_zero() })
+}
+
 /// The skinning matrices of `def`'s bone scales on `model`: for each scaled bone (by name, upper
-/// or lower case alike) the scale about its joint in the bind pose, across the bone (`width`:
-/// sideways, or up and down for a bone that runs sideways; `depth`: front to back), as a matrix in
+/// or lower case alike) the scale about its joint in the bind pose, across the bone ([`bone_across`]), as a matrix in
 /// the bone's own space: `world * it * inverse_bind` = `world * inverse_bind * scale`.
 pub(super) fn shape_of(def: &ModelDef, model: &Model) -> Vec<(usize, Mat4)> {
     let mut out = Vec::new();
     for b in &def.bone_scales {
-        let Some(n) = model.nodes.iter().position(|x| x.name.eq_ignore_ascii_case(&b.bone)) else { continue };
-        let Some(k) = model.joints.iter().position(|&j| j == n) else { continue };
-        let ib = model.inverse_bind[k];
-        let bind = ib.inverse();
-        let p = bind.w_axis.truncate();
-        // Along the bone: to its first child joint, else its own Y axis.
-        let child = model.joints.iter().enumerate().find(|(_, &j)| model.nodes[j].parent == Some(n)).map(|(kc, _)| model.inverse_bind[kc].inverse().w_axis.truncate() - p);
-        let d = child.filter(|c| c.length() > 1e-6).unwrap_or_else(|| bind.y_axis.truncate()).normalize_or(Vec3::Y);
-        let across = |a: Vec3| a - d * a.dot(d);
-        let side = if across(Vec3::X).length() > 0.3 { across(Vec3::X) } else { across(Vec3::Y) }.normalize_or_zero();
-        let front = d.cross(side).normalize_or_zero();
+        let Some(a) = bone_across(model, &b.bone) else { continue };
+        let ib = model.inverse_bind[a.joint];
         let outer = |v: Vec3| Mat3::from_cols(v * v.x, v * v.y, v * v.z);
-        let s3 = Mat3::IDENTITY + outer(side) * (b.width.clamp(0.1, 10.0) - 1.0) + outer(front) * (b.depth.clamp(0.1, 10.0) - 1.0);
-        let scale = Mat4::from_translation(p) * Mat4::from_mat3(s3) * Mat4::from_translation(-p);
-        out.push((n, ib * scale * bind));
+        let s3 = Mat3::IDENTITY + outer(a.width) * (b.width.clamp(0.1, 10.0) - 1.0) + outer(a.depth) * (b.depth.clamp(0.1, 10.0) - 1.0);
+        let scale = Mat4::from_translation(a.at) * Mat4::from_mat3(s3) * Mat4::from_translation(-a.at);
+        out.push((a.node, ib * scale * ib.inverse()));
     }
     out
 }

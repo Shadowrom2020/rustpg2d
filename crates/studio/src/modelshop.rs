@@ -954,7 +954,7 @@ impl ModelStage {
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use egui_kittest::kittest::Queryable;
+    use egui_kittest::kittest::{NodeT, Queryable};
     use egui_kittest::Harness;
 
     fn copy(from: &std::path::Path, to: &std::path::Path) {
@@ -1771,6 +1771,136 @@ mod ui_tests {
         assert!(h.state().stage.round.said.contains("a size from 0.1 to 5") && fits(&h).is_empty(), "{}", h.state().stage.round.said);
         let s = h.state_mut();
         assert!(s.stage.word(&mut s.ws, "hero", &["fit".into(), "size".into(), "2".into()]).unwrap_err().contains("no piece"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The build of a figure: the two bars on the picked bone dragged by their names (each drag one step of the history, the view stays), numbers typed,
+    /// the other side with it and alone, a changed bone picked from the list, put back, saved as a new build; the words and the status. While a clip is
+    /// edited the bars are gone.
+    #[test]
+    fn a_figures_build_is_set_by_bars_and_numbers_and_saved() {
+        let (mut h, dir) = harness("build", "hero", &["hero", "human_m_clothes"]);
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            let r = s.stage.word(&mut s.ws, "hero", &args);
+            h.run();
+            h.run();
+            r
+        };
+        let of = |h: &Harness<'static, State>, bone: &str| h.state().ws.build_now("hero", bone).map(|b| (b.width, b.depth)).unwrap();
+        let click = |h: &mut Harness<'static, State>, label: &str| {
+            h.get_by_label(label).click();
+            h.run();
+            h.run();
+        };
+        let undo = |h: &mut Harness<'static, State>| {
+            h.state_mut().ws.run_line("edit.undo").unwrap();
+            h.run();
+            h.run();
+        };
+        let set = |h: &mut Harness<'static, State>, label: &str, text: &str| {
+            h.get_by_label(label).click();
+            h.run();
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.run();
+            h.get_by_label(label).type_text(text);
+            h.run();
+            h.key_press(egui::Key::Enter);
+            h.run();
+            h.run();
+        };
+        h.run();
+        assert!(status(&h).contains(" build=0 seen=") && h.query_by_label("Width of the bone").is_none() && h.get_by_label("Reset all").accesskit_node().is_disabled(), "{}", status(&h));
+        word(&mut h, "turn 30 15").unwrap();
+        word(&mut h, "bone LeftArm").unwrap();
+        assert!(status(&h).contains(" build=0 width=1 depth=1 seen="), "{}", status(&h));
+        h.get_by_label("RightArm too");
+        // A bar's end goes with the pointer: a quarter further out is a quarter wider; both arms, one step.
+        let view = h.state().stage.round.orbit;
+        for (name, k) in [("Width of the bone", 0), ("Depth of the bone", 1)] {
+            let from = h.get_by_label(name).rect().center();
+            let c = h.state().stage.round.build.middle_of(k).unwrap();
+            let out = from - c;
+            drag(&mut h, name, out * ((out.length() - 14.0) * 0.25 / out.length()));
+            let now = of(&h, "LeftArm");
+            assert!(([now.0, now.1][k] - 1.25).abs() < 0.03 && [now.0, now.1][1 - k] == 1.0 && of(&h, "RightArm") == now, "{name}: {now:?}");
+            assert!(h.state().stage.round.orbit == view && h.state().stage.round.bone.as_deref() == Some("LeftArm") && status(&h).contains(" build=2 "), "{}", status(&h));
+            undo(&mut h);
+            assert_eq!(of(&h, "LeftArm"), (1.0, 1.0), "the whole drag was one step");
+        }
+        // While it is held the status says so.
+        let from = h.get_by_label("Width of the bone").rect().center();
+        h.hover_at(from);
+        h.run();
+        h.drag_at(from);
+        h.run();
+        h.hover_at(from + (from - h.state().stage.round.build.middle_of(0).unwrap()) * 0.3);
+        h.run();
+        assert!(status(&h).contains(" stretched=width:1."), "{}", status(&h));
+        h.drop_at(from);
+        h.run();
+        h.run();
+        assert!(!status(&h).contains(" stretched="));
+        word(&mut h, "build reset all").unwrap();
+        // Typed; the other side alone.
+        set(&mut h, "Times the width", "1.2");
+        assert_eq!((of(&h, "LeftArm"), of(&h, "RightArm")), ((1.2, 1.0), (1.2, 1.0)));
+        click(&mut h, "Mirror to the other side");
+        h.get_by_label("RightArm stays");
+        set(&mut h, "Times the depth", "0.8");
+        assert_eq!((of(&h, "LeftArm"), of(&h, "RightArm")), ((1.2, 0.8), (1.2, 1.0)));
+        assert!(status(&h).contains(" build=2 width=1.2 depth=0.8 mirror=off seen="), "{}", status(&h));
+        // The list picks a bone; this one is put back, then all of them.
+        click(&mut h, "Changed bone RightArm");
+        assert_eq!(h.state().stage.round.bone.as_deref(), Some("RightArm"));
+        click(&mut h, "Reset the bone's proportions");
+        assert_eq!((of(&h, "LeftArm"), of(&h, "RightArm")), ((1.2, 0.8), (1.0, 1.0)));
+        click(&mut h, "Reset all");
+        assert!(status(&h).contains(" build=0 "));
+        undo(&mut h);
+        assert!(status(&h).contains(" build=1 "));
+        click(&mut h, "Mirror to the other side");
+        // By the words, on a bone named or the picked one.
+        word(&mut h, "build width Spine02 1.3").unwrap();
+        assert!(status(&h).contains(" bone=Spine02 ") && status(&h).contains(" build=2 width=1.3 depth=1 seen="), "{}", status(&h));
+        h.get_by_label("It has no other side");
+        word(&mut h, "build depth 1.1").unwrap();
+        assert_eq!(of(&h, "Spine02"), (1.3, 1.1));
+        assert!(word(&mut h, "build depth 9").unwrap_err().contains("0.5 to 2") && word(&mut h, "build width Tail 1.2").is_err() && word(&mut h, "build wide 2").is_err() && word(&mut h, "build mirror maybe").is_err());
+        // While a clip is edited the gimbal is on the bone instead.
+        word(&mut h, "copyclip x").unwrap_err();
+        word(&mut h, "newclip wave").unwrap();
+        assert!(h.query_by_label("Width of the bone").is_none() && h.query_by_label("Reset all").is_none() && h.query_by_label("Turn about X").is_some());
+        word(&mut h, "discardclip").unwrap();
+        word(&mut h, "clip -").unwrap();
+        assert!(h.query_by_label("Width of the bone").is_some() || h.query_by_label("Depth of the bone").is_some());
+        // A build of its own, the id made from the name; the first is as it was, its clothes fit the new one.
+        click(&mut h, "Save as a new build…");
+        assert!(h.get_by_label("Save the build").accesskit_node().is_disabled());
+        h.get_by_label("Name of the build").click();
+        h.run();
+        h.get_by_label("Name of the build").type_text("Stout");
+        h.run();
+        h.run();
+        h.get_by_label("and leave Slim as it was (every bone as built)");
+        click(&mut h, "Save the build");
+        assert!(h.state().stage.round.said.starts_with("Stout (hero_stout) is a model of its own; ") && status(&h).contains(" build=0 ") && h.query_by_label("Save the build").is_none(), "{}", h.state().stage.round.said);
+        let db = &h.state().ws.project.db;
+        let m = db.model("hero_stout").unwrap();
+        assert!(m.bone_scales.len() == 2 && m.name == "Stout" && m.playable && m.file == db.model("hero").unwrap().file && m.parts == db.model("hero").unwrap().parts);
+        assert!(m.parts.iter().all(|p| db.model(p).unwrap().part.as_ref().unwrap().fits.iter().any(|f| f == "hero_stout")));
+        assert!(db.races.iter().any(|r| r.bodies_male.iter().any(|b| b == "hero_stout")));
+        undo(&mut h);
+        assert!(h.state().ws.project.db.model("hero_stout").is_none() && status(&h).contains(" build=2 "), "one step");
+        word(&mut h, "build leave off").unwrap();
+        word(&mut h, "build save hero_wide Wide one").unwrap();
+        assert!(status(&h).contains(" build=2 ") && status(&h).contains(" leave=off seen=") && h.state().ws.project.db.model("hero_wide").unwrap().name == "Wide one");
+        // A piece follows whoever wears it.
+        let s = h.state_mut();
+        let help = ["build".to_string(), "width".into(), "Spine".into(), "1.2".into()];
+        assert!(s.stage.word(&mut s.ws, "human_m_clothes", &help).unwrap_err().contains("is a piece") && !s.stage.status(&s.ws, "human_m_clothes").contains(" build="));
         let _ = std::fs::remove_dir_all(dir);
     }
 

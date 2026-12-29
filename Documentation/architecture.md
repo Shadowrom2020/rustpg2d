@@ -686,7 +686,8 @@ chooses what a character plays.
 
 - *Colours:* a feature (hair, skin, cloth) swaps exact colours of the texture, or tints what a mask picture marks
   (`render/recolor.rs`).
-- *Builds* (`ModelDef::bone_scales`) scale bones for the skin only, never the joints that hands and grips are read from.
+- *Builds* (`ModelDef::bone_scales`) scale bones for the skin only, never the joints that hands and grips are read from. Which way a
+  bone's width and depth go is said in one place (`render/model/posed.rs` `bone_across`), which the skin and the workshop's bars on the bone (`editor-core/src/proportions.rs`) both read.
 - *Between the poses* (`render/moving.rs`): poses are cached a clip frame each (12 a second for most). A figure of the scene is drawn between
   its last pose and the next (`moving::figure`: bones, cloth, hand and weapon places alike), its turns and changes of clip eased over
   0.14 s. The rules read none of it. Clips are not posed finer instead, since every pose is worked out once and shared by all who strike it.

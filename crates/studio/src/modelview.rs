@@ -12,6 +12,8 @@
 //! A piece (hair, a helmet, a cloak) is shown on a body it fits and has the gimbal too: there it moves, turns and, by a number, sizes the piece on
 //! the picked bone, for every body or for the one seen (`editor_core::partfit`).
 //!
+//! A figure, while none of its clips is edited, has two bars across the picked bone instead: they make its flesh wider or narrower (`proportions.rs`).
+//!
 //! While the pointer is over the view, Ctrl+Z and Ctrl+Y are the edited clip's own.
 //!
 //! The pose, its joints' places and the camera are the engine's (`Models::clip_pose`, `Orbit`): the
@@ -46,9 +48,9 @@ const NAMES: f32 = 130.0;
 const ROW: f32 = 18.0;
 const ROWS: f32 = 198.0;
 /// The script's words that are this view's (`ModelStage::word` hands them on).
-pub const WORDS: [&str; 39] = [
+pub const WORDS: [&str; 40] = [
     "turn", "zoom", "pan", "centre", "bone", "boneat", "bones", "holds", "clip", "time", "play", "pause", "loop", "newclip", "copyclip", "editclip", "deleteclip", "pose", "move", "reach", "key", "keyall", "unkey", "movekey", "keyat", "length", "clipfps", "plays", "saveclip", "discardclip", "copypose", "paste", "pastemirrored",
-    "mirrorclip", "axes", "gimbal", "undo", "redo", "fit",
+    "mirrorclip", "axes", "gimbal", "undo", "redo", "fit", "build",
 ];
 
 pub struct ModelView {
@@ -77,6 +79,8 @@ pub struct ModelView {
     pull: Option<(Pull, Held, Gimbal)>,
     /// How many of its drags were begun on a piece: each is a step of its own.
     drags: u32,
+    /// How wide and deep the bones of a figure are: the bars on the picked one, the rows beside the picture.
+    pub build: crate::proportions::Proportions,
     /// The body a piece is seen on; None = the first it fits.
     pub body: Option<String>,
     /// The piece whose bone was picked for it when it was first shown.
@@ -111,7 +115,7 @@ pub struct ModelView {
 
 impl Default for ModelView {
     fn default() -> ModelView {
-        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, holds: None, name: String::new(), said: String::new(), axes: Axes::Local, gimbal: None, pull: None, drags: 0, body: None, begun: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), given: None, size: SIZE, called: "The model in 3D", alone: false, screen: None, input: Default::default(), texture: None }
+        ModelView { orbit: Orbit::default(), clip: None, time: 0.0, playing: false, looping: true, bone: None, bones: true, holds: None, name: String::new(), said: String::new(), axes: Axes::Local, gimbal: None, pull: None, drags: 0, build: Default::default(), body: None, begun: None, hold: None, key: None, reveal: false, row: None, marks: Vec::new(), last: None, places: Vec::new(), sphere: Default::default(), given: None, size: SIZE, called: "The model in 3D", alone: false, screen: None, input: Default::default(), texture: None }
     }
 }
 
@@ -229,6 +233,11 @@ impl ModelView {
         !self.alone && ws.project.db.model(id).is_some_and(|d| d.part.is_some())
     }
 
+    /// Whether the picked bone of what is shown is made wider or narrower here: a figure's, while the clip shown isn't edited.
+    fn builds(&self, ws: &Workspace, id: &str) -> bool {
+        !self.alone && !self.editing(ws, id) && ws.build_can(id)
+    }
+
     /// A piece just shown: the bone it is set by is picked, so the gimbal is on it, and seen near in the middle (a hat's arrow upwards would leave the picture).
     fn begin_fit(&mut self, ws: &Workspace, id: &str, look: &Appearance) {
         if self.fits(ws, id) && self.begun.as_deref() != Some(id) {
@@ -260,6 +269,7 @@ impl ModelView {
     /// edited ` edit=NAME keys=N rows=N fps=N [axes=local|parent turned=X,Y,Z moved=X,Y,Z] [reach=X,Y,Z] [held=turn|move:AXIS:AMOUNT] facing=DEGREES undo=N redo=N saved|unsaved [posed=BONE,…@S]` after it
     /// (`turned`, `moved`: the picked bone from its rest, `held`: the gimbal's handle being dragged; `reach`: where the picked hand, foot or paw is; `facing`: how far the game turns the whole clip to face the front where an animation plays it without *Keep as made*, else 0; `undo`, `redo`: the steps in the clip;
     /// `posed`: not keyed yet); of a piece ` on=BODY fit=own|every|none by=BONE moved=X,Y,Z turned=X,Y,Z size=N [axes=parent] [held=…]` (`Workspace::fit_status`). With a pose copied ` copied=CLIP@S` (`copied=rest`) before that.
+    /// A figure's proportions begin it: `build=N [width=N depth=N] … ` ([`crate::proportions::Proportions::status`]).
     pub fn status(&self, ws: &Workspace, id: &str, look: &Appearance) -> String {
         let o = &self.orbit;
         let zoom = (o.zoom * 100.0).round() / 100.0;
@@ -286,9 +296,10 @@ impl ModelView {
             }
             _ => String::new(),
         };
+        let build = if self.alone { String::new() } else { self.build.status(ws, id, self.bone.as_deref()) };
         let copied = ws.made.pose.as_ref().filter(|p| p.model == id).map_or(String::new(), |p| p.from.as_ref().map_or(" copied=rest".into(), |(c, at)| format!(" copied={c}@{at:.2}")));
         format!(
-            "seen={:.0},{:.0}x{zoom}{pan} bone={} clip={} at={:.2}/{:.2} {}{}{}{}{copied}{edit}",
+            "{build}seen={:.0},{:.0}x{zoom}{pan} bone={} clip={} at={:.2}/{:.2} {}{}{}{}{copied}{edit}",
             o.yaw,
             o.elevation,
             name(&self.bone),
@@ -309,7 +320,8 @@ impl ModelView {
     /// posed, given to every key), `axes local|parent`, `gimbal turn|move x|y|z AMOUNT` (the picked bone by a handle of the gimbal, from how it is), `unkey`, `movekey FROM TO`, `keyat SECONDS` (where
     /// the picked bone's key is in the window), `length S`, `clipfps N`, `plays ANIM`, `saveclip`, `discardclip`,
     /// `copypose` (of the clip shown, at the playhead), `paste`, `pastemirrored`, `mirrorclip`, `undo`, `redo`; of a piece, on the body it is seen on:
-    /// `fit body ID`, `fit move|turn x|y|z N`, `fit size N`, `fit only`, `fit every`, `fit reset` ([`ModelView::fit_word`]), `gimbal` as of a bone.
+    /// `fit body ID`, `fit move|turn x|y|z N`, `fit size N`, `fit only`, `fit every`, `fit reset` ([`ModelView::fit_word`]), `gimbal` as of a bone;
+    /// of a figure `build …` ([`crate::proportions::Proportions::word`]).
     pub fn word(&mut self, ws: &mut Workspace, id: &str, look: &Appearance, args: &[String]) -> Result<(), String> {
         self.begin_fit(ws, id, look);
         let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
@@ -386,6 +398,10 @@ impl ModelView {
                 println!("[model] key@{:.0},{:.0}", p.x, p.y);
             }
             "fit" => self.fit_word(ws, id, look, args)?,
+            "build" => {
+                let r = self.build.word(ws, id, &mut self.bone, args);
+                self.says(r)?
+            }
             "gimbal" if self.fits(ws, id) => {
                 let help = "gimbal turn|move x|y|z AMOUNT (degrees, or parts of the body's height)";
                 let (handle, amount) = (Handle::named(arg(1), arg(2)).ok_or(help)?, number(3, help)?);
@@ -571,6 +587,11 @@ impl ModelView {
                 });
                 if fits {
                     self.fit_rows(ui, ws, id, &look.model);
+                }
+                if self.builds(ws, id) {
+                    if let Some(r) = self.build.rows(ui, ws, id, &mut self.bone) {
+                        self.said = r.unwrap_or_else(|e| e);
+                    }
                 }
                 ui.add_space(6.0);
                 self.clip_row(ui, ws, id, &clips, seconds);
@@ -1188,8 +1209,14 @@ impl ModelView {
         if self.pull.is_some() || (under.is_some() && !down) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
         }
+        // (Of a figure none of whose clips is edited: the bars across the bone.)
+        let built = self.bone.clone().filter(|_| !self.playing && self.builds(ws, id));
+        let over = resp.interact_pointer_pos().is_some_and(|p| self.build.over(p));
+        if let Some(r) = self.build.drag(ui, ws, id, built.as_deref(), &resp) {
+            self.said = r.unwrap_or_else(|e| e);
+        }
         self.places.clear();
-        if self.pull.is_some() {
+        if self.pull.is_some() || self.build.dragging() {
             // (The view stays as it is.)
         } else if resp.dragged_by(egui::PointerButton::Middle) || resp.dragged_by(egui::PointerButton::Secondary) {
             let d = resp.drag_delta();
@@ -1219,7 +1246,7 @@ impl ModelView {
         let at: Vec<egui::Pos2> = pose.joints.iter().map(|j| to(j.at())).map(|p| rect.min + vec2(p.x, p.y)).collect();
         self.places = pose.joints.iter().map(|j| (j.name.clone(), j.at())).zip(&at).map(|((n, own), p)| (n, *p, own)).collect();
         self.sphere = (pose.middle, pose.radius);
-        if let Some(p) = resp.interact_pointer_pos().filter(|p| resp.clicked() && seen.and_then(|g| g.pick(flat(*p))).is_none()) {
+        if let Some(p) = resp.interact_pointer_pos().filter(|p| resp.clicked() && !over && seen.and_then(|g| g.pick(flat(*p))).is_none()) {
             let flat: Vec<(Option<usize>, [f32; 2])> = pose.joints.iter().zip(&at).map(|(j, p)| (j.parent, [p.x, p.y])).collect();
             self.bone = editor_core::modelcheck::nearest_bone(&flat, [p.x, p.y], NEAR).map(|k| pose.joints[k].name.clone());
         }
@@ -1253,10 +1280,13 @@ impl ModelView {
                 painter.rect(Rect::from_center_size(at[k], egui::Vec2::splat(HOLD.1)), 1.0, color, Stroke::new(1.5_f32, edge), egui::StrokeKind::Outside);
             }
         }
+        if let (Some(k), Some(bone)) = (picked, &built) {
+            self.build.draw(&painter, ws, id, (bone, pose.joints[k].place), |p| to(p) + flat(rect.min), self.orbit.to_viewer());
+        }
         if let Some(k) = picked {
             let text = painter.layout_no_wrap(pose.joints[k].name.clone(), egui::FontId::proportional(13.0), Color32::WHITE);
             // (Beside the joint, inside the picture; in its corner where the gimbal is on the joint.)
-            let beside = if self.gimbal.is_some() { rect.min + vec2(8.0, 8.0) } else { at[k] + vec2(10.0, -8.0) - vec2(0.0, text.size().y) };
+            let beside = if self.gimbal.is_some() || built.is_some() { rect.min + vec2(8.0, 8.0) } else { at[k] + vec2(10.0, -8.0) - vec2(0.0, text.size().y) };
             let p = beside.clamp(rect.min + vec2(4.0, 4.0), (rect.max - text.size() - vec2(4.0, 4.0)).max(rect.min));
             painter.rect_filled(Rect::from_min_size(p, text.size()).expand(3.0), 3.0, Color32::from_black_alpha(180));
             painter.galley(p, text, Color32::WHITE);

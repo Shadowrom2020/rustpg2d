@@ -625,6 +625,7 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | **Parallax** `parallax` | Beyond the edges | a list of ParallaxLayer | Pictures moving at their own speed behind the map (a sky, an abyss) or over it (cloud shadows, mist). |
 | **Edges** `edges` | Beyond the edges | an EdgeLinks | The maps that begin where this one ends: walking off an edge arrives on the other. Default: {"north":null,"south":null,"east":null,"west":null}. |
 | **Triggers** `triggers` | Events | a list of Trigger | The map's own events: on entering it, at an hour, on a custom event. |
+| **Meant for level** `party_level` | Balance | a whole number, 0 to 20 | The level you expect the party to have on this map (0 = not said: level 1). The game never reads it: the editor's *Balance* page measures the map's fights against it, and an encounter zone that says no level of its own is meant for this one. |
 
 ## The game's settings
 

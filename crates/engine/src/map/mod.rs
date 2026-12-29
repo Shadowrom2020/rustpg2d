@@ -67,6 +67,8 @@ pub struct Map {
     pub wind: Wind,
     /// The ways bodies of running water flow, set by the creator (0.42): one a body of water.
     pub water_ways: Vec<WaterWay>,
+    /// The level the party is meant to have here (0 = not said; 0.47): only the editor reads it (*Balance*, an encounter's difficulty).
+    pub party_level: u32,
 }
 
 /// What a map is besides its ground and what stands on it: the settings its form shows.
@@ -113,11 +115,16 @@ pub struct MapSettings {
     /// south or east edge. Wide water never runs.
     #[serde(default)]
     pub water_ways: Vec<WaterWay>,
+    /// The level you expect the party to have on this map (0 = not said: level 1). The game never reads it: the
+    /// editor's *Balance* page measures the map's fights against it, and an encounter zone that says no level of its
+    /// own is meant for this one.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub party_level: u32,
 }
 
 impl MapSettings {
     pub fn of(map: &Map) -> MapSettings {
-        MapSettings { background: map.background, music: map.music.clone(), battle_music: map.battle_music.clone(), lighting: map.lighting, fog: map.fog, weather: map.weather, wind: map.wind, parallax: map.parallax.clone(), edges: map.edges.clone(), triggers: map.triggers.clone(), water_ways: map.water_ways.clone() }
+        MapSettings { background: map.background, music: map.music.clone(), battle_music: map.battle_music.clone(), lighting: map.lighting, fog: map.fog, weather: map.weather, wind: map.wind, parallax: map.parallax.clone(), edges: map.edges.clone(), triggers: map.triggers.clone(), water_ways: map.water_ways.clone(), party_level: map.party_level }
     }
 
     pub fn apply(self, map: &mut Map) {
@@ -132,6 +139,7 @@ impl MapSettings {
         map.edges = self.edges;
         map.triggers = self.triggers;
         map.water_ways = self.water_ways;
+        map.party_level = self.party_level;
     }
 }
 
@@ -450,6 +458,7 @@ impl Map {
             parallax: Vec::new(),
             wind: Wind::default(),
             water_ways: Vec::new(),
+            party_level: 0,
         }
     }
 

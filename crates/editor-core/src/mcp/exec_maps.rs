@@ -72,6 +72,8 @@ struct MapSettings {
     edges: rustpg_engine::map::EdgeLinks,
     #[serde(default)]
     water_ways: Vec<rustpg_engine::map::WaterWay>,
+    #[serde(default)]
+    party_level: u32,
 }
 
 /// Draws what a screenshot request names and returns the picture.
@@ -1053,7 +1055,7 @@ impl Workspace {
         self.mcp_target_map(&p.map)?;
         let doc = self.mcp_doc()?;
         let m = &doc.map;
-        let cur = MapSettings { background: m.background, music: m.music.clone(), battle_music: m.battle_music.clone(), lighting: m.lighting, fog: m.fog, weather: m.weather, wind: m.wind, parallax: m.parallax.clone(), edges: m.edges.clone(), water_ways: m.water_ways.clone() };
+        let cur = MapSettings { background: m.background, music: m.music.clone(), battle_music: m.battle_music.clone(), lighting: m.lighting, fog: m.fog, weather: m.weather, wind: m.wind, parallax: m.parallax.clone(), edges: m.edges.clone(), water_ways: m.water_ways.clone(), party_level: m.party_level };
         let new: MapSettings = patch::apply(&cur, &p.patch)?;
         for m in std::iter::once(&new.music).chain(new.battle_music.iter()).filter(|m| !m.is_empty()) {
             if self.project.db.sound(m).is_none() {
@@ -1084,6 +1086,7 @@ impl Workspace {
         doc.map.parallax = new.parallax;
         doc.map.edges = new.edges;
         doc.map.water_ways = new.water_ways;
+        doc.map.party_level = new.party_level.min(20);
         doc.record_objects(before, "mcp-settings");
         let name = doc.map.name.clone();
         let changed: Vec<String> = p.patch.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();

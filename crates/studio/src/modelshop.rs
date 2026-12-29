@@ -182,7 +182,7 @@ impl ModelStage {
     }
 
     /// The script's line: `ID ok|problemsN|not loaded clips=N rig=own|TEMPLATE@TURN|none [joints=N] anims=[walk=Clip …] missing=[…] shown=ANIM`
-    /// (`joints=` the rig template's joints moved by hand), with *Carry clips over* open what it shows ([`CarryWindow::status`]), then the 3D view's ([`crate::modelview::ModelView::status`]).
+    /// (`joints=` the rig template's joints moved by hand; on a model of the figure kit `kit=` what was changed by hand, `Workspace::kit_status`), with *Carry clips over* open what it shows ([`CarryWindow::status`]), then the 3D view's ([`crate::modelview::ModelView::status`]).
     pub fn status(&self, ws: &Workspace, id: &str) -> String {
         let Some(def) = ws.project.db.model(id) else { return "-".into() };
         let c = ws.model_checked(id);
@@ -204,8 +204,10 @@ impl ModelStage {
         let colour = self.colour.map_or(String::new(), |c| format!(" colour={}", hex(c)));
         let lacks = ws.model_lacks(id).map_or("-".to_string(), |l| l.count().to_string());
         let carry = self.carry.as_ref().map_or(String::new(), |c| format!(" {}", c.status(ws, id)));
+        let kit = ws.kit_status(id);
+        let kit = if kit.is_empty() { kit } else { format!(" {kit}") };
         format!(
-            "{id} {} clips={} rig={rig}{joints} anims=[{}]{kept} missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour} lacks={lacks}{carry} {}",
+            "{id} {} clips={} rig={rig}{joints} anims=[{}]{kept} missing=[{}] shown={} view={} hits=[{}] features=[{}]{colour}{kit} lacks={lacks}{carry} {}",
             if c.problems() == 0 { "ok".to_string() } else { format!("problems{}", c.problems()) },
             c.clips.len(),
             anims.join(" "),
@@ -224,7 +226,7 @@ impl ModelStage {
     /// `face front|left|back|right|turn`, `anim NAME`, `check` (prints the check's lines),
     /// `clips FILE` (a file of clips added), `share SOURCE [ANIM…] [replace]` (clips taken from
     /// another model with the same skeleton; no animations named: all of them), `lacks` (prints what the
-    /// model still lacks), `make ANIM` and `carry ANIM` (its *Make it* and *Carry over…*); `carryfrom SOURCE`, `bonemap [BONE PARTNER|-]`, `bonemap guess`, `carryover [CLIP[=ANIM]…]`,
+    /// model still lacks), `kit` (prints what was changed by hand on a model of the figure kit) and `kit putback clips|fits|build`, `make ANIM` and `carry ANIM` (its *Make it* and *Carry over…*); `carryfrom SOURCE`, `bonemap [BONE PARTNER|-]`, `bonemap guess`, `carryover [CLIP[=ANIM]…]`,
     /// `carryclose` and the open window's ([`CarryWindow::word`]); the 3D view's
     /// ([`crate::modelview::ModelView::word`]).
     pub fn word(&mut self, ws: &mut Workspace, id: &str, args: &[String]) -> Result<(), String> {
@@ -246,6 +248,7 @@ impl ModelStage {
                 Some(l) => l.lines().iter().for_each(|l| println!("[model] {l}")),
                 None => println!("[model] {id} is no figure: the game asks it for nothing"),
             },
+            "kit" => println!("[model] {}", crate::kitblock::word(ws, id, args)?),
             "make" => self.close(ws, id, Close::Make(arg(1).to_string()))?,
             "carry" => self.close(ws, id, Close::Carry(editor_core::clipedit::anim_name(arg(1))))?,
             "carryfrom" => {
@@ -318,7 +321,7 @@ impl ModelStage {
                 let name = args[2..].join(" ");
                 println!("[model] {}", ws.model_feature_color(id, c, Some(name.as_str()).filter(|n| !n.is_empty() && *n != "-"))?);
             }
-            other => return Err(format!("model {other}: play, fps, asmade, lacks, make, carry, carryfrom, bonemap, carryclip, carryturn, carrytick, carryreplace, carryover, carryclose, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
+            other => return Err(format!("model {other}: play, fps, asmade, lacks, kit, make, carry, carryfrom, bonemap, carryclip, carryturn, carrytick, carryreplace, carryover, carryclose, guess, rig, joint, mirror, view, jointat, hit, colour, feature, face, anim, check, clips, share, {}", crate::modelview::WORDS.join(", "))),
         }
         Ok(())
     }
@@ -353,6 +356,9 @@ impl ModelStage {
                     return;
                 }
                 self.check(ui, ws, id, &def, &checked);
+                if let Some(r) = crate::kitblock::show(ui, ws, id) {
+                    self.said = r.unwrap_or_else(|e| e);
+                }
                 if let Some(l) = ws.model_lacks(id) {
                     ui.add_space(6.0);
                     let refusal = ws.clip_refusal(id);
@@ -1894,6 +1900,23 @@ mod ui_tests {
         assert!(db.races.iter().any(|r| r.bodies_male.iter().any(|b| b == "hero_stout")));
         undo(&mut h);
         assert!(h.state().ws.project.db.model("hero_stout").is_none() && status(&h).contains(" build=2 "), "one step");
+        // Not offered in the character creator: no race lists it; what the first wears fits it all the same.
+        click(&mut h, "Save as a new build…");
+        click(&mut h, "Offer it in the character creator");
+        assert!(status(&h).contains(" offer=off "), "{}", status(&h));
+        h.get_by_label("Name of the build").click();
+        h.run();
+        h.get_by_label("Name of the build").type_text("Smith");
+        h.run();
+        h.run();
+        click(&mut h, "Save the build");
+        assert!(h.state().stage.round.said.contains("the character creator doesn't offer it"), "{}", h.state().stage.round.said);
+        let db = &h.state().ws.project.db;
+        assert!(!db.model("hero_smith").unwrap().playable && !db.races.iter().any(|r| r.bodies_male.iter().chain(&r.bodies_female).any(|b| b == "hero_smith")));
+        assert!(db.model("human_m_clothes").unwrap().part.as_ref().unwrap().fits.iter().any(|f| f == "hero_smith"));
+        undo(&mut h);
+        word(&mut h, "build offer on").unwrap();
+        assert!(!status(&h).contains(" offer=") && word(&mut h, "build offer perhaps").is_err());
         word(&mut h, "build leave off").unwrap();
         word(&mut h, "build save hero_wide Wide one").unwrap();
         assert!(status(&h).contains(" build=2 ") && status(&h).contains(" leave=off seen=") && h.state().ws.project.db.model("hero_wide").unwrap().name == "Wide one");
@@ -1901,6 +1924,55 @@ mod ui_tests {
         let s = h.state_mut();
         let help = ["build".to_string(), "width".into(), "Spine".into(), "1.2".into()];
         assert!(s.stage.word(&mut s.ws, "human_m_clothes", &help).unwrap_err().contains("is a piece") && !s.stage.status(&s.ws, "human_m_clothes").contains(" build="));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// *Made by the figure kit*: on the kit's hero as built; then a clip, a helmet and the hips changed, each said and put back by its button, one step
+    /// each; by the words; a body on the kit's file that the kit doesn't make has no such block.
+    #[test]
+    fn what_was_changed_on_a_kit_figure_is_said_and_put_back() {
+        let (mut h, dir) = harness("kit", "hero", &["hero", "goliath", "human_m_helmet"]);
+        let status = |h: &Harness<'static, State>| h.state().stage.status(&h.state().ws, "hero");
+        let word = |h: &mut Harness<'static, State>, line: &str| {
+            let args: Vec<String> = line.split(' ').map(String::from).collect();
+            let s = h.state_mut();
+            let r = s.stage.word(&mut s.ws, "hero", &args);
+            h.run();
+            h.run();
+            r
+        };
+        h.run();
+        h.get_by_label("Made by the figure kit: as built");
+        assert!(status(&h).contains(" kit=clips:0,played:0,fits:0,build:0 lacks="), "{}", status(&h));
+        assert!(word(&mut h, "kit putback clips").is_err() && word(&mut h, "kit putback all").is_err());
+        word(&mut h, "play sit Walking").unwrap();
+        word(&mut h, "build width Hips 1.3").unwrap();
+        h.state_mut().ws.fit_move("human_m_helmet", "hero", None, [0.0, 0.02, 0.0]).unwrap();
+        h.run();
+        h.run();
+        assert!(status(&h).contains(" kit=clips:0,played:1,fits:1,build:1 "), "{}", status(&h));
+        h.get_by_label("Made by the figure kit: changed by hand");
+        h.get_by_label("No clip made in the editor; changed animations: sit");
+        h.get_by_label("Proportions changed at 1 bone: Hips");
+        for (part, left) in [("fits", "kit=clips:0,played:1,fits:0,build:1 "), ("build", "kit=clips:0,played:1,fits:0,build:0 ")] {
+            h.get_by_label(&format!("Put back as built: {part}")).click();
+            h.run();
+            h.run();
+            assert!(status(&h).contains(left) && h.query_by_label(&format!("Put back as built: {part}")).is_none(), "{}", status(&h));
+        }
+        h.state_mut().ws.run_line("edit.undo").unwrap();
+        h.run();
+        h.run();
+        assert!(status(&h).contains("fits:0,build:1 "), "one step: {}", status(&h));
+        word(&mut h, "kit").unwrap();
+        word(&mut h, "kit putback build").unwrap();
+        word(&mut h, "kit putback clips").unwrap();
+        h.get_by_label("Made by the figure kit: as built");
+        h.state_mut().id = "goliath".into();
+        h.run();
+        let s = h.state_mut();
+        assert!(!s.stage.status(&s.ws, "goliath").contains("kit=") && s.stage.word(&mut s.ws, "goliath", &["kit".to_string()]).unwrap_err().contains("no model of the figure kit"));
+        assert!(h.query_by_label_contains("Made by the figure kit").is_none() && h.query_by_label("Save as a new build…").is_some());
         let _ = std::fs::remove_dir_all(dir);
     }
 

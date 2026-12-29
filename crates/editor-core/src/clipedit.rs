@@ -595,6 +595,8 @@ pub struct Made {
     pub pose: Option<Pose>,
     /// The proportions a model had before they were first changed by hand (`proportions.rs`), by its id.
     pub builds: BTreeMap<String, Vec<rustpg_engine::defs::BoneScale>>,
+    /// What the figure kit built of the models a build was taken of since the editor started (`kitmade.rs`), by their ids.
+    pub kit: BTreeMap<String, crate::kitmade::Built>,
     /// The clips' names in the files of made clips, read again when a file changed.
     names: std::cell::RefCell<BTreeMap<PathBuf, (FileStamp, Vec<String>)>>,
 }

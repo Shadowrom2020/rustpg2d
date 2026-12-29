@@ -512,10 +512,13 @@ Each of these works while its tab is in front.
   `on=BODY fit=own|every|none by=BONE moved=X,Y,Z turned=X,Y,Z size=N [axes=parent] [held=turn|move:AXIS:AMOUNT]` (`fit=own`: the figure has one of its own; `every`: every figure's).
   A figure's build (*Proportions*, a figure's tab while the clip shown isn't edited): `model build width [BONE] N` / `model build depth [BONE] N` (the picked bone, or BONE, which is
   picked then, N times as wide or deep as built, 0.5 to 2), `model build mirror on|off` (*Mirror to the other side*, on at first), `model build reset` (the picked bone) / `model build reset all`,
-  `model build leave on|off` (*and leave … as it was*, on at first), `model build save ID [NAME]` (*Save as a new build…*; without a NAME it is made from the ID). The two bars on the bone are controls named
+  `model build offer on|off` (*Offer it in the character creator* for a new build, on at first), `model build leave on|off` (*and leave … as it was*, on at first), `model build save ID [NAME]` (*Save as a new build…*; without a NAME it is made from the ID). The two bars on the bone are controls named
   `Width of the bone` and `Depth of the bone` (`where Width of the bone` for a `drag`; one that points at the viewer has none), the numbers `Times the width` and `Times the depth`, the list's rows
-  `Changed bone BONE`. Each is a step of the project's history, a whole drag one. The status of a figure has `build=N [width=N depth=N] [mirror=off] [leave=off] [stretched=width|depth:N]`
+  `Changed bone BONE`. Each is a step of the project's history, a whole drag one. The status of a figure has `build=N [width=N depth=N] [mirror=off] [offer=off] [leave=off] [stretched=width|depth:N]`
   before `seen=` (the bones changed; the picked one's numbers; the bar while it is dragged, `draghold`).
+  *Made by the figure kit* (a model `scripts/art/kit` built; any other says it is none): `model kit` (prints what was changed by hand on it), `model kit putback clips|fits|build` (*Put back as built*: its
+  animations' clips, the pieces moved on their bone, its proportions; each a step of the project's history; the buttons are named `Put back as built: clips`…). The status has
+  `kit=clips:N,played:N,fits:N,build:N` before `lacks=` (clips made in the editor, animations changed, pieces moved, bones changed), nothing for a model that isn't the kit's.
 - `anim` an animation's stage (`def:animation:ID`): prints
   `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the
   sounds started while it played, also muted); `anim time SECS|play|pause|loop on|off`.

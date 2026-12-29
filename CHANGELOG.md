@@ -55,8 +55,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `upsert_def` carries it, `model_info` says it and `model_sheet` shows it.
 - **Builds made by hand:** in a figure's tab the picked bone has two bars across it, *W* for its width and *D* for its depth: dragged, or typed under *Proportions*, they make the flesh round that bone wider
   or narrower, the other side of the body with it (*Mirror to the other side*), the joints where they are, so every clip fits and what is worn follows. *Save as a new build…* makes a model of its own out
-  of it on the same file; the pieces that fit the first fit it too, the character creator offers it where it offers the first, and the first is left as it was. No format change (`bone_scales`). Words:
-  `model build width`, `depth`, `mirror`, `reset`, `leave`, `save`; for agents `model_info` says a figure's build.
+  of it on the same file; the pieces that fit the first fit it too, the character creator offers it where it offers the first (or not: *Offer it in the character creator*), and the first is left as it was. No format change (`bone_scales`). Words:
+  `model build width`, `depth`, `mirror`, `reset`, `offer`, `leave`, `save`; for agents `model_info` says a figure's build.
+- **The figure kit's models changed by hand:** in the tab of a figure or piece the kit's scripts made, *Made by the figure kit* says what was changed on it in the editor (clips, pieces moved on their bone,
+  proportions), each with *Put back as built*. A rebuild of the kit keeps these changes, the files of made clips, and the builds saved as models of their own with their places in the races and the pieces;
+  before, applying a build wrote every definition whole and dropped them. `scripts/art/kit/built.json` says what the kit built last, `byhand.py --list` what was changed since; `sync.py` lists it and stops
+  when a build would lose some of it. Words: `model kit`, `model kit putback clips|fits|build`; for agents a line of `model_info`.
 - **No creature lacks an animation:** every figure of the example and the starter library now has what the game asks of it. People stand ready
   with a bow or a spear and aim a crossbow level; orcs, goblins, trolls and brutes also sleep, mine and run; guards stand with their spears;
   cows butt and flinch; the mannequin, the bird and the dragon rigs have their fall. The clips were made and carried over in the editor

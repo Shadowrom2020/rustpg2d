@@ -51,6 +51,7 @@ mod iconblock;
 mod itemshop;
 mod keys;
 mod kindpage;
+mod kitblock;
 mod labels;
 mod langpage;
 mod layout;

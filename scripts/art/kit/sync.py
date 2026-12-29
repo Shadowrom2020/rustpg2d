@@ -7,12 +7,15 @@ builds the figure kit and shows what putting it into the example project and the
    `--used-creatures --used-items`, the library without), and checks that the kit's assets came out equal in both.
 3. Prints what differs between the copies and the targets: model files, pictures and definitions that would be new, changed or
    removed (`--all`: the unchanged ones too), what the kit no longer builds and applying leaves where it is, and totals.
-4. Only with `--yes`, copies the differences into the targets. Without it nothing outside WORK is written.
+4. Lists what was changed by hand in the editor on the kit's figures and pieces (`byhand.py`) and says whether the copies still have all of
+   it: that is no difference, a build is laid under it; anything lost of it ends the run before a target is written.
+5. Only with `--yes`, copies the differences into the targets. Without it nothing outside WORK is written.
 
 The exit code is 0 when the comparison was made (with or without differences) and, with `--yes`, applied; anything else failed.
 
 `build.py` and `apply.py` run from a copy of the kit in WORK/stage, so the manifest they write is the copy's. `--yes` on the
-repository's own targets copies it back to scripts/art/kit/manifest.json; with `--example` or `--library` it is left in
+repository's own targets copies it back to scripts/art/kit/manifest.json and notes in built.json what is built now (the last thing it
+does: until then the table says what the targets hold); with `--example` or `--library` it is left in
 WORK/manifest.json. The targets' `saves/` and `editor/` folders are never read into the copies or written."""
 import argparse
 import hashlib
@@ -29,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import apply  # noqa: E402  (its client of the agent server)
 import build as building  # noqa: E402  (`build` is this script's own step)
+import byhand  # noqa: E402
 import kitlib  # noqa: E402
 
 REPO = os.path.normpath(f"{HERE}/../../..")
@@ -229,6 +233,22 @@ def unequal(work, manifest_files, ids):
     return out
 
 
+def by_hand(work, targets):
+    """What was changed by hand in the editor on the kit's models of each target, said under its own heading; returns what of it the
+    staged copies no longer have: {target: {model: what}}."""
+    out = {}
+    for name in TARGETS:
+        found, lost = byhand.by_hand(targets[name]), byhand.lost(targets[name], f"{work}/stage/{name}")
+        print(f"\nchanged by hand in the editor, {name}: {len(found)} models of the kit" + (", all kept" if found and not lost else ""))
+        for i, what in found:
+            print(f"  {i}: {what}{'  LOST: ' + lost[i] if i in lost else ''}")
+        for i in sorted(set(lost) - {i for i, _ in found}):
+            print(f"  {i}  LOST: {lost[i]}")
+        if lost:
+            out[name] = lost
+    return out
+
+
 def size(n):
     return "-" if not n else f"{n} B" if n < 1024 else f"{n / 1024:.1f} KB" if n < 1024 * 1024 else f"{n / 1024 / 1024:.1f} MB"
 
@@ -316,6 +336,8 @@ def main():
     full = stage_manifest(kit, built)
     os.makedirs(f"{work}/stage/shim")
     open(f"{work}/stage/shim/build.py", "w").write(SHIM)
+    # (what the kit built last, for the editor's merge: beside the `build.py` it runs)
+    shutil.copyfile(byhand.TABLE, f"{work}/stage/shim/built.json")
     for name in TARGETS:
         copy_target(targets[name], f"{work}/stage/{name}")
         apply_to(name, kit, work, built, os.path.abspath(a.editor), a.port)
@@ -331,9 +353,12 @@ def main():
     if gone:
         print(f"WARNING: applying REMOVES {len(gone)} definition(s): {', '.join(gone)}")
     counts, before, after = table(found, a.all)
+    lost = by_hand(work, targets)
+    if lost:
+        raise SystemExit("applying would lose what was changed by hand in the editor: " + "; ".join(f"{n}: {', '.join(list(l)[:8])}" for n, l in lost.items()) + f"\nnothing was changed, the copies are in {work}/stage")
     if full:
         left = [f"{n}: {rel}" for n in TARGETS for rel in sorted(files_of(f"{work}/stage/{n}"))
-                if rel.startswith("models/") and rel.endswith(".glb") and rel not in manifest["files"]
+                if rel.startswith("models/") and rel.endswith(".glb") and not rel.endswith(byhand.MADE) and rel not in manifest["files"]
                 and (os.path.basename(rel).startswith("kit_") or rel in json.load(open(f"{HERE}/manifest.json"))["files"])]
         print(f"no longer built, left where it is: {', '.join(left) if left else 'nothing'}")
     else:
@@ -349,6 +374,8 @@ def main():
     to = f"{HERE}/manifest.json" if real else f"{work}/manifest.json"
     shutil.copyfile(f"{kit}/manifest.json", to)
     print(f"manifest written: {to}")
+    if real:
+        print(f"{byhand.note(built, full)} models noted in {byhand.TABLE}: what the kit built last (build the editor again: it carries the table)")
     if not full:
         print("part of the kit was applied: the kit's test wants a full build when a source changed")
     if real and counts["new"] + counts["changed"] + counts["removed"]:

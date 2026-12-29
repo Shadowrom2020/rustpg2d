@@ -186,7 +186,7 @@ imported in the model workshop.
   about it: for a hand seen close), and *As the game sees it* goes back to the game's own view. Its skeleton is drawn over it (*Bones* hides it) and moves with it; a
   click picks the nearest bone and says its name. The list under it shows the model at rest or in **any clip its files
   hold**, also one no animation plays yet: *Play* / *Pause*, *Loop*, and a strip of the clip's time, dragged to look
-  at a moment. A piece is shown on a figure it fits. Looking at it changes nothing.
+  at a moment. A piece is shown on a figure it fits, and can be moved on its bone there ([A piece that doesn't sit right](#a-piece-that-doesnt-sit-right)). Looking at it changes nothing.
 - **Making a clip** (since 0.47) happens there too, under the list of clips: [Making an animation](#making-an-animation) below.
 - Its form sets the **height** (standing, in world pixels: a person is about 40) and *Playable* /
   *Female* for the character creator.
@@ -396,6 +396,23 @@ hands, cloak or head slot. So a hero who puts on plate armour and a helmet looks
 Colour features work across figure and pieces by name: *Hair* colours the hair, the beard and the figure kit's brows,
 *Clothing* the outfit and the hood. A piece takes the figure's default for a feature (an orc's
 green skin on the hands of its clothes).
+
+#### A piece that doesn't sit right
+
+Since 0.47 a helmet that sits too low, a beard a little beside the chin or a cloak too near the back is put right in the piece's own tab, without a modelling
+program. In the view **From every side** the piece is shown on a figure, with the **gimbal** ([Making an animation](#making-an-animation)) on the bone that carries it, seen near (*As the game sees it* shows the whole figure):
+
+1. **Seen on** chooses the figure: one of those the piece fits.
+2. **Move it.** An arrow of the gimbal moves the piece along one axis, a ring turns it about one; or type the numbers: **Moved** (along the bone's X, Y and Z, in parts of the
+   figure's height: 0.01 is about 2 cm on a person, and as much in proportion on a halfling), **Turned** (degrees) and **Size** (1.1 = a tenth larger, about the bone's joint). *Gimbal* **Local** follows the piece as it is
+   turned, **Parent** the bone. Another bone picked is the one it is set by from then on; the piece stays where it is.
+3. **Fitted for** says whom this is for. **Every figure**: all that wear the piece. **NAME alone**: that figure gets a fit of its own, beginning as the piece sits now, and the others stay as they
+   are; clicking *every figure* there gives its fit to all.
+4. **Reset** takes a figure's own fit away, so the piece sits as on every figure; pressed for every figure, it sits as it was built.
+
+Look at it in a clip too (the list under the view): the piece goes with its bone. The game, its portraits and every picture in the editor draw it so. Cloth that swings goes on swinging from
+where it now hangs. The piece's file is never changed, each change is a step *Undo* takes back, and the fits are written in the piece's definition (*Moved on its bone* in its form: `part: (fitted: [(body, bone,
+offset, turn, scale)])`; no body = every figure, no bone = the one that moves most of the piece). It moves the piece as a whole; its shape is the file's.
 
 The 3D models' own tab (*Show all* in the Project browser) sorts them into playable figures, figures,
 pieces and rig templates.

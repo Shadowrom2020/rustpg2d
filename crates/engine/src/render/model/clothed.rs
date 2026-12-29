@@ -50,9 +50,10 @@ impl Loaded {
 }
 
 /// Piece `p`'s sheet in the pose of its wearer; its joints in `bones` are set to it, hanging at rest (`still`: a picture) or as the body
-/// alone carries it (a live pose: [`super::super::moving`] moves it on). None when the body lacks the bone it is fastened to.
-pub(super) fn sheet_pose(p: &Loaded, w: Wearer, still: bool, bones: &mut [Mat4]) -> Option<PoseCloth> {
-    let (grid, s) = (p.grid.clone()?, p.def.sway.as_ref()?);
+/// alone carries it (a live pose: [`super::super::moving`] moves it on). `fit`: how it sits on this body ([`fit_of`]). None when the body lacks
+/// the bone it is fastened to.
+pub(super) fn sheet_pose(p: &Loaded, w: Wearer, fit: Option<(Mat4, f32)>, still: bool, bones: &mut [Mat4]) -> Option<PoseCloth> {
+    let (grid, s) = (p.grid_on(&w.l.def.id, fit)?, p.def.sway.as_ref()?);
     let anchor = w.node(&p.model.nodes[grid.anchor].name)?;
     let of_body = format!("{} {:?}", w.l.def.id, w.l.def.bone_scales);
     let known = p.rooms.borrow().get(&of_body).cloned();
@@ -164,15 +165,15 @@ fn drive_of(g: &Grid, s: &Sway, p: &Loaded, w: Wearer, anchor: usize) -> Drive {
 }
 
 /// Piece `p`'s sway chains in the pose of its wearer: hung from the body's bones as built, then settled at rest in
-/// the pose ([`super::super::sway::settle`]); their bones in `bones` are set so. None when no chain hangs
-/// from a bone the body has.
-pub(super) fn sway_pose(rig: &Rig, s: &Sway, p: &Loaded, w: Wearer, bones: &mut [Mat4]) -> Option<PoseSway> {
+/// the pose ([`super::super::sway::settle`]); their bones in `bones` are set so. `fit`: how the piece sits on
+/// this body ([`fit_of`]). None when no chain hangs from a bone the body has.
+pub(super) fn sway_pose(rig: &Rig, s: &Sway, p: &Loaded, w: Wearer, fit: Option<(Mat4, f32)>, bones: &mut [Mat4]) -> Option<PoseSway> {
     let (l, turn) = (w.l, w.turn());
     let mut chains = Vec::new();
     for c in &rig.chains {
         let Some(anchor) = w.node(&p.model.nodes[c.anchor].name) else { continue };
-        // (Carried as the body carries the bone it hangs from.)
-        let carry = turn * w.sw[anchor] * c.anchor_rest.inverse();
+        // (Carried as the body carries the bone it hangs from, from where it sits at rest.)
+        let carry = turn * w.sw[anchor] * c.anchor_rest.inverse() * fit.map_or(Mat4::IDENTITY, |f| f.0);
         let kin: Vec<Vec3> = c.rest.iter().map(|q| carry.transform_point3(*q)).collect();
         let kin_bones: Vec<Mat4> = c.joints.iter().zip(&c.bone_rest).map(|(&k, r)| carry * *r * p.model.inverse_bind.get(k).copied().unwrap_or(Mat4::IDENTITY)).collect();
         chains.push(PoseChain { bones: c.joints.clone(), kin, settled: Vec::new(), kin_bones });

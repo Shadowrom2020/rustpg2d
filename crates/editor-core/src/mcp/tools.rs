@@ -326,7 +326,7 @@ pub struct ClipKeyParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct ModelSheetParams {
-    /// The 3D model's id: a figure, or a piece (shown on the first figure it fits).
+    /// The 3D model's id: a figure, or a piece (shown on the first figure it fits; on another one: that figure here, the piece in `parts`).
     pub model: String,
     /// Animations, a row each (default: idle, walk, attack).
     pub anims: Option<Vec<String>>,
@@ -1122,10 +1122,10 @@ with_params {
     /// Imports a rigged 3D character model (a .glb from Meshy, Blender, Mixamo…) as a new model (its clips matched to the animations walk / idle / attack / hurt / sit / … by name), or with clips_for adds the file's clips to that model. Characters use a model with upsert_def `appearance: {model}`; model_info shows what it has. Saves.
     #[tool]
     import_model: ImportModel(p: ImportModelParams) => ed.mcp_import_model(p);
-    /// A 3D model: triangles, bones, hands, its clips with their length, which clip each animation plays, and its texture's colours (most used first, the shades for colour features: upsert_def model `features: [{name, shades, colors, default}]`; `default` = the colour a look without one gets). With `bones` and a clip's name also how every bone is turned at a moment of it.
+    /// A 3D model: triangles, bones, hands, its clips with their length, which clip each animation plays, and its texture's colours (most used first, the shades for colour features: upsert_def model `features: [{name, shades, colors, default}]`; `default` = the colour a look without one gets). With `bones` and a clip's name also how every bone is turned at a moment of it. Of a piece (hair, a helmet) also how it is moved, turned and sized on its bone (`part.fitted`).
     #[tool(annotations(read_only_hint = true))]
     model_info: ModelInfo(p: ModelInfoParams) => ed.mcp_model_info(p);
-    /// A picture of a 3D model as the game draws it: a contact sheet with a row per animation and the chosen moments of it per facing, with the pieces it wears, what worn items show, what it holds and its colours. Look at it after building or changing a model. With `clip` one clip instead, also one being made and not saved, at chosen moments from any side, with what it holds (a crossbow's hands are posed by looking).
+    /// A picture of a 3D model as the game draws it: a contact sheet with a row per animation and the chosen moments of it per facing, with the pieces it wears, what worn items show, what it holds and its colours. Look at it after building or changing a model, or after fitting a piece on its bone (upsert_def model `part.fitted`: `model` the body, `parts` the piece). With `clip` one clip instead, also one being made and not saved, at chosen moments from any side, with what it holds (a crossbow's hands are posed by looking).
     #[tool(annotations(read_only_hint = true))]
     model_sheet: ModelSheet(p: ModelSheetParams) => ed.mcp_model_sheet(p);
     /// Makes an animation clip for a 3D model with a skeleton: begins a new one or a copy, opens one made before, sets its length and speed, saves it (into models/FILE_made.glb beside the model; its own files stay as they are), lets animations play it, undoes, mirrors, discards, deletes. Between begin and save the clip is only in the editor, one a model. Typical: clip_edit new, clip_key for each moment, model_sheet with `clip` to look, clip_edit save with `plays`.

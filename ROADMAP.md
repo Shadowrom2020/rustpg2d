@@ -859,7 +859,9 @@ missing, the screens as sketches, the engine and format changes), and nothing in
 
 **The order** (the maintainer, 2026-12-28): the creature studio's animation editor first (it works on today's models and
 its 3D view is the base of the rest), then the rest of the studio and the prop workshop on the same view, then
-the ruins. (*Houses of any outline* moved to 0.49.0 on 2026-12-28.)
+the ruins. (*Houses of any outline* moved to 0.49.0 on 2026-12-28.) The studio's remaining parts in this order (the maintainer,
+2026-12-29): parts moved and turned on their bone, proportions by bone, the kit's figures opened in the workshop, clips
+carried over from a library asset or a file.
 
 - [~] feature/creature-studio — Creature studio (the animation editor's plan agreed 2026-12-28, being built)
 
@@ -952,7 +954,7 @@ the ruins. (*Houses of any outline* moved to 0.49.0 on 2026-12-28.)
   through an event is only looking at what was recorded, not undoing the game. **Engine.** A record of what events did
   (kept only in editor play). **Verify.** A quest step seen changing in the Play tab; UI tests; the editor walk's stage.
 
-- [ ] New building props — `feature/building-props` (a look study first)
+- [~] New building props — `feature/building-props` (the look study is being made, 2026-12-29)
 
   **Goal.** More to build places with: castle ruins (broken walls and towers, a fallen arch, rubble, a stair that ends in
   the air), and what the study finds missing beside them.
@@ -960,6 +962,9 @@ the ruins. (*Houses of any outline* moved to 0.49.0 on 2026-12-28.)
   **Design.** Made by scripts first (as the buildings' and the kit's shapes are); Meshy only for what scripts make poorly,
   within what the maintainer allows. Built on today's walls (*Houses of any outline* moved to 0.49.0, 2026-12-28; what must fit its new walls or its *Ruined* setting is made with it): pieces that fit each other, and
   that cover what a building's *Ruined* setting can't do (arches, fallen towers, stairs that end in the air). Into the starter library, and a ruin in the example where the story can use one.
+
+  **Decided** (the maintainer, 2026-12-29): the ruins are built now, in this release, not with 0.49.0's houses; up to 300 Meshy
+  credits are allowed for this release.
 
   **Engine.** None expected.
 

@@ -366,9 +366,54 @@ pub struct ModelPart {
     /// Offered by the character creator.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub offer: bool,
+    /// Where it sits otherwise than its file has it: moved, turned and sized on a bone, for every body or for one alone. A body with an
+    /// entry of its own goes by that one, any other by the entry for every body. Empty: it sits as it was built.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fitted: Vec<PartFit>,
+}
+
+/// How a piece is moved, turned and sized on a body ([`ModelPart::fitted`]). All of the piece goes along, and it still follows every clip.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct PartFit {
+    /// The body (a model id) it is for; empty: every body without an entry of its own.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub body: String,
+    /// The bone it is set by (`Head`; upper or lower case alike): the piece is turned and sized about its joint, along its axes. Empty:
+    /// the bone that moves most of the piece.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub bone: String,
+    /// How far it is moved along the bone's X, Y and Z, in parts of the body's standing height (0.01 is about 2 cm on a person): the same
+    /// on a tall body and a short one.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub offset: [f32; 3],
+    /// How far it is turned about the bone's X, Y and Z.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub turn: [f32; 3],
+    /// How large it is against its size as built, the same every way.
+    #[serde(default = "one_f32", skip_serializing_if = "is_one_f32")]
+    pub scale: f32,
+}
+
+impl Default for PartFit {
+    fn default() -> Self {
+        PartFit { body: String::new(), bone: String::new(), offset: [0.0; 3], turn: [0.0; 3], scale: 1.0 }
+    }
+}
+
+impl PartFit {
+    /// Whether the piece sits as it was built.
+    pub fn as_built(&self) -> bool {
+        self.offset == [0.0; 3] && self.turn == [0.0; 3] && self.scale == 1.0
+    }
 }
 
 impl ModelPart {
+    /// The fit it has on body `body`: the body's own, else the one for every body.
+    pub fn fit_on(&self, body: &str) -> Option<&PartFit> {
+        self.fitted.iter().find(|f| !f.body.is_empty() && f.body == body).or_else(|| self.fitted.iter().find(|f| f.body.is_empty()))
+    }
+
     /// What players read for a piece ("hair_ponytail" in slot "hair" -> "Ponytail"): the style
     /// without its slot, as a label (translatable content).
     pub fn label(&self) -> String {
@@ -540,5 +585,28 @@ mod held_scale_tests {
         let h: ModelDef = ron::from_str(r#"(id: "halfling", file: "models/halfling_m.glb", held_scale: 0.72)"#).unwrap();
         assert_eq!(h.held_scale, 0.72);
         assert!(ron::to_string(&h).unwrap().contains("held_scale:0.72"));
+    }
+}
+
+#[cfg(test)]
+mod part_fit_tests {
+    use super::*;
+
+    #[test]
+    fn a_piece_says_nothing_of_a_fit_it_has_not() {
+        let old: ModelDef = ron::from_str(r#"(id: "helm", file: "models/helm.glb", part: Some((slot: "headwear", fits: ["hero", "dwarf"])))"#).unwrap();
+        let part = old.part.clone().unwrap();
+        assert!(part.fitted.is_empty() && part.fit_on("hero").is_none());
+        assert!(!ron::to_string(&old).unwrap().contains("fitted"));
+        // Only what was changed is written; one for a body goes before the one for all.
+        let every = PartFit { bone: "Head".into(), offset: [0.0, 0.02, 0.0], ..Default::default() };
+        let own = PartFit { body: "dwarf".into(), scale: 1.1, ..Default::default() };
+        let part = ModelPart { fitted: vec![every.clone(), own.clone()], ..part };
+        let written = ron::to_string(&part).unwrap();
+        assert!(!written.contains("turn") && written.matches("scale").count() == 1 && written.matches("body").count() == 1, "{written}");
+        assert_eq!(ron::from_str::<ModelPart>(&written).unwrap(), part);
+        assert_eq!((part.fit_on("hero"), part.fit_on("dwarf")), (Some(&every), Some(&own)));
+        assert_eq!(ron::from_str::<PartFit>("()").unwrap(), PartFit::default());
+        assert!(PartFit::default().as_built() && !own.as_built());
     }
 }

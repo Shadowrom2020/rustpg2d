@@ -51,6 +51,7 @@ pub mod names;
 pub mod package;
 pub mod packjob;
 pub mod packs;
+pub mod partfit;
 pub mod interiorcheck;
 pub mod pixels;
 pub mod playsaves;

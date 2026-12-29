@@ -831,8 +831,12 @@ fn redefine(l: &mut Loaded, def: &ModelDef) -> Result<Option<bool>, ()> {
     l.shape = shape_of(def, &l.model);
     // A piece shows on other models' poses, and a body's own pieces are part of its poses.
     let pieces = def.part.is_some() || l.def.part != def.part || l.def.parts != def.parts;
-    l.def = effective(def, l.fitted.as_deref());
-    l.textures.borrow_mut().clear();
+    let def = effective(def, l.fitted.as_deref());
+    // (A piece dragged on its bone, frame after frame: its textures stay.)
+    if (ModelDef { part: def.part.clone(), ..l.def.clone() }) != def {
+        l.textures.borrow_mut().clear();
+    }
+    l.def = def;
     l.rooms.borrow_mut().clear();
     Ok(Some(pieces))
 }

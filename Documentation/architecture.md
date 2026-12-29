@@ -701,6 +701,9 @@ chooses what a character plays.
   `moving::care_for` chooses who is moved finely (the hero and the ten nearest, at least 60 pixels tall), who in steps twice as long
   and who, out of sight, not at all. Pictures and figures without an owner show the sheet settled in the pose (`PoseCloth::settled`), the
   same every time. The simulation's clock is the frame's, so a fixed step gives equal pictures. Nothing of it is saved.
+- *A piece moved on its bone* (`ModelPart::fitted`, `render/model/fitted.rs`): the fit is one matrix in the space the piece lies in at rest (about the bone's joint, along its axes, offsets in
+  parts of the body's height), put before the piece's bones in `posed_in`, which game, pictures and editor all go through. So all of the piece goes with it whatever bones move it, no mesh is copied, and a piece
+  without one is posed as if there were none. A sheet of cloth is moved as a whole with its limbs (`Grid::moved`, kept by body), chains hang from the moved place.
 - *Unrigged models* take a template's skeleton (`ModelDef::rig`), fitted when they load.
 - *Held things* are drawn only when the item has a model. How it lies in the hand comes from its hold data, guessed from the
   mesh on import (`model::estimate_hold`); a carried prop is drawn in front of the chest.
@@ -795,6 +798,7 @@ within 1.5 seconds is one step, and so is a drag.
   limb the shortest way. A foot keeps its turn in the model's space, a hand goes with the forearm. It only makes keys: the game knows nothing of it.
   The gimbal on the picked bone (`gimbal.rs`) says from the bone's three axes as they are seen what is under the pointer and what a drag comes to; every amount goes out from how the
   bone was when it was taken hold of (`Grip`, `clip_gimbal`), so to and fro ends where it began. A bone other than the hips has keys of its place only once it was moved.
+  On a piece's tab the same gimbal changes the piece's fit (`partfit.rs`, `FitGrip`), which is no clip but the definition: ordinary steps of the history, a drag one of them.
 - A **clip carried over** from a model with another skeleton (`carry.rs`) becomes such a made clip, one step like it. `Model::clip_carried` (`model/carry.rs`) turns each bone
   away from its rest as its partner turns away from its own, both in the model's space, so neither bones' axes nor names matter; the hips' moves are scaled by their height above
   the lowest joint; an arm is first pointed as the other's rests (A-pose and T-pose), a leg isn't, or the body would leave the ground. The source's turn to the front is in the

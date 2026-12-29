@@ -44,6 +44,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   things hang on. *Make it* starts a new clip that the animation plays once it is saved, *Use …* and *Map a clip* give it one of the model's files,
   *Carry over…* opens other models' clips. For agents it is in `model_check`; words: `model lacks`, `make`, `carry`, and `lacks=` in the status.
 
+- **Pieces moved on their bone:** a helmet, a beard or a cloak that doesn't sit right is put right in the piece's tab, on any figure it fits: the gimbal moves and turns it on its bone, *Moved*, *Turned*
+  and *Size* take numbers, for every figure or for the one seen alone, *Reset* puts it back. The game and every picture draw it so in every clip, cloth swings on from there, and the piece's file stays as it is.
+  In the file `part: (fitted: [(body, bone, offset, turn, scale)])`, nothing for a piece that sits as built. Words: `model fit body`, `move`, `turn`, `size`, `only`, `every`, `reset`; for agents
+  `upsert_def` carries it, `model_info` says it and `model_sheet` shows it.
 - **No creature lacks an animation:** every figure of the example and the starter library now has what the game asks of it. People stand ready
   with a bow or a spear and aim a crossbow level; orcs, goblins, trolls and brutes also sleep, mine and run; guards stand with their spears;
   cows butt and flinch; the mannequin, the bird and the dragon rigs have their fall. The clips were made and carried over in the editor

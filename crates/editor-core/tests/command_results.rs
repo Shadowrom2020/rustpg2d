@@ -41,7 +41,7 @@ impl Drop for Bench {
 
 impl Bench {
     fn new(name: &str) -> Bench {
-        let dir = std::env::temp_dir().join(format!("rustpg-results-{}-{name}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("results-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         rustpg_editor_core::files::config_dir_here(Some(dir.join("cfg")));
         copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir.join("game"));

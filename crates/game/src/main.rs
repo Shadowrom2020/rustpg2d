@@ -566,7 +566,7 @@ mod tests {
     /// The window is titled with the game's name, also when its files are in a `data.pack` (an exported game: no `data` folder).
     #[test]
     fn a_packed_games_window_has_its_title() {
-        let dir = std::env::temp_dir().join(format!("rustpg-window-title-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("window-title");
         let folder = dir.join("folder");
         std::fs::create_dir_all(&folder).unwrap();
         let config = ron::to_string(&ProjectConfig::new("Lantern Glen")).unwrap();

@@ -205,7 +205,7 @@ mod tests {
 
     /// A project with two bodies of two bones and a hat for both, all read from the engine's small model.
     fn hats(tag: &str) -> (Workspace, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-partfit-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("partfit-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         crate::files::config_dir_here(Some(dir.join("cfg")));

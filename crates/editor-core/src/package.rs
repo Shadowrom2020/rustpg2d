@@ -101,7 +101,7 @@ mod tests {
     fn icons() {
         use rustpg_engine::defs::Database;
         use rustpg_engine::project::ProjectConfig;
-        let tmp = std::env::temp_dir().join(format!("rustpg_icon_test_{}", std::process::id()));
+        let tmp = rustpg_engine::paths::test_scratch("icon_test");
         std::fs::create_dir_all(&tmp).unwrap();
         let p = Project { root: tmp.clone(), config: ProjectConfig::new("Test"), db: Database::default() };
         // No player character: the emblem.
@@ -127,7 +127,7 @@ mod tests {
 
     #[test]
     fn game_layout() {
-        let tmp = std::env::temp_dir().join(format!("rustpg_game_spec_test_{}", std::process::id()));
+        let tmp = rustpg_engine::paths::test_scratch("game_spec_test");
         let folder = tmp.join("knight-tales");
         std::fs::create_dir_all(folder.join("data/maps")).unwrap();
         std::fs::write(folder.join("knight-tales"), b"\x7fELF").unwrap();

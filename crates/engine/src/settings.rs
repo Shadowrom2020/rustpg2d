@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn round_trip_and_defaults() {
-        let dir = std::env::temp_dir().join(format!("rustpg_settings_{}", std::process::id()));
+        let dir = crate::paths::test_scratch("settings");
         std::env::set_var("RUSTPG_SETTINGS_DIR", &dir);
         assert_eq!(Settings::load("My Game"), Settings::default());
         let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, texture_detail: TextureDetail::Half, ..Default::default() };

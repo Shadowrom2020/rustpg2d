@@ -396,7 +396,7 @@ mod tests {
                 eprintln!("skipped (no graphics adapter): {e}");
                 return;
             }
-            let dir = std::env::temp_dir().join(format!("rustpg-texturedetail-{}", std::process::id()));
+            let dir = crate::paths::test_scratch("texturedetail");
             std::fs::create_dir_all(&dir).unwrap();
             let path = dir.join("tree.png");
             let (w, h) = (64u32, 48u32);

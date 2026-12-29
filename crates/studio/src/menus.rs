@@ -388,7 +388,7 @@ mod ui_tests {
 
     #[test]
     fn the_breadcrumbs_say_where_the_document_is_and_lead_there() {
-        let base = std::env::temp_dir().join(format!("rustpg-crumbs-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("crumbs");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.run("defs.new item lantern").unwrap();
@@ -420,7 +420,7 @@ mod ui_tests {
     fn the_menu_bar_folds_the_menus_without_room_into_more() {
         assert_eq!(fold(&[50.0, 50.0, 50.0], 200.0, 40.0), 3, "all fit");
         assert_eq!(fold(&[50.0, 50.0, 50.0, 50.0], 160.0, 40.0), 2, "two beside More");
-        let base = std::env::temp_dir().join(format!("rustpg-menubar-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("menubar");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.prefs.set_scale(1.5);

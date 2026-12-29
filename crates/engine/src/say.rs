@@ -541,7 +541,7 @@ mod tests {
     /// The log: its first line, a line at a time, its end, begun anew by the next start.
     #[test]
     fn the_log_is_written_line_by_line_and_ends_at_its_size() {
-        let dir = std::env::temp_dir().join(format!("rustpg-say-{}", std::process::id()));
+        let dir = crate::paths::test_scratch("say");
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("saves").join(LOG_FILE);
         let mut log = Log::begin(&path, "Glen", 30).unwrap();

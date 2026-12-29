@@ -866,7 +866,7 @@ mod tests {
     #[test]
     fn the_starter_fills_a_new_library_once_and_comes_later_only_as_its_update() {
         use std::sync::Arc;
-        let dir = std::env::temp_dir().join(format!("rustpg-starter-record-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("starter-record");
         let _ = std::fs::remove_dir_all(&dir);
         let src = dir.join("starter");
         crate::files::create_project(&src).unwrap();
@@ -980,7 +980,7 @@ mod tests {
     /// The example as the project, and an empty library of its own in a scratch folder.
     fn scratch(tag: &str) -> (Workspace, PathBuf) {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-packs-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("packs-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         let lib = dir.join("library");
@@ -1245,7 +1245,7 @@ mod tests {
     #[test]
     fn an_empty_library_takes_the_whole_starter_as_a_pack() {
         // The real starter library, as the editor hands it out (*Take it from the editor*).
-        let dir = std::env::temp_dir().join(format!("rustpg-packs-whole-starter-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("packs-whole-starter");
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();

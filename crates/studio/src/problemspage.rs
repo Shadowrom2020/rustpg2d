@@ -190,7 +190,7 @@ mod ui_tests {
 
     #[test]
     fn the_problems_list_says_when_the_project_changed_since_its_check() {
-        let base = std::env::temp_dir().join(format!("rustpg-problems-outdated-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("problems-outdated");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);
@@ -235,7 +235,7 @@ mod ui_tests {
         if cfg!(windows) {
             return;
         }
-        let base = std::env::temp_dir().join(format!("rustpg-tilde-problems-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("tilde-problems");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let game = rustpg_engine::paths::home().unwrap().join("rustpg").join("tilde_problems");
         let _ = std::fs::remove_dir_all(&game);

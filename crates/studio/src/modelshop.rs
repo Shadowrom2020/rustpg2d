@@ -981,7 +981,7 @@ mod ui_tests {
     /// The example with a few of its models read (reading needs no graphics adapter).
     fn harness(tag: &str, id: &str, ids: &[&str]) -> (Harness<'static, State>, std::path::PathBuf) {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-modelshop-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("modelshop-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

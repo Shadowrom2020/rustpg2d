@@ -1953,7 +1953,7 @@ mod tests {
 
     #[test]
     fn windows_go_onto_the_wall_piece_clicked_and_turn_from_wall_to_wall() {
-        let dir = std::env::temp_dir().join(format!("rustpg-build-windows-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-windows");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -2015,7 +2015,7 @@ mod tests {
     /// (the Place tool, `map.place`) and the agents' `place_entity` all go there.
     #[test]
     fn wall_hung_props_go_onto_a_houses_south_and_east_walls() {
-        let dir = std::env::temp_dir().join(format!("rustpg-build-house-mount-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-house-mount");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -2113,7 +2113,7 @@ mod tests {
     /// take them out; each is one step.
     #[test]
     fn round_houses_and_rooms_are_built_by_commands_and_opened_by_angle() {
-        let dir = std::env::temp_dir().join(format!("rustpg-build-round-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-round");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -2270,7 +2270,7 @@ mod tests {
 
     #[test]
     fn a_chimney_is_added_like_the_last_where_the_ridge_has_room() {
-        let dir = std::env::temp_dir().join(format!("rustpg-build-chimney-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-chimney");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -2317,7 +2317,7 @@ mod tests {
 
     #[test]
     fn a_buildings_door_and_window_are_added_and_its_ridge_turned_one_step_each() {
-        let dir = std::env::temp_dir().join(format!("rustpg-build-openings-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-openings");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -2373,7 +2373,7 @@ mod tests {
 
     #[test]
     fn an_opening_is_put_where_clicked_and_a_buildings_look_is_copied() {
-        let dir = std::env::temp_dir().join(format!("rustpg-build-look-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("build-look");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

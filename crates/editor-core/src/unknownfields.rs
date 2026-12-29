@@ -497,7 +497,7 @@ mod tests {
 
     /// A project of its own under the temp folder, with one item (`potion`).
     fn project(name: &str) -> (std::path::PathBuf, Workspace) {
-        let dir = std::env::temp_dir().join(format!("rustpg-unknown-{name}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("unknown-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -614,7 +614,7 @@ mod tests {
     #[test]
     fn a_file_written_again_at_once_is_read_again() {
         crate::filestamp::tests::coarse_clock();
-        let dir = std::env::temp_dir().join(format!("rustpg_unknown_again_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("unknown_again");
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

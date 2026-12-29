@@ -1252,7 +1252,7 @@ mod tests {
     /// building a game through the agent server: `crates/studio/examples/mcp_build.rs`).
     #[test]
     fn linking_reaches_a_map_open_behind_the_one_in_front() {
-        let dir = std::env::temp_dir().join(format!("rustpg-mcp-link-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("mcp-link");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1290,7 +1290,7 @@ mod tests {
     /// kind (`decor_kind`), and the objects of a map larger than a grid's limit when no grid is asked for.
     #[test]
     fn an_agent_reads_every_decoration_of_a_big_map() {
-        let dir = std::env::temp_dir().join(format!("rustpg-mcp-decor-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("mcp-decor");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1331,7 +1331,7 @@ mod tests {
     /// is refused with the places unless `force`; deleted, the editor's Undo brings it back.
     #[test]
     fn an_agent_deletes_a_map() {
-        let dir = std::env::temp_dir().join(format!("rustpg-mcp-delmap-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("mcp-delmap");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1359,7 +1359,7 @@ mod tests {
     /// goes on with it), then refused because a project is open.
     #[test]
     fn an_agent_makes_a_project_when_none_is_open() {
-        let dir = std::env::temp_dir().join(format!("rustpg-mcp-newproject-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("mcp-newproject");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("full")).unwrap();
         std::fs::write(dir.join("full/notes.txt"), "mine").unwrap();

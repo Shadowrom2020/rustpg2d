@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn the_script_aims_and_says_what_is_covered() {
-        let dir = std::env::temp_dir().join(format!("rustpg-spellshop-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("spellshop");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

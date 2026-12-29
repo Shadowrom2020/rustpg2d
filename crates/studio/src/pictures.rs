@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn each_project_has_a_picture_file_of_its_own_beside_the_settings() {
-        let base = std::env::temp_dir().join(format!("rustpg-pictures-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("pictures");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let a = file_for(Path::new("/games/a.rpgproject")).unwrap();
         let b = file_for(Path::new("/games/b.rpgproject")).unwrap();
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn a_home_screen_picture_written_again_at_once_is_read_again() {
-        let base = std::env::temp_dir().join(format!("rustpg-pictures-again-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("pictures-again");
         editor_core::files::config_dir_here(Some(base.join("config")));
         editor_core::filestamp::coarse_clock_here(true);
         let place = Path::new("/games/again.rpgproject");

@@ -26,7 +26,7 @@ fn headless(scratch: &Path, project: &Path) -> (Option<i32>, String) {
 
 #[test]
 fn a_refused_project_is_a_failure_and_no_crash() {
-    let scratch = std::env::temp_dir().join(format!("rustpg-headless-refused-{}", std::process::id()));
+    let scratch = rustpg_engine::paths::test_scratch("headless-refused");
     let old = scratch.join("old");
     for dir in [&old, &scratch.join("home")] {
         std::fs::create_dir_all(dir).unwrap();

@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn a_colour_is_kept_until_its_file_changes() {
-        let dir = std::env::temp_dir().join(format!("rustpg_keptground_{}", std::process::id()));
+        let dir = crate::paths::test_scratch("keptground");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let place = Some(dir.join("cache/ground.ron"));

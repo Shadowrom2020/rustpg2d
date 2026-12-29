@@ -542,7 +542,7 @@ pub(crate) mod tests {
     fn a_picture_file_written_again_at_once_is_read_again() {
         let Some(rs) = render_state() else { return };
         editor_core::filestamp::coarse_clock_here(true);
-        let dir = std::env::temp_dir().join(format!("rustpg-thumbs-again-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("thumbs-again");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

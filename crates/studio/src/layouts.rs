@@ -125,7 +125,7 @@ mod ui_tests {
 
     #[test]
     fn the_layout_is_found_again_after_a_restart_and_reset() {
-        let base = std::env::temp_dir().join(format!("rustpg-layout-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("layout");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         // A window as the editor makes it (its layout kept), with the browser made wider.
@@ -173,7 +173,7 @@ mod ui_tests {
 
     #[test]
     fn layouts_are_chosen_from_the_window_menu_and_kept_under_a_name_per_project() {
-        let base = std::env::temp_dir().join(format!("rustpg-layouts-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("layouts");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let (one, two) = (base.join("one"), base.join("two"));
         let mut shell = changed(&one);

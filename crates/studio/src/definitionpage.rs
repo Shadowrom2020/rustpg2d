@@ -462,7 +462,7 @@ mod ui_tests {
 
     #[test]
     fn an_asset_dropped_on_a_field_of_its_kind_names_it_and_another_kind_is_refused() {
-        let base = std::env::temp_dir().join(format!("rustpg-dropref-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("dropref");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         for line in ["defs.new character elder", "defs.new item lantern", "defs.new quest errand"] {

@@ -481,7 +481,7 @@ mod tests {
     use crate::files::create_project;
 
     fn ws(name: &str) -> (Workspace, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg_gamesettings_{name}_{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("gamesettings_{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         create_project(&dir).unwrap();
         (Workspace::new(dir.clone(), crate::Gpu::No).unwrap(), dir)

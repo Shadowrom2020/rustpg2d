@@ -860,7 +860,7 @@ mod tests {
     /// message; one written now carries it, and one without a `project.ron` is not called older.
     #[test]
     fn projects_before_0_45_are_refused() {
-        let root = std::env::temp_dir().join(format!("rustpg_before_045_{}", std::process::id()));
+        let root = crate::paths::test_scratch("before_045");
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("defs")).unwrap();
         assert!(!made_before_045(&root) && !library_before_041(&root), "no project.ron");
@@ -907,7 +907,7 @@ mod tests {
     /// said, its file as it was, and the others are written.
     #[test]
     fn only_changed_lists_are_written_and_a_failure_is_said() {
-        let root = std::env::temp_dir().join(format!("rustpg_save_defs_{}", std::process::id()));
+        let root = crate::paths::test_scratch("save_defs");
         let _ = std::fs::remove_dir_all(&root);
         let mut p = Project { root: root.clone(), config: ProjectConfig::new("x"), db: Database::default() };
         p.db.items.push(crate::defs::ItemDef::fresh("sword"));

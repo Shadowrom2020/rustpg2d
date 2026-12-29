@@ -354,7 +354,7 @@ mod tests {
 
     #[test]
     fn the_export_runs_on_its_thread_and_says_its_steps() {
-        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("exportjob");
         let (_ws, job) = job(&dir, &[Platform::Linux, Platform::Windows]);
         assert_eq!(job.steps, [Step::Platform(Platform::Linux), Step::Platform(Platform::Windows)]);
         let running = job.spawn();
@@ -368,7 +368,7 @@ mod tests {
 
     #[test]
     fn a_cancelled_export_stops_between_steps_and_leaves_nothing_half_written() {
-        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-cancel-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("exportjob-cancel");
         let (_ws, first) = job(&dir, &[Platform::Linux, Platform::Windows]);
         // Cancelled while Linux is written: Linux is finished, Windows never started.
         let cancel = AtomicBool::new(false);
@@ -401,7 +401,7 @@ mod tests {
 
     #[test]
     fn an_export_whose_package_failed_is_a_failed_one_that_says_which() {
-        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-package-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("exportjob-package");
         let (_ws, mut job) = job(&dir, &[Platform::Linux]);
         // (No icon in a test: a package can't be made without one.)
         job.steps.push(Step::AppImage);
@@ -416,7 +416,7 @@ mod tests {
 
     #[test]
     fn a_step_is_written_beside_the_target_and_moved_in_whole() {
-        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-staging-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("exportjob-staging");
         let (_ws, first) = job(&dir, &[Platform::Linux]);
         first.run(&|_| {}, &AtomicBool::new(false)).unwrap();
         let out = dir.join("out");
@@ -450,7 +450,7 @@ mod tests {
 
     #[test]
     fn saving_waits_while_the_game_is_exported() {
-        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-save-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("exportjob-save");
         let (mut ws, _) = job(&dir, &[]);
         ws.project.config.name = "Changed".into();
         ws.defs_dirty = true;

@@ -197,7 +197,7 @@ mod ui_tests {
 
     #[test]
     fn no_two_controls_of_the_overview_share_a_name_and_menus_are_named_by_their_titles() {
-        let base = std::env::temp_dir().join(format!("rustpg-overview-names-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("overview-names");
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
@@ -232,7 +232,7 @@ mod ui_tests {
 
     #[test]
     fn the_overview_lists_the_documents_worked_on_last_and_the_notes() {
-        let base = std::env::temp_dir().join(format!("rustpg-overview-recent-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("overview-recent");
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);

@@ -479,7 +479,7 @@ mod ui_tests {
 
     /// A game with five items, the tab of its items in front: two are called *Old rope*; the torch is what a recipe makes.
     fn items(name: &str, gpu: Gpu) -> (Shell, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-kindpage-{name}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("kindpage-{name}"));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::config_dir_here(Some(dir.join("config")));
         let game = dir.join("game");

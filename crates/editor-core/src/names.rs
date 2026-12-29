@@ -655,7 +655,7 @@ mod tests {
 
     #[test]
     fn a_placeholder_counts_as_reading_in_the_survey() {
-        let dir = std::env::temp_dir().join(format!("rustpg-names-placeholders-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("names-placeholders");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -675,7 +675,7 @@ mod tests {
 
     #[test]
     fn an_enabled_plugin_sets_and_reads_names_too() {
-        let dir = std::env::temp_dir().join(format!("rustpg-names-plugins-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("names-plugins");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

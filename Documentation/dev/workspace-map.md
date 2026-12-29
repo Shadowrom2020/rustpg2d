@@ -667,7 +667,8 @@ crates/engine/src/      library: everything shared by game and editor
                         icon.png, the editor renders the player model's bust when there is no
                         portrait: editor-core's Workspace::model_icon)
   paths.rs              per-user folders per platform (XDG / %APPDATA%, %LOCALAPPDATA%, %USERPROFILE% /
-                        ~/Library/Application Support, ~/Library/Caches); under_test() = a cargo test binary's own home;
+                        ~/Library/Application Support, ~/Library/Caches); under_test() = a cargo test binary's own home,
+                        test_scratch(tag) = a test's folder in it (removed when the test ends, swept when the run was stopped);
                         a released game's: bundled_root (data/ beside the executable, or data.pack mounted), user_saves_dir, slug
   glibc_compat.rs       math functions newer glibc re-versioned, defined in the engine so the game
                         and editor binaries need only glibc 2.34 even when built on a rolling

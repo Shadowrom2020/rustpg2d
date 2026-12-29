@@ -736,7 +736,7 @@ mod ui_tests {
 
     /// A new project with a sheet of 2 x 1 frames of 16 x 16 pixels, empty.
     fn harness(tag: &str) -> (Harness<'static, State>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg-pixeledit-{tag}-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch(&format!("pixeledit-{tag}"));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -814,7 +814,7 @@ mod ui_tests {
     }
     #[test]
     fn the_wheel_zooms_at_the_pointer_and_a_ground_texture_shows_on_ground() {
-        let dir = std::env::temp_dir().join(format!("rustpg-pixeledit-wheel-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("pixeledit-wheel");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -856,7 +856,7 @@ mod ui_tests {
     #[test]
     fn a_materials_texture_is_painted_across_its_seam() {
         // A ground material whose texture is two frames of 16 x 16 side by side.
-        let dir = std::env::temp_dir().join(format!("rustpg-pixeledit-seam-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("pixeledit-seam");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

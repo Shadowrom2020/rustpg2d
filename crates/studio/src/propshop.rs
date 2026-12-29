@@ -1190,7 +1190,7 @@ mod ui_tests {
     #[test]
     fn a_props_hitbox_use_spot_and_light_are_dragged_on_its_picture() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-propshop-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("propshop");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1246,7 +1246,7 @@ mod ui_tests {
     #[test]
     fn a_models_size_is_dragged_on_the_picture_as_one_step_and_undone() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-propshop-size-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("propshop-size");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1296,7 +1296,7 @@ mod ui_tests {
     #[test]
     fn a_lights_reach_is_dragged_and_the_camera_holds_still_meanwhile() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-propshop-light-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("propshop-light");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1329,7 +1329,7 @@ mod ui_tests {
     #[test]
     fn a_lights_place_and_a_pictures_foot_are_dragged_and_put_back() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-propshop-place-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("propshop-place");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1397,7 +1397,7 @@ mod ui_tests {
     fn a_buildings_ridge_eaves_and_openings_are_dragged_and_a_door_put_where_clicked() {
         use rustpg_engine::defs::Ridge;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-propshop-handles-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("propshop-handles");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1478,7 +1478,7 @@ mod ui_tests {
     #[test]
     fn a_seat_shows_someone_using_it_and_a_prop_starts_from_measurements() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-propshop-start-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("propshop-start");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1532,7 +1532,7 @@ mod ui_tests {
         use rustpg_engine::defs::{Ridge, WallSide};
         use rustpg_engine::refactor::RefKind;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-propshop-building-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("propshop-building");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

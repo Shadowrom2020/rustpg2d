@@ -494,7 +494,7 @@ mod ui_tests {
     #[test]
     fn an_icon_written_again_at_once_is_read_again() {
         editor_core::filestamp::coarse_clock_here(true);
-        let dir = std::env::temp_dir().join(format!("rustpg-publish-icon-again-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("publish-icon-again");
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let file = dir.join(rustpg_engine::icon::ICON_FILE);
@@ -561,7 +561,7 @@ mod ui_tests {
     /// In a small window the page is longer than what shows: a result that comes is scrolled to.
     #[test]
     fn a_failed_exports_line_is_scrolled_into_view() {
-        let base = std::env::temp_dir().join(format!("rustpg-publish-result-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("publish-result");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("game")).unwrap();
         editor_core::files::create_project(&base.join("game")).unwrap();
@@ -587,7 +587,7 @@ mod ui_tests {
     #[test]
     fn the_packs_in_the_game_are_listed_and_their_credit_lines_added() {
         // A new project in which the hero came from a pack (as adding him from the library notes it).
-        let dir = std::env::temp_dir().join(format!("rustpg-publish-packs-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("publish-packs");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -624,7 +624,7 @@ mod ui_tests {
 
     #[test]
     fn the_icon_is_shown_and_picked_from_a_picture() {
-        let base = std::env::temp_dir().join(format!("rustpg-publish-icon-{}", std::process::id()));
+        let base = rustpg_engine::paths::test_scratch("publish-icon");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("game")).unwrap();
         editor_core::files::create_project(&base.join("game")).unwrap();

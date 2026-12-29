@@ -799,7 +799,7 @@ mod ui_tests {
     #[test]
     fn a_character_starts_from_a_character_of_the_asset_library() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-charshop-library-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("charshop-library");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -857,7 +857,7 @@ mod ui_tests {
     #[test]
     fn the_whole_character_is_one_document_with_links_to_where_it_stands() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-charshop-doc-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("charshop-doc");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -892,7 +892,7 @@ mod ui_tests {
     #[test]
     fn the_figures_cards_say_their_ids() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-charshop-ids-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("charshop-ids");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -928,7 +928,7 @@ mod ui_tests {
     #[test]
     fn the_figures_come_in_each_build_of_their_race() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-charshop-builds-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("charshop-builds");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -983,7 +983,7 @@ mod ui_tests {
     #[test]
     fn a_characters_pieces_colours_and_model_are_picked() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg-charshop-{}", std::process::id()));
+        let dir = rustpg_engine::paths::test_scratch("charshop");
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

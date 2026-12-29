@@ -125,3 +125,9 @@ and write the starter history.
   curling crest of foam); the bars and the light glow, the ice a little (`emissiveFactor`). It prints each model's triangles and
   the `height` for its definition (32, 42, 50.1 and 38). The props `force_bars`, `prismatic_light`, `ice_wall` and
   `tsunami_wave` are not solid; their pictures are `assets.render_prop ID`.
+- `blender -b -t 4 --factory-startup -P scripts/art/props/ruin_kit.py -- assets/starter_library OUT_DIR [PIECE...]`: the
+  castle ruin kit, **a look study, in neither the library nor the example**: 17 pieces (walls whole, broken, low and
+  crumbling, a corner, a window wall, an arch standing and fallen, a round tower and its stump, a stair into the air,
+  pillars, rubble, fallen blocks) built stone by stone on `mountain_foot.py`'s noise and bake, in two looks
+  (`OUT_DIR/a` grey ashlar, `OUT_DIR/b` sandstone rubble masonry). It writes each model's height to
+  `ruin_kit_report.json`. Two builds must not run into the same look's folder at once (they share the report).

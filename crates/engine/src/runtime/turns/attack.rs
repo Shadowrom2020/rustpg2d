@@ -444,6 +444,9 @@ impl Game {
         } else if self.out_of_melee_height(who, target) {
             // (Levitate: up in the air, out of a blade's reach.)
             return Err("Out of reach: it hangs in the air");
+        } else if self.spaces_walled_off((self.space_anchor(who), self.space_n(who)), (self.space_anchor(target), self.space_n(target))) {
+            // (A long reach goes through no wall and no shut door.)
+            return Err("No line of sight");
         }
         Ok(())
     }
@@ -460,7 +463,7 @@ impl Game {
             // (No attack of its own but throws: next to it, as before.)
             let cover = self.cover_from(p, who, target);
             let high = self.out_of_melee_height(who, target);
-            let ok = if specs.is_empty() { dist <= 1 && !high } else { specs.iter().any(|s| if s.ranged { dist <= s.long.max(s.range) && cover != Cover::Total } else { dist <= s.reach.max(1) && !high }) };
+            let ok = if specs.is_empty() { dist <= 1 && !high } else { specs.iter().any(|s| if s.ranged { dist <= s.long.max(s.range) && cover != Cover::Total } else { dist <= s.reach.max(1) && !high && !self.spaces_walled_off((rules::space_anchor(p, mn), mn), (ta, tn)) }) };
             ok.then_some((cover, dist))
         };
         reach.iter().filter_map(|(p, (cost, _))| from(*p).map(|(c, d)| (*p, *cost, c, d))).min_by_key(|(p, cost, c, d)| (*cost, *c, -d, *p)).map(|(p, ..)| p)
@@ -483,6 +486,26 @@ impl Game {
         crate::grid::line_tiles(from, to, ts).filter(|p| !space.contains(p)).all(|p| !self.blocks_shot(p.0, p.1))
     }
 
+    /// The corners of the space of `n` tiles at `t` cover is told by (a little inside it).
+    fn cover_corners(&self, t: TilePos, n: i32) -> [Vec2; 4] {
+        let ts = self.ts();
+        let (inset, size) = (0.15 * ts, n as f32 * ts);
+        [(inset, inset), (size - inset, inset), (inset, size - inset), (size - inset, size - inset)].map(|(dx, dy)| vec2(t.0 as f32 * ts + dx, t.1 as f32 * ts + dy))
+    }
+
+    /// Whether walls, shut doors or other tall things stand all the way across between the space `a` (its first tile, its size) and
+    /// the space `b`, as for a shot (total cover, creatures aside): no reach goes through. Low things (a table, a fence) stop none, and
+    /// spaces side by side always meet.
+    pub(in crate::runtime) fn spaces_walled_off(&self, a: (TilePos, i32), b: (TilePos, i32)) -> bool {
+        if rules::space_dist(a.0, a.1, b.0, b.1) <= 1 {
+            return false;
+        }
+        let ts = self.ts();
+        let (own, space) = (rules::footprint(a.0, a.1), rules::footprint(b.0, b.1));
+        let free = |from: &TilePos, to: Vec2| crate::grid::line_tiles(vec2((from.0 as f32 + 0.5) * ts, (from.1 as f32 + 0.5) * ts), to, ts).filter(|p| p != from && !space.contains(p)).all(|p| !self.blocks_shot(p.0, p.1));
+        !own.iter().any(|from| self.cover_corners(b.0, b.1).into_iter().any(|to| free(from, to)))
+    }
+
     /// The cover `target` would have against `who` standing on tile `a`.
     pub(in crate::runtime) fn cover_from(&self, a: TilePos, who: Who, target: Who) -> Cover {
         // (Arcane Hand's Interposing Hand between the two: half cover at least, however near they are.)
@@ -503,13 +526,10 @@ impl Game {
         let space = rules::footprint(t, n);
         let from = vec2((a.0 as f32 + 0.5) * ts, (a.1 as f32 + 0.5) * ts);
         let creatures: Vec<TilePos> = self.fighter_tiles(who).into_iter().filter(|(w, _, _)| *w != target && *w != who).map(|(_, _, p)| p).collect();
-        let inset = 0.15 * ts;
-        let size = n as f32 * ts;
-        let corners = [(inset, inset), (size - inset, inset), (inset, size - inset), (size - inset, size - inset)];
+        let corners = self.cover_corners(t, n);
         // Walls and tall props block lines; creatures in the way give half cover at most (the SRD).
         let (mut walls, mut creature) = (0, false);
-        for (dx, dy) in corners {
-            let to = vec2(t.0 as f32 * ts + dx, t.1 as f32 * ts + dy);
+        for to in corners {
             let (mut wall, mut body) = (false, false);
             for p in crate::grid::line_tiles(from, to, ts).filter(|p| *p != a && !space.contains(p)) {
                 wall |= self.blocks_shot(p.0, p.1) || self.loaded.occupancy.has(p.0, p.1, super::occupancy::OCC_HIGH);

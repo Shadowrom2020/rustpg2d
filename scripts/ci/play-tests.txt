@@ -275,3 +275,11 @@ holy_water::it_harms_the_undead_and_fiends_and_a_save_halves_it
 holy_water::it_does_nothing_to_anyone_else_or_to_things
 holy_water::a_spell_still_uses_a_flask_up
 holy_water::the_computer_throws_it_only_at_whom_it_harms
+# Doors in a monster's way (0.48): who opens one, who breaks it, who does neither; what stays open; a long reach stops at one.
+monsters_and_doors::an_ogre_breaks_a_locked_door_and_comes_through
+monsters_and_doors::a_goblin_opens_a_door_and_a_locked_one_with_its_key
+monsters_and_doors::a_wolf_leaves_the_door_alone_and_the_fight_ends
+monsters_and_doors::a_chest_in_the_way_is_never_struck
+monsters_and_doors::a_hidden_hero_draws_nobody_to_the_door
+monsters_and_doors::a_short_way_round_is_walked_instead
+monsters_and_doors::a_long_reach_stops_at_a_shut_door_and_goes_over_a_table

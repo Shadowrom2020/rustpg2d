@@ -174,7 +174,7 @@ impl Game {
         let dist = self.dist_to(who, t);
         let clear = self.clear_to(who, t);
         let specs = self.attack_specs(who);
-        let reaches = |x: &&super::turns::AttackSpec| !x.thrown && !x.net && self.attack_fits(who, x) && if x.ranged { clear && dist <= x.long.max(x.range) } else { dist <= x.reach.max(1) };
+        let reaches = |x: &&super::turns::AttackSpec| !x.thrown && !x.net && self.attack_fits(who, x) && if x.ranged { clear && dist <= x.long.max(x.range) } else { dist <= x.reach.max(1) && (clear || dist <= 1) };
         let spec = specs.iter().filter(reaches).min_by_key(|x| x.ranged == (dist <= 1)).cloned().ok_or("Out of reach")?;
         if !self.pay_ammo(who, &spec) {
             return Err("Out of ammunition");

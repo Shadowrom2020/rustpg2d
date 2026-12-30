@@ -1,19 +1,20 @@
-# The old mine's chest set alight with a flask of alchemist's fire in the fight with the rats' nest: it burns once a round and breaks; flasks
-# thrown at the rats (an attack roll, a Dexterity save for half). Then the AI plays on.
+# The old mine's chest set alight with a flask of alchemist's fire in a fight: it burns once a round and breaks; flasks thrown at
+# a rat (an attack roll, a Dexterity save for half). Then the AI plays on. The chest stands in the entrance hall, far from every
+# foe, so the script brings a rat, the cultist and Grumbold to the fight beside it, and a second rat after the chest is alight.
 @args --dev --no-title --map house --spawn entrance
 @from 17-leveled
-@at mine 13 13
+@at mine 24 23
 @timeout 280
-seed 4; wait 1; press f9; wait 4; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast on; console give_item("alchemists-fire-flask", 9); wait 0.5; console start_combat(); wait 1; status
-waitturn 60; console equip("player", "alchemists-fire-flask"); wait 0.3; turn attack 16 14; wait 1.5; status; shot {shots}/alight.png; turn log 4
-turn end; waitturn 60; console equip("player", "alchemists-fire-flask"); wait 0.3; turn attack giant-rat; wait 1.5; turn log 6; status; shot {shots}/burning.png
+seed 4; wait 1; press f9; wait 4; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast on; console give_item("alchemists-fire-flask", 9); wait 0.5; console place("giant-rat", 24, 20); console place("grumbold", 24, 18); console place("cultist", 25, 18); console start_combat(); wait 1; status
+waitturn 60; console equip("player", "alchemists-fire-flask"); wait 0.3; turn attack 27 24; wait 1.5; status; shot {shots}/alight.png; turn log 4
+turn end; waitturn 60; console place("giant-rat", 26, 21); wait 1; console equip("player", "alchemists-fire-flask"); wait 0.3; turn attack giant-rat; wait 1.5; turn log 6; status; shot {shots}/burning.png
 turn end; waitturn 60; wait 0.5; turn log 9; status; shot {shots}/round3.png
 turn end; waitturn 60; wait 0.5; turn log 9; status; shot {shots}/round4.png
 turn end; waitturn 60; wait 0.5; turn log 9; status; shot {shots}/round5.png
 turn ai player on; waitpeace 100; wait 3; status; shot {shots}/after.png
 quit
-@expect 2 burning=["chest@16,14"]
-@expect 3 burning=["chest@16,14"]
-@expect 6 objects=["chest:0/10@16,14"]
+@expect 2 burning=["chest@27,24"]
+@expect 3 burning=["chest@27,24"]
+@expect 6 objects=["chest:0/10@27,24"]
 @expect 6 burning=[]
 @expect 7 combat=off

@@ -966,8 +966,8 @@ left from before, or an invisible bridge: put a bridge there). Over water, a pie
 tiles still need the *Walkable* paint ([Piers and bridges](#piers-and-bridges)): only a chasm is
 bridged by the deck itself.
 The example's Whisperwood has such a ravine across its north-west corner (a bridge in the middle,
-a neck to jump on its west side, a chest on the far bank), the mine's hall a **Mine chasm** along its
-walkway.
+a neck to jump on its west side, a chest on the far bank), the mine's rats' cavern a **Mine chasm**
+along its north side.
 
 ## Laying out dramatic land
 
@@ -1005,7 +1005,7 @@ covers somebody is drawn see-through (the same fade as a wall's).
   one dead-straight row reads as a wall.
 - **At night** the mountains stay readable (moonlit grey, nothing lights them), and a chasm's mouth goes black but
   its rim stays visible. Light the places where the player has to see an edge: a lantern or a torch near a rim
-  lights the wall and the lip (the mine's hall does it), and lava glows by itself.
+  lights the wall and the lip (the mine's rats' cavern does it), and lava glows by itself.
 
 ### Ravines: let the far wall show
 
@@ -1171,6 +1171,7 @@ is built from three pieces (the SRD's movement rules):
 - **Fliers** (a stat block with a fly speed: bats, birds, dragons) cross drops, water and other low
   obstacles in fights; walls and tall props still stop them.
 
-The example's mine has both: the shaft in Grumbold's lair drops 20 ft into a small chamber whose
-rough rock wall leads back up, and a 10-ft crack splits the corridor to the rats' nest (run to
-jump it).
+The example's mine has both: the shaft in Grumbold's lair drops 20 ft into a chamber whose
+rough rock wall leads back up (a tunnel from the entrance hall leads there on foot: followers do not climb), and a 10-ft crack, twelve tiles long, splits the way from the rats'
+cavern to the nest (run to jump it; it is long, so those strong enough have room to land beside each other; a plank bridge at its south end
+carries the others, on walkable tiles the drop zones leave out).

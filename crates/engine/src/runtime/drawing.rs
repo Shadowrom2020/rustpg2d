@@ -819,7 +819,7 @@ impl Game {
             dark = render::lighting::darkvision(dark);
         }
         let scene_light = self.weather_ambient(dark);
-        // (The light map lies over what is drawn before it: the marks of a move come after it then.)
+        // (The light map lies over what is drawn before it: the marks of a move and the ring of whose turn it is come after it then.)
         let dimmed = scene_light.is_some();
         // Lights show only where it is dark: weather alone (by day) just tints the scene.
         let lights = if scene_light.is_some() && dark.is_some() { self.lights() } else { Vec::new() };
@@ -857,7 +857,7 @@ impl Game {
         let part = crate::perf::span("overlay_combat");
         self.draw_areas();
         self.draw_detected();
-        self.draw_fight_world();
+        self.draw_fight_world(dimmed);
         if !dimmed {
             self.draw_move_marks();
         }
@@ -901,7 +901,8 @@ impl Game {
             // The lamps' streaks on the water, after the light map: the night doesn't dim them.
             render::scene3d::draw_glow();
             set_camera(&cam);
-            // The marks of a move and the pointer's, after the light map: read in the dark as by day.
+            // The ring of whose turn it is, the marks of a move and the pointer's, after the light map: read in the dark as by day.
+            self.draw_turn_ring();
             self.draw_move_marks();
             if !self.on_title() {
                 self.draw_mouse_world();

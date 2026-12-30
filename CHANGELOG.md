@@ -87,6 +87,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   with it upright too).
 
 ### Changed
+- **The example's old mine was drawn anew:** broad caves for a party of four (52 x 32 tiles in place of 28 x 20), with the crack now twelve
+  tiles long, so those who can jump it have room to land beside each other, a plank bridge over it for those who cannot (followers walk, they do
+  not jump), and a tunnel from the entrance hall to the chamber under the shaft. **Breaking:** a save made inside the old mine puts the party at its old coordinates.
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.
 - The model check asks only figures for hands and for walk, idle, attack and hurt: a chest or a tree is no longer told that it lacks them.
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
@@ -105,6 +108,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   A creature squeezed into a narrow opening, or with a part of its space on difficult ground, now also pays for it.
 - **The marks of a move in the dark:** the reachable tiles, the jumps' landings, the way, a spell's area and the cursor in a fight, and outside fights the way of a click and the
   pointer's tile, were dimmed with the world and hardly seen in an unlit place. They are drawn over the darkness now, in their own colours; the world stays as dark as it was.
+- **Whose turn it is in the dark:** the gold ring of the fighter whose turn it is keeps its colour in an unlit place too, so one sees where one's own figure stands. The other
+  fighters' rings and all figures stay as dark as the place they are in.
 - **A teleport into a zone counts as entering it:** a *Teleport* to a spawn point of the same map (an event, `teleport()`, a portal), a
   fall's landing, a fall into a chasm and the climb out of it now run the *Enter* events of the zones there and the *Leave* events of those left, as walking does, and
   a quest step that asks to reach the zone is done; a trap there springs. A portal, a drop or a way out one is put down in doesn't lead on. Events that

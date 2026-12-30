@@ -1265,9 +1265,10 @@ fn magic_lore_told() {
     reveal_map(t.x, t.y, 2);
 }
 
-// (The library's merchants: their shop opens to who talks to them, so a voice from afar only gets an answer.)
+// (The library's merchants: their shop opens to who talks to them, or through a choice of the talk as an innkeeper's does,
+// so a voice from afar only gets an answer.)
 fn magic_merchant(id) {
-    id in ["merchant_f", "baker", "herbalist", "miller", "fisher", "blacksmith", "farmer_f", "merchant", "dwarf", "elf_herbalist", "outfitter"]
+    id in ["merchant_f", "baker", "herbalist", "miller", "fisher", "blacksmith", "farmer_f", "merchant", "dwarf", "elf_herbalist", "outfitter", "innkeeper"]
 }
 
 fn magic_message(x, y) {

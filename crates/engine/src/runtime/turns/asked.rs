@@ -138,13 +138,7 @@ impl Game {
 
     /// Speed in feet, after conditions (0 when it can't move).
     pub(in crate::runtime) fn who_speed(&self, who: Who) -> u32 {
-        let base = match who {
-            // (The class: Fast Movement, Unarmored Movement without armor and shield.)
-            Who::HERO => self.hero_speed_ft(),
-            // (Fliers fly at their best speed, over water, pits and low obstacles; a party member's own load: over its
-            // capacity 5 ft, over twice it none, as the hero's.)
-            _ => self.who_load(who).speed(self.who_block(who).map_or(30, |b| b.speed_ft.max(b.speeds.fly))),
-        };
+        let base = self.who_base_speed(who);
         let r = conditions::rules(self.who_conditions(who));
         // Dragging a grappled creature: half speed, unless it is two sizes smaller or more.
         let dragging = self.fight.as_ref().and_then(|c| c.fighter(who)).and_then(|f| f.grappling).is_some_and(|g| rules::dragging_halves(self.who_size(who), self.who_size(g)));
@@ -152,6 +146,17 @@ impl Game {
         // (Exhaustion: 5 ft less a level, SRD 5.2.1; a Slow mastery's 10 ft; then crawling or a drag
         // halves what is left.)
         (self.buff_speed(who, base).saturating_sub(r.speed_less_ft + self.mastery_slow_ft(who)) as f32 * r.speed * drag).round() as u32
+    }
+
+    /// [`Game::who_speed`] before what holds or hastens it now.
+    pub(super) fn who_base_speed(&self, who: Who) -> u32 {
+        match who {
+            // (The class: Fast Movement, Unarmored Movement without armor and shield.)
+            Who::HERO => self.hero_speed_ft(),
+            // (Fliers fly at their best speed, over water, pits and low obstacles; a party member's own load: over its
+            // capacity 5 ft, over twice it none, as the hero's.)
+            _ => self.who_load(who).speed(self.who_block(who).map_or(30, |b| b.speed_ft.max(b.speeds.fly))),
+        }
     }
 
     pub(super) fn who_dex(&self, who: Who) -> i32 {

@@ -532,7 +532,7 @@ crates/engine/src/      library: everything shared by game and editor
                         from any map, ask_rejoin, the hooks party_join / party_leave / waiting_talk; status waiting=), turns/ (SRD
                         turn-based fights: turns/mod.rs = Game.fight = Combat (not saved), whose turn (begin_turn, next_turn, update_turns);
                         turns/begin.rs = start / join, initiative; turns/ending.rs = the end; turns/walking.rs = the walk with
-                        opportunity attacks, reachable; turns/attack.rs = weapon_spec, attacks, combat_damage; turns/downed.rs = falls,
+                        opportunity attacks, reachable, way_distances (the way over turns, by jumps too), entering_cost (a step's feet, for both); turns/attack.rs = weapon_spec, attacks, combat_damage; turns/downed.rs = falls,
                         death saves, combat_heal; turns/dying.rs = the same outside a fight (falls_outside_fight, update_dying: no fight, a save a
                         round, first aid by who stands beside, who is walked while the hero is down); turns/command.rs = the autoplay's words and status; turns/orders.rs = who does as it is told or can't as it would (Command's words, Bestow Curse's faltering, Calm Emotions'
                         indifference, what rust ate, the antennae's reaction); area_ways.rs beside areas.rs = a wall that

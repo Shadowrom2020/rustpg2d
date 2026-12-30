@@ -4,7 +4,7 @@ use super::*;
 
 impl Game {
     /// At a new round: the party got away (every foe at least [`FLED_TILES`] away from all of
-    /// it) or none of the foes can get at it any more (across a chasm, nothing to shoot). The
+    /// it) or none of the foes can get at it any more (across a chasm none can jump, nothing to shoot). The
     /// reason to log, None = the fight goes on.
     pub(super) fn got_away(&self) -> Option<&'static str> {
         let c = self.fight.as_ref()?;

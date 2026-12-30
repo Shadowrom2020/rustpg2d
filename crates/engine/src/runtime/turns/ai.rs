@@ -370,9 +370,9 @@ impl Game {
             let mut best: Option<(i32, TilePos)> = None;
             // Its thrown weapon lying within this turn's walk: take it back first.
             let mine = self.thrown_tiles(me.who).into_iter().filter(|t| reach.contains_key(t)).min_by_key(|t| reach[t].0);
-            // Out of reach this turn: the walking distance to the foes (round trees and walls),
+            // Out of reach this turn: the walking distance to the foes (round trees and walls, over the gaps it can jump),
             // not the straight line, so it doesn't walk into a dead end.
-            let field = self.walk_distances(&foe_tiles, 48, self.who_flies(me.who));
+            let field = self.way_distances(me.who, &foe_tiles, 48);
             let way = |t: &TilePos| field.get(t).copied().unwrap_or(200);
             // (Not into its own side's harmful auras, nor a foe's, when another way serves as well.)
             let harm = self.aura_costs(me.who, me.side);

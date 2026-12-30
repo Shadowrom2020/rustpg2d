@@ -141,6 +141,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   *Mass Cure Wounds*, *Meteor Swarm* and *Summon Dragon*. They are refused now as *Misty Step* is, in a fight and outside, and nothing is paid; the
   computer's casters don't pick them then. For creators: the new spell part *Only at a place the caster sees*. An opaque wall of magic (*Wall of Fire*) hides
   the place behind it, for *Misty Step* too.
+- **A wall hides the place behind it:** *Misty Step* and those fifteen spells went through solid walls. A place with walls, rock, tall props or a shut door
+  all the way between it and the caster is refused now ("You can't see them"), in a fight and outside, and nothing is paid; the squares shown for *Misty
+  Step* leave such places out, and the computer's casters don't pick them. An open door, a counter or a fence hides nothing.
 - **A party member raised on the map it died on, its body taken up before,** could not be hurt until the game was saved and loaded: its old figure still
   stood there unseen and took the damage. It is that figure again now.
 - **Gnoll warriors break doors down:** too dull to open one, they left it alone. Fiends without wits attack a door in their way as undead and constructs do

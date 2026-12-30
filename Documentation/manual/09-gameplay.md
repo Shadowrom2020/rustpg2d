@@ -1270,7 +1270,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   that only strikes those in its area, a *Fireball*: it takes its slot and burns nobody (since 0.45). The computer's casters never waste one so.
   **Whom you can see** (since 0.45): a spell on "a creature you can see" (*Hold Person*, *Magic Missile*, *Healing Word*) can't be cast at one who is
   invisible to the caster or behind darkness or fog ("You can't see them"), and an area of such a spell leaves them out. *Entangle* doesn't hold its caster.
-  *Misty Step* goes to "an unoccupied space you can see" (since 0.48): not while its caster is blinded, nor into darkness or fog; *Dimension Door* asks for no sight.
+  *Misty Step* goes to "an unoccupied space you can see" (since 0.48): not while its caster is blinded, nor into darkness or fog, nor behind a wall,
+  a tall prop or a shut door (an open door, a counter or a fence hides nothing); *Dimension Door* asks for no sight.
   So do the spells that name "a point" or "a space you can see": *Arcane Hand* (as it appears), *Black Tentacles*, *Call Lightning* (each bolt), *Conjure
   Animals*, *Conjure Fey*, *Earthquake*, *Faithful Hound*, *Floating Disk*, *Giant Insect*, *Guardian of Faith*, *Magic Circle*, *Major Image*, *Mass Cure
   Wounds*, *Meteor Swarm* and *Summon Dragon*. An area laid where the caster sees takes those in it who are unseen, too. Outside a fight no point is

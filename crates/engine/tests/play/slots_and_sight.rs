@@ -3,6 +3,9 @@
 //! the slot, Aid for those who lack it, a pull up to a size, a push on a successful save, "100 Hit Points or fewer"; and the
 //! computer's healer who walks to an ally that is down.
 
+use rustpg_engine::decor::{Decor, DecorLayer};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::map::Map;
 use rustpg_engine::runtime::Game;
 use rustpg_engine::skills::SpellPart;
 use rustpg_engine::srd::conditions::Buff;
@@ -196,6 +199,210 @@ fn a_blinded_monster_picks_no_spell_whose_place_it_must_see() {
         let name = if spell == "arcane-hand" { "Goblin Archer: Arcane Hand" } else { "Goblin Archer: Conjure Fey" };
         assert_eq!(l.contains(name), !blind, "{spell}, blind {blind}: {l}");
         assert!(!blind || l.contains("Goblin Archer > "), "it attacks instead: {l}");
+    }
+}
+
+/// [`room_with`]'s map with `add` done to it, from its `tweak`.
+fn on_map(p: &rustpg_engine::project::Project, add: impl FnOnce(&mut Map)) {
+    let mut m = p.load_map("spellroom").unwrap();
+    add(&mut m);
+    rustpg_engine::map::io::save(&m, &p.root.join("maps/spellroom.map")).unwrap();
+}
+
+/// A piece of scenery `def` with its feet at the foot of tile `x`, `y`.
+fn piece(m: &mut Map, def: &str, (x, y): (i32, i32)) {
+    let def = m.decor_slot(def);
+    m.decor.push(Decor { def, x: x * 32 + 16, y: (y + 1) * 32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
+}
+
+/// [`casting`] with a thin wall along the foot of row 3, three tiles before the hero, a shut door in it at 4,3 and a counter at 2,5.
+fn behind_a_wall(tmp: &Scratch, spells: &[&str]) -> Game {
+    let mut game = crate::spell_pieces::room_with(tmp, "wizard", 20, spells, 900, |p| {
+        crate::monster_tricks::held(p);
+        on_map(p, |m| {
+            for x in (0..16).filter(|x| *x != 4) {
+                piece(m, "grey_stone_wall_thin", (x, 3));
+            }
+            piece(m, "counter", (2, 5));
+            let uid = m.alloc_uid();
+            let mut e = EntityInstance::new(uid, EntityKind::Prop, "room_door", 4.0 * 32.0 + 16.0, 4.0 * 32.0);
+            e.name = "Way".into();
+            m.entities.push(e);
+        });
+    });
+    my_turn(&mut game);
+    game
+}
+
+/// The picture of the screen into `RUSTPG_SEEN_PLACES_SHOT`, when it is set.
+fn keep(name: &str) {
+    if let Some(dir) = std::env::var_os("RUSTPG_SEEN_PLACES_SHOT") {
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::common::picture().export_png(&std::path::Path::new(&dir).join(name).to_string_lossy());
+    }
+}
+
+#[test]
+fn a_wall_hides_the_place_misty_step_goes_to() {
+    if !crate::common::start("slots_and_sight::a_wall_hides_the_place_misty_step_goes_to", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    crate::common::see_every_frame();
+    let tmp = Scratch::new("misty_wall");
+    let mut game = behind_a_wall(&tmp, &["misty-step", "dimension-door"]);
+    let g = &mut game;
+    let tile = |g: &Game| field(g, "tile");
+    assert_eq!(g.turn_command("aim misty-step 6 4"), "ok");
+    frames(g, 20);
+    keep("misty-step-shut-door.png");
+    g.turn_command("cancel");
+    // Behind the wall, on the floor of the wall's own tile across it, and behind the shut door: nothing is paid.
+    let (slots, was) = (g.world.hero.slots_spent, tile(g));
+    for to in ["3 1", "0 2", "3 3", "5 1", "5 2"] {
+        assert_eq!(g.turn_command(&format!("cast misty-step {to}")), "You can't see them", "{to}: {}", log(g));
+        assert_eq!((g.world.hero.slots_spent, tile(g)), (slots, was.clone()), "{to}: {}", log(g));
+    }
+    // Beside the wall.
+    cast(g, "misty-step 3 4");
+    assert_eq!(tile(g), "(3,4)", "{}", log(g));
+    next_turn(g);
+    // (Right before it the wall hides the tile beside too.)
+    assert_eq!(g.turn_command("cast misty-step 3 3"), "You can't see them", "{}", log(g));
+    // Over the counter, which is low.
+    cast(g, "misty-step 0 4");
+    next_turn(g);
+    cast(g, "misty-step 3 6");
+    assert_eq!(tile(g), "(3,6)", "{}", log(g));
+    next_turn(g);
+    // The door open: through it, not beside it.
+    g.console_command(r#"set_state("Way", "open")"#);
+    frames(g, 4);
+    assert_eq!(g.turn_command("aim misty-step 6 4"), "ok");
+    frames(g, 20);
+    keep("misty-step-open-door.png");
+    g.turn_command("cancel");
+    assert_eq!(g.turn_command("cast misty-step 0 2"), "You can't see them", "{}", log(g));
+    cast(g, "misty-step 5 1");
+    assert_eq!(tile(g), "(5,1)", "{}", log(g));
+    // Dimension Door asks for no sight.
+    next_turn(g);
+    cast(g, "dimension-door 0 9");
+    assert_eq!(tile(g), "(0,9)", "{}", log(g));
+}
+
+#[test]
+fn a_wall_hides_a_point_that_must_be_seen() {
+    if !start("a_wall_hides_a_point_that_must_be_seen") {
+        return;
+    }
+    let tmp = Scratch::new("point_wall");
+    let mut game = behind_a_wall(&tmp, &["call-lightning", "fireball"]);
+    let g = &mut game;
+    let paid = |g: &Game| (g.world.hero.slots_spent, g.world.hero.concentration.is_none(), field(g, "areas"));
+    let was = paid(g);
+    for to in ["5 1", "10 2"] {
+        assert_eq!(g.turn_command(&format!("cast call-lightning {to} slot 3")), "You can't see them", "{to}: {}", log(g));
+        assert_eq!(paid(g), was, "{to}: nothing is paid");
+    }
+    // "A point you choose" asks for no sight.
+    cast(g, "fireball 10 6 slot 3");
+    next_turn(g);
+    // Beside the wall, then through the open door.
+    cast(g, "call-lightning 10 6 slot 3");
+    assert!(g.world.hero.concentration.is_some(), "{}", log(g));
+    next_turn(g);
+    g.console_command(r#"set_state("Way", "open")"#);
+    frames(g, 4);
+    assert_eq!(g.turn_command("cast call-lightning 10 2 slot 0"), "You can't see them", "{}", log(g));
+    cast(g, "call-lightning 5 1 slot 0");
+}
+
+#[test]
+fn outside_a_fight_misty_step_stops_at_a_wall() {
+    if !start("outside_a_fight_misty_step_stops_at_a_wall") {
+        return;
+    }
+    // Straight ahead (east), six tiles: with a wall across at column 6 up to it, with one right before the hero nowhere.
+    for (wall, to) in [(None, Some("(9,6)")), (Some(6), Some("(5,6)")), (Some(4), None)] {
+        let tmp = Scratch::new("misty_outside");
+        let mut game = crate::spell_pieces::room_with(&tmp, "wizard", 20, &["misty-step"], 1, |p| {
+            crate::monster_tricks::held(p);
+            on_map(p, |m| {
+                m.entities.iter_mut().filter(|e| e.name == "Gob").for_each(|e| (e.x, e.y) = (32.0 * 14.0 + 16.0, 31.0));
+                for y in 0..12 {
+                    if let Some(x) = wall {
+                        piece(m, "grey_stone_wall", (x, y));
+                    }
+                }
+            });
+        });
+        let g = &mut game;
+        g.console_command("defeat_enemies()");
+        assert!(until(g, 600, |g| field(g, "combat") == "off"), "{}", g.status());
+        g.world.hero.slots_spent = [0; 9];
+        let was = field(g, "tile");
+        frames(g, 60);
+        assert_eq!(g.cast_spell("misty-step"), to.is_some(), "{wall:?}: {}", g.status().split(" toast").nth(1).unwrap_or_default());
+        frames(g, 10);
+        assert_eq!(field(g, "tile"), to.map_or(was, String::from), "{wall:?}");
+        assert_eq!(g.world.hero.slots_spent != [0; 9], to.is_some(), "{wall:?}: nothing is paid when it is refused");
+        assert!(to.is_some() || g.status().contains("You can't see them"), "{}", g.status());
+    }
+}
+
+#[test]
+fn a_monster_picks_no_place_behind_a_wall() {
+    if !start("a_monster_picks_no_place_behind_a_wall") {
+        return;
+    }
+    // Badly hurt, the hero beside it: as far off as Misty Step goes, which is east unless a wall stands there (at column 6).
+    let magic = |spell: &str, level: u32| StatSpellcasting { level: 11, ability: Ability::Int, dc: 15, attack: 60, slots: vec![4, 3, 3, 3, 2, 1], spells: vec![StatSpell { spell: spell.into(), level, ..Default::default() }] };
+    let wall = |p: &rustpg_engine::project::Project, gob: i32| {
+        on_map(p, |m| {
+            (0..12).for_each(|y| piece(m, "grey_stone_wall", (6, y)));
+            m.entities.iter_mut().filter(|e| e.name == "Gob").for_each(|e| e.x = gob as f32 * 32.0 + 16.0);
+        });
+    };
+    for walled in [false, true] {
+        let tmp = Scratch::new("misty_monster");
+        let mut game = crate::spell_pieces::room_with(&tmp, "fighter", 5, &[], 300, |p| {
+            crate::multiattack::library_spells(p);
+            // (It doesn't run.)
+            p.db.characters.iter_mut().filter(|c| c.id == "goblin").for_each(|c| c.behavior = rustpg_engine::defs::Behavior::Static);
+            crate::failed_saves::stats(p, "goblin", |s| (s.spellcasting, s.initiative, s.hp) = (Some(magic("misty-step", 2)), Some(-90), 900));
+            if walled {
+                wall(p, 4);
+            }
+        });
+        let g = &mut game;
+        my_turn(g);
+        g.console_command(r#"heal_character("Gob", -500)"#);
+        frames(g, 2);
+        assert_eq!(g.turn_command("end"), "ok");
+        assert!(until(g, 4000, |g| crate::spell_pieces::foe_tile(g, "Gob") != (4, 6)), "it stays: {}", log(g));
+        let x = crate::spell_pieces::foe_tile(g, "Gob").0;
+        assert!(log(g).contains("Misty Step"), "{}", log(g));
+        assert_eq!(x > 6, !walled, "walled {walled}: at column {x}: {}", log(g));
+    }
+    // A spell for a place it must see, the hero on the other side of the wall (it feels them there, and walks nowhere).
+    for walled in [false, true] {
+        let tmp = Scratch::new("hand_monster");
+        let mut game = crate::spell_pieces::room_with(&tmp, "fighter", 5, &[], 300, |p| {
+            crate::failed_saves::stats(p, "goblin", |s| {
+                (s.spellcasting, s.initiative, s.hp, s.speed_ft) = (Some(magic("arcane-hand", 5)), Some(-90), 900, 1);
+                s.senses = "Tremorsense 60 ft.".into();
+            });
+            if walled {
+                wall(p, 8);
+            }
+        });
+        let g = &mut game;
+        my_turn(g);
+        if field(g, "combat") != "off" {
+            g.turn_command("end");
+            until(g, 4000, |g| field(g, "combat") == "off" || field(g, "combat").starts_with("2:player"));
+        }
+        assert_eq!(field(g, "areas").contains("arcane-hand") || log(g).contains("Goblin Archer: Arcane Hand"), !walled, "walled {walled}: {} {}", field(g, "combat"), log(g));
     }
 }
 

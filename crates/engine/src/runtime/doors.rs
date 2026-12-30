@@ -1,7 +1,7 @@
 //! Doors (`PropDef::door`): E opens and closes them; a lock keeps a door shut until its key or a
-//! lockpick opens it, and closing a door with its key locks it again. Characters walking their
-//! routes open unlocked doors (and locked ones they carry the key of) as they reach them and close
-//! them behind them.
+//! lockpick opens it, and closing a door with its key locks it again. Characters with the
+//! wits for it (`turns/ai_doors.rs`: people, a goblin, no wolf) open unlocked doors on their way (and locked ones they carry the key
+//! of) as they reach them and close them behind them.
 //!
 //! Two kinds of door have no leaf to work (0.41, *Interiors*): a doorway, whose first state is its
 //! "open" one (an opening in a wall: nothing to open or close, E passes it by), and a curtain,
@@ -53,8 +53,33 @@ impl Game {
         self.project.db.prop(&e.def).and_then(|d| d.state_index(OPEN)).is_some_and(|s| s == e.state)
     }
 
+    /// Whether door `i` has a leaf that is opened and shut: no doorway, no curtain, and it has an open state.
+    pub(super) fn has_leaf(&self, i: usize) -> bool {
+        !self.always_open(i) && !self.walked_through(i) && self.project.db.prop(&self.loaded.entities[i].def).is_some_and(|d| d.state_index(OPEN).is_some())
+    }
+
+    /// Whether door `i` was broken open and offers nothing to open or shut any more (one that leads out of the map still does that).
+    pub(super) fn door_broken(&self, i: usize) -> bool {
+        self.object_broken(i) && self.is_door(i) && self.door_way_out(i).is_none()
+    }
+
+    /// Door `i` falls shut: the state it was placed in, or its definition's first one when it was placed open.
+    pub(super) fn shut_door(&mut self, i: usize) {
+        let mut shut = self.initial_state(i);
+        if shut == OPEN {
+            shut = self.project.db.prop(&self.loaded.entities[i].def).map_or(shut, |d| d.default_state.clone());
+        }
+        self.set_prop_state(i, &shut);
+    }
+
+    /// Whether character `i` opens doors on its way: one with the wits for it (`ai_doors.rs`), as in a fight; a wolf or a rat doesn't.
+    /// People without a stat block do.
+    fn opens_doors(&self, i: usize) -> bool {
+        self.who_block(self.loaded.entities[i].who()).is_none_or(|b| super::turns::opens_doors(&b))
+    }
+
     /// Whether the player or a character stands in door `i` (it can't be closed then).
-    fn doorway_taken(&self, i: usize) -> bool {
+    pub(super) fn doorway_taken(&self, i: usize) -> bool {
         let r = self.loaded.entities[i].body.rect();
         let uid = self.loaded.entities[i].uid;
         self.player().rect().overlaps(&r) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && e.body.rect().overlaps(&r))
@@ -109,8 +134,7 @@ impl Game {
                 self.ui.toast("Something is in the way.".into());
                 return true;
             }
-            let closed = self.initial_state(i);
-            self.set_prop_state(i, &closed);
+            self.shut_door(i);
         } else {
             if self.active_lock(i).is_some() {
                 // (Unlocking plays its own sound; a lock that doesn't open the door itself. A lock
@@ -155,10 +179,12 @@ impl Game {
     /// The closed doors on this map character `i` may walk through, and the tiles each covers.
     fn npc_doors_for(&self, i: usize) -> Vec<(usize, Vec<TilePos>)> {
         let ts = self.ts();
-        (0..self.loaded.entities.len())
+        let doors: Vec<_> = (0..self.loaded.entities.len())
             .filter(|&d| self.loaded.entities[d].active && self.is_door(d) && !self.door_open(d) && self.npc_may_open(i, d))
             .map(|d| (d, Occupancy::covered(self.loaded.entities[d].body.rect(), ts).collect()))
-            .collect()
+            .collect();
+        // (A curtain is no door to open: whoever walks into it pushes it aside.)
+        if doors.is_empty() || self.opens_doors(i) { doors } else { doors.into_iter().filter(|(d, _)| self.walked_through(*d)).collect() }
     }
 
     /// Tiles of closed doors character `i` may walk through (route planning goes through them).

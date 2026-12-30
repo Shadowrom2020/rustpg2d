@@ -10,12 +10,14 @@ mod actions;
 mod ai;
 mod ai_cast;
 mod ai_doors;
+pub(in crate::runtime) use ai_doors::opens_doors;
 mod asked;
 mod attack;
 mod auras;
 mod begin;
 pub(in crate::runtime) mod casting;
 mod command;
+mod doors;
 mod downed;
 mod dying;
 mod ending;
@@ -172,8 +174,8 @@ pub(super) struct Turn {
     pub ai_walked: bool,
     /// The AI teleported already this turn (`Game::ai_hop_step`).
     pub hopped: bool,
-    /// The free object interaction is used (drawing or stowing a weapon): the next takes the
-    /// action.
+    /// The free object interaction is used (drawing or stowing a weapon, opening or shutting a door): the next takes the
+    /// action ([`Turn::uses_object`]).
     pub interacted: bool,
     /// A spell slot was spent on this turn (SRD 5.2.1: one spell with a spell slot a turn).
     pub slot_spent: bool,
@@ -218,6 +220,8 @@ pub(super) struct Combat {
     pub then_attack: Option<Who>,
     /// Items to pick up once the walk next to them ends (a right-click on a pile out of reach).
     pub then_pick_up: Option<TilePos>,
+    /// The door (its uid) to open or shut once the walk next to it ends (a click on one out of reach).
+    pub then_door: Option<u32>,
     /// The current fighter's reachable tiles (the overlay, clicks), and what they were for.
     pub reach: Reach,
     /// The choice window over the action bar (Cast, Class, Attack: strike or throw).
@@ -677,6 +681,13 @@ impl Game {
             let here = self.who_tile(me);
             if here.0.abs_diff(t.0) <= 1 && here.1.abs_diff(t.1) <= 1 {
                 self.pick_up_at(me, t);
+            }
+        }
+        // A click on a door out of reach: opened or shut once next to it.
+        if let Some(uid) = self.fight.as_mut().and_then(|c| c.then_door.take()) {
+            let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return };
+            if let Some(Err(why)) = self.uid_index(uid).map(|i| self.use_door_in_fight(me, i)) {
+                self.ui.toast(crate::lang::tr_ui(why).into_owned());
             }
         }
         // A figure falling in its `die` clip: the fight's end and the next AI move wait for it, at

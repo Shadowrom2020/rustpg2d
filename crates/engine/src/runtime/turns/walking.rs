@@ -526,6 +526,7 @@ impl Game {
                 c.walking.clear();
                 c.then_attack = None;
                 c.then_pick_up = None;
+                c.then_door = None;
             }
             return true;
         }

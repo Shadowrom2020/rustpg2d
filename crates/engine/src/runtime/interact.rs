@@ -313,6 +313,10 @@ impl Game {
             return true;
         }
         let def = self.project.db.prop(&e.def);
+        // (A broken door: nothing to open or shut; only an event of its own, or a fire.)
+        if self.door_broken(i) {
+            return e.prop.burning.is_some() || self.listens(i, |t| matches!(t, crate::events::TriggerOn::Interact | crate::events::TriggerOn::UseItem { .. }));
+        }
         if e.prop.burning.is_some() || !self.inert_prop(i) || mouse::prop_made_usable(def, &e.name) {
             return true;
         }
@@ -428,6 +432,11 @@ impl Game {
             let d = self.loaded.entities[i].body.pos - self.walked_body().pos;
             let me = self.walked_body_mut();
             me.facing = Facing::from_vec(d.x, d.y).unwrap_or(me.facing);
+            self.interact_entity(i);
+            return;
+        }
+        // (A broken door in front isn't marked as usable, but E says what it is.)
+        if let Some(i) = self.facing_entity().filter(|&i| self.door_broken(i)) {
             self.interact_entity(i);
             return;
         }

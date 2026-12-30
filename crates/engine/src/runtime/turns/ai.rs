@@ -344,7 +344,7 @@ impl Game {
             return;
         }
         // A shut door between it and every foe: opened, or broken down (`ai_doors.rs`).
-        if !retreating && prey.is_empty() && self.ai_door_step(me.who, me.side, &foes) {
+        if !retreating && prey.is_empty() && self.ai_door_step(me.who, &foes) {
             return;
         }
         let turn = self.fight.as_ref().map_or(turn, |c| c.turn.clone());

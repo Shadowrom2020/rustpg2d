@@ -1291,6 +1291,7 @@
         "You find nothing.": "Ты ничего не находишь.",
         "{} breaks.": "{} ломается.",
         "opens the door": "открывает дверь",
+        "shuts the door": "закрывает дверь",
         "The door is broken.": "Дверь сломана.",
         "It won't budge.": "Не поддаётся.",
         "You force it open.": "Ты взламываешь это.",

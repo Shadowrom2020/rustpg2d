@@ -49,6 +49,10 @@ impl Game {
                         return Step::Continue;
                     }
                     self.apply_lock(i);
+                    // (A broken one that is locked again is whole.)
+                    if self.object_broken(i) {
+                        self.whole_again(i);
+                    }
                     let uid = self.loaded.entities[i].uid;
                     return Step::Insert(self.collect(&GameEvent::Lock, &Source::Entity(uid)));
                 }
@@ -82,6 +86,10 @@ impl Game {
             Action::SetState { target, state } => {
                 if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.set_prop_state(i, state);
+                    // (A broken door shut by an event is a door again, whole.)
+                    if self.object_broken(i) && !self.looks_broken(i) {
+                        self.whole_again(i);
+                    }
                 }
                 Step::Continue
             }

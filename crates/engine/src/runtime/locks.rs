@@ -108,7 +108,7 @@ impl Game {
     }
 
     /// Whether entity `i` blocks movement in its closed (initial) state.
-    fn closed_solid(&self, i: usize) -> bool {
+    pub(super) fn closed_solid(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
         let start = self.initial_state(i);
         self.project.db.prop(&e.def).is_some_and(|d| d.state_index(&start).is_some_and(|s| d.state_look(s).1))
@@ -126,10 +126,10 @@ impl Game {
         self.persist(i);
     }
 
-    /// For scripts (`is_locked`): the props with a lock on this map: (uid, name, locked).
+    /// For scripts (`is_locked`): the props with a lock on this map: (uid, name, locked). A broken one has none any more.
     pub(super) fn lock_list(&self) -> Vec<(u32, String, bool)> {
         (0..self.loaded.entities.len())
-            .filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Prop)
+            .filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Prop && !self.object_broken(i))
             .filter_map(|i| {
                 let e = &self.loaded.entities[i];
                 self.loaded.map.entity(e.uid).and_then(|inst| self.project.db.lock_of(inst)).map(|_| (e.uid, e.name.clone(), !e.prop.unlocked))

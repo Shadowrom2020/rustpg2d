@@ -87,13 +87,21 @@ impl Game {
         // The pointer over the HUD (the order, the log, the bar, the hero's panel, a minimap):
         // the cursor stays where it is and the clicks don't reach the world; the keys still work.
         let pointer = !self.hud_has_pointer();
-        // A right-click on items lying around picks them up (walking next to them first); else it
-        // cancels the aimed action.
+        // A right-click on items lying around picks them up (walking next to them first), one on a door opens or shuts it; else
+        // it cancels the aimed action.
         if pointer && input::mouse_pressed(MouseButton::Right) {
             let world = self.mouse_world_at(mouse);
             let t = ((world.x / ts).floor() as i32, (world.y / ts).floor() as i32);
             if !self.piles_at(t).is_empty() {
                 self.pick_up_or_walk(t);
+                return;
+            }
+            // On a door, nothing aimed: opened or shut.
+            let walks = self.fight.as_ref().is_some_and(|c| c.aim == Aim::Move);
+            if let Some(d) = self.fight_door_under(world).filter(|_| walks) {
+                if let Err(why) = self.use_door_or_walk(d) {
+                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                }
                 return;
             }
         }
@@ -115,6 +123,10 @@ impl Game {
         let world = self.mouse_world_at(mouse);
         // (A figure under the cursor: its tile, not the ground behind its body.)
         let over = self.entity_under(world).map(|i| crate::grid::feet_tile(self.loaded.entities[i].body.pos, ts));
+        // (The leaf of a shut door: the door's tile, not the floor behind it.)
+        let walks = self.fight.as_ref().is_some_and(|c| c.aim == Aim::Move);
+        let shut = self.fight_door_under(world).filter(|d| walks && !self.door_open(*d)).and_then(|d| self.entity_tiles(d).first().copied());
+        let over = shut.or(over);
         let Some(c) = self.fight.as_mut() else { return };
         if pointer && !moved && (mouse != c.mouse_last || input::mouse_pressed(MouseButton::Left)) && mouse != Vec2::ZERO {
             c.cursor = over.unwrap_or(((world.x / ts).floor() as i32, (world.y / ts).floor() as i32));
@@ -264,6 +276,10 @@ impl Game {
         if !self.piles_at(cursor).is_empty() {
             self.pick_up_or_walk(cursor);
             return Ok(());
+        }
+        // A shut door: opened (walked up to first).
+        if let Some(d) = self.fight_door_at(cursor).filter(|d| !self.door_open(*d)) {
+            return self.use_door_or_walk(d);
         }
         let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return Err("No fight") };
         // (At the bottom of a chasm a move is the climb out, offered again.)

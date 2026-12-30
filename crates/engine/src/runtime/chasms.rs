@@ -377,6 +377,7 @@ impl Game {
                 c.walking.clear();
                 c.then_attack = None;
                 c.then_pick_up = None;
+                c.then_door = None;
             }
         }
         self.set_chasm_rim(who, Some(rim));
@@ -847,7 +848,7 @@ impl Game {
     fn chasm_refused(&mut self, offer: &Offer) {
         self.chasms.stayed |= matches!(offer, Offer::Climb { .. }) && self.fight.is_none();
         if let (Offer::FightMove { .. }, Some(c)) = (offer, &mut self.fight) {
-            (c.then_attack, c.then_pick_up) = (None, None);
+            (c.then_attack, c.then_pick_up, c.then_door) = (None, None, None);
         }
     }
 

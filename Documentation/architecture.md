@@ -504,7 +504,7 @@ than a tile cut the edge between two tiles for routes; a fight, which goes by wh
 A fight (`runtime/turns/`) is `Game::fight`, never saved: saving is refused meanwhile. `start_combat` gathers who is near,
 sets them on tiles and rolls the initiative; `Fighter` holds what each keeps for the fight, `Turn` what is left of the current
 turn. The hero's side is played through `turns/ui.rs`, everyone else by `turns/ai.rs`, one step at a time
-(a shut door between an enemy and the party: `turns/ai_doors.rs`, whose `door_on_way` also says whether a fight begins and goes on). The dice are in
+(a shut door between an enemy and the party: `turns/ai_doors.rs`, whose `door_on_way` also says whether a fight begins and goes on; the doors the player opens and shuts: `turns/doors.rs`). The dice are in
 `srd/combat.rs`, without a game.
 
 **All damage in a fight goes through `combat_damage_parts`**, whatever it comes from (a script, a spell, a burn); outside a

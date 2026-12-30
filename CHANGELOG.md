@@ -126,7 +126,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ### Fixed
-- *Message* and *Project Image* no longer open the innkeeper's shop from afar: she answers as the other merchants do.
+- *Message* and *Project Image* no longer open the innkeeper's shop from afar: she answers as the other merchants do. In the example, Hask of the Drowned Anchor sells no ale to a voice from afar.
 - **The old mine:** the hidden pit lies one tile nearer the west wall, so the way north up the middle and the lane beside it are free.
 - **Speed from a spell counts outside fights:** *Longstrider* and *Haste* did nothing for the hero and the members walking along while
   exploring; what a spell adds or takes counts now, for the whole party. A fight counts it once, as before.

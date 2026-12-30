@@ -255,7 +255,7 @@ impl Game {
     }
 
     /// Whether `who` can get at the party from where it stands: it flies, has an attack or an
-    /// action with a range, or can walk to a party member (a chasm it can't cross: no).
+    /// action with a range, or can walk to a party member, over the gaps it can jump (a chasm too wide for it: no).
     pub(in crate::runtime) fn can_get_at_party(&self, who: Who) -> bool {
         if self.who_flies(who) {
             return true;
@@ -265,7 +265,7 @@ impl Game {
         }
         let mut party = vec![self.who_tile(Who::HERO)];
         party.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && self.hp_of(e) > 0).map(|e| self.tile_of(e.body.pos)));
-        let field = self.walk_distances(&party, REACH_STEPS, false);
+        let field = self.way_distances(who, &party, REACH_STEPS);
         self.who_space(who).iter().any(|t| field.contains_key(t)) || self.who_space(who).iter().any(|t| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| field.contains_key(&(t.0 + d.0, t.1 + d.1))))
     }
 

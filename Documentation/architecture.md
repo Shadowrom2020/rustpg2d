@@ -645,6 +645,7 @@ drawn last and once.
 (`render/lighting.rs`), a small picture multiplied over the world, and in the scene's shader they light the faces turned to
 them. What glows in a model (glTF's emissive texture) is added past the sun and still multiplied by the light map. Lit windows
 are marked in the world's pass and drawn after the light map, so they keep their colour at night exactly where they are seen.
+The marks of a move (a fight's reachable tiles, way and cursor, the pointer's tile) are drawn after the light map where there is one.
 *Shadows*, *Smoothing* and *Water reflections* are the player's choice, off at first on a software renderer.
 
 **Ground** (`render/ground.rs`). The textures of a map's materials are packed into one atlas; a shader finds each pixel's

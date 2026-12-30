@@ -47,6 +47,19 @@ fn run_along(run: &[TilePos], d: (i32, i32)) -> i32 {
     run.windows(2).rev().take_while(|w| (w[1].0 - w[0].0, w[1].1 - w[0].1) == d).count() as i32
 }
 
+/// How a creature jumps gaps ([`Game::leaper`]): the score its long jump goes by, how many times as far (*Jump*), the feet it
+/// moves in a turn.
+struct Leaper {
+    score: i32,
+    times: f32,
+    speed: u32,
+}
+
+/// Whether a long jump by `score`, `times` as far, clears a gap of `gap` tiles, with the 10-ft run-up or from standing.
+fn clears(score: i32, times: f32, gap: u32, run_up: bool) -> bool {
+    gap * rules::FEET_PER_TILE <= (crate::runtime::movement::long_jump_ft(score, run_up) as f32 * times) as u32
+}
+
 impl Reach {
     /// The tiles whose way jumps over a gap (the overlay marks them).
     pub fn jumped(&self) -> std::collections::BTreeSet<TilePos> {
@@ -100,10 +113,98 @@ impl Game {
         !self.loaded.map.in_bounds(t.0, t.1) || self.tile_blocks_npc(t.0, t.1) || self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_PROP) || self.loaded.occupancy.thin(t.0, t.1)
     }
 
-    /// Walking distances (steps) to `goals` over the terrain (creatures don't block), out to
-    /// `limit` steps: the AI's way round trees and walls to a foe.
+    /// Walking distances (steps) to `goals` over the terrain (creatures don't block, gaps aren't jumped), out to
+    /// `limit` steps.
     pub(in crate::runtime) fn walk_distances(&self, goals: &[TilePos], limit: i32, fly: bool) -> std::collections::HashMap<TilePos, i32> {
-        distance_field(goals, limit, |t| self.closed_for(t, fly))
+        distance_field(goals, limit, |t| self.closed_for(t, fly), |_| Vec::new())
+    }
+
+    /// [`Game::walk_distances`] as `who` goes, turn after turn: a flier over everything low, a walker also by the long jumps
+    /// it can make in a turn ([`Game::reachable`]'s rule), counted from where their run-up begins. The way round trees, walls
+    /// and gaps to a foe, and whether there is one.
+    pub(in crate::runtime) fn way_distances(&self, who: Who, goals: &[TilePos], limit: i32) -> std::collections::HashMap<TilePos, i32> {
+        let fly = self.who_flies(who);
+        let leaper = self.leaper(who, fly);
+        distance_field(goals, limit, |t| self.closed_for(t, fly), |t| leaper.as_ref().map_or(Vec::new(), |l| self.leaps_onto(who, l, t)))
+    }
+
+    /// How `who` jumps gaps on its long way; None = it doesn't (a flier, a creature bigger than one tile), or this map has none.
+    fn leaper(&self, who: Who, fly: bool) -> Option<Leaper> {
+        let gaps = !self.loaded.chasms.is_empty() || self.loaded.map.zones.iter().any(|z| matches!(z.kind, crate::map::ZoneKind::Drop { .. }));
+        // (What holds it now, a net, a grapple, passes: its speed without that.)
+        (gaps && !fly && self.space_n(who) == 1).then(|| Leaper { score: self.who_jump_score(who), times: self.who_jump_times(who), speed: self.who_speed(who).max(self.who_base_speed(who)) })
+    }
+
+    /// A gap's tile in a fight: a pit, a ledge's edge or a chasm.
+    fn is_drop(&self, t: TilePos) -> bool {
+        self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP) || self.chasm_at(t).is_some()
+    }
+
+    /// The gap a jump from `edge` along `d` crosses: its tiles and the tile past them; None = no gap there, or something thin
+    /// stands across the jump (as outside fights).
+    fn gap_from(&self, edge: TilePos, d: (i32, i32)) -> Option<(u32, TilePos)> {
+        let at = |k: i32| (edge.0 + d.0 * k, edge.1 + d.1 * k);
+        let first = at(1);
+        if !self.is_drop(first) || (self.tile_solid(first.0, first.1) && self.chasm_at(first).is_none()) {
+            return None;
+        }
+        let (gap, land) = crate::runtime::movement::gap_along(first, d, 8, |t| self.is_drop(t));
+        (!(0..=gap).any(|k| self.loaded.occupancy.step_cut(at(k), at(k + 1)))).then_some((gap as u32, land))
+    }
+
+    /// The jumps of `who` that land on `land`, within one turn's movement: the tile each begins on (the edge from standing, else
+    /// the start of its run-up) and its steps.
+    fn leaps_onto(&self, who: Who, l: &Leaper, land: TilePos) -> Vec<(TilePos, i32)> {
+        let mut out = Vec::new();
+        for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            if !self.is_drop((land.0 - d.0, land.1 - d.1)) {
+                continue;
+            }
+            let (_, edge) = crate::runtime::movement::gap_along((land.0 - d.0, land.1 - d.1), (-d.0, -d.1), 8, |t| self.is_drop(t));
+            if self.closed_for(edge, false) {
+                continue;
+            }
+            let Some((gap, _)) = self.gap_from(edge, d).filter(|g| g.1 == land) else { continue };
+            let jump = (gap + 1) * rules::FEET_PER_TILE;
+            if clears(l.score, l.times, gap, false) {
+                if jump <= l.speed {
+                    out.push((edge, gap as i32 + 1));
+                }
+                continue;
+            }
+            let back = |k: i32| (edge.0 - d.0 * k, edge.1 - d.1 * k);
+            if !clears(l.score, l.times, gap, true) || (1..=RUN_UP).any(|k| self.closed_for(back(k), false)) {
+                continue;
+            }
+            let run: u32 = (0..RUN_UP).map(|k| rules::step_cost(self.difficult_at(back(k)) || self.area_difficult(back(k), who))).sum();
+            if run + jump <= l.speed {
+                out.push((back(RUN_UP), RUN_UP + gap as i32 + 1));
+            }
+        }
+        out
+    }
+
+    /// How `me` passes through the space of `other` (on `side`; SRD 5.2.1, *Moving around Other Creatures*): not at all (None), or
+    /// whether it is Difficult Terrain. Passed are an ally, an Incapacitated or a Tiny creature and one two sizes larger or
+    /// smaller; all but an ally's and a Tiny creature's are Difficult Terrain. (Halfling Nimbleness: also any larger creature's.)
+    fn passing(&self, me: (Who, Side), other: Who, side: Side) -> Option<bool> {
+        let (mine, its) = (self.who_size(me.0), self.who_size(other));
+        if side == me.1 || its == crate::srd::statblock::Size::Tiny {
+            return Some(false);
+        }
+        let nimble = || its > mine && self.who_traits(me.0).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::Nimble));
+        ((mine as i32 - its as i32).abs() >= 2 || !conditions::can_act(self.who_conditions(other)) || nimble()).then_some(true)
+    }
+
+    /// What entering `space` costs `me` (SRD 5.2.1): 5 feet, double on Difficult Terrain: such ground under any of its tiles, an
+    /// opening one size smaller (`squeezed`), or another's space ([`Game::passing`]); None = someone there stops it.
+    /// `fighters`: the others' tiles ([`Game::fighter_tiles`]); `rough_auras`: [`Game::aura_rough`]. For the reach and the walk's payment both.
+    fn entering_cost(&self, me: (Who, Side), space: &[TilePos], squeezed: bool, fighters: &[(Who, Side, TilePos)], rough_auras: &std::collections::HashSet<TilePos>) -> Option<u32> {
+        let mut rough = squeezed;
+        for (w, s, _) in fighters.iter().filter(|(_, _, p)| space.contains(p)) {
+            rough |= self.passing(me, *w, *s)?;
+        }
+        Some(rules::step_cost(rough || space.iter().any(|p| self.difficult_at(*p) || self.area_difficult(*p, me.0) || rough_auras.contains(p))))
     }
 
     /// Where a creature can walk this turn: tile -> (feet it costs, the tile before it); the
@@ -120,7 +221,6 @@ impl Game {
             return Reach { tiles: out.into_iter().collect(), ..Default::default() };
         }
         let n = self.space_n(who);
-        let my_size = self.who_size(who);
         let fighters = self.fighter_tiles(who);
         let fly = self.who_flies(who);
         // Frightened: no step closer to the source of its fear while it sees it.
@@ -128,18 +228,12 @@ impl Game {
             let (at, sn) = (self.space_anchor(s), self.space_n(s));
             (at, sn, rules::space_dist(rules::space_anchor(start, n), n, at, sn))
         });
-        // Who stands on a tile: an ally's space can be passed (as difficult terrain), a foe's only
-        // when one of the two is two sizes larger or more; nobody ends on another's space.
-        // (Halfling Nimbleness: through any larger creature's space.)
-        let nimble = self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::Nimble));
-        let passable = |w: Who, s: Side| s == me.side || (my_size as i32 - self.who_size(w) as i32).abs() >= 2 || (nimble && self.who_size(w) > my_size);
         // Long jumps over pits and ledges' edges (walkers of one tile): STR feet after a run-up of 10 ft straight at the gap,
         // half from standing; each foot jumped costs one. The run-up is walked as part of the way (also when a shorter walk
         // leads to the edge), or was just walked this turn. (A chasm too: jumped as a gap, never walked into.)
         let jumper = (!fly && n == 1).then(|| (self.who_jump_score(who), self.who_jump_times(who)));
         let ran: &[TilePos] = if c.turn.run.last() == Some(&start) { &c.turn.run } else { &[] };
         let mut leaps: std::collections::BTreeMap<TilePos, Vec<TilePos>> = Default::default();
-        let is_drop = |t: TilePos| self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP) || self.chasm_at(t).is_some();
         let kept_in = self.area_keeps_out(start, who);
         let rough_auras = self.aura_rough(who);
         // Whether it may be on `f` at all, for the ground, its fear and what keeps it out: the space it takes there, and squeezed.
@@ -155,35 +249,16 @@ impl Game {
         let step = |t: TilePos, d: (i32, i32)| {
             let f = (t.0 + d.0, t.1 + d.1);
             let (space, squeezed) = may_be_on(f)?;
-            let mut through = false;
-            if fighters.iter().any(|(w, s, p)| space.contains(p) && {
-                through = true;
-                !passable(*w, *s)
-            }) {
-                return None;
-            }
             // A diagonal step, unless both corners are walls (no squeezing through).
             if n == 1 && d.0 != 0 && d.1 != 0 && !diagonal_ok(self.closed_for((t.0 + d.0, t.1), fly), self.closed_for((t.0, t.1 + d.1), fly)) {
                 return None;
             }
-            // (Difficult ground under any of its tiles, an opening one size smaller, or another's
-            // space: Difficult Terrain, double; SRD 5.2.1.)
-            let rough = squeezed || through || space.iter().any(|p| self.difficult_at(*p) || self.area_difficult(*p, who) || rough_auras.contains(p));
-            Some(rules::step_cost(rough))
+            self.entering_cost((who, me.side), &space, squeezed, &fighters, &rough_auras)
         };
         // The jump from `edge` along `d`: the gap's tiles and where it lands; None = no gap there, or nowhere to land.
         let gap_at = |edge: TilePos, d: (i32, i32)| {
-            let first = (edge.0 + d.0, edge.1 + d.1);
-            if !is_drop(first) || (self.tile_solid(first.0, first.1) && self.chasm_at(first).is_none()) {
-                return None;
-            }
-            let (gap, land) = crate::runtime::movement::gap_along(first, d, 8, is_drop);
-            // (Nothing thin across the jump, as outside fights.)
-            let at = |k: i32| (edge.0 + d.0 * k, edge.1 + d.1 * k);
-            if (0..=gap).any(|k| self.loaded.occupancy.step_cut(at(k), at(k + 1))) || fighters.iter().any(|(_, _, p)| *p == land) {
-                return None;
-            }
-            may_be_on(land).map(|_| (gap as u32, land))
+            let (gap, land) = self.gap_from(edge, d).filter(|(_, land)| !fighters.iter().any(|(_, _, p)| p == land))?;
+            may_be_on(land).map(|_| (gap, land))
         };
         out.insert(start, (0, start));
         let mut open = std::collections::BinaryHeap::new();
@@ -196,7 +271,7 @@ impl Game {
                 let f = (t.0 + d.0, t.1 + d.1);
                 let Some(nc) = step(t, d).map(|s| cost + s).filter(|nc| *nc <= left) else { continue };
                 // (Of ways as short as one another to a gap's edge the one straight at it: walked, it is the run-up.)
-                let at_gap = || jumper.is_some() && (d.0 == 0 || d.1 == 0) && (1..=RUN_UP).any(|k| is_drop((f.0 + d.0 * k, f.1 + d.1 * k)));
+                let at_gap = || jumper.is_some() && (d.0 == 0 || d.1 == 0) && (1..=RUN_UP).any(|k| self.is_drop((f.0 + d.0 * k, f.1 + d.1 * k)));
                 if out.get(&f).is_none_or(|(c, _)| nc < *c || (nc == *c && f != start && at_gap())) {
                     out.insert(f, (nc, t));
                     leaps.remove(&f);
@@ -224,9 +299,8 @@ impl Game {
                         continue;
                     }
                     let Some((gap, land)) = gap_at(edge, d) else { continue };
-                    let reach_ft = (crate::runtime::movement::long_jump_ft(score, run_up) as f32 * times) as u32;
                     let nc = at_edge + (gap + 1) * rules::FEET_PER_TILE;
-                    if gap * rules::FEET_PER_TILE <= reach_ft && nc <= left && out.get(&land).is_none_or(|(c, _)| nc < *c) {
+                    if clears(score, times, gap, run_up) && nc <= left && out.get(&land).is_none_or(|(c, _)| nc < *c) {
                         out.insert(land, (nc, t));
                         leaps.insert(land, way.clone());
                         open.push(std::cmp::Reverse((nc, land)));
@@ -405,7 +479,13 @@ impl Game {
         let from = self.who_tile(who);
         // (A long jump over a gap: a foot of movement per foot jumped.)
         let span = (next.0 - from.0).abs().max((next.1 - from.1).abs());
-        let cost = if span > 1 { span as u32 * rules::FEET_PER_TILE } else { rules::step_cost(self.difficult_at(next) || self.area_difficult(next, who) || self.aura_rough(who).contains(&next)) };
+        let cost = if span > 1 {
+            span as u32 * rules::FEET_PER_TILE
+        } else {
+            // (As the reach counted it; someone who stepped in the way meanwhile stops nobody halfway.)
+            let (space, squeezed) = self.space_for(next, self.space_n(who), self.who_flies(who)).unwrap_or((vec![next], false));
+            self.entering_cost((who, side), &space, squeezed, &self.fighter_tiles(who), &self.aura_rough(who)).unwrap_or(rules::step_cost(true))
+        };
         if span > 1 {
             let name = self.who_name(who);
             self.fight_log(format!("{name} {}", crate::lang::tr_ui("jumps across")));
@@ -607,7 +687,7 @@ impl Game {
         if self.chasm_apart(me, target) {
             return None;
         }
-        let field = self.walk_distances(&self.who_space(target), 64, self.who_flies(me));
+        let field = self.way_distances(me, &self.who_space(target), 64);
         let way = |p: TilePos| field.get(&p).copied().unwrap_or(i32::MAX);
         let here = self.who_tile(me);
         let (goal, _) = c.reach.iter().filter(|(p, _)| self.who_at(**p).is_none()).map(|(p, (cost, _))| (*p, (way(*p), *cost))).min_by_key(|(p, k)| (*k, *p))?;
@@ -626,25 +706,39 @@ pub(in crate::runtime) fn diagonal_ok(corner_a_wall: bool, corner_b_wall: bool) 
 
 /// Steps from each tile to the nearest of `goals` (8 directions, diagonals by [`diagonal_ok`]),
 /// over tiles `closed` doesn't close, out to `limit` steps. The goals themselves may be closed
-/// (a foe's tile).
-pub(in crate::runtime) fn distance_field(goals: &[TilePos], limit: i32, closed: impl Fn(TilePos) -> bool) -> std::collections::HashMap<TilePos, i32> {
+/// (a foe's tile). `leaps`: the jumps that land on a tile, where each begins and the steps it takes; none lands on a goal
+/// (a creature stands there).
+pub(in crate::runtime) fn distance_field(goals: &[TilePos], limit: i32, closed: impl Fn(TilePos) -> bool, leaps: impl Fn(TilePos) -> Vec<(TilePos, i32)>) -> std::collections::HashMap<TilePos, i32> {
     let mut dist: std::collections::HashMap<TilePos, i32> = goals.iter().map(|g| (*g, 0)).collect();
-    let mut queue: std::collections::VecDeque<TilePos> = goals.iter().copied().collect();
-    while let Some(t) = queue.pop_front() {
-        let d = dist[&t];
-        if d >= limit {
-            continue;
-        }
-        for s in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
-            let n = (t.0 + s.0, t.1 + s.1);
-            if dist.contains_key(&n) || closed(n) {
+    // (The tiles found at each distance: without jumps a plain search ring by ring.)
+    let mut rings: Vec<Vec<TilePos>> = vec![Vec::new(); limit.max(0) as usize + 1];
+    rings[0] = goals.to_vec();
+    for d in 0..limit {
+        for t in std::mem::take(&mut rings[d as usize]) {
+            // (Found again nearer meanwhile.)
+            if dist[&t] < d {
                 continue;
             }
-            if s.0 != 0 && s.1 != 0 && !diagonal_ok(closed((t.0 + s.0, t.1)), closed((t.0, t.1 + s.1))) {
-                continue;
+            if d > 0 {
+                for (from, steps) in leaps(t) {
+                    let to = d + steps;
+                    if to <= limit && dist.get(&from).is_none_or(|k| to < *k) {
+                        dist.insert(from, to);
+                        rings[to as usize].push(from);
+                    }
+                }
             }
-            dist.insert(n, d + 1);
-            queue.push_back(n);
+            for s in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                let n = (t.0 + s.0, t.1 + s.1);
+                if dist.get(&n).is_some_and(|k| *k <= d + 1) || closed(n) {
+                    continue;
+                }
+                if s.0 != 0 && s.1 != 0 && !diagonal_ok(closed((t.0 + s.0, t.1)), closed((t.0, t.1 + s.1))) {
+                    continue;
+                }
+                dist.insert(n, d + 1);
+                rings[d as usize + 1].push(n);
+            }
         }
     }
     dist
@@ -709,10 +803,23 @@ mod reach_tests {
         // A wall from (2,-3) to (2,3) between the goal (0,0) and (4,0): the way round it is longer
         // than the straight line.
         let wall = |t: TilePos| t.0 == 2 && (-3..=3).contains(&t.1);
-        let d = distance_field(&[(0, 0)], 40, wall);
+        let d = distance_field(&[(0, 0)], 40, wall, |_| Vec::new());
         assert_eq!(d.get(&(1, 0)), Some(&1));
         assert!(!d.contains_key(&(2, 0)), "a wall tile has no distance");
         assert_eq!(d.get(&(4, 0)), Some(&8), "round the end of the wall: 4 up, 4 down");
-        assert_eq!(distance_field(&[(0, 0)], 3, wall).get(&(4, 0)), None, "beyond the limit");
+        assert_eq!(distance_field(&[(0, 0)], 3, wall, |_| Vec::new()).get(&(4, 0)), None, "beyond the limit");
+    }
+
+    #[test]
+    fn the_distance_field_goes_by_a_jump_from_where_its_run_up_begins() {
+        // A gap on x 3 and 4 right across: jumped onto (2,y) after a run-up that begins at (7,y), five steps.
+        let gap = |t: TilePos| (3..=4).contains(&t.0) || t.1.abs() > 2;
+        let leaps = |t: TilePos| if t.0 == 2 && !gap(t) { vec![((7, t.1), 5)] } else { Vec::new() };
+        let d = distance_field(&[(0, 0)], 40, gap, leaps);
+        assert_eq!((d.get(&(2, 0)), d.get(&(7, 0)), d.get(&(5, 0)), d.get(&(9, 0))), (Some(&2), Some(&7), Some(&9), Some(&9)), "from the edge back to the run-up first");
+        assert!(!d.contains_key(&(3, 0)));
+        assert_eq!(distance_field(&[(0, 0)], 40, gap, |_| Vec::new()).get(&(7, 0)), None, "one who can't jump");
+        let d = distance_field(&[(2, 0)], 40, gap, leaps);
+        assert_eq!((d.get(&(7, 1)), d.get(&(7, 0))), (Some(&6), Some(&7)), "never onto the goal itself: beside it");
     }
 }

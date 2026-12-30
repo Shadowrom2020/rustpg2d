@@ -164,7 +164,6 @@ impl Game {
                 d.lain = (now - c.at + d.keeps_for(now)).max(0.0);
                 d.worn = worn_still(&c.worn, &held);
                 d.things = held;
-                d.rt = None;
             }
             self.sync_body_defs();
         }
@@ -276,7 +275,8 @@ impl Game {
             _ => near,
         };
         let mut rt = self.build_placed(&map, &inst);
-        // (The entity it was where it died, when that is this map: its runtime uid, so a fight it fell in has it back.)
+        // (The entity it was where it died, when that is this map, wherever its body went since: its runtime uid, so a fight it fell in has
+        // it back, and no second figure of that uid stands there and takes what is meant for it.)
         let old = d.rt.as_ref().filter(|(m, _)| *m == self.loaded.map.name).and_then(|(_, u)| self.loaded.entities.iter().position(|e| e.uid == *u && !e.active && e.companion.is_none()));
         super::companions::make_companion(&mut rt, &map, inst.triggers.clone(), runtime_uid);
         self.dress_member(&mut rt, &gear);

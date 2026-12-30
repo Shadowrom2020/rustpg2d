@@ -91,6 +91,115 @@ fn misty_step_goes_only_where_the_caster_sees() {
 }
 
 #[test]
+fn a_point_that_must_be_seen_is_refused_to_the_blinded() {
+    if !start("a_point_that_must_be_seen_is_refused_to_the_blinded") {
+        return;
+    }
+    let tmp = Scratch::new("point_blind");
+    let mut game = casting(&tmp, &["black-tentacles", "call-lightning", "arcane-hand", "mass-cure-wounds", "giant-insect", "fireball", "fog-cloud"], 1, "humanoid");
+    let g = &mut game;
+    let blinded = |g: &mut Game, on: bool| {
+        g.console_command(if on { r#"apply_condition("player", "blinded", 600)"# } else { r#"remove_condition("player", "blinded")"# });
+        frames(g, 2);
+    };
+    // "On ground that you can see", "a point you can see", "an unoccupied space that you can see": refused, and nothing is paid.
+    blinded(g, true);
+    let paid = |g: &Game| (g.world.hero.slots_spent, g.world.hero.concentration.is_none(), field(g, "areas"));
+    let was = paid(g);
+    for line in ["black-tentacles 10 6 slot 4", "call-lightning 10 6 slot 3", "arcane-hand RatA slot 5", "mass-cure-wounds 3 6 slot 5", "giant-insect 6 4 slot 4"] {
+        assert_eq!(g.turn_command(&format!("cast {line}")), "You can't see them", "{line}: {}", log(g));
+        assert_eq!(paid(g), was, "{line}: nothing is paid");
+    }
+    // "A point you choose within range": Fireball asks for no sight.
+    cast(g, "fireball 10 6 slot 3");
+    assert!(said(g, "Giant Rat", "DEX") >= 1, "{}", log(g));
+    // Seeing again: they work, and the tentacles take one the caster can't see too ("each creature in that area").
+    next_turn(g);
+    blinded(g, false);
+    g.console_command(r#"apply_condition("Gob", "invisible", 600)"#);
+    frames(g, 2);
+    cast(g, "black-tentacles 5 6 slot 4");
+    assert_eq!(said(g, "Goblin", "STR"), 1, "unseen, but on ground that is seen: {}", log(g));
+    next_turn(g);
+    cast(g, "call-lightning 10 6 slot 3");
+    let bolts = said(g, "Giant Rat", "DEX");
+    // Called down again "in that way": the point is seen then too.
+    next_turn(g);
+    blinded(g, true);
+    assert_eq!(g.turn_command("cast call-lightning 10 6 slot 0"), "You can't see them", "{}", log(g));
+    blinded(g, false);
+    cast(g, "call-lightning 10 6 slot 0");
+    assert!(said(g, "Giant Rat", "DEX") > bolts, "{}", log(g));
+    // The hand is moved without looking, but appears only where its caster sees.
+    next_turn(g);
+    cast(g, "arcane-hand RatA slot 5");
+    next_turn(g);
+    blinded(g, true);
+    cast(g, "arcane-hand RatA slot 0");
+    blinded(g, false);
+    // Into a fog nobody sees, wherever its caster stands.
+    next_turn(g);
+    cast(g, "fog-cloud 12 1 slot 1");
+    next_turn(g);
+    assert_eq!(g.turn_command("cast mass-cure-wounds 12 1 slot 5"), "You can't see them", "{}", log(g));
+    cast(g, "mass-cure-wounds 3 6 slot 5");
+}
+
+#[test]
+fn outside_a_fight_the_blinded_find_no_place_for_a_spell_that_asks_for_one() {
+    if !start("outside_a_fight_the_blinded_find_no_place_for_a_spell_that_asks_for_one") {
+        return;
+    }
+    let tmp = Scratch::new("point_outside");
+    let mut game = casting(&tmp, &["mass-cure-wounds", "cure-wounds"], 1, "humanoid");
+    let g = &mut game;
+    g.console_command("defeat_enemies()");
+    assert!(until(g, 600, |g| field(g, "combat") == "off"), "{}", g.status());
+    g.world.hero.slots_spent = [0; 9];
+    g.world.hero.hp = Some(100);
+    g.console_command(r#"apply_condition("player", "blinded", 600)"#);
+    frames(g, 2);
+    assert!(!g.cast_spell("mass-cure-wounds"));
+    assert_eq!((g.world.hero.slots_spent, g.world.hero.hp), ([0; 9], Some(100)), "nothing is paid");
+    assert!(g.status().contains("You can't see them"), "{}", g.status());
+    assert!(g.cast_spell("cure-wounds"), "a touch asks for no sight: {}", g.status());
+    g.console_command(r#"remove_condition("player", "blinded")"#);
+    frames(g, 2);
+    let hp = g.world.hero.hp;
+    assert!(g.cast_spell("mass-cure-wounds"), "{}", g.status());
+    assert!(g.world.hero.hp > hp, "{}", g.status());
+}
+
+#[test]
+fn a_blinded_monster_picks_no_spell_whose_place_it_must_see() {
+    if !start("a_blinded_monster_picks_no_spell_whose_place_it_must_see") {
+        return;
+    }
+    // (Tremorsense finds the hero, but sees no point: without a place to aim at it does something else with its action.)
+    for (blind, spell) in [(true, "arcane-hand"), (false, "arcane-hand"), (true, "conjure-fey"), (false, "conjure-fey")] {
+        let tmp = Scratch::new("blind_caster");
+        let magic = StatSpellcasting { level: 11, ability: Ability::Int, dc: 15, attack: 60, slots: vec![4, 3, 3, 3, 2, 1], spells: vec![StatSpell { spell: spell.into(), level: if spell == "arcane-hand" { 5 } else { 6 }, ..Default::default() }] };
+        let mut game = crate::spell_pieces::room_with(&tmp, "fighter", 5, &[], 300, |p| {
+            crate::failed_saves::stats(p, "goblin", |s| {
+                (s.spellcasting, s.initiative, s.hp) = (Some(magic.clone()), Some(-90), 900);
+                s.senses = "Tremorsense 60 ft.".into();
+            });
+        });
+        let g = &mut game;
+        my_turn(g);
+        if blind {
+            g.console_command(r#"apply_condition("Gob", "blinded", 600)"#);
+            frames(g, 2);
+        }
+        next_turn(g);
+        let l = log(g);
+        let name = if spell == "arcane-hand" { "Goblin Archer: Arcane Hand" } else { "Goblin Archer: Conjure Fey" };
+        assert_eq!(l.contains(name), !blind, "{spell}, blind {blind}: {l}");
+        assert!(!blind || l.contains("Goblin Archer > "), "it attacks instead: {l}");
+    }
+}
+
+#[test]
 fn whoever_is_pushed_into_an_area_enters_it() {
     if !start("whoever_is_pushed_into_an_area_enters_it") {
         return;

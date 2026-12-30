@@ -311,3 +311,11 @@ swallowing::whoever_drops_inside_rolls_its_death_saves_there
 swallowing::a_teleport_gets_out_and_so_does_the_end_of_the_fight
 swallowing::a_ghost_is_gone_while_it_possesses_somebody
 slots_and_sight::misty_step_goes_only_where_the_caster_sees
+swallowing::a_full_toads_unarmed_strike_hits_by_its_strength
+# A place that must be seen (0.48): refused to the blinded, in a fight, outside and to the computer's casters.
+slots_and_sight::a_point_that_must_be_seen_is_refused_to_the_blinded
+slots_and_sight::outside_a_fight_the_blinded_find_no_place_for_a_spell_that_asks_for_one
+slots_and_sight::a_blinded_monster_picks_no_spell_whose_place_it_must_see
+# Raised where it died, its body taken up before (0.48): one figure of it, which can be hurt.
+missing_spells::whoever_is_raised_where_it_died_can_be_hurt
+monsters_and_doors::a_gnoll_breaks_a_locked_door_and_comes_through

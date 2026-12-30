@@ -826,6 +826,7 @@ More parts, each for one sentence of a spell's text (since 0.45):
 | **Seen** | Nothing happens to a target that can't see it (*Hypnotic Pattern*). |
 | **Near first** | The other targets are within so many feet of the first, not of the caster (*Chain Lightning*: 30). |
 | **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). With *Teleport*, since 0.48: only to a place the caster sees (*Misty Step*). |
+| **Only at a place the caster sees** | "A point you can see", "an unoccupied space that you can see": the tile aimed at, the middle of an area. Refused ("You can't see them") while the caster is blinded and into darkness or fog (*Call Lightning*, *Guardian of Faith*, *Mass Cure Wounds*). Whom the area takes may be unseen, other than with *Only at whom the caster sees*. *Cast only*: used again on a later turn the place may be unseen (*Arcane Hand*). Since 0.48. |
 | **Not on the caster** | The caster is no target and their own area doesn't take them (*Entangle*, *Warding Bond*). |
 | **Lasts longer from a higher slot** | So many rounds from a slot level on, and the slot level from which the spell needs no concentration (*Hex*, *Dominate Person*, *Bestow Curse*). |
 | **Reach** | Its range by the caster's level (a cantrip) or the slot's (*Spare the Dying*: 30 ft at level 5, 60 at 11, 120 at 17). |

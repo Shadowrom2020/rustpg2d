@@ -106,8 +106,8 @@ impl Game {
         if !d.self_only() && point_dist > reach.max(1) {
             return Err(if reach <= 1 { "Touch it: stand next to it" } else { "Out of range" });
         }
-        // (Misty Step: "an unoccupied space you can see".)
-        if d.hops_in_sight() && !self.sees_place(who, point) {
+        // (Misty Step: "an unoccupied space you can see"; Call Lightning: "a point you can see".)
+        if self.place_unseen(who, d, at) {
             return Err("You can't see them");
         }
         // (A wall that acts on those in its line when it appears, Tsunami: the line across the aimed tile.)
@@ -200,6 +200,31 @@ impl Game {
             return false;
         }
         !d.parts.contains(&SpellPart::InSight) || self.can_see(who, w)
+    }
+
+    /// Whether spell `d` asks for a place its caster sees (`SpellDef::place_in_sight`) and `who` doesn't see the one at `at`: of a
+    /// creature's space one tile is enough.
+    pub(in crate::runtime) fn place_unseen(&self, who: Who, d: &SpellDef, at: CastAt) -> bool {
+        d.place_in_sight()
+            && match at {
+                CastAt::On(w) => !self.who_space(w).into_iter().any(|t| self.sees_place(who, t)),
+                CastAt::Tile(t) => !self.sees_place(who, t),
+            }
+    }
+
+    /// Whether the AI's `who` may cast spell `d` at `w`: `w` can be taken and stands where the spell may be aimed.
+    pub(super) fn may_aim_at(&self, who: Who, d: &SpellDef, w: Who) -> bool {
+        self.may_be_taken(who, d, w) && !self.place_unseen(who, d, CastAt::On(w))
+    }
+
+    /// Whether spell `d` asks for a place its caster sees (`SpellPart::PlaceInSight`) and `who`, casting it outside a fight, where no place
+    /// is picked, sees none around it within the spell's range (at most twelve tiles).
+    pub(in crate::runtime) fn no_place_seen(&self, who: Who, d: &SpellDef) -> bool {
+        if d.hops() || !d.place_in_sight() {
+            return false;
+        }
+        let (at, r) = (self.who_tile(who), self.spell_reach(who, d).clamp(1, 12));
+        !(-r..=r).any(|y| (-r..=r).any(|x| self.sees_place(who, (at.0 + x, at.1 + y))))
     }
 
     /// Whether spell `d` at slot level `slot` would do anything for `w`: not Aid for one whose hit point maximum the same spell has
@@ -317,6 +342,10 @@ impl Game {
         // ("If the object is within range": on later turns Heat Metal's caster needn't see who holds it.)
         if again.is_some() && d.parts.iter().any(|p| matches!(p, SpellPart::ThenSave { lets_go: true, .. })) {
             d.parts.retain(|p| *p != SpellPart::InSight);
+        }
+        // (Arcane Hand moved: only where it appeared had to be seen.)
+        if again.is_some() {
+            d.parts.retain(|p| *p != SpellPart::PlaceInSight { cast_only: true });
         }
         let option_slot = if again.is_some() { asked_slot } else { slot };
         if !scroll && !self.cast_options(who).iter().any(|(s, l)| s == id && *l == option_slot) {

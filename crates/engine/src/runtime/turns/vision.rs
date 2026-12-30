@@ -181,6 +181,19 @@ impl Game {
         !matches!(self.sees(viewer, target), Sight::Unseen(_))
     }
 
+    /// Whether `viewer` can see the place at tile `t`: not when blinded, nor in darkness or fog; blindsight and truesight in range do.
+    pub(in crate::runtime) fn sees_place(&self, viewer: Who, t: TilePos) -> bool {
+        let feet = self.dist_to(viewer, t) as u32 * 5;
+        let within = |s: Sense| {
+            let r = self.sense_of(viewer, s);
+            r > 0 && feet <= r
+        };
+        if within(Sense::Blindsight) {
+            return true;
+        }
+        !conditions::rules(self.who_conditions(viewer)).blinded && (within(Sense::Truesight) || self.tile_obscured(viewer, t).0 != Obscured::Heavy)
+    }
+
     /// Whether character `uid` is a foe of the hero's side in the fight that the party can't see now (it is drawn
     /// faded, with a question mark, and isn't outlined): seen through the eyes the screen shows ([`Game::eyes`]).
     pub(in crate::runtime) fn unseen_foe(&self, uid: u32) -> bool {

@@ -2037,7 +2037,11 @@ fn a_spell_leaves_out_whom_its_text_does() {
     // (Nor do these take a creature with their parts: where a disk or its caster appears, whose thoughts a script reads, a wish.)
     let elsewhere = ["knock", "floating-disk", "blink", "detect-thoughts", "wish"];
     let said: Vec<&str> = b.db.spells.iter().filter(|d| sees(&d.description) && !elsewhere.contains(&d.id.as_str())).map(|d| d.id.as_str()).collect();
-    assert_eq!(has(SpellPart::InSight), said);
+    // (And a teleport "to an unoccupied space you can see": Misty Step; Dimension Door asks for no sight.)
+    let steps = |d: &&rustpg_engine::skills::SpellDef| d.hops_in_sight();
+    let seen: Vec<&str> = b.db.spells.iter().filter(|d| d.parts.contains(&SpellPart::Teleport) && d.description.contains("space you can see")).map(|d| d.id.as_str()).collect();
+    assert_eq!((b.db.spells.iter().filter(steps).map(|d| d.id.as_str()).collect::<Vec<_>>(), &seen), (vec!["misty-step"], &vec!["misty-step"]));
+    assert_eq!(has(SpellPart::InSight).into_iter().filter(|id| !seen.contains(id)).collect::<Vec<_>>(), said);
     assert_eq!(said.len(), 60);
     let others: Vec<&str> = b.db.spells.iter().filter(|d| d.description.contains("creature (other than you)") || d.description.contains("another creature that is willing")).map(|d| d.id.as_str()).collect();
     // (Enthrall: those around the caster, who is no listener of its own.)

@@ -140,6 +140,12 @@ fn a_teleport_into_a_zone_enters_it() {
     inject(&[KeyCode::Down, KeyCode::Left], &[]);
     frames(g, 2);
     inject(&[], &[]);
+    // (Not when blinded: "an unoccupied space you can see".)
+    run(g, r#"apply_condition("player", "blinded", 600)"#);
+    let at = tile(g);
+    assert_eq!(g.cast_out_of_fight("misty-step", None, true), Err("You can't see them"));
+    assert_eq!(tile(g), at);
+    run(g, r#"remove_condition("player", "blinded")"#);
     g.cast_out_of_fight("misty-step", None, true).expect("cast");
     frames(g, 60);
     assert_eq!((tile(g), seen(g, "plain")), ((8, 8), (3, 2)), "a spell's step in");

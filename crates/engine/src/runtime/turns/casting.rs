@@ -106,6 +106,10 @@ impl Game {
         if !d.self_only() && point_dist > reach.max(1) {
             return Err(if reach <= 1 { "Touch it: stand next to it" } else { "Out of range" });
         }
+        // (Misty Step: "an unoccupied space you can see".)
+        if d.hops_in_sight() && !self.sees_place(who, point) {
+            return Err("You can't see them");
+        }
         // (A wall that acts on those in its line when it appears, Tsunami: the line across the aimed tile.)
         if let Some(feet) = d.wall_acts() {
             let line = self.wall_line(who, point, (feet / 5).max(2) as i32);
@@ -1990,8 +1994,6 @@ impl Game {
         }
     }
 
-    /// Teleport (Misty Step): `caster` to `point` when it is free and walkable; without a point
-    /// (outside fights) to the farthest free tile within the range straight ahead.
     /// Time Stop (`SpellPart::ExtraTurns`): `caster` takes `dice` turns in a row after this one (in a fight).
     fn extra_turns(&mut self, caster: Who, dice: &str) {
         let n = crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as u32;
@@ -2024,7 +2026,7 @@ impl Game {
     }
 
     /// The tiles a teleport of `who` with spell `d` may end on in a fight now (the picker's overlay): free ones
-    /// within its reach; empty for one that goes anywhere on the map.
+    /// within its reach, those the caster sees where the spell asks for it; empty for one that goes anywhere on the map.
     pub(super) fn hop_tiles(&self, who: Who, d: &SpellDef) -> Vec<TilePos> {
         let reach = self.spell_reach(who, d).max(1);
         if !d.hops() || reach >= HOP_ANYWHERE {
@@ -2034,7 +2036,7 @@ impl Game {
         let mut out = Vec::new();
         for y in here.1 - reach..=here.1 + reach {
             for x in here.0 - reach..=here.0 + reach {
-                if self.dist_to(who, (x, y)) <= reach && self.hop_free((x, y)) {
+                if self.dist_to(who, (x, y)) <= reach && self.hop_free((x, y)) && (!d.hops_in_sight() || self.sees_place(who, (x, y))) {
                     out.push((x, y));
                 }
             }
@@ -2042,18 +2044,26 @@ impl Game {
         out
     }
 
+    /// The free tiles straight ahead of `caster` within the range of teleport `d`, the farthest first (cast outside fights).
+    fn hops_ahead(&self, caster: Who, d: &SpellDef) -> Vec<TilePos> {
+        let from = self.who_tile(caster);
+        let (dx, dy) = self.body(caster).unwrap_or(self.player()).facing.dir();
+        (1..=d.range.tiles().max(1)).rev().map(|k| (from.0 + dx.round() as i32 * k, from.1 + dy.round() as i32 * k)).filter(|t| self.hop_free(*t)).collect()
+    }
+
+    /// Whether teleport `d`, cast by `who` outside a fight, has places to go but none its caster sees (Misty Step when blinded).
+    pub(in crate::runtime) fn hops_unseen(&self, who: Who, d: &SpellDef) -> bool {
+        let ahead = if d.hops_in_sight() { self.hops_ahead(who, d) } else { Vec::new() };
+        !ahead.is_empty() && !ahead.iter().any(|t| self.sees_place(who, *t))
+    }
+
+    /// Teleport (Misty Step): `caster` to `point` when it is free and walkable; without a point
+    /// (outside fights) to the farthest free tile within the range straight ahead that it may go to.
     fn teleport(&mut self, caster: Who, d: &SpellDef, point: Option<TilePos>) {
         let ts = self.ts();
-        let range = d.range.tiles().max(1);
-        let from = self.who_tile(caster);
-        let free = |g: &Game, t: TilePos| g.hop_free(t);
         let to = match point {
-            Some(p) => Some(p).filter(|p| free(self, *p)),
-            None => {
-                let facing = self.body(caster).unwrap_or(self.player()).facing;
-                let (dx, dy) = facing.dir();
-                (1..=range).rev().map(|k| (from.0 + dx.round() as i32 * k, from.1 + dy.round() as i32 * k)).find(|t| free(self, *t))
-            }
+            Some(p) => Some(p).filter(|p| self.hop_free(*p)),
+            None => self.hops_ahead(caster, d).into_iter().find(|t| !d.hops_in_sight() || self.sees_place(caster, *t)),
         };
         let name = self.who_name(caster);
         let Some(t) = to else {

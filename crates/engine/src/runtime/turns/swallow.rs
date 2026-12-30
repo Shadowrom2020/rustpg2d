@@ -73,6 +73,14 @@ impl Game {
         s.filter(|_| !self.inside_of(who).is_empty()).map_or(Vec::new(), |s| s.no_attacks.clone())
     }
 
+    /// How near a foe (tiles) `who` goes whose every attack is shut by whom it has inside (a giant toad's Bite): as near as those reach.
+    /// 0: nothing is shut.
+    pub(super) fn shut_reach(&self, who: Who) -> i32 {
+        let Some(b) = self.who_block(who) else { return 0 };
+        let full = self.mouth_full(who, &b);
+        b.attacks.iter().filter(|a| full.contains(&a.name)).map(|a| (a.reach_ft.max(a.range_ft) / 5).max(1) as i32).max().unwrap_or(0)
+    }
+
     /// `who` swallows `target` with its action `a`: the grapple is over, the conditions of the action are on it while it is inside.
     /// False: there is no room.
     pub(super) fn swallow(&mut self, who: Who, target: Who, a: &StatAction) -> bool {

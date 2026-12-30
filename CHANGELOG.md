@@ -126,6 +126,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ### Fixed
+- **A giant toad or frog with its mouth full** stood still until its catch was out: now only its Bite is shut. It goes for its other foes as ever,
+  uses any other attack it has, and swallows nobody else meanwhile.
+- **Misty Step** (and what casts it, a goliath's *Cloud's Jaunt*) was possible while blinded; its text asks for a space the caster can see. It is refused now
+  when the caster is blinded or the place lies in darkness or fog to them ("You can't see them"), in a fight and outside, and nothing is paid. *Dimension Door*
+  needs no sight, as before. For creators: the spell part *Only at whom the caster sees* counts for a *Teleport*'s place too.
 - *Message* and *Project Image* no longer open the innkeeper's shop from afar: she answers as the other merchants do. In the example, Hask of the Drowned Anchor sells no ale to a voice from afar.
 - **The old mine:** the hidden pit lies one tile nearer the west wall, so the way north up the middle and the lane beside it are free.
 - **Speed from a spell counts outside fights:** *Longstrider* and *Haste* did nothing for the hero and the members walking along while

@@ -733,7 +733,8 @@ pub enum SpellPart {
     /// The other targets are within so many feet of the first one, wherever that is (Chain Lightning: 30).
     NearFirst { feet: u32 },
     /// Only at creatures its caster can see ("a creature that you can see within range"): not at an invisible one, nor by a
-    /// blinded caster or into fog. The caster itself can always be its target.
+    /// blinded caster or into fog. The caster itself can always be its target. With *Teleport* ("an unoccupied space you can see",
+    /// Misty Step): only to a place its caster can see.
     InSight,
     /// Never on its caster ("each creature other than you", "another creature"): one standing in its own area is left out
     /// (Entangle).
@@ -1220,6 +1221,12 @@ impl SpellDef {
     /// `Travel` part that doesn't only mark a place (Teleport, Transport via Plants, Word of Recall's return).
     pub fn hops(&self) -> bool {
         self.parts.iter().any(|p| matches!(p, SpellPart::Teleport | SpellPart::Travel { mark: false, .. }))
+    }
+
+    /// Whether its caster must see the square it teleports to (Misty Step: "an unoccupied space you can see"; not Dimension Door, nor
+    /// Teleport, whose text asks to see only whom it takes along).
+    pub fn hops_in_sight(&self) -> bool {
+        self.parts.contains(&SpellPart::Teleport) && self.parts.contains(&SpellPart::InSight)
     }
 
     /// Whether its square in a fight may be anywhere on the map: a `Travel` part and a range of Self or Sight.

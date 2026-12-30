@@ -38,6 +38,19 @@ struct FlatAt {
     seq: u32,
 }
 
+/// Over how many world pixels before the first lamp left out of the list a listed one's side light fades ([`side_light`]).
+const LAMPS_END: f32 = 96.0;
+
+/// An ambient light under this is none (the shader's `least` in `lamps`).
+const BLACK: f32 = 0.02;
+
+/// How much a listed lamp `far` from the view's middle lights surfaces from its side (1 wholly, 0 as its circle in the light
+/// map alone), the first lamp left out being `end` away (none: all fit, or the map isn't black): a lamp comes into the list and leaves it as the camera moves
+/// without a jump.
+fn side_light(far: f32, end: Option<f32>) -> f32 {
+    end.map_or(1.0, |e| ((e - far) / LAMPS_END).clamp(0.0, 1.0))
+}
+
 /// Whether two screen rectangles share more than a hair.
 fn overlap(a: Rect, b: Rect) -> bool {
     a.x < b.right() - 0.5 && b.x < a.right() - 0.5 && a.y < b.bottom() - 0.5 && b.y < a.bottom() - 0.5
@@ -450,9 +463,13 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             Some((ambient, list)) => {
                 let mut near: Vec<(usize, Lamp)> = list.into_iter().enumerate().filter(|(_, l)| overlap(Rect::new(l.circle.x - l.radius, l.circle.y - l.radius, 2.0 * l.radius, 2.0 * l.radius), seen_ground)).collect();
                 near.sort_by(|a, b| a.1.circle.distance_squared(v.target).total_cmp(&b.1.circle.distance_squared(v.target)));
+                // (On a map without light of its own, how far the first lamp left out is: those listed nearly as far light
+                // from their sides less. Any other light there is softens a lamp's sides toward its circle's rim by itself.)
+                let black = ambient.r.max(ambient.g).max(ambient.b) < BLACK;
+                let end = near.get(LAMPS).filter(|_| black).map(|(_, l)| l.circle.distance(v.target));
                 near.truncate(LAMPS);
                 near.sort_by_key(|(k, _)| *k);
-                (ambient, near.into_iter().map(|(_, l)| l).collect::<Vec<_>>())
+                (ambient, near.into_iter().map(|(_, l)| Lamp { side: side_light(l.circle.distance(v.target), end), ..l }).collect::<Vec<_>>())
             }
             None => (WHITE, Vec::new()),
         };
@@ -560,7 +577,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 for (k, l) in near.iter().enumerate() {
                     rows[3 * k] = [l.under.x, l.under.y, l.radius, l.height];
                     rows[3 * k + 1] = [l.color.x, l.color.y, l.color.z, l.strength];
-                    rows[3 * k + 2] = [l.circle.x, l.circle.y, 0.0, 0.0];
+                    rows[3 * k + 2] = [l.circle.x, l.circle.y, l.side, 0.0];
                 }
                 rows
             },
@@ -1007,5 +1024,18 @@ mod tests {
         assert_eq!(out_of_ground(-0.03, 23.5), 0.0);
         assert_eq!(out_of_ground(0.0, 23.5), 0.0);
         assert_eq!(out_of_ground(3.0, 0.5), 0.0);
+    }
+}
+
+#[cfg(test)]
+mod side_tests {
+    use super::*;
+
+    /// All of a lamp's side light while every lamp fits the list; none for one as far as the first left out, so the two change places unseen.
+    #[test]
+    fn a_lamps_side_light_fades_at_the_lists_end() {
+        assert_eq!(side_light(900.0, None), 1.0);
+        assert_eq!((side_light(100.0, Some(400.0)), side_light(400.0, Some(400.0))), (1.0, 0.0));
+        assert!((side_light(352.0, Some(400.0)) - 0.5).abs() < 1e-6);
     }
 }

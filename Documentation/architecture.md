@@ -505,7 +505,7 @@ A fight (`runtime/turns/`) is `Game::fight`, never saved: saving is refused mean
 sets them on tiles and rolls the initiative; `Fighter` holds what each keeps for the fight, `Turn` what is left of the current
 turn. The hero's side is played through `turns/ui.rs`, everyone else by `turns/ai.rs`, one step at a time
 (a shut door between an enemy and the party: `turns/ai_doors.rs`, whose `door_on_way` also says whether a fight begins and goes on; the doors the player opens and shuts: `turns/doors.rs`; who opens doors at all, in fights and outside: `Game::who_opens_doors`).
-Whose eyes the screen shows (the darkness with or without darkvision, a blinded one's circle, foes nobody sees) is `Game::eyes` in `turns/eyes.rs`, for
+Whose eyes the screen shows (the darkness with or without darkvision, a blinded one's circle, foes nobody sees, the walls cut away inside) is `Game::eyes` in `turns/eyes.rs`, for
 everything that draws; the rules ask `Game::sees` with the one they mean. The dice are in
 `srd/combat.rs`, without a game.
 
@@ -651,7 +651,10 @@ drawn last and once.
 **Light.** A map is lit by the sun of the hour (or a fixed one), with a shadow map; by the ambient colour
 (`lighting::ambient`, one function for the game, the editor and stealth); and by lamps. The lamps are drawn into a **light map**
 (`render/lighting.rs`), a small picture multiplied over the world, and in the scene's shader they light the faces turned to
-them. What glows in a model (glTF's emissive texture) is added past the sun and still multiplied by the light map. Lit windows
+them: the shader knows the eight lamps nearest the view's middle (`scene3d::LAMPS`) and gives each surface a factor to the light map
+(brighter toward a lamp, darker away from it). Where none of the eight reaches, the factor is 1, so the light map, which holds every
+lamp, lights a model as the ground beside it; on a map whose ambient is black the last of the eight light from their sides less, so
+that no lamp jumps in or out as the view moves. What glows in a model (glTF's emissive texture) is added past the sun and still multiplied by the light map. Lit windows
 are marked in the world's pass and drawn after the light map, so they keep their colour at night exactly where they are seen.
 The marks of a move (a fight's reachable tiles, way and cursor, the pointer's tile) and the ring of the fighter whose turn it is
 are drawn after the light map where there is one; the other fighters' rings before it.
@@ -679,7 +682,7 @@ walked on (`PropDef::walk_on`): what stands on a bridge is drawn raised by its h
 while collision, paths, fights and saves stay on the flat tiles.
 
 **Interiors** (`rooms.rs`, `render/interior.rs`): on a map lit *Indoors* the rooms are found by a flood fill between wall
-pieces. Walls between the viewer and a room are cut down, the wall to a room the hero isn't in stands whole. Light comes from
+pieces. Walls between the viewer and a room are cut down, the wall to a room that the one whose eyes the screen shows isn't in stands whole (`Game::seen_room`). Light comes from
 the windows, by the hour, and from lamps; at most two of them near the view cast shadows. A click on a standing wall takes
 the floor at its foot, not the hidden room's behind it (`Game::floor_seen`). A way out marked `by_door` (`ZoneKind::Portal`) is
 taken by using the door, not by walking onto the zone. Each floor of a house is a map of its own.

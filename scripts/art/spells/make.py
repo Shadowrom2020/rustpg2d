@@ -4,7 +4,8 @@
     python3 scripts/art/spells/make.py OUT [ID ...]
 
 writes OUT/icons/spells/ID.png (32 x 32: the school's badge, the glyph outlined, a dot a spell level) and
-OUT/textures/fx/fx_ID.png (ten frames of 64 x 64: the glyph appears, does what its motion says, goes). The files go
+OUT/textures/fx/fx_ID.png (ten frames of 64 x 64: the glyph appears, does what its motion says, goes), and
+OUT/icons/items/ID.png for the things a spell leaves in the bag. The files go
 into a project with the editor's tools (`write_asset`), never over a file of the example, which may be a link.
 """
 import math
@@ -96,6 +97,15 @@ GLYPHS = {
     "meld-into-stone": ("transmutation", 3, "fall", "...kkkkk...|..kkkkkkk..|.kkk###kkk.|.kkk###kkk.|kkkkk#kkkkk|kkk#####kkk|kk#k###k#kk|kkkk###kkkk|kkkk#k#kkkk|kkkk#k#kkkk|kkkkkkkkkkk"),
     "imprisonment": ("abjuration", 9, "spin", "###########|.#..#.#..#.|.#..#.#..#.|.#.rrrrr.#.|.#.r#r#r.#.|.#.rrrrr.#.|.#..#.#..#.|.#..#y#..#.|.#..#.#..#.|.#..#.#..#.|###########"),
     "gentle-repose": ("necromancy", 2, "rise", "....oo.....|...oo......|...oo...y..|...ooo.o...|....ooo....|...........|.##........|####nnnnnn.|#########n#|###########|.k.......k."),
+    "secret-chest": ("conjuration", 4, "rise", "...o...o...|..nnnnnnn..|.nnnnnnnnn.|.nnnnnnnnn.|.yyyyyyyyy.|.nnnkyknnn.|.nnnnynnnn.|.nnnnnnnnn.|.yyyyyyyyy.|...........|.o.o.o.o.o."),
+    "demiplane": ("conjuration", 8, "wave", "..ooooooo..|.oBBBBBBBo.|.oBB#BBBBo.|.oBBBBBBBo.|.oBBBBB#Bo.|.oB#BBBBBo.|.oBBBBBByo.|.oBBBBBBBo.|.oBBB#BBBo.|.oBBBBBBBo.|ooooooooooo"),
+    "instant-summons": ("conjuration", 6, "burst", "....bbb....|..bbbbbbb..|.bb#bbbbbb.|.b#bbbbbBb.|..bbbbbBb..|...bbbBb...|....bBb....|.....b.....|...........|#..#.#.#..#|.##.###.##."),
+}
+
+# The things a spell leaves in the caster's bag: OUT/icons/items/ID.png, the glyph alone.
+THINGS = {
+    "chest-replica": "...........|..nnnnnnn..|.nnnnnnnnn.|.nnnnnnnnn.|.yyyyyyyyy.|.nnnkyknnn.|.nnnnynnnn.|.nnnnnnnnn.|.yyyyyyyyy.|.k.......k.|...........",
+    "summoning-sapphire": "...........|...bbbbb...|..bb##bbbb.|.bb#bbbbBbb|.bbbbbbbBBb|..bbbbbBBb.|...bbbBBb..|....bbBb...|.....bb....|...........|...........",
 }
 
 
@@ -107,6 +117,26 @@ def cells(glyph):
 
 def colour(c, school):
     return SCHOOLS[school][1] if c == "o" else INK.get(c, INK["#"])
+
+
+def draw_glyph(im, glyph, school, ox, oy):
+    """Two pixels a cell, a dark line around."""
+    put = im.putpixel
+    solid = {(ox + x * 2 + i, oy + y * 2 + j): c for x, y, c in cells(glyph) for i in (0, 1) for j in (0, 1)}
+    for (x, y) in solid:
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                if (x + i, y + j) not in solid:
+                    put((x + i, y + j), DARK + (255,))
+    for (x, y), c in solid.items():
+        k = colour(c, school)
+        put((x, y), k + (255,))
+
+
+def thing(glyph):
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    draw_glyph(im, glyph, "conjuration", 5, 5)
+    return im
 
 
 def icon(school, level, glyph):
@@ -125,17 +155,7 @@ def icon(school, level, glyph):
             elif x == 1 or y == 1:
                 c = main
             put((x, y), c + (255,))
-    # (Two pixels a cell, a dark line around.)
-    ox, oy = 5, 6
-    solid = {(ox + x * 2 + i, oy + y * 2 + j): c for x, y, c in cells(glyph) for i in (0, 1) for j in (0, 1)}
-    for (x, y) in solid:
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
-                if (x + i, y + j) not in solid:
-                    put((x + i, y + j), DARK + (255,))
-    for (x, y), c in solid.items():
-        k = colour(c, school)
-        put((x, y), k + (255,))
+    draw_glyph(im, glyph, school, 5, 6)
     for n in range(level):
         x, y = 28 - 3 * (n % 9), 3
         put((x, y), (255, 240, 180, 255))
@@ -205,13 +225,16 @@ def effect(name, school, motion, glyph):
 
 def main():
     out, want = sys.argv[1], sys.argv[2:]
-    for d in ("icons/spells", "textures/fx"):
+    for d in ("icons/spells", "icons/items", "textures/fx"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
     for name, (school, level, motion, glyph) in GLYPHS.items():
         if want and name not in want:
             continue
         icon(school, level, glyph).save(os.path.join(out, "icons/spells", name + ".png"))
         effect(name, school, motion, glyph).save(os.path.join(out, "textures/fx", "fx_" + name + ".png"))
+    for name, glyph in THINGS.items():
+        if not want or name in want:
+            thing(glyph).save(os.path.join(out, "icons/items", name + ".png"))
 
 
 if __name__ == "__main__":

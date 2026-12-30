@@ -120,6 +120,8 @@ struct Ctx {
     kinds: std::collections::HashMap<(&'static str, String), Rc<ThingKind>>,
     /// The traps on the current map: (name, state) (`trap_state`).
     traps: Vec<(String, String)>,
+    /// Every item's name as written and its weight in pounds (`item_title`, `item_weight`).
+    item_facts: std::collections::BTreeMap<String, (String, f32)>,
     /// Consumable item ids (`is_consumable`).
     consumables: std::collections::BTreeSet<String>,
     /// The project's world maps (`know_place`, `knows_place`).
@@ -411,6 +413,11 @@ impl ScriptHost {
     /// The project's cursed magic items, for `attune(id)` and `end_attunement(id)`.
     pub fn set_cursed_items(&mut self, ids: std::collections::BTreeSet<String>) {
         self.ctx.borrow_mut().cursed_items = ids;
+    }
+
+    /// The project's items, for `item_title(id)` and `item_weight(id)`: their names as written, their weight in pounds.
+    pub fn set_item_facts(&mut self, facts: std::collections::BTreeMap<String, (String, f32)>) {
+        self.ctx.borrow_mut().item_facts = facts;
     }
 
     /// The project's consumable items, for `is_consumable(id)`.

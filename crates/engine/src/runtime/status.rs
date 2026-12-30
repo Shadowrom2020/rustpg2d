@@ -107,6 +107,7 @@ impl Game {
         out.put("formwin", self.formwin_status());
         out.put("loads", self.member_loads_status());
         out.put("memberbags", self.member_bags_status());
+        out.debug("stores", self.stores_status());
         out.debug("dropped", {
             let ts = self.ts();
             let here = self.loaded.entities.iter().filter(|e| e.active && e.uid >= crate::state::DROPPED_UID_BASE);

@@ -134,7 +134,7 @@ and nowhere else. It has a part for each side of the adventure:
 | `clock` | `Clock` | hour, day, the last dawn, the play time |
 | `hero` | `CharacterState` | what the hero has as every party member has it (below) |
 | `person` | `HeroPerson` | what only the hero has: name, race, background, look, scores, proficiencies, feats |
-| `party` | `PartyState` | the members, the leader, the formation, the dead and the waiting, level-ups, the purse |
+| `party` | `PartyState` | the members, the leader, the formation, the dead and the waiting, level-ups, the purse, the stores (bags on no map) |
 | `story` | `Story` | flags, variables, timers, triggers that fired, quests, standing with factions, the dialog log |
 | `travel` | `TravelState` | known places, the journey, vehicles |
 | `maps` | `MapsState` | by map: changed entities, containers, shops, dropped things, corpses, spawners, fog, weather |

@@ -1253,6 +1253,7 @@ fn every_mode_and_every_answer_runs_without_an_error() {
         "resilient-sphere", "commune", "commune-with-nature", "contact-other-plane", "geas", "mislead", "modify-memory", "scrying", "seeming", "wind-walk",
         "etherealness", "magnificent-mansion", "control-weather", "glibness", "maze", "shapechange", "true-polymorph", "wish", "message", "animal-messenger",
         "hallucinatory-terrain", "creation", "dream", "legend-lore", "reincarnate", "project-image", "phantom-steed", "meld-into-stone", "gentle-repose", "imprisonment",
+        "secret-chest", "demiplane", "instant-summons",
     ];
     let tmp = Scratch::new("ms_all");
     let mut game = meadow(&tmp, "wizard", ALL, |m| {
@@ -1303,7 +1304,7 @@ fn every_mode_and_every_answer_runs_without_an_error() {
                     answer(g, if n > 5 { options - 1 } else { k.min(options - 1) });
                 }
                 for _ in 0..4 {
-                    if field(g, "aiming") != "None" || field(g, "aim") != "-" || field(g, "bar").contains(":open") || !field(g, "rest").starts_with("closed") || !matches!(field(g, "crafting").as_str(), "None" | "-") {
+                    if field(g, "aiming") != "None" || field(g, "aim") != "-" || field(g, "loot") != "-" || field(g, "bar").contains(":open") || !field(g, "rest").starts_with("closed") || !matches!(field(g, "crafting").as_str(), "None" | "-") {
                         press(g, KeyCode::Escape);
                         frames(g, 3);
                     }

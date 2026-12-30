@@ -190,7 +190,7 @@ impl Game {
     }
 
     /// Takes dead member `d`'s body away wherever it is (it is brought back): a corpse on any map (what it held), or
-    /// the body item from a bag, a member's, a container (what the body holds). What the body held, which of it it
+    /// the body item from a bag, a member's, a container, a store of the party's (what the body holds). What the body held, which of it it
     /// wore, and where it lay (its map and feet).
     fn take_body(&mut self, d: &mut DeadMember) -> (Vec<ItemStack>, Equipment, Option<(String, Vec2)>) {
         let (key, id) = (d.key(), body_item(&d.key()));
@@ -227,7 +227,7 @@ impl Game {
             }
         }
         if !found {
-            for inv in self.world.maps.containers.values_mut().flat_map(|m| m.values_mut()) {
+            for inv in self.world.maps.containers.values_mut().flat_map(|m| m.values_mut()).chain(self.world.party.stores.values_mut()) {
                 if inv.remove(&id, 1) > 0 {
                     found = true;
                     break;
@@ -435,7 +435,7 @@ impl Game {
     /// `dead=`: the dead party members and where their bodies are, `NAME:lying@X,Y` (on this map, its tile),
     /// `NAME:lying>MAP` (on another), `NAME:carried>WHO` (in the hero's bag, `player`, or a member's, by the name scripts
     /// use), `NAME:kept` (in a
-    /// container), `NAME:gone` (decayed, or lost); `-` for none. A space in a name as `_`.
+    /// container or a store), `NAME:gone` (decayed, or lost); `-` for none. A space in a name as `_`.
     pub(super) fn dead_status(&self) -> String {
         let ts = self.ts();
         let list: Vec<String> = self
@@ -458,7 +458,7 @@ impl Game {
                 } else if let Some(j) = self.loaded.entities.iter().position(|e| e.companion.is_some() && self.bag_of(e).iter().any(|s| s.item == id)) {
                     let e = &self.loaded.entities[j];
                     format!("carried>{}", if e.name.is_empty() { self.display_name(j) } else { e.name.clone() }.replace(' ', "_"))
-                } else if self.world.maps.containers.values().flat_map(|m| m.values()).any(|inv| inv.count(&id) > 0) || self.world.maps.npc_items.values().flat_map(|m| m.values()).any(|n| n.inventory.iter().any(|s| s.item == id)) {
+                } else if self.world.maps.containers.values().flat_map(|m| m.values()).chain(self.world.party.stores.values()).any(|inv| inv.count(&id) > 0) || self.world.maps.npc_items.values().flat_map(|m| m.values()).any(|n| n.inventory.iter().any(|s| s.item == id)) {
                     "kept".into()
                 } else {
                     "gone".into()

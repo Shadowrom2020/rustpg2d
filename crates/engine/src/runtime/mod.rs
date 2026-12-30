@@ -569,6 +569,7 @@ impl Game {
         game.scripts.set_world_maps(game.project.db.world_maps.clone());
         game.scripts.set_vehicles(game.project.db.vehicles.clone());
         game.scripts.set_gods(&game.project.db.gods);
+        game.scripts.set_item_facts(game.project.db.items.iter().map(|d| (d.id.clone(), (d.name.clone(), d.weight))).collect());
         game.scripts.set_consumables(game.project.db.items.iter().filter(|d| d.consumable).map(|d| d.id.clone()).collect());
         game.scripts.set_item_charges(game.project.db.items.iter().filter(|d| d.max_charges() > 0).map(|d| (d.id.clone(), d.max_charges())).collect());
         game.scripts.set_attune_by(game.project.db.items.iter().filter(|d| d.needs_attunement()).filter_map(|d| Some((d.id.clone(), d.magic.as_ref()?.attune_by.clone()))).collect());

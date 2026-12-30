@@ -3,7 +3,8 @@
 //! in its HUD row, *Gear* in the orders menu, `open_companion(name)`, C / I on its own turn in a fight) stands alone and has
 //! a second bag at its right, to hand things over: the hero's, or with more members in the party the one whose name is
 //! clicked above it. A container's loot window is its slots and the bag of whoever opened it: the hero, a member walked
-//! alone, leading, or on its turn in a fight. All of it is drawn by `inventory_draw.rs`.
+//! alone, leading, or on its turn in a fight. A store of the party's (`open_store`, 0.48) is the same window, for a bag that lies
+//! on no map. All of it is drawn by `inventory_draw.rs`.
 //!
 //! A click chooses an item, a double-click or Enter uses it or puts it on (or takes it off), with {key:run} held a light
 //! weapon into the left hand; dragged onto a gear slot it is put on, onto another slot it is moved, out of the window it is
@@ -37,6 +38,8 @@ pub(super) enum Side {
 pub(super) enum Second {
     /// A container's slots (its entity's uid).
     Container(u32),
+    /// A store of the party's ([`InvUi::store`], `PartyState::stores`).
+    Store,
     /// The bag of another of the party.
     Bag(Who),
 }
@@ -46,6 +49,8 @@ pub(super) struct InvUi {
     /// Whom the window is opened for, a container's too (None: closed).
     open: Option<Who>,
     second: Option<Second>,
+    /// The store open beside the bag ([`Second::Store`]): its name and its title as written.
+    store: (String, String),
     /// Container to open once the current event sequence has finished, and who opens it.
     pub pending_loot: Option<(u32, Who)>,
     /// The corpse whose loot window is open (or about to open), and how many items it held when
@@ -63,22 +68,26 @@ impl InvUi {
     pub(super) fn whose(&self) -> Who {
         self.open.unwrap_or(Who::HERO)
     }
-    /// The party member whose own window it is (not a container's, which a member looks into).
+    /// The party member whose own window it is (not a container's or a store's, which a member looks into).
     fn member(&self) -> Option<u32> {
-        self.open.filter(|_| self.looting_uid().is_none())?.npc()
+        self.open.filter(|_| !self.looting())?.npc()
+    }
+    /// A container or a store stands beside the bag.
+    pub(super) fn looting(&self) -> bool {
+        matches!(self.second, Some(Second::Container(_) | Second::Store))
     }
     /// The uid of the container being looted.
     pub fn looting_uid(&self) -> Option<u32> {
         match self.second? {
             Second::Container(uid) => Some(uid),
-            Second::Bag(_) => None,
+            Second::Bag(_) | Second::Store => None,
         }
     }
     /// Whose bag stands beside a member's.
     pub(super) fn other(&self) -> Option<Who> {
         match self.second? {
             Second::Bag(who) => Some(who),
-            Second::Container(_) => None,
+            Second::Container(_) | Second::Store => None,
         }
     }
     /// The map is left: a loot window open or about to open closes (the character window stays).
@@ -99,9 +108,9 @@ impl InvUi {
 // ---------------------------------------------------------------- opened
 
 impl Game {
-    /// A container's loot window is open.
+    /// A container's or a store's window is open.
     pub(super) fn looting(&self) -> bool {
-        self.inv.looting_uid().is_some()
+        self.inv.looting()
     }
 
     /// The window is open for a party member.
@@ -187,7 +196,15 @@ impl Game {
         }
     }
 
-    pub(super) fn container_name(&self, uid: u32) -> String {
+    /// The title over the container's or the store's slots, in the player's language.
+    pub(super) fn second_title(&self) -> String {
+        match self.inv.looting_uid() {
+            Some(uid) => crate::lang::tr_ui(&self.container_name(uid)).into_owned(),
+            None => self.world.expand_text(&self.inv.store.1),
+        }
+    }
+
+    fn container_name(&self, uid: u32) -> String {
         if let Some(name) = self.corpse_name(uid) {
             return name;
         }
@@ -242,6 +259,7 @@ impl Game {
         match (side, self.inv.second) {
             (Side::Bag, _) => self.bag_slots(self.inv.whose()),
             (Side::Second, Some(Second::Container(uid))) => self.container_slots(uid),
+            (Side::Second, Some(Second::Store)) => self.world.party.stores.get(&self.inv.store.0),
             (Side::Second, Some(Second::Bag(who))) => self.bag_slots(who),
             _ => None,
         }
@@ -255,12 +273,14 @@ impl Game {
         }
     }
 
-    /// The slot of the open loot window (a chest's, a body's) that holds `item` (its id, or its name as written or as
+    /// The slot of the open loot window (a chest's, a body's, a store's) that holds `item` (its id, or its name as written or as
     /// shown): its number and screen center (autoplay `lootslot`). Else why not.
     pub fn loot_slot_named(&self, item: &str) -> Result<(usize, Vec2), String> {
         let _in = self.put_in_place();
-        let uid = self.inv.looting_uid().ok_or("no loot window open")?;
-        let slots = self.container_slots(uid).map(|c| c.slots.as_slice()).unwrap_or_default();
+        if !self.looting() {
+            return Err("no loot window open".into());
+        }
+        let slots = self.side_slots(Side::Second).map(|c| c.slots.as_slice()).unwrap_or_default();
         let is = |id: &str| {
             let name = self.project.db.item(id).map_or("", |d| d.name.as_str());
             id == item || name.eq_ignore_ascii_case(item) || self.item_name(id).to_lowercase() == item.to_lowercase()
@@ -274,9 +294,17 @@ impl Game {
 
     /// `loot=` for status: the loot window open: who looks into it and what it holds (`edda:[coinx8,potionx1]`), else `-`.
     pub(super) fn loot_status(&self) -> String {
-        let Some(uid) = self.inv.looting_uid() else { return "-".into() };
-        let held: Vec<String> = self.container_slots(uid).map(|c| c.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect()).unwrap_or_default();
+        if !self.looting() {
+            return "-".into();
+        }
+        let held: Vec<String> = self.side_slots(Side::Second).map(|c| c.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect()).unwrap_or_default();
         format!("{}:[{}]", self.who_key(self.inv.whose()), held.join(","))
+    }
+
+    /// `stores=` for status: the party's stores, `NAME:USED/SLOTS[potionx2,ropex1]` each (0.48).
+    pub(super) fn stores_status(&self) -> Vec<String> {
+        let held = |inv: &Inventory| inv.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect::<Vec<_>>().join(",");
+        self.world.party.stores.iter().map(|(name, inv)| format!("{name}:{}/{}[{}]", inv.used_slots(), inv.capacity(), held(inv))).collect()
     }
 
     /// Screen center of a slot (for automated play-throughs). `side`: "equip" (or "gear"); in a member's window "bag" (or
@@ -294,6 +322,22 @@ impl Game {
 
     // ------------------------------------------------------------ moved
 
+    /// `fetch_item` took something from the ground: the piles lying on this map show what is left of them.
+    fn piles_fetched(&mut self) {
+        if !std::mem::take(&mut self.world.asks.piles) {
+            return;
+        }
+        let piles = self.world.maps.dropped.get(&self.loaded.map.name);
+        let left = |uid: u32| piles.and_then(|l| l.iter().find(|p| p.uid == uid)).map_or(0, |p| p.count);
+        self.loaded.entities.retain_mut(|e| {
+            if e.kind != crate::entity::EntityKind::Item || e.uid < crate::state::DROPPED_UID_BASE {
+                return true;
+            }
+            e.count = left(e.uid);
+            e.count > 0
+        });
+    }
+
     /// Moves things from `side`'s bag into the one beside it (`change`: the one, the other). None without a second.
     fn between<T>(&mut self, from: Side, change: impl FnOnce(&mut Inventory, &mut Inventory) -> T) -> Option<T> {
         match self.inv.second? {
@@ -309,6 +353,14 @@ impl Game {
                 let mut chest = self.world.maps.containers.get_mut(&self.loaded.map.name)?.remove(&uid)?;
                 let out = self.with_bag(self.inv.whose(), |bag| if from == Side::Bag { change(bag, &mut chest) } else { change(&mut chest, bag) });
                 self.world.maps.containers.entry(self.loaded.map.name.clone()).or_default().insert(uid, chest);
+                out
+            }
+            Second::Store => {
+                self.sheet(self.inv.whose())?;
+                let name = self.inv.store.0.clone();
+                let mut store = self.world.party.stores.remove(&name)?;
+                let out = self.with_bag(self.inv.whose(), |bag| if from == Side::Bag { change(bag, &mut store) } else { change(&mut store, bag) });
+                self.world.party.stores.insert(name, store);
                 out
             }
         }
@@ -398,6 +450,7 @@ impl Game {
             (a, b) if a == b => {
                 let inv = match (a, self.inv.second) {
                     (Side::Second, Some(Second::Container(uid))) => self.container_inv(uid),
+                    (Side::Second, Some(Second::Store)) => self.world.party.stores.get_mut(&self.inv.store.0),
                     (Side::Second, Some(Second::Bag(who))) => self.sheet_mut(who).map(|s| &mut s.inventory),
                     _ => self.sheet_mut(me).map(|s| &mut s.inventory),
                 };
@@ -578,8 +631,17 @@ impl Game {
     /// Handles the hero's inventory and the loot window, whoever loots; closed, the HUD's buttons and the action bar. Returns (key
     /// consumed, mouse consumed).
     pub(super) fn update_inventory_ui(&mut self, allow: bool, key_consumed: bool) -> (bool, bool) {
+        self.piles_fetched();
         if !allow {
             return (false, false);
+        }
+        // (A store a script asked for, beside the bag of whoever set the event off.)
+        if let Some(ask) = self.world.asks.store.take() {
+            let who = ask.member.and_then(|k| self.loaded.entities.iter().find(|e| e.companion.is_some() && self.member_of_uid(e.uid) == Some(k))).map_or(Who::HERO, |e| e.who());
+            self.inv.close();
+            (self.inv.open, self.inv.second, self.inv.store) = (Some(who), Some(Second::Store), (ask.name, ask.title));
+            self.inv.sel = Some((Side::Second, 0));
+            self.audio.play(&self.project.config.sfx.open_container);
         }
         if let Some((uid, who)) = self.inv.pending_loot.take() {
             self.inv.close();

@@ -1031,3 +1031,139 @@ fn magic_said_name(name) {
     if name.len() == 0 { return name; }
     name.sub_string(0, 1).to_upper() + name.sub_string(1)
 }
+
+// Secret Chest: a chest of the party's that lies on no map, and the replica that calls it.
+fn cast_secret_chest(caster, x, y, slot) {
+    if magic_carrier("chest-replica") == "" && give_item("chest-replica", 1) > 0 {
+        say("", "There is no room in the bag for the chest's replica.");
+    }
+    open_store("secret-chest", "Secret Chest", 12);
+}
+
+// (The replica is used: the chest comes, and goes again when its window is closed.)
+fn use_chest_replica() {
+    if has_store("secret-chest") {
+        open_store("secret-chest", "Secret Chest", 12);
+    } else {
+        say("", "Nothing answers. The spell that calls the chest was never cast.");
+    }
+}
+
+// Demiplane: the door to a room of the party's own.
+fn cast_demiplane(caster, x, y, slot) {
+    open_store("demiplane", "Demiplane", 64);
+}
+
+// Instant Summons: an object of the caster's is marked, seven to a page.
+fn cast_instant_summons(caster, x, y, slot) {
+    set_var("magic_page", 0);
+    magic_mark_asks();
+}
+
+fn magic_mark_asks() {
+    let things = magic_markable();
+    if things.len() == 0 {
+        give_item("diamond", 10);
+        say("", "You carry nothing the spell could mark.");
+        return;
+    }
+    let names = things.extract(get_var("magic_page") * 7, 7).map(|id| item_title(id));
+    if things.len() > 7 { names.push(text("Something else")); }
+    names.push(text("Nothing"));
+    choice("Which object do you mark?", names, "magic_pick");
+    then_call("magic_mark_picked");
+}
+
+fn magic_mark_picked() {
+    let things = magic_markable();
+    let page = get_var("magic_page");
+    let shown = things.extract(page * 7, 7);
+    let pick = get_var("magic_pick");
+    if things.len() > 7 && pick == shown.len() {
+        set_var("magic_page", if (page + 1) * 7 < things.len() { page + 1 } else { 0 });
+        magic_mark_asks();
+        return;
+    }
+    if pick < 0 || pick >= shown.len() {
+        // (Nothing is marked: the diamonds are still there.)
+        give_item("diamond", 10);
+        return;
+    }
+    set_text("magic_marks", get_text("magic_marks") + shown[pick] + "|");
+    set_text("magic_thing", item_title(shown[pick]));
+    give_item("summoning-sapphire", 1);
+    say("", "{magic_thing}: the mark sinks in and can't be seen any more. Crush the sapphire, and it is in your hand.");
+}
+
+// (What the caster carries that weighs 10 pounds or less and bears no mark yet.)
+fn magic_markable() {
+    let marks = magic_marks();
+    carried_items().filter(|id| item_weight(id) <= 10 && !(id in marks) && id != "summoning-sapphire")
+}
+
+// (The marked objects' ids.)
+fn magic_marks() {
+    get_text("magic_marks").split("|").filter(|id| id != "")
+}
+
+// The sapphire is crushed: the marked object comes from wherever it lies.
+fn use_summoning_sapphire() {
+    let marks = magic_marks();
+    if marks.len() == 0 {
+        say("", "The sapphire is dark: no name is written in it.");
+        return;
+    }
+    if marks.len() == 1 {
+        magic_summon(marks[0]);
+        return;
+    }
+    let names = marks.map(|id| item_title(id));
+    names.push(text("Nothing"));
+    choice("What do you call to your hand?", names, "magic_pick");
+    then_call("magic_summon_picked");
+}
+
+fn magic_summon_picked() {
+    let marks = magic_marks();
+    let pick = get_var("magic_pick");
+    if pick >= 0 && pick < marks.len() { magic_summon(marks[pick]); }
+}
+
+fn magic_summon(id) {
+    set_text("magic_thing", item_title(id));
+    if has_item(id) {
+        say("", "{magic_thing}: you have it with you. The sapphire stays whole.");
+        return;
+    }
+    let place = fetch_item(id);
+    if place == "full" {
+        say("", "Your hands and your bag are full. The sapphire stays whole.");
+        return;
+    }
+    if place == "" {
+        set_text("magic_name", magic_carrier(id));
+        if get_text("magic_name") == "" {
+            say("", "{magic_thing}: somebody else has it, or it is nowhere any more. The sapphire stays whole.");
+        } else {
+            say("", "{magic_thing}: {magic_name} carries it. The sapphire stays whole.");
+        }
+        return;
+    }
+    take_item("summoning-sapphire", 1);
+    let left = magic_marks();
+    left.remove(left.index_of(id));
+    let text = "";
+    for m in left { text += m + "|"; }
+    set_text("magic_marks", text);
+    play_sound("magic_summon");
+    say("", "The sapphire turns to dust. {magic_thing} is in your hand.");
+}
+
+// (Who of the party carries an item, by the name players read; "" = nobody.)
+fn magic_carrier(id) {
+    if item_count(id, "player") > 0 { return player_name(); }
+    for t in near(player_x(), player_y(), 0) {
+        if t.party && item_count(id, t.title) > 0 { return t.title; }
+    }
+    ""
+}

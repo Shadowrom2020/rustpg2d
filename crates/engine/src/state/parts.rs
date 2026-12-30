@@ -157,6 +157,9 @@ pub struct PartyState {
     /// game's own, placed nowhere (its key is `@own:N`, [`OWN_MAP`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub own_members: Vec<OwnMember>,
+    /// The party's stores by name (0.48, `open_store`: *Secret Chest*, *Demiplane*): bags that lie on no map, opened from anywhere.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub stores: BTreeMap<String, Inventory>,
     /// Level-ups waiting for their choices (the level-up window): "player" or a companion's uid.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub levelups: Vec<PendingLevel>,
@@ -373,6 +376,10 @@ pub struct Asks {
     /// A window a script asked to open or close (`window_open`); the game takes it after the
     /// call. Not saved.
     pub window: Option<crate::script_ui::WindowRequest>,
+    /// The store a script asked to open (`open_store`): the game shows it once the running event is over; not saved.
+    pub store: Option<StoreAsk>,
+    /// A script took something from the ground (`fetch_item`): the piles lying on this map are looked at again; not saved.
+    pub piles: bool,
     /// Heroic Inspiration was just spent (the game says so and clears it); not saved.
     pub inspiration_spent: bool,
     /// Whom a script just gave Heroic Inspiration, as scripts name them ("player", a member's name): the game says so and

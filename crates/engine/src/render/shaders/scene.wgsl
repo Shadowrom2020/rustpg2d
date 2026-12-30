@@ -12,7 +12,7 @@ struct Globals {
     ambient: vec4<f32>,
     to_ground: array<vec4<f32>, 2>,
     // A lamp: (under it x, z, its circle's radius, its height), (its colour, its strength),
-    // (its circle's middle x, y, -, -).
+    // (its circle's middle x, y, how much it lights from its side: less near the list's end on a black map, -).
     lamps: array<vec4<f32>, 24>,
     // The water's (`render::water::globals`).
     water: array<vec4<f32>, 6>,
@@ -373,8 +373,9 @@ fn shade_of(kind: f32, index: u32, p: vec3<f32>, n: vec3<f32>) -> f32 {
 // screen later) lights it from the lamps' sides: a little brighter than the circles where it
 // faces a lamp, toward the ambient where it faces away; the circles' reach stays. Inside a
 // building the windows' patches come before the lamps, as the light map lays them, and the
-// lights that cast shadows take their light away where `p` is in their shadow. `ground`: the
-// floor, which isn't lit from the sides (only the shadows change it).
+// lights that cast shadows take their light away where `p` is in their shadow. Where none of the
+// lamps listed here reaches, the light map lights it as the ground beside it (the factor is 1),
+// however dark the ambient: the map holds the lamps past the list too. `ground`: the floor, which isn't lit from the sides (only the shadows change it).
 fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>, ground: bool) -> vec3<f32> {
     let count = u32(g.ambient.w);
     let patches = u32(g.indoor.x);
@@ -407,6 +408,7 @@ fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>, ground: bool) -> vec3<f32> {
         let to = vec3<f32>(a.x, a.w, a.y) - p;
         let l = normalize(to + vec3<f32>(0.0, 0.001, 0.0));
         var facing = mix(mix(0.55, 1.25, dot(n, l) * 0.5 + 0.5), 1.0, 1.0 - smoothstep(10.0, 28.0, length(to)));
+        facing = mix(1.0, facing, m.z);
         if (ground) {
             facing = 1.0;
         }
@@ -416,7 +418,10 @@ fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>, ground: bool) -> vec3<f32> {
         }
         lit = mix(lit, col, min(here * facing * seen, 1.0));
     }
-    return clamp(lit / max(flat, vec3<f32>(0.02)), vec3<f32>(0.0), vec3<f32>(1.6));
+    // (Less light than `least` known here is filled up on both sides: with an ambient of black and
+    // no lamp of the list near, 0 / 0 is 1, not black.)
+    let least = vec3<f32>(0.02);
+    return clamp((lit + max(least - flat, vec3<f32>(0.0))) / max(flat, least), vec3<f32>(0.0), vec3<f32>(1.6));
 }
 
 // A mesh's colour `c` lit: a block's picture painted lit already with its shade per face, a

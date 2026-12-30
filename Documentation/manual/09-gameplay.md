@@ -375,7 +375,8 @@ round ([Time of day](#time-of-day)).
 ### Whose eyes the screen shows
 
 In a fight the picture is what the one of the party sees whose turn it is (since 0.48): with darkvision the cave is dim, without it dark; the faded foes
-with a "?" are those it can't see; inside a building the light is that of the room it stands in. The picture goes over from one to the next in a third of
+with a "?" are those it can't see; inside a building the light is that of the room it stands in,
+and the walls are cut away for it: those before its room and before itself are low, the inner walls of the other rooms stand whole. The picture goes over from one to the next in a third of
 a second. While foes and companions the computer plays have their turns it stays as the one who acted last sees.
 
 A **blinded** one sees only a small circle, and the screen is dark around it on its own turn alone: with the hero blind, or swallowed by a purple worm,

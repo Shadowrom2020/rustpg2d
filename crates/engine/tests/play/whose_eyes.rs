@@ -1,8 +1,9 @@
 //! Whose eyes the screen shows (`runtime/turns/eyes.rs`): in a fight those of the one of the party whose turn it is. In a dark room a hero
 //! without darkvision, a member with it, one without and a foe that never comes: the picture is bright on the turn of the one who sees
 //! in the dark and dark on the others', a blinded one's small circle is there on its own turn alone, and on the foe's turn the eyes stay
-//! those of the one who acted last. Outside fights they are those of the one walked.
+//! those of the one who acted last. The walls inside a building are cut away for the same one. Outside fights they are those of the one walked.
 
+use rustpg_engine::decor::{Decor, DecorLayer};
 use rustpg_engine::defs::Behavior;
 use rustpg_engine::entity::EntityKind;
 use rustpg_engine::map::LightMode;
@@ -160,4 +161,81 @@ fn blindness_darkens_the_screen_on_the_blinded_ones_turn_alone() {
     let of_foe: Vec<&String> = eyes.iter().filter(|(w, _)| w == "Foe").map(|(_, e)| e).collect();
     assert!(!of_foe.is_empty(), "{eyes:?}");
     assert!(of_foe.iter().all(|e| !e.contains(":blind") && **e == *of_foe[0]), "{eyes:?}");
+}
+
+/// The blocks drawn low (`walls=DRAWN/LOW`).
+fn low(g: &Game) -> i32 {
+    field(g, "walls").split('/').nth(1).and_then(|c| c.parse().ok()).unwrap_or_else(|| panic!("walls={}", field(g, "walls")))
+}
+
+/// Inside a building the walls are cut away for the one whose eyes the screen shows: the hero in the north room, Seer with the foe in the
+/// south one, an inner wall of twelve pieces between them. It is low on the hero's turn and whole on Seer's. (`RUSTPG_WALLS_SHOT=DIR` writes the two pictures.)
+#[test]
+fn the_walls_inside_are_cut_away_for_the_one_whose_turn_it_is() {
+    if !crate::common::start("whose_eyes::the_walls_inside_are_cut_away_for_the_one_whose_turn_it_is", 960, 540, 1.0 / 20.0) {
+        return;
+    }
+    see_every_frame();
+    let tmp = Scratch::new("whose_walls");
+    let mut game = open(
+        &tmp,
+        "eyerooms",
+        14,
+        (8, 3),
+        |m| {
+            m.lighting.mode = LightMode::Indoors;
+            let floor = m.material_value("wood_floor").unwrap();
+            m.ground.paint_rect((0.0, 0.0), (14.0 * 32.0, 12.0 * 32.0), floor);
+            let mut wall = |prop: &str, x: i32, y: i32| {
+                let def = m.decor_slot(prop);
+                m.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
+            };
+            for x in 1..=12 {
+                for y in [64, 192, 320] {
+                    wall("grey_stone_wall_thin", x * 32 + 16, y);
+                }
+            }
+            for y in 2..=9 {
+                wall("grey_stone_wall_thin_side", 36, (y + 1) * 32);
+                wall("grey_stone_wall_thin_side", 412, (y + 1) * 32);
+            }
+            put(m, EntityKind::Character, SEER, "Seer", 5, 8);
+            put(m, EntityKind::Character, FOE, "Foe", 9, 8);
+        },
+        |p| {
+            let mut seer = p.db.character(FRIEND).unwrap().clone();
+            seer.id = SEER.into();
+            p.db.characters.push(seer);
+            for (id, initiative) in [(SEER, 40), (FOE, -60)] {
+                let c = p.db.characters.iter_mut().find(|c| c.id == id).unwrap();
+                c.behavior = Behavior::Static;
+                let s = c.stats.get_or_insert_with(StatBlock::default);
+                s.initiative = Some(initiative);
+                if id == FOE {
+                    (s.speed_ft, s.attacks) = (1, Vec::new());
+                }
+            }
+        },
+    );
+    let g = &mut game;
+    let shot = |name: &str| {
+        if let Ok(dir) = std::env::var("RUSTPG_WALLS_SHOT") {
+            picture().export_png(&format!("{dir}/{name}.png"));
+        }
+    };
+    hit_points(g, 5000, 5000);
+    run(g, r#"join_party("Seer")"#, 10);
+    let north = low(g);
+    assert_eq!(field(g, "eyes"), "player");
+    assert_eq!(g.turn_command("start"), "fight");
+    turn_of(g, "Seer");
+    let south = low(g);
+    shot("walls-seer");
+    assert_eq!((field(g, "eyes").as_str(), field(g, "tile").as_str()), ("Seer", "(8,3)"), "the hero is where they were");
+    assert_eq!(north, south + 12, "the inner wall is low for the hero and whole for Seer");
+    turn_of(g, "player");
+    shot("walls-hero");
+    assert_eq!(low(g), north, "on the hero's turn as before the fight");
+    turn_of(g, "Seer");
+    assert_eq!(low(g), south);
 }

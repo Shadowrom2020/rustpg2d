@@ -126,6 +126,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ### Fixed
+- **Pitch black props and walls beside a torch:** on a map without any light of its own (the old mine) whatever stood near a lamp that isn't among the
+  eight nearest the middle of the view was drawn black on lit ground, and turned black or bright as the view moved. It is lit as the ground beside it now.
+- **The walls inside a building in a fight** were cut away for the hero whoever's turn it was; they are now for the one whose eyes the screen shows
+  ([Gameplay › Whose eyes](Documentation/manual/09-gameplay.md#whose-eyes-the-screen-shows)): the member whose turn it is.
 - **A giant toad or frog with its mouth full** stood still until its catch was out: now only its Bite is shut. It goes for its other foes as ever,
   uses any other attack it has, and swallows nobody else meanwhile.
 - **Misty Step** (and what casts it, a goliath's *Cloud's Jaunt*) was possible while blinded; its text asks for a space the caster can see. It is refused now

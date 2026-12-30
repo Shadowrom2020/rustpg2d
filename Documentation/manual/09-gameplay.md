@@ -1276,7 +1276,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     best ability (*Enhance Ability*), *Beacon of Hope* (advantage on WIS and death saves, healing at
     its most), AC at least 16 (*Barkskin*), *Shillelagh* (the melee weapon's die becomes 1d8, attacks
     and damage use the spellcasting ability, the hits are magical).
-- **Spells that work on the world** (since 0.46): *Mage Hand* and *Unseen Servant* use a door, a lever or a chest from afar, *Mending* takes rust off gear, *Arcane Lock*
+- **Spells that work on the world** (since 0.46): *Mage Hand* and *Unseen Servant* use a door, a lever or a chest from afar, *Mending* takes rust off gear or makes a damaged or broken thing beside the caster whole (a broken door is shut again), *Arcane Lock*
   locks what has a lock, the utility cantrips light and put out fires. Divinations answer from what is on the map; *Clairvoyance*, *Arcane Eye* and *Scrying* show a place far off;
   *Rope Trick*, *Tiny Hut* and *Magnificent Mansion* are a rest anywhere. Outside a fight such a spell asks for a place: click it, right-click leaves it. What each of
   the 54 does and leaves out: [the SRD rules](19-srd-rules.md#the-54-spells-of-046).
@@ -2576,7 +2576,7 @@ door in its wall, and E in front of it (or a right-click on it) goes out, once i
 up to it no longer leaves. Outside, walking into a house's doorway still goes in, and one arrives
 inside in front of the door.
 
-Villagers walking their daily routes (and patrols, companions) open closed doors on their way
+Villagers walking their daily routes (and patrols, companions, hunters) open closed doors on their way
 and close them again a moment after passing; a locked door only for those who carry its key in
 their inventory (a placed character's items), and it is locked again behind them. The *Set locked*
 action and `set_locked(target, locked)` lock a door (closing it) or unlock it (it stays closed);
@@ -2595,9 +2595,29 @@ one more than six steps longer than through a door, goes for the first shut door
 The door is an [object](#objects) with its armor class, hit points and threshold; one without them can't be broken, so a
 locked one of those is safe. A monster never goes for a chest or another thing, nor for a door that leads out of the map; one that can shoot or cast at
 somebody from where it can walk does that; and one that hides from it draws it to no door. The fight begins and goes on through such a door:
-a monster that notices the party next door comes. A door opened in a fight stays open. A **broken** door
-stays open for good, also in a save: E on it says "The door is broken." A huge monster breaks a door it is too big to go through.
-The party can't open or shut a door in a fight yet; it can break one (*Attack*, then the door).
+a monster that notices the party next door comes. A door opened in a fight stays open. A monster opens
+one door a turn; the next one waits for its next turn. A huge monster breaks a door it is too big to go through.
+
+**Outside fights** the same creatures open doors: a goblin on the hunt, a patrol or a companion with wits goes through a door that isn't locked,
+a wolf, a rat or a zombie stays behind it (since 0.48; before, every hunter opened doors). Nobody attacks a door outside a fight. People
+without a stat block open doors as everyone does.
+
+A **broken** door stays open, also in a save: the pointer doesn't mark it, and E on it says "The door is broken." The spell *Mending*, cast beside it, makes
+it whole and shut again; its lock stays open (its key can lock it). An event or a script that shuts or locks it (*Set prop state*, *Set locked*)
+makes it a whole door again too.
+
+### Doors in a fight
+
+Since 0.48 whoever you play in a fight opens and shuts doors (the game's rule: one thing used on a turn is free). E, a click or a right-click on a shut
+door opens it, a right-click on an open one shuts it; you walk next to it first when it is farther away, and may walk on afterwards. The first
+time in a turn it costs nothing; it shares that with drawing or stowing a weapon, and a second door or weapon in the turn takes the action.
+
+- A **locked** door stays shut in a fight ("It's locked."), also for one who carries the key: pick it, force it or unlock it outside fights, or break it
+  (*Attack*, then the door).
+- A door someone stands in can't be shut ("Something is in the way.").
+- A door that leads out of the map can't be used in a fight.
+- A door shut before foes who neither open nor break it (wolves) ends the fight at the next round: "Your foes can't reach you."
+- A companion the computer plays opens an unlocked door that keeps it from every foe, one a turn, and breaks none.
 
 **Doorways and curtains** (since 0.41): two doors without a leaf to work. A *doorway* is a door prop
 whose first state is its `open` one: an opening in a wall that bounds a room as a door does, with

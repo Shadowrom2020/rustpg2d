@@ -1,4 +1,4 @@
-//! Doors in a monster's way: an enemy that knows of a foe it has no way to, or only a much longer one, goes for the first shut door on the
+//! Doors in a monster's way (and in that of a party member the computer plays, who only opens them): an enemy that knows of a foe it has no way to, or only a much longer one, goes for the first shut door on the
 //! shortest way. One with the wits for it opens a door that isn't locked and strikes a locked one, a strong one strikes it
 //! ([`at_doors`]); the others leave doors alone. Only doors (`PropDef::door`), never a chest or another thing, and never a door that
 //! leads out of the map. What a door withstands is its object statistics (`burning.rs`, `objects.rs`).
@@ -40,6 +40,11 @@ fn at_doors(b: &StatBlock) -> AtDoor {
     }
 }
 
+/// Whether a creature with stat block `b` opens doors, in a fight and outside one.
+pub(in crate::runtime) fn opens_doors(b: &StatBlock) -> bool {
+    at_doors(b) == AtDoor::Opens
+}
+
 impl AttackSpec {
     /// Whether the hardest hit of it (no critical one) does an object with statistics `o` any harm, past its damage threshold.
     pub(in crate::runtime) fn can_harm_object(&self, o: &ObjectStats) -> bool {
@@ -61,8 +66,11 @@ pub(super) struct WayDoor {
 impl Game {
     /// The shut doors of this map `who` would open or break to get at its foes.
     fn doors_it_passes(&self, who: Who) -> Vec<WayDoor> {
-        let (Some(b), Some(me)) = (self.who_block(who), self.who_index(who)) else { return Vec::new() };
-        let does = at_doors(&b);
+        // (The hero, played by the computer, has no block but in a beast's shape.)
+        let does = self.who_block(who).map_or(AtDoor::Opens, |b| at_doors(&b));
+        // The party opens what isn't locked and breaks nothing by itself.
+        let party = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == Side::Party);
+        let me = self.who_index(who);
         if does == AtDoor::Leaves || self.harmless(who) {
             return Vec::new();
         }
@@ -72,8 +80,8 @@ impl Game {
         }
         let specs = self.plain_specs(who);
         let passes = |(door, tiles): (usize, Vec<TilePos>)| {
-            let opens = does == AtDoor::Opens && self.npc_may_open(me, door);
-            let breaks = || self.object_of(door).is_some_and(|o| specs.iter().any(|s| s.can_harm_object(&o)));
+            let opens = does == AtDoor::Opens && if party { self.active_lock(door).is_none() } else { me.is_some_and(|me| self.npc_may_open(me, door)) };
+            let breaks = || !party && self.object_of(door).is_some_and(|o| specs.iter().any(|s| s.can_harm_object(&o)));
             (opens || breaks()).then_some(WayDoor { door, tiles, opens })
         };
         shut.into_iter().filter_map(passes).collect()
@@ -112,12 +120,13 @@ impl Game {
         None
     }
 
-    /// An enemy's step at the shut door that keeps it from its foes `foes`: up to it, then it opens it (free: it may walk on), or strikes
-    /// it with what is left of its action. Not while it can shoot at one from where it can go. True when it did something.
-    pub(super) fn ai_door_step(&mut self, me: Who, side: Side, foes: &[Who]) -> bool {
+    /// A fighter's step at the shut door that keeps it from its foes `foes`: up to it, then it opens it (free: it may walk on; one a
+    /// turn), or, an enemy, strikes it with what is left of its action. Not while it can shoot at one from where it can go. True when it
+    /// did something.
+    pub(super) fn ai_door_step(&mut self, me: Who, foes: &[Who]) -> bool {
         let Some(c) = &self.fight else { return false };
         let turn = c.turn.clone();
-        if side != Side::Enemy || (turn.action && !turn.attacks_on()) {
+        if turn.action && !turn.attacks_on() {
             return false;
         }
         let standing: Vec<Who> = foes.iter().copied().filter(|w| !c.fighter(*w).is_some_and(|f| f.down)).collect();
@@ -133,7 +142,7 @@ impl Game {
             }
         }
         let near = way.tiles.iter().map(|t| self.dist_to(me, *t)).min().unwrap_or(i32::MAX);
-        if way.opens && near <= 1 {
+        if way.opens && near <= 1 && !turn.interacted {
             self.opens_in_fight(me, way.door);
             return true;
         }
@@ -189,12 +198,11 @@ impl Game {
     fn opens_in_fight(&mut self, me: Who, d: usize) {
         self.faces_object(me, d);
         self.open_shut_door(d);
-        self.rebuild_occupancy();
         if let Some(c) = &mut self.fight {
+            c.turn.interacted = true;
             c.turn.ai_walked = false;
         }
-        let line = format!("{} {}", self.who_name(me), crate::lang::tr_ui("opens the door"));
-        self.fight_log(line);
+        self.door_moved(me, true);
     }
 }
 
@@ -231,6 +239,29 @@ mod tests {
         ] {
             assert_eq!(at_doors(&block(kind, size, str_, int)), does, "{what}");
         }
+    }
+
+    /// Whoever in the example has a daily routine or walks rounds, and is no beast, opens the doors on the way (without a stat block: a
+    /// commoner's).
+    #[test]
+    fn the_examples_people_open_the_doors_on_their_daily_ways() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
+        let project = crate::project::Project::load(&root).expect("the example loads");
+        assert!(opens_doors(&crate::srd::commoner()));
+        let (mut n, mut shut_in) = (0, Vec::new());
+        for name in project.list_maps() {
+            let map = project.load_map(&name).expect("its maps load");
+            for e in map.entities.iter().filter(|e| !e.schedule.is_empty() || e.patrol.is_some()) {
+                let block = e.stats.clone().or_else(|| project.db.character(&e.def).and_then(|c| c.stats.clone())).unwrap_or_else(crate::srd::commoner);
+                n += 1;
+                if !opens_doors(&block) {
+                    shut_in.push((name.clone(), e.def.clone(), block.creature_type.clone()));
+                }
+            }
+        }
+        assert!(n > 20, "{n} people with a routine");
+        assert!(shut_in.iter().all(|x| x.2.to_ascii_lowercase().starts_with("beast")), "{shut_in:?}");
+        eprintln!("{n} with a routine; beasts that open no door: {shut_in:?}");
     }
 
     #[test]

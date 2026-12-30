@@ -92,9 +92,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Doors in a monster's way:** in a fight an enemy that knows of someone behind a shut door goes for it. One with wits (Intelligence 5 or more, no beast)
   opens a door that isn't locked, or whose key it carries, and attacks a locked one; a strong one (Strength 15 or more), an undead and a construct attack it;
   a wolf or a rat does nothing about it, as before. A short way round is walked instead, a chest or another thing is never attacked, nor a door
-  that leads out of the map. A fight begins and goes on through such a door, where it ended before ("Your foes can't reach you.").
+  that leads out of the map. A fight begins and goes on through such a door, where it ended before ("Your foes can't reach you."). It opens one door a turn.
+- **The party opens and shuts doors in a fight:** E, a click or a right-click on a shut door opens it, a right-click on an open one shuts it, walking up to it
+  first. One a turn is free, shared with drawing a weapon, the next takes the action. Locked ones stay shut; nobody shuts a door on someone standing in it.
+  A companion the computer plays opens a door that keeps it from its foes. For scripts: `turn door X Y`.
+- ***Mending* mends broken things:** a broken door beside the caster is whole, shut and usable again (its lock stays open).
 
 ### Changed
+- **Outside fights too only creatures with the wits for it open doors:** a goblin on the hunt does, a wolf, a rat or a zombie stays behind one.
+- A broken door is no longer marked as something to use; a script or event that shuts or locks one makes it a whole door again.
 - **The example's old mine was drawn anew:** broad caves for a party of four (52 x 32 tiles in place of 28 x 20), with the crack now twelve
   tiles long, so those who can jump it have room to land beside each other, a plank bridge over it for those who cannot (followers walk, they do
   not jump), and a tunnel from the entrance hall to the chamber under the shaft. **Breaking:** a save made inside the old mine puts the party at its old coordinates.

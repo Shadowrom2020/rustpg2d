@@ -311,7 +311,7 @@ Outside fights too the world waits while a window is open: no clock and no count
   X uses the selected one. One **action** a turn: *Attack* (with a spear, dagger or javelin it asks
   **Strike** or **Throw**; a thrown weapon lands next to the target and you fight bare-handed until
   you walk onto it again or draw another one: C opens the character window in a fight; one weapon
-  change a turn is free, the next takes your action, a shield takes the action, armor can't be changed), *Cast* (a window lists the spells you can cast now,
+  change or door a turn is free, the next takes your action, a shield takes the action, armor can't be changed), *Cast* (a window lists the spells you can cast now,
   each slot level a row; ↑/↓ or the mouse choose, E / Enter takes it, Esc closes; the line above
   the bar then tells the slot, the area and the save; an area spell is drawn on the tiles under the
   cursor), *Class* (a window with your class's actions: *Rage*, *Second Wind*, *Action Surge*,
@@ -330,6 +330,8 @@ Outside fights too the world waits while a window is open: no clock and no count
   you can give a potion to a companion right next to you (a fallen one gets back up). Items on
   the ground (loot, a thrown spear): right-click them, or E with the cursor on them, to pick them up
   (free; you walk up first when they lie farther away), or walk over them.
+  **Doors**: E, a click or a right-click on a shut door opens it, a right-click on an open one shuts it (you walk up first; one a turn is
+  free, a weapon drawn counts too, the next takes your action). A locked one stays shut in a fight, one someone stands in stays open.
   One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
   (both weapons must be light; its damage has no ability modifier unless you know the fighting
   style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class

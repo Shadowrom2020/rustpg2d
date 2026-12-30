@@ -771,7 +771,7 @@ pub enum SpellPart {
         per_slot: u32,
     },
     /// Mends one thing of the target's (Mending): what rust ate off a piece of its metal gear, worn first, then carried; with
-    /// nothing of the kind, the damaged prop nearest to it within reach is whole again.
+    /// nothing of the kind, the damaged or broken prop nearest to it within reach is whole again, a broken door shut (its lock stays open).
     Mend,
     /// Whom the spell holds out of the world (`Buff::Apart`) doesn't come back when the caster concentrated on it for its whole
     /// duration, a creature of these types: it is gone for good, defeated without a body (Banishment: a fiend is back on its own

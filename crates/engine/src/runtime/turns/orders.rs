@@ -188,7 +188,7 @@ impl Game {
     }
 
     /// Mending on `who` (`SpellPart::Mend`): what rust ate off one thing of its metal gear is back, worn first, then carried; else the
-    /// damaged prop nearest to it, within two tiles, is whole again.
+    /// damaged or broken prop nearest to it, within two tiles, is whole again ([`Game::mend_object`]).
     pub(super) fn mends(&mut self, who: Who) {
         let rusty: Vec<String> = self.carried_all(who).into_iter().filter(|id| self.rusty(id)).collect();
         let mended = self.all_stacks_mut(who).into_iter().find(|s| s.spent > 0 && rusty.contains(&s.item)).map(|s| {
@@ -202,13 +202,15 @@ impl Game {
             }
             None => {
                 let (here, ts) = (self.who_pos(who), self.ts());
-                let broken = |i: &usize| self.loaded.entities[*i].active && self.object_hp(*i).is_some_and(|(hp, max)| hp < max);
-                let near = (0..self.loaded.entities.len()).filter(broken).map(|i| (self.loaded.entities[i].body.pos.distance(here), i)).filter(|x| x.0 <= 2.5 * ts).min_by(|a, b| a.0.total_cmp(&b.0));
+                let near = (0..self.loaded.entities.len()).filter(|i| self.mendable(*i)).map(|i| (self.loaded.entities[i].body.pos.distance(here), i)).filter(|x| x.0 <= 2.5 * ts).min_by(|a, b| a.0.total_cmp(&b.0));
                 let Some((_, i)) = near else {
                     self.ui.toast(crate::lang::tr_ui("Nothing to mend here").into_owned());
                     return;
                 };
-                self.mend_object(i);
+                if !self.mend_object(i) {
+                    self.ui.toast(crate::lang::tr_ui("Something is in the way.").into_owned());
+                    return;
+                }
                 self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default()
             }
         };

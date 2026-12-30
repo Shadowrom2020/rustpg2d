@@ -1044,6 +1044,17 @@ impl Game {
                             }
                         }
                     }
+                    // (Imprisonment: gone for good, no minute of concentration first.)
+                    SpellPart::NoReturn { types, at_once: true } => {
+                        if !save_text.is_empty() && damage.is_none() {
+                            self.fight_log(format!("{tname}: {save_text}"));
+                            save_text.clear();
+                        }
+                        if (tested && !landed) || !(types.is_empty() || crate::skills::type_matches(&self.who_kind(t), types)) {
+                            continue;
+                        }
+                        self.gone_for_good(t, "doesn't come back");
+                    }
                     _ => {}
                 }
             }

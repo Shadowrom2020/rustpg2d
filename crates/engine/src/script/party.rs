@@ -143,6 +143,18 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let members = c.world.party.members.iter().any(|m| m.sheet.inventory.count(&id) > 0);
         lying || c.world.hero.inventory.count(&id) > 0 || members
     }));
+    engine.register_fn("keep_body", with!(ctx, |c, name: &str, days: Dynamic| {
+        let days = super::num(&days) as f64;
+        if days <= 0.0 {
+            crate::say!(Script, "keep_body: a number of days above 0, please");
+            return false;
+        }
+        let kept = c.world.keep_body(name, days);
+        if !kept {
+            crate::say!(Script, "keep_body: '{name}' is no dead party member");
+        }
+        kept
+    }));
     // Orders: order("guard", "defend" | "attack" | "passive" | "stay" | "follow"), "all" = every companion.
     engine.register_fn("order", with!(ctx, |c, t: &str, o: &str| c.actions.push(Action::CompanionOrder { target: t.into(), order: o.into() })));
     engine.register_fn("order_of", with!(ctx, |c, name: &str| c.world.party.members.iter().find(|m| m.name == name).map_or(String::new(), |m| m.order.id().to_string())));

@@ -1118,6 +1118,10 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("legend-lore", "Legend Lore", 5, "divination", "Minutes(10)", false, false, &["bard", "cleric", "wizard"], &[]),
     ("reincarnate", "Reincarnate", 5, "necromancy", "Minutes(60)", false, false, &["druid"], &[]),
     ("project-image", "Project Image", 7, "illusion", "Action", true, false, &["bard", "wizard"], &[]),
+    ("phantom-steed", "Phantom Steed", 3, "illusion", "Minutes(1)", false, true, &["wizard"], &[]),
+    ("meld-into-stone", "Meld into Stone", 3, "transmutation", "Action", false, true, &["cleric", "druid", "ranger"], &[]),
+    ("gentle-repose", "Gentle Repose", 2, "necromancy", "Action", false, true, &["cleric", "paladin", "wizard"], &[]),
+    ("imprisonment", "Imprisonment", 9, "abjuration", "Minutes(1)", false, false, &["warlock", "wizard"], &[]),
 ];
 
 /// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,
@@ -2034,7 +2038,7 @@ fn a_spell_leaves_out_whom_its_text_does() {
     let elsewhere = ["knock", "floating-disk", "blink", "detect-thoughts", "wish"];
     let said: Vec<&str> = b.db.spells.iter().filter(|d| sees(&d.description) && !elsewhere.contains(&d.id.as_str())).map(|d| d.id.as_str()).collect();
     assert_eq!(has(SpellPart::InSight), said);
-    assert_eq!(said.len(), 59);
+    assert_eq!(said.len(), 60);
     let others: Vec<&str> = b.db.spells.iter().filter(|d| d.description.contains("creature (other than you)") || d.description.contains("another creature that is willing")).map(|d| d.id.as_str()).collect();
     // (Enthrall: those around the caster, who is no listener of its own.)
     assert_eq!(has(SpellPart::NotCaster), [others.as_slice(), &["enthrall"]].concat());

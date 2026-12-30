@@ -1264,6 +1264,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   on AC, Mage Armor's AC 13 + DEX, Haste, Longstrider, resistances), light, Knock (the lock within
   two tiles opens), a beast's shape (*Polymorph*), summoned creatures (*Find Familiar*), a script function. The fight log tells each target's save and damage. See *Shapes and
   summons*.
+- **Speed outside fights** (since 0.48): what a spell does to a creature's Speed counts while you explore too, for the hero and the party's
+  members: *Longstrider*'s 10 ft, *Haste*, *Phantom Steed*'s 70 ft, and what slows (*Gaseous Form*). Whoever has a Speed of 0 by a spell
+  (*Meld into Stone*) stays where they are, also when the party walks on. In a fight the same feet count once, as before.
 - **More spell parts** (0.32):
   - **Teleport**: the caster to the aimed free tile within range (*Misty Step* 30 ft as a bonus
     action, *Dimension Door*); cast outside a fight, as far as the range goes straight ahead.
@@ -1527,7 +1530,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   - **wall**: a wall across the aimed tile, its length in feet, stops walking and sight (*Wall of
     Stone*, *Wall of Force*, *Wall of Ice*; cast outside a fight two tiles ahead). With **can be passed** it doesn't stop anybody: *Wall of Fire*,
     *Wall of Thorns*, *Blade Barrier* and *Wind Wall* stand across the aimed place (since 0.45; before, a line from the caster) and act on
-    those they appear on.
+    those they appear on. Cast again, also on the tiles of the caster's own earlier wall, the old one goes and the new one stands (since 0.48).
     *Wall of Ice* breaks (since 0.45): attack it like a creature (Attack, then a click on the wall): AC 12, 30 hit points for each ten feet, immune to cold,
     poison and psychic, twice as much from fire. A broken section is open again and leaves frigid air, 5d6 cold (CON for half) once a turn for whoever moves
     through. Weapons and fists break it, and since 0.46 spells too: a spell attack aimed at the wall (*Fire Bolt*) rolls against its AC, and an area's
@@ -1858,12 +1861,14 @@ over, as ever.
 - **A body that lies decays** as any corpse: when the hero leaves its map, or after *Corpses lie for*
   of game time (counted only while it lies). What it still held then lies on the ground; the member stays
   dead, its body lost.
+- **A body that keeps** (since 0.48): *Gentle Repose* on a carried body or one lying on this map lets it keep for ten days. It
+  doesn't decay in that time, also on a map the hero has left, and the ten days don't count for the time limits of the spells that bring back the dead.
 - **Brought back** by a spell on its body ([Spellcasting](#spellcasting), *Life and death*), or without one by *True
   Resurrection* or a script's `revive(name)` (a temple's service): with its level, experience and choices;
   what the body still held is its own again (what it wore, worn), what was taken stays with whoever has it.
   It joins the party again if there is room; in a full party it stays where it stands on its own map, or
   heads home from elsewhere, and can be asked to join as before.
-- **Scripts:** `is_dead(name)`, `dead_members()`, `revive(name[, hp])` and `has_body(name)`
+- **Scripts:** `is_dead(name)`, `dead_members()`, `revive(name[, hp])`, `has_body(name)` and `keep_body(name, days)`
   ([Scripting](08-scripting.md)); `status` prints `dead=` ([Testing](17-testing.md)).
 - **Temples** (example content, not engine rules): in the example, **Brother Ansel** in Emberbrook's chapel
   and **Sister Nerys** in Brindle Cove's *Temple of the Tide Mother* (its door on the harbour map, the interior

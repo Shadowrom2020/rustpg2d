@@ -407,6 +407,11 @@ impl Game {
         if self.furniture.seat.is_some() || self.hero_jumping() || self.player().move_target.is_some() || self.world.place.in_chasm.is_some() || self.player_stunned() {
             return;
         }
+        // (Held where it is by a spell: it stays behind.)
+        if self.boon_pace(Who::HERO, 30) <= 0.0 {
+            self.player_mut().moving = false;
+            return;
+        }
         let ts = self.ts();
         if self.player().pos.distance(self.walked_body().pos) > CATCH_UP * ts {
             self.catch_up(Who::HERO);

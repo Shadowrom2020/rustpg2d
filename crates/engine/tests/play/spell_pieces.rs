@@ -15,7 +15,8 @@ use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::map::Map;
 use rustpg_engine::project::Project;
 use rustpg_engine::runtime::{Game, StartOptions};
-use rustpg_engine::srd::{Abilities, StatBlock};
+use rustpg_engine::skills::SpellPart;
+use rustpg_engine::srd::{Abilities, Ability, StatBlock};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -190,6 +191,67 @@ fn animal_friendship_charms_only_a_beast() {
     assert_eq!(game.turn_command("cast animal-friendship RatA"), "ok");
     frames(&mut game, 4);
     assert!(npc_effects(&game).contains("charmed"), "{} | {}", npc_effects(&game), log(&mut game));
+}
+
+/// `NoReturn { at_once }` in a spell cast in a fight, for some creature types only: the others stay, whoever is taken leaves the fight,
+/// and it ends when nobody else is left to fight.
+#[test]
+fn gone_at_once_takes_only_its_types() {
+    if !crate::common::start("spell_pieces::gone_at_once_takes_only_its_types", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_gone");
+    let mut game = room_with(&tmp, "wizard", 17, &["exile"], 300, |p| {
+        let mut d = p.db.spell("maze").unwrap().clone();
+        (d.id, d.name, d.level, d.concentration) = ("exile".into(), "Exile".into(), 5, false);
+        d.parts = vec![SpellPart::Save { ability: Ability::Wis, half: false, fought: false }, SpellPart::NoReturn { types: vec!["beast".into()], at_once: true }];
+        p.db.spells.push(d);
+        p.db.reindex();
+    });
+    let g = &mut game;
+    my_turn(g);
+    assert_eq!(g.turn_command("cast exile Gob"), "ok", "{}", log(g));
+    frames(g, 4);
+    assert!(g.status().contains("-Gob:"), "no beast: {}", g.status());
+    for rat in ["RatA", "RatB"] {
+        next_turn(g);
+        assert_eq!(g.turn_command(&format!("cast exile {rat}")), "ok", "{}", log(g));
+        frames(g, 4);
+        assert!(g.status().contains(&format!("-{rat}x:")), "out of the fight: {}", g.status());
+        assert_ne!(field(g, "combat"), "off");
+    }
+    assert!(log(g).contains("doesn't come back"), "{}", log(g));
+    g.console_command(r#"heal_character("Gob", -9999)"#);
+    assert!(until(g, 400, |g| field(g, "combat") == "off"), "{}", field(g, "combat"));
+}
+
+/// Every wall that stands cast again on the very tiles of the caster's earlier one: that one goes, the new one stands there whole.
+#[test]
+fn a_wall_cast_again_on_its_own_tiles_stands() {
+    if !crate::common::start("spell_pieces::a_wall_cast_again_on_its_own_tiles_stands", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_walls");
+    let walls = ["wall-of-stone", "wall-of-force", "wall-of-ice", "wall-of-fire", "blade-barrier", "wall-of-thorns", "wind-wall", "prismatic-wall", "forcecage"];
+    let mut game = room(&tmp, "wizard", 20, &walls, 5000);
+    let g = &mut game;
+    g.console_command(r#"give_item("ruby-dust", 90)"#);
+    let tiles = |g: &Game, id: &str| field(g, "areas").split(id).nth(1).and_then(|a| a.split(':').nth(1)?.parse::<u32>().ok()).unwrap_or(0);
+    for id in walls {
+        my_turn(g);
+        g.world.hero.slots_spent = [0; 9];
+        assert_eq!(g.turn_command(&format!("cast {id} 5 3")), "ok", "{id}: {}", log(g));
+        frames(g, 4);
+        let first = tiles(g, id);
+        next_turn(g);
+        g.world.hero.slots_spent = [0; 9];
+        assert_eq!(g.turn_command(&format!("cast {id} 5 3")), "ok", "{id} again: {}", log(g));
+        frames(g, 4);
+        let again = field(g, "areas");
+        println!("{id}: {first} tiles, then {again}");
+        assert!(first > 0 && tiles(g, id) == first, "{id}: {first} tiles, then {again}");
+        next_turn(g);
+    }
 }
 
 #[test]

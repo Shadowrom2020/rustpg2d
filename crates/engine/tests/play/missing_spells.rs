@@ -9,6 +9,7 @@ use rustpg_engine::events::{Action, Trigger, TriggerOn, VarOp};
 use rustpg_engine::gfx::prelude::{vec2, KeyCode};
 use rustpg_engine::inventory::ItemStack;
 use rustpg_engine::map::Map;
+use rustpg_engine::runtime::input::inject;
 use rustpg_engine::runtime::Game;
 use rustpg_engine::srd::{Abilities, StatBlock};
 
@@ -841,18 +842,30 @@ fn a_barrier_is_made_and_the_ground_seems_another() {
     let tmp = Scratch::new("ms_creation");
     let mut game = meadow(&tmp, "wizard", &["creation", "hallucinatory-terrain"], |_| {});
     let g = &mut game;
-    for mode in 0..2 {
-        // (The second one elsewhere: a wall cast again on the tiles of the earlier one finds them taken.)
-        if mode == 1 {
-            run(g, r#"place("player", 14, 6)"#, 20);
-        }
+    // The second and the third on the very tiles of the one before: it goes, and the new one stands there.
+    let mut stood = String::new();
+    // (Turned to the east, where it is walked against.)
+    walks(g, 2);
+    run(g, r#"place("player", 6, 6)"#, 3);
+    for mode in [0, 1, 1] {
         cast(g, "creation");
         frames(g, 3);
         assert!(g.bar_pick_row(mode), "{}", field(g, "bar"));
         frames(g, 5);
         let areas = field(g, "areas");
-        assert!(areas.contains("creation:2:") && areas.contains("+2"), "mode {mode}: {areas}");
+        assert!(areas.contains("creation:2:") && areas.contains("+2") && areas.matches("creation").count() == 1, "mode {mode}: {areas}");
+        let at = areas.split('@').nth(1).unwrap_or_default().to_string();
+        assert!(stood.is_empty() || stood == at, "the same tiles: {stood} {at}");
+        stood = at;
     }
+    // It stops who walks against it, and gone it leaves the ground as it was.
+    let far = walks(g, 60);
+    assert!(far < 1.8, "stopped by the barrier: {far}");
+    run(g, r#"place("player", 6, 6); pass_time(13)"#, 10);
+    assert!(!field(g, "areas").contains("creation"), "{}", field(g, "areas"));
+    let far = walks(g, 60);
+    assert!(far > 4.0, "the way is free again: {far}");
+    run(g, r#"place("player", 14, 6)"#, 20);
     for mode in 0..3 {
         cast(g, "hallucinatory-terrain");
         frames(g, 3);
@@ -861,6 +874,300 @@ fn a_barrier_is_made_and_the_ground_seems_another() {
         let areas = field(g, "areas");
         assert!(areas.contains("hallucinatory-terrain:36:") && areas.contains("+36"), "mode {mode}: {areas}");
     }
+}
+
+/// The keys held for `n` frames that walk along a row of tiles, east: how many tiles far the hero (or the one walked) came.
+fn walks(g: &mut Game, n: usize) -> f32 {
+    let from = walked_x(g);
+    inject(&[KeyCode::Right, KeyCode::Down], &[]);
+    frames(g, n);
+    inject(&[], &[]);
+    frames(g, 1);
+    walked_x(g) - from
+}
+
+/// Where the one walked stands: the friend when it walks alone, else the hero.
+fn walked_x(g: &mut Game) -> f32 {
+    if field(g, "walking").starts_with("Friend") { friend_x(g) } else { ask(g, "player_x()").parse().unwrap() }
+}
+
+fn friend_x(g: &mut Game) -> f32 {
+    ask(g, r#"near(0, 0, 0).filter(|t| t.title == "Friend")[0].x"#).parse().unwrap()
+}
+
+/// The speed in feet the one whose turn it is has this turn (`combat=ROUND:WHO:MOVED/SPEED:…`).
+fn turn_speed(g: &Game) -> u32 {
+    field(g, "combat").split(':').nth(2).and_then(|m| m.split('/').nth(1)?.parse().ok()).unwrap_or_else(|| panic!("a turn: {}", field(g, "combat")))
+}
+
+fn about(what: &str, a: f32, b: f32) {
+    assert!((a - b).abs() < 0.04 * b.max(1.0), "{what}: {a} against {b}");
+}
+
+#[test]
+fn a_boon_of_speed_counts_while_exploring_and_once_in_a_fight() {
+    if !start("a_boon_of_speed_counts_while_exploring_and_once_in_a_fight") {
+        return;
+    }
+    let tmp = Scratch::new("ms_speed");
+    let mut game = meadow(&tmp, "wizard", &["longstrider", "phantom-steed", "fire-bolt"], |m| {
+        put(m, EntityKind::Character, FOE, "Foe", 28, 1);
+        put(m, EntityKind::Character, FRIEND, "Friend", 6, 9);
+    });
+    let g = &mut game;
+    // (Twelve steps, not further: the foe in the east sees ten tiles far.)
+    let own = walks(g, 12);
+    run(g, r#"place("player", 6, 6)"#, 3);
+    assert!(own > 1.0, "{own}");
+    // Longstrider: 40 ft instead of 30.
+    cast(g, "longstrider");
+    about("Longstrider", walks(g, 12), own * 40.0 / 30.0);
+    run(g, r#"place("player", 6, 6)"#, 3);
+    // Phantom Steed over it: 110 (100 alone).
+    cast(g, "phantom-steed");
+    frames(g, 3);
+    about("both", walks(g, 12), own * 110.0 / 30.0);
+    g.world.hero.effects.retain(|a| !a.source.starts_with("longstrider"));
+    run(g, r#"place("player", 6, 6)"#, 3);
+    about("Phantom Steed", walks(g, 12), own * 100.0 / 30.0);
+    run(g, r#"place("player", 6, 6)"#, 3);
+    // In a fight the same hundred feet, not more; an attack ends it, and the feet with it.
+    run(g, r#"place("Foe", 15, 6); start_combat()"#, 5);
+    g.turn_command("fast on");
+    my_turn(g);
+    assert_eq!(turn_speed(g), 100, "{}", field(g, "combat"));
+    run(g, r#"place("Foe", 8, 6)"#, 5);
+    assert_eq!(g.turn_command("cast fire-bolt Foe"), "ok", "{}", log(g));
+    frames(g, 5);
+    assert!(!hero_has(g).contains("phantom-steed"), "{}", hero_has(g));
+    next_turn(g);
+    assert_eq!(turn_speed(g), 30, "{}", field(g, "combat"));
+    run(g, "defeat_enemies()", 60);
+    assert!(until(g, 200, |g| field(g, "combat") == "off"), "{}", field(g, "combat"));
+    // Outside a fight damage ends it too.
+    run(g, r#"place("player", 6, 6)"#, 3);
+    cast(g, "phantom-steed");
+    frames(g, 3);
+    assert!(hero_has(g).contains("phantom-steed"));
+    run(g, r#"heal_character("player", -5)"#, 5);
+    assert!(!hero_has(g).contains("phantom-steed"), "{}", hero_has(g));
+    about("on foot again", walks(g, 12), own);
+    run(g, r#"place("player", 6, 6)"#, 3);
+
+    // A member walked alone, and one that follows.
+    run(g, r#"join_party("Friend")"#, 20);
+    let boon = r#"cast_spell("longstrider", "Friend", true)"#;
+    run(g, r#"place("Friend", 6, 9); walk_alone("Friend")"#, 5);
+    let alone = walks(g, 30);
+    run(g, r#"place("Friend", 6, 9)"#, 5);
+    run(g, boon, 5);
+    about("a member alone", walks(g, 30), alone * 40.0 / 30.0);
+    run(g, "walk_together()", 5);
+    let catches_up = |g: &mut Game| {
+        run(g, r#"place("player", 13, 6); place("Friend", 2, 6)"#, 4);
+        let from = friend_x(g);
+        frames(g, 14);
+        friend_x(g) - from
+    };
+    // (The first time it waits a moment before it follows.)
+    catches_up(g);
+    let with = catches_up(g);
+    g.world.party.members[0].sheet.effects.clear();
+    let without = catches_up(g);
+    assert!(without > 1.0, "it follows: {without}");
+    about("a member following", with, without * 40.0 / 30.0);
+}
+
+#[test]
+fn in_the_stone_nobody_walks() {
+    if !start("in_the_stone_nobody_walks") {
+        return;
+    }
+    let tmp = Scratch::new("ms_stone");
+    let mut game = meadow(&tmp, "druid", &["meld-into-stone"], |m| {
+        put(m, EntityKind::Character, FRIEND, "Friend", 6, 9);
+        put(m, EntityKind::Character, FOE, "Foe", 28, 1);
+    });
+    let g = &mut game;
+    cast(g, "meld-into-stone");
+    assert_eq!(g.world.hero.slots_spent, [0; 9], "a ritual");
+    frames(g, 5);
+    assert!(hero_has(g).contains("Apart"), "{}", hero_has(g));
+    // Neither the keys nor a click walk; a foe close by sees nobody.
+    assert_eq!(walks(g, 40), 0.0);
+    at(g, 10.0, 6.0);
+    frames(g, 40);
+    assert_eq!(ask(g, "player_x()").parse::<f32>().unwrap().floor(), 6.0);
+    run(g, r#"place("Foe", 9, 6)"#, 60);
+    assert_eq!(field(g, "combat"), "off");
+    run(g, r#"place("Foe", 28, 1)"#, 5);
+    // Cast again it is over, for free.
+    assert!(g.cast_spell("meld-into-stone"));
+    frames(g, 5);
+    assert!(!hero_has(g).contains("meld-into-stone"), "{}", hero_has(g));
+    assert!(walks(g, 40) > 1.0);
+    // A member in the stone stays there when the party goes on, however far.
+    run(g, r#"place("player", 6, 6); join_party("Friend")"#, 20);
+    run(g, r#"cast_spell("meld-into-stone", "Friend", true)"#, 5);
+    let from = friend_x(g);
+    run(g, r#"place("player", 25, 9)"#, 60);
+    assert_eq!(friend_x(g), from, "{}", g.status());
+    g.world.party.members[0].sheet.effects.clear();
+    frames(g, 60);
+    assert!(friend_x(g) > from + 1.0, "it catches up: {}", friend_x(g));
+}
+
+/// Imprisonment cast on a foe in sight with this Wisdom, its fight begun.
+fn imprisons(tmp: &Scratch, wisdom: i32) -> Game {
+    let mut game = meadow(tmp, "wizard", &["imprisonment"], |m| {
+        put(m, EntityKind::Character, FOE, "Foe", 11, 10);
+    });
+    let g = &mut game;
+    let foe = g.project.db.characters.iter_mut().find(|c| c.id == FOE).unwrap();
+    foe.stats.as_mut().unwrap().abilities.0[4] = wisdom;
+    // It opens the fight, aimed at the foe, and is cast on the hero's first turn.
+    // (Six and a half tiles off it has not seen the hero yet; by the squares the spell reaches it.)
+    assert_eq!(field(g, "combat"), "off");
+    assert!(g.cast_spell("imprisonment"), "{}", g.status());
+    g.turn_command("fast on");
+    my_turn(g);
+    assert_eq!(g.turn_command("cast imprisonment Foe"), "ok", "{}", log(g));
+    frames(g, 5);
+    println!("{}", log(g));
+    game
+}
+
+#[test]
+fn the_imprisoned_is_gone_and_its_fight_over() {
+    if !start("the_imprisoned_is_gone_and_its_fight_over") {
+        return;
+    }
+    let tmp = Scratch::new("ms_prison");
+    let mut game = imprisons(&tmp, 1);
+    let g = &mut game;
+    assert!(until(g, 200, |g| field(g, "combat") == "off"), "the last foe is gone, the fight over: {}", g.status());
+    assert_eq!(ask(g, r#"near(0, 0, 0).filter(|t| t.title == "Foe").len()"#), "0");
+    assert_eq!(field(g, "corpses"), "-");
+    assert!(g.world.hero.xp > 0, "it counts as defeated");
+    // For good: the map entered again, it isn't there.
+    g.save_game("gone").expect("saved");
+    g.finish_writes();
+    g.load_game("gone").expect("loads");
+    assert!(until(g, 300, |g| field(g, "map") == "spellmeadow" && !g.fading()));
+    frames(g, 10);
+    assert_eq!(ask(g, r#"near(0, 0, 0).filter(|t| t.title == "Foe").len()"#), "0");
+}
+
+#[test]
+fn whoever_saves_is_not_imprisoned() {
+    if !start("whoever_saves_is_not_imprisoned") {
+        return;
+    }
+    let tmp = Scratch::new("ms_freed");
+    let mut game = imprisons(&tmp, 60);
+    let g = &mut game;
+    assert_ne!(field(g, "combat"), "off", "{}", g.status());
+    assert_eq!(ask(g, r#"near(0, 0, 0).filter(|t| t.title == "Foe").len()"#), "1");
+    assert!(npc_effects(g).is_empty(), "{}", npc_effects(g));
+}
+
+/// The friend, a member, falls dead beside the hero.
+#[track_caller]
+fn friend_dies(g: &mut Game) {
+    run(g, r#"heal_character("Friend", -99999)"#, 60);
+    assert!(field(g, "dead").starts_with("Friend:lying@"), "{} {}", field(g, "dead"), g.status());
+}
+
+/// The friend's body taken out of its corpse into the hero's bag.
+#[track_caller]
+fn body_carried(g: &mut Game) {
+    let map = field(g, "map");
+    let key = g.world.party.dead[0].key();
+    let item = rustpg_engine::state::body_item(&key);
+    let uid = g.world.maps.corpses[&map].iter().find(|c| c.member == key).expect("its corpse").uid;
+    assert_eq!(g.world.maps.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)).unwrap().remove(&item, 1), 1);
+    run(g, &format!(r#"give_item("{item}", 1)"#), 5);
+    assert_eq!(field(g, "dead"), "Friend:carried>player", "{}", g.status());
+}
+
+fn saved_and_loaded(g: &mut Game) {
+    g.save_game("kept").expect("saved");
+    g.finish_writes();
+    g.load_game("kept").expect("loads");
+    assert!(until(g, 300, |g| field(g, "map") == "spellmeadow" && !g.fading()));
+    frames(g, 10);
+}
+
+/// Gentle Repose cast, and what it says.
+fn reposes(g: &mut Game) -> Vec<String> {
+    cast(g, "gentle-repose");
+    frames(g, 5);
+    heard(g)
+}
+
+#[test]
+fn a_body_keeps_for_ten_days() {
+    if !start("a_body_keeps_for_ten_days") {
+        return;
+    }
+    let tmp = Scratch::new("ms_repose");
+    let mut game = meadow(&tmp, "cleric", &["gentle-repose", "raise-dead", "revivify"], |m| {
+        put(m, EntityKind::Character, FRIEND, "Friend", 7, 6);
+    });
+    let g = &mut game;
+    assert_eq!(reposes(g), ["No body of a companion of yours is at hand."]);
+    run(g, r#"give_item("diamond", 60); join_party("Friend")"#, 20);
+    let days = |g: &mut Game, n: i32| {
+        for _ in 0..n {
+            run(g, "pass_time(24)", 3);
+        }
+        g.world.hero.hp = Some(500);
+    };
+    // Dead for nine days, carried; ten more in the keeping of the spell, saved and loaded in between: Raise Dead's ten are not over.
+    friend_dies(g);
+    body_carried(g);
+    days(g, 9);
+    assert_eq!(reposes(g), ["Friend lies there as if asleep. The body will keep for ten days."]);
+    days(g, 5);
+    saved_and_loaded(g);
+    days(g, 5);
+    cast(g, "raise-dead");
+    frames(g, 5);
+    assert_eq!((field(g, "dead").as_str(), ask(g, "party_size()").as_str()), ("-", "2"), "{}", g.status());
+    // Without the spell eleven days are too long.
+    friend_dies(g);
+    body_carried(g);
+    days(g, 11);
+    cast(g, "raise-dead");
+    frames(g, 5);
+    assert_eq!(field(g, "dead"), "Friend:carried>player", "{}", g.status());
+    // Lying under the spell it doesn't decay, not on a map the party leaves either; Revivify's minute stands still.
+    // (Loaded first: a body carried off its map and raised there again leaves its old figure behind, which takes the blows.)
+    saved_and_loaded(g);
+    run(g, r#"revive("Friend", 0)"#, 10);
+    friend_dies(g);
+    reposes(g);
+    days(g, 3);
+    frames(g, 1300);
+    assert!(field(g, "dead").starts_with("Friend:lying@"), "{}", g.status());
+    let here = field(g, "map");
+    g.transition("village", rustpg_engine::runtime::Arrival::Pos(vec2(20.0 * 32.0, 20.0 * 32.0)));
+    assert!(until(g, 400, |g| field(g, "map") == "village" && !g.fading()));
+    frames(g, 5);
+    assert_eq!(field(g, "dead"), format!("Friend:lying>{here}"));
+    g.transition(&here, rustpg_engine::runtime::Arrival::Pos(vec2(6.5 * 32.0, 6.5 * 32.0)));
+    assert!(until(g, 400, |g| field(g, "map") == here && !g.fading()));
+    frames(g, 5);
+    cast(g, "revivify");
+    frames(g, 5);
+    assert_eq!(field(g, "dead"), "-", "within its minute: {}", g.status());
+    // Its days over, a body that lies decays as any.
+        friend_dies(g);
+    reposes(g);
+    days(g, 9);
+    assert!(field(g, "dead").starts_with("Friend:lying@"), "{}", g.status());
+    days(g, 2);
+    assert_eq!(field(g, "dead"), "Friend:gone", "{}", g.status());
 }
 
 #[test]
@@ -900,7 +1207,7 @@ fn a_message_and_a_double_work_in_a_fight_too() {
     assert!(!field(g, "said").contains("script"), "{}", field(g, "said"));
 }
 
-/// Every spell of 0.46 and the eight of 0.48 with every mode and every answer its dialogs offer: no function of a script stops with an error, and none
+/// Every spell of 0.46 and the twelve of 0.48 with every mode and every answer its dialogs offer: no function of a script stops with an error, and none
 /// that asks for a place is left asking.
 #[test]
 fn every_mode_and_every_answer_runs_without_an_error() {
@@ -914,7 +1221,7 @@ fn every_mode_and_every_answer_runs_without_an_error() {
         "plant-growth", "sending", "speak-with-dead", "speak-with-plants", "tiny-hut", "arcane-eye", "divination", "fabricate", "locate-creature",
         "resilient-sphere", "commune", "commune-with-nature", "contact-other-plane", "geas", "mislead", "modify-memory", "scrying", "seeming", "wind-walk",
         "etherealness", "magnificent-mansion", "control-weather", "glibness", "maze", "shapechange", "true-polymorph", "wish", "message", "animal-messenger",
-        "hallucinatory-terrain", "creation", "dream", "legend-lore", "reincarnate", "project-image",
+        "hallucinatory-terrain", "creation", "dream", "legend-lore", "reincarnate", "project-image", "phantom-steed", "meld-into-stone", "gentle-repose", "imprisonment",
     ];
     let tmp = Scratch::new("ms_all");
     let mut game = meadow(&tmp, "wizard", ALL, |m| {

@@ -694,6 +694,7 @@
 /icons/spells/freezing-sphere.png
 /icons/spells/gaseous-form.png
 /icons/spells/geas.png
+/icons/spells/gentle-repose.png
 /icons/spells/giant-insect.png
 /icons/spells/glibness.png
 /icons/spells/globe-of-invulnerability.png
@@ -723,6 +724,7 @@
 /icons/spells/hypnotic-pattern.png
 /icons/spells/ice-knife.png
 /icons/spells/ice-storm.png
+/icons/spells/imprisonment.png
 /icons/spells/incendiary-cloud.png
 /icons/spells/inflict-wounds.png
 /icons/spells/insect-plague.png
@@ -751,6 +753,7 @@
 /icons/spells/mass-healing-word.png
 /icons/spells/mass-suggestion.png
 /icons/spells/maze.png
+/icons/spells/meld-into-stone.png
 /icons/spells/mending.png
 /icons/spells/message.png
 /icons/spells/meteor-swarm.png
@@ -765,6 +768,7 @@
 /icons/spells/pass-without-trace.png
 /icons/spells/phantasmal-force.png
 /icons/spells/phantasmal-killer.png
+/icons/spells/phantom-steed.png
 /icons/spells/plant-growth.png
 /icons/spells/poison-spray.png
 /icons/spells/polymorph.png
@@ -3097,6 +3101,7 @@
 /textures/fx/fx_freezing-sphere.png
 /textures/fx/fx_gaseous-form.png
 /textures/fx/fx_geas.png
+/textures/fx/fx_gentle-repose.png
 /textures/fx/fx_giant-insect.png
 /textures/fx/fx_glibness.png
 /textures/fx/fx_globe-of-invulnerability.png
@@ -3126,6 +3131,7 @@
 /textures/fx/fx_hypnotic-pattern.png
 /textures/fx/fx_ice-knife.png
 /textures/fx/fx_ice-storm.png
+/textures/fx/fx_imprisonment.png
 /textures/fx/fx_incendiary-cloud.png
 /textures/fx/fx_inflict-wounds.png
 /textures/fx/fx_insect-plague.png
@@ -3154,6 +3160,7 @@
 /textures/fx/fx_mass-healing-word.png
 /textures/fx/fx_mass-suggestion.png
 /textures/fx/fx_maze.png
+/textures/fx/fx_meld-into-stone.png
 /textures/fx/fx_mending.png
 /textures/fx/fx_message.png
 /textures/fx/fx_meteor-swarm.png
@@ -3168,6 +3175,7 @@
 /textures/fx/fx_pass-without-trace.png
 /textures/fx/fx_phantasmal-force.png
 /textures/fx/fx_phantasmal-killer.png
+/textures/fx/fx_phantom-steed.png
 /textures/fx/fx_plant-growth.png
 /textures/fx/fx_poison-spray.png
 /textures/fx/fx_polymorph.png

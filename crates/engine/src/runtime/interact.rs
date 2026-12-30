@@ -127,6 +127,11 @@ impl Game {
                 self.walked_body_mut().pos = pos;
             }
         }
+        // (Held where it is, by a spell or by what it carries: no walking on the spot, no click's walk that never arrives.)
+        if dir != Vec2::ZERO && self.walked_speed() <= 0.0 {
+            self.mouse.order = None;
+            dir = Vec2::ZERO;
+        }
         if dir != Vec2::ZERO {
             dir = dir.normalize();
             if let Some(f) = Facing::from_vec(dir.x, dir.y) {

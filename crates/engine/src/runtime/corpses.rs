@@ -218,10 +218,12 @@ impl Game {
         }
     }
 
-    /// The hero leaves map `map` (for another): its corpses go now, what they hold to the ground.
+    /// The hero leaves map `map` (for another): its corpses go now, what they hold to the ground; but for a body that keeps
+    /// (`WorldState::keep_body`), which lies there still.
     pub(super) fn corpses_left_behind(&mut self, map: &str) {
         let now = self.world.total_hours();
-        let all: Vec<u32> = self.world.maps.corpses.get(map).into_iter().flatten().map(|c| c.uid).collect();
+        let keeps = |c: &crate::state::Corpse| self.world.party.dead.iter().any(|d| d.key() == c.member && d.keeps_for(now) > 0.0);
+        let all: Vec<u32> = self.world.maps.corpses.get(map).into_iter().flatten().filter(|c| !keeps(c)).map(|c| c.uid).collect();
         for uid in all {
             self.corpse_goes(map, uid, now);
         }

@@ -921,23 +921,33 @@ impl Game {
     pub(super) fn never_come_back(&mut self, source: &str) {
         use crate::srd::conditions::Buff;
         let parts = self.project.db.spell(source.split('@').next().unwrap_or("")).map(|d| d.parts.clone()).unwrap_or_default();
-        let Some(types) = parts.into_iter().find_map(|p| if let crate::skills::SpellPart::NoReturn { types } = p { Some(types) } else { None }) else { return };
+        let Some(types) = parts.into_iter().find_map(|p| if let crate::skills::SpellPart::NoReturn { types, at_once: false } = p { Some(types) } else { None }) else { return };
         let held = |e: &&super::RtEntity| e.active && e.companion.is_none() && e.person.own_effects.iter().any(|a| a.source == source && a.buff == Some(Buff::Apart));
         let gone: Vec<Who> = self.loaded.entities.iter().filter(held).map(|e| e.who()).filter(|w| crate::skills::type_matches(&self.who_kind(*w), &types)).collect();
         for who in gone {
-            let line = format!("{} {}", self.who_name(who), crate::lang::tr_ui("doesn't come back"));
-            if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
-            if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
-                (f.out, f.down) = (true, false);
-            }
-            let Some(i) = self.who_index(who) else { continue };
-            if self.loaded.entities[i].summon.is_some() {
-                self.unsummon(i);
-            } else {
-                self.defeat_gone(i, true);
-            }
-            self.check_over();
+            self.gone_for_good(who, "doesn't come back");
         }
+    }
+
+    /// `who`, no party member, is gone from the world for good, `said` of it: defeated without a body (out of the fight, which may be over
+    /// then). One who can't die stays, on 1 hit point. Whether it is gone.
+    pub(super) fn gone_for_good(&mut self, who: Who, said: &str) -> bool {
+        let Some(i) = self.who_index(who) else { return false };
+        if self.loaded.entities[i].companion.is_some() || self.spared(i) {
+            return false;
+        }
+        let line = format!("{} {}", self.who_name(who), crate::lang::tr_ui(said));
+        if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+        if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
+            (f.out, f.down) = (true, false);
+        }
+        if self.loaded.entities[i].summon.is_some() {
+            self.unsummon(i);
+        } else {
+            self.defeat_gone(i, true);
+        }
+        self.check_over();
+        true
     }
 
     /// A caster that can't act (incapacitated, stunned, unconscious at 0 HP…) loses its concentration. The one place for
@@ -1497,6 +1507,7 @@ impl Game {
                 P::Script { .. } => {}
                 P::Shape { types, .. } => out.push(crate::lang::tr_ui(if types.is_empty() { "A beast's shape" } else { "Another creature's shape" }).into_owned()),
                 P::Mend => out.push(crate::lang::tr_ui("Mends one thing").into_owned()),
+                P::NoReturn { at_once: true, .. } => out.push(crate::lang::tr_ui("Gone for good on a failed save").into_owned()),
                 P::NoReturn { .. } => out.push(crate::lang::tr_ui("Creatures of other planes don't come back after the whole duration").into_owned()),
                 P::Ignites { .. } => out.push(crate::lang::tr_ui("Sets what can burn alight").into_owned()),
                 P::Reassert { count, per_slot } => out.push(crate::lang::tr_ui("Keeps hold of up to {} it made before").replacen("{}", &(count + per_slot * slot.saturating_sub(d.level)).to_string(), 1)),

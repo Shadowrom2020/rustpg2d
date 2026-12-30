@@ -28,6 +28,7 @@ mod multi;
 mod orders;
 mod reactions;
 mod said;
+mod swallow;
 pub(in crate::runtime) mod menu;
 mod throwing;
 mod ui;
@@ -369,6 +370,13 @@ impl Game {
         // (A monster's recharge, legendary points, regeneration.)
         self.monster_turn_start(f.who);
         self.damage_on_own_turn(f.who);
+        // (Those inside a creature where it is now, and what its inside does to them.)
+        self.settle_inside();
+        self.settle_vanished();
+        self.inside_hurts(f.who, false);
+        if self.fight.is_none() {
+            return;
+        }
         // (Concentration's time: a round of the caster's.)
         if let Some((_, t)) = self.concentration_mut(f.who) {
             *t -= conditions::ROUND;
@@ -562,7 +570,12 @@ impl Game {
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out).map(|f| f.who) {
             self.areas_turn_end(ended);
             self.auras_turn_end(ended);
+            if self.fight.as_ref().and_then(|c| c.fighter(ended)).is_some_and(|f| !f.out && !f.down) {
+                self.inside_hurts(ended, true);
+            }
         }
+        // (Hurt enough from inside in this turn: a purple worm's save.)
+        self.throws_up();
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
             self.class_turn_end(ended);
@@ -658,7 +671,10 @@ impl Game {
             }
             return;
         }
-        if self.update_walk(dt) {
+        let walks = self.update_walk(dt);
+        // (Whoever is inside a creature goes where it goes.)
+        self.settle_inside();
+        if walks {
             return;
         }
         if self.fight.as_ref().is_some_and(|c| c.turn.told) {

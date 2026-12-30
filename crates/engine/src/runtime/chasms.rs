@@ -611,7 +611,7 @@ impl Game {
     /// The start of `who`'s turn in a fight, before anything else of it: the lava at the bottom
     /// burns.
     pub(super) fn chasm_turn_burns(&mut self, who: Who) {
-        if self.in_chasm(who) && self.chasm_below(self.who_tile(who)).is_some_and(|c| c.floor == ChasmFloor::Lava) {
+        if self.in_chasm(who) && !self.swallowed(who) && self.chasm_below(self.who_tile(who)).is_some_and(|c| c.floor == ChasmFloor::Lava) {
             self.lava_burns(who);
         }
     }
@@ -619,7 +619,7 @@ impl Game {
     /// `who`'s turn in a fight begins at the bottom of a chasm (after standing up): the computer's
     /// fighters try to climb out at once; the hero (and whoever the player plays) is offered it.
     pub(super) fn chasm_turn(&mut self, who: Who, ai: bool) {
-        if !self.in_chasm(who) {
+        if !self.in_chasm(who) || self.swallowed(who) {
             return;
         }
         if ai {

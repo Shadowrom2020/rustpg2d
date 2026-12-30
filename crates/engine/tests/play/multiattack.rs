@@ -31,6 +31,8 @@ pub(crate) fn as_whole(id: &str) -> impl Fn(&mut Project) {
         alone(p);
         stats(p, "goblin", |s| {
             *s = StatBlock { initiative: Some(60), hp: 9999, legendary: Vec::new(), legendary_points: 0, ..from.clone() };
+            // (The hero stays outside, to be hit: `swallowing.rs` has the rest.)
+            s.actions.retain(|a| a.swallow.is_none());
             for a in &mut s.attacks {
                 (a.dice, a.bonus) = ("1".into(), 90);
                 a.extra.clear();

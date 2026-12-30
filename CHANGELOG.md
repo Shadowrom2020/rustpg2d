@@ -6,6 +6,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **Swallowed whole:** the giant frog, giant toad, behir, purple worm, remorhaz, tarrasque and kraken of the starter library swallow whom they hold in
+  their grip ([Gameplay › Swallowed](Documentation/manual/09-gameplay.md#swallowed)). Whoever is inside is carried along, hurt by the acid, reached by
+  nobody and reaches only the creature; it gets out when the creature dies or, hurt enough from inside, throws it up, by a teleport, or as the fight ends.
+  The party's rows, the turn order and the log say so. A frog or toad with its mouth full doesn't bite. For creators: *Swallows whole* of a save action.
+  A ghost is gone while its *Possession* holds somebody (*Gone while it holds one*).
 - **Eight spells** in the starter library, as content: *Message*, *Animal Messenger*, *Hallucinatory Terrain*, *Creation*, *Dream*, *Legend
   Lore*, *Reincarnate* and *Project Image*, in thin versions ([what each does](Documentation/manual/19-srd-rules.md#the-8-spells-of-048)):
   297 of the SRD's 339. The sorcerer's Draconic Spells now include *Legend Lore*.

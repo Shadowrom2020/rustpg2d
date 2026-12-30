@@ -495,7 +495,7 @@ impl Game {
         if !disengaged {
             // (Not the creature it drags along: it comes with it.)
             let dragged = self.fight.as_ref().and_then(|c| c.fighter(who)).and_then(|f| f.grappling);
-            let foes: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && !f.out && !f.down && self.may_react(f) && Some(f.who) != dragged).map(|f| f.who).collect());
+            let foes: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && !f.out && !f.down && self.may_react(f) && Some(f.who) != dragged && !self.apart(f.who)).map(|f| f.who).collect());
             for foe in foes {
                 // (One the first blow stopped goes no further: nobody else strikes at a leaving.)
                 if !self.walks_on(who) {
@@ -565,7 +565,7 @@ impl Game {
             self.pick_up_at(who, next);
         }
         // Entering a readied foe's reach: its attack.
-        let readied: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && f.readied && self.may_react(f) && !f.out && !f.down).map(|f| f.who).collect());
+        let readied: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && f.readied && self.may_react(f) && !f.out && !f.down && !self.apart(f.who)).map(|f| f.who).collect());
         for foe in readied {
             if !self.stands(who) {
                 break;
@@ -612,7 +612,7 @@ impl Game {
     /// it (the reaction; its slot was paid when it was readied).
     fn readied_spells(&mut self, mover: Who, side: Side, at: TilePos) {
         let ready: Vec<(Who, String, u32, usize)> = self.fight.as_ref().map_or(Vec::new(), |c| {
-            c.order.iter().filter(|f| f.side != side && self.may_react(f) && !f.out && !f.down).filter_map(|f| f.readied_spell.clone().map(|(s, l, k)| (f.who, s, l, k))).collect()
+            c.order.iter().filter(|f| f.side != side && self.may_react(f) && !f.out && !f.down && !self.apart(f.who)).filter_map(|f| f.readied_spell.clone().map(|(s, l, k)| (f.who, s, l, k))).collect()
         });
         for (caster, id, slot, mode) in ready {
             if !self.stands(mover) {

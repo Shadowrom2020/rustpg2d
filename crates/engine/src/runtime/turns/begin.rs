@@ -262,7 +262,8 @@ impl Game {
     /// action with a range, or can walk to a party member, over the gaps it can jump (a chasm too wide for it: no) and through a
     /// shut door it would open or break (`ai_doors.rs`).
     pub(in crate::runtime) fn can_get_at_party(&self, who: Who) -> bool {
-        if self.who_flies(who) {
+        // (Somebody inside it, or it inside somebody: `swallow.rs`.)
+        if self.who_flies(who) || self.swallowed(who) || !self.inside_of(who).is_empty() {
             return true;
         }
         if self.who_block(who).is_some_and(|b| b.attacks.iter().any(|a| a.range_ft > 0) || b.actions.iter().any(|a| a.range_ft > 0)) {

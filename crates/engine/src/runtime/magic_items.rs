@@ -372,7 +372,7 @@ impl Game {
             let tiles: Vec<_> = self.area_tiles(by, &area, self.who_tile(by)).into_iter().filter(|t| self.clear_way(by, *t)).collect();
             let up = |e: &&super::RtEntity| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && self.hp_of(e) > 0;
             let all = std::iter::once(Who::HERO).chain(self.loaded.entities.iter().filter(up).map(|e| e.who()));
-            let near: Vec<Who> = all.filter(|w| *w != by && !self.apart(*w) && self.who_space(*w).iter().any(|t| tiles.contains(t))).collect();
+            let near: Vec<Who> = all.filter(|w| *w != by && !self.parted(by, *w) && self.who_space(*w).iter().any(|t| tiles.contains(t))).collect();
             targets = std::iter::once(by).chain(near).collect();
         }
         self.resolve_spell(by, &s, 1, &targets, None);

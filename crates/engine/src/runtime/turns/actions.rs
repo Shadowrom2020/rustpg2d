@@ -511,7 +511,7 @@ impl Game {
             c.cursor = at;
             return;
         }
-        let near = self.fight.as_ref().and_then(|c| c.order.iter().filter(|f| !f.out && f.who != who && (f.side == side) == allies).map(|f| self.who_tile(f.who)).min_by_key(|t| t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))));
+        let near = self.fight.as_ref().and_then(|c| c.order.iter().filter(|f| !f.out && f.who != who && (f.side == side) == allies && !self.parted(who, f.who)).map(|f| self.who_tile(f.who)).min_by_key(|t| t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))));
         // (Help: an ally next to it who needs it, down or to be shaken awake, before a foe.)
         let needs = |f: &&super::Fighter| f.side == side && f.who != who && !f.out && self.who_dist(who, f.who) <= 1 && ((f.down && !f.saves.stable) || self.shakeable(f.who).is_some());
         let near = if aim == Aim::Help { self.fight.as_ref().and_then(|c| c.order.iter().find(needs)).map(|f| self.who_tile(f.who)).or(near) } else { near };
@@ -522,10 +522,19 @@ impl Game {
         }
     }
 
-    /// The fighter standing on tile `t`; one out of the world (Banishment) stands nowhere, but on its own turn.
+    /// The fighter standing on tile `t`; one out of the world (Banishment) or inside a creature stands nowhere, but on its own turn.
     pub(in crate::runtime) fn who_at(&self, t: TilePos) -> Option<Who> {
         let c = self.fight.as_ref()?;
         let me = c.current().who;
+        // (Inside a creature: that one, but for what one does for oneself.)
+        if let Some(by) = self.swallower(me).filter(|b| self.who_space(*b).contains(&t)) {
+            let own = match &c.aim {
+                Aim::Cast(id, _) => self.project.db.spell(id).is_some_and(|d| !d.in_mode(self.resolving.mode).offensive()),
+                Aim::Feature(id) => self.class_acts(me).iter().find(|a| a.id == *id).is_some_and(|a| matches!(self.act_target(a), crate::classes::ActTarget::Ally { .. } | crate::classes::ActTarget::Myself)),
+                _ => false,
+            };
+            return Some(if own { me } else { by });
+        }
         c.order.iter().filter(|f| !f.out).map(|f| f.who).find(|w| self.who_space(*w).contains(&t) && (*w == me || !self.apart(*w)))
     }
 
@@ -812,7 +821,7 @@ impl Game {
     }
 
     /// The current turn's speed after it changed mid-turn (a grapple taken or let go).
-    fn refresh_turn_speed(&mut self, who: Who) {
+    pub(super) fn refresh_turn_speed(&mut self, who: Who) {
         let speed = self.who_speed(who);
         if let Some(c) = self.fight.as_mut().filter(|c| c.current().who == who) {
             c.turn.speed = if c.turn.rooted { 0 } else { speed };

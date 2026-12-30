@@ -2816,7 +2816,10 @@ whole. Beside it, the **Outliner** lists the places and the routes, and below it
 **form**; with nothing selected (click beside everything, Esc, or *The world map's own settings*)
 the form is the world map's own: its *Name*, the *Picture* (a PNG of the region in any style; the
 example's is drawn on parchment), *Width* and *Height* (the size its points are measured in: the
-picture's size in pixels or any other measure, the picture is stretched over it) and the
+picture's size in pixels or any other measure, the picture is stretched over it), the *Music*
+(since 0.48: a sound that fades in when the travel screen opens and plays through the journey; leaving the
+screen without travelling brings back what played before, and where the party arrives the map's own music
+takes over) and the
 *Terrains* with their battle maps. Three tools stand above the picture:
 
 - **Select**: a click picks a place, a route or a point of the selected route; drag a place or a

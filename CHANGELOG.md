@@ -12,6 +12,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   ([what each does](Documentation/manual/19-srd-rules.md#the-12-spells-of-048)): 301 of the SRD's 339.
   - The spell part *No return* has *At once*: whoever fails the save is gone for good there and then.
   - The script function `keep_body(name, days)`: a dead party member's body keeps, and the time doesn't count for the magic that brings it back.
+- **Music of a world map:** a world map names its *Music* (*Sound* in its form): it fades in when the travel screen opens and plays through the
+  journey. Leaving the screen without travelling brings back what played before; where the party arrives, the map's own music takes over.
+  - A new piece in the starter library, *Beyond the Ancient Ridge* (`music_beyond_the_ancient_ridge`, 2:57, AI generated, CC0 1.0): the
+    example plays it on the Emberbrook region's travel screen and names it in its credits.
 - **What events did, in the Play tab:** the *Debug* panel lists the events of the running game with what each action changed (a flag from off to
   on, a variable, a quest's step, an item), marks the flags, variables and quests changed in the last seconds with the event that did it, and
   shows an event action by action, back and forward; a click goes to where the event is written. Five switches draw over the game: zones and

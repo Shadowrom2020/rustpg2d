@@ -1055,6 +1055,7 @@ pub fn refs_of_visual_script(d: &crate::visual::VisualScript) -> Vec<(RefKind, S
 /// The maps a world map's places lead to, the items its routes need, the monsters of their
 /// encounter tables and what their events run; its terrains' battle maps and monsters.
 fn world_map_refs(r: &mut Renamer, d: &mut crate::worldmaps::WorldMapDef) {
+    r.fix(RefKind::Sound, &mut d.music);
     for p in &mut d.places {
         r.fix(RefKind::Map, &mut p.map);
         for s in &mut p.passage {

@@ -365,6 +365,10 @@ pub struct WorldMapDef {
     /// the world's size. Empty: plain parchment.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub picture: String,
+    /// The music of the journey (a sound's id): it plays while the travel screen of this world map is open and the party
+    /// travels. Where the party arrives, the map's own music takes over. Empty: what played before goes on.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub music: String,
     /// The world's width in points (a place's point is measured in these from the top-left
     /// corner). With a picture, give the picture's size in pixels to measure points in its pixels.
     pub width: f32,
@@ -384,7 +388,7 @@ pub struct WorldMapDef {
 
 impl Default for WorldMapDef {
     fn default() -> Self {
-        WorldMapDef { id: String::new(), name: String::new(), picture: String::new(), width: 1024.0, height: 768.0, places: Vec::new(), routes: Vec::new(), terrains: Vec::new() }
+        WorldMapDef { id: String::new(), name: String::new(), picture: String::new(), music: String::new(), width: 1024.0, height: 768.0, places: Vec::new(), routes: Vec::new(), terrains: Vec::new() }
     }
 }
 

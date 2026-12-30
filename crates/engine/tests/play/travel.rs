@@ -193,3 +193,50 @@ fn a_road_of_days_camps_each_night_with_a_long_rest() {
     assert!(game.world.hero.survival.march < 0.1, "the march starts again after a camp: {} hours", game.world.hero.survival.march);
     assert_eq!(game.world.item_count("rations-1-day"), 1, "a ration each midnight");
 }
+
+/// A world map's music (0.48): it starts with the travel screen, what played before comes back when the screen is left
+/// without a journey, and at the journey's end the map arrived at plays its own.
+#[test]
+fn a_world_maps_music_plays_on_the_travel_screen_and_the_journey() {
+    if !crate::common::start("travel::a_world_maps_music_plays_on_the_travel_screen_and_the_journey", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    const ROAD: &str = "music_verdant_realm";
+    let tmp = Scratch::new("travel_music");
+    example_copy(&tmp.join("proj"));
+    std::fs::write(tmp.join("proj/scripts/travel_test.rhai"), format!("fn travel_test() {{ open_world_map(\"{WORLD}\"); }}\nfn travel_quiet() {{}}\n")).unwrap();
+    let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    let w = project.db.world_maps.iter_mut().find(|w| w.id == WORLD).expect("the example has the Emberbrook region");
+    w.music = ROAD.into();
+    w.places.iter_mut().for_each(|p| p.known = true);
+    w.routes.iter_mut().for_each(|r| r.events.clear());
+    let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("travel_quiet".into()), ..Default::default() }).expect("the game starts");
+    game.set_road_encounters(RoadEncounters::Never);
+    settled(&mut game);
+    let plays = |g: &Game, id: &str| g.status().contains(&format!(" music=Some(\"{id}\") "));
+    let before = said(&game, "music");
+    assert!(before != format!("Some(\"{ROAD}\")"), "the village plays its own: {before}");
+
+    // The screen opens: the world map's music fades in.
+    game.run_script("travel_test");
+    assert!(until(&mut game, 60, |g| said(g, "travel").starts_with("{open")), "the travel screen opens: {}", game.status());
+    assert!(until(&mut game, 120, |g| plays(g, ROAD)), "the world map's music plays: {}", said(&game, "music"));
+
+    // Esc leaves without travelling: what played before is back.
+    press(&mut game, "escape");
+    assert_eq!(said(&game, "travel"), "-");
+    assert!(until(&mut game, 120, |g| said(g, "music") == before), "the village's music is back: {} (was {before})", said(&game, "music"));
+
+    // The journey to the harbour: the world map's music on the way, the harbour's own at its end.
+    game.run_script("travel_test");
+    assert!(until(&mut game, 60, |g| said(g, "travel").starts_with("{open")));
+    let harbour = game.travel_place_pos("harbour").expect("the harbour is shown");
+    click(&mut game, harbour);
+    click(&mut game, harbour);
+    assert!(said(&game, "journey").contains("to=harbour"), "{}", game.status());
+    assert!(until(&mut game, 120, |g| plays(g, ROAD)), "on the way: {}", said(&game, "music"));
+    assert!(until(&mut game, 900, |g| g.world.travel.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "harbour");
+    assert!(until(&mut game, 120, |g| !plays(g, ROAD)), "the journey's music is over at the harbour: {}", said(&game, "music"));
+}

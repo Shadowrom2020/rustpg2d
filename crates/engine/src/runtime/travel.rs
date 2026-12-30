@@ -58,6 +58,8 @@ pub(super) struct Travel {
     picture: Option<(String, Option<Texture2D>)>,
     /// The black of a journey by a vehicle casting off or arriving.
     pub cover: Cover,
+    /// The music that played before the world map's own began (`None`: the world map has none).
+    music_before: Option<String>,
 }
 
 /// The fades of a journey by a vehicle (0.41): while one plays the journey waits and the screen
@@ -184,11 +186,23 @@ impl Game {
             self.world.know_place(world, &at);
             self.world.travel.place = Some(WorldPlace { world: world.to_string(), place: at.clone() });
         }
-        let picture = self.windows.travel.take().and_then(|t| t.picture).filter(|(f, _)| *f == w.picture);
+        let music = w.music.clone();
+        let (picture, before) = match self.windows.travel.take() {
+            Some(t) => (t.picture.filter(|(f, _)| *f == w.picture), t.music_before),
+            None => (None, None),
+        };
+        // (The world map's music: what played before is kept, to come back when the screen is left without a journey.)
+        let music_before = if music.is_empty() || self.project.db.sound(&music).is_none() {
+            before
+        } else {
+            let was = before.or_else(|| Some(self.battle.peace.clone()).filter(|p| *p != music));
+            self.set_peace_music_fade(&music, 1.0);
+            was
+        };
         // (A walk the player clicked for ends here: leaving the screen doesn't walk back in.)
         self.player_mut().move_target = None;
         self.mouse.order = None;
-        self.windows.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, way: None, picture, cover: Cover::None });
+        self.windows.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, way: None, picture, cover: Cover::None, music_before });
         self.place_unplaced_vehicles();
         self.load_travel_picture();
         // (The windows make way: the journey is seen and asked at once, not after a window closed.)
@@ -294,6 +308,7 @@ impl Game {
             return;
         }
         let Some(vehicle) = self.pay_way(&way, world, &at) else {
+            self.travel_music_back();
             self.windows.travel = None;
             self.ui.toast(crate::lang::tr_ui("You can't pay for it.").into_owned());
             return;
@@ -482,6 +497,7 @@ impl Game {
     /// Leaves the screen without travelling: the hero steps beside the exit zone (not on it, so it
     /// doesn't open again).
     pub(super) fn leave_travel(&mut self) {
+        self.travel_music_back();
         let Some(t) = self.windows.travel.take() else { return };
         let ts = self.ts();
         let m = &self.loaded.map;
@@ -491,9 +507,20 @@ impl Game {
         }
     }
 
+    /// The travel screen is left without a journey: the music that played before the world map's comes back.
+    fn travel_music_back(&mut self) {
+        if let Some(before) = self.windows.travel.as_mut().and_then(|t| t.music_before.take()) {
+            self.set_peace_music_fade(&before, 1.0);
+        }
+    }
+
     /// The journey is over: the party is at its place, which is known; its map is entered.
     fn journey_arrive(&mut self) {
         let Some(j) = self.world.travel.journey.take() else { return };
+        // (The world map's music ends with the journey: the map arrived at plays its own, or none.)
+        if self.project.db.world_map(&j.world).is_some_and(|w| !w.music.is_empty() && w.music == self.battle.peace) {
+            self.set_peace_music_fade("", 1.0);
+        }
         self.vehicle_arrived(&j);
         self.windows.travel = None;
         self.world.know_place(&j.world, &j.to);

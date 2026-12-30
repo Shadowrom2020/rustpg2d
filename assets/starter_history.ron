@@ -72592,6 +72592,21 @@
                 ],
             },
         ),
+        "sound:music_beyond_the_ancient_ridge": (
+            defs: [
+                5531363285157625985,
+            ],
+            files: {
+                "sounds/music_beyond_the_ancient_ridge.ogg": [
+                    17473001550635068660,
+                ],
+            },
+            lang: {
+                "de": [
+                    12130077777130906314,
+                ],
+            },
+        ),
         "sound:music_boss": (
             defs: [
                 117189810540582896,

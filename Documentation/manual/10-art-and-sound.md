@@ -332,7 +332,7 @@ one.
   *Combat start* trigger plays *Grumbold's Wrath* and whose defeat brings *The Old Mine* back), and
   the Wilds *The Open Road*.
 
-  Four longer recorded pieces came with 0.42 (Ogg Vorbis like the others, the silence at their ends cut so they loop
+  Four longer recorded pieces came with 0.42, a fifth with 0.48 (Ogg Vorbis like the others, the silence at their ends cut so they loop
   without a hole):
 
   | Sound | Title | For |
@@ -341,10 +341,11 @@ one.
   | `music_elden_meadow` | *Elden Meadow* (2:47) | a village by day |
   | `music_verdant_realm` | *Verdant Realm* (2:02) | forests, the wilds |
   | `music_clash_of_silk` | *Clash of Silk* (3:21) | fights |
+  | `music_beyond_the_ancient_ridge` | *Beyond the Ancient Ridge* (2:57, since 0.48) | journeys on a world map |
 
   **The example plays them** instead of the synthesizer's: *Elden Meadow Theme* on the title screen and under the credits rolled from it, *Elden Meadow* in the village by
   day (`town_music()` goes back to it in the morning), *Verdant Realm* in Whisperwood and in the Wilds, *Clash of Silk* as the game's battle music
-  (*Game › Sound*). The harbour
+  (*Game › Sound*), *Beyond the Ancient Ridge* on the travel screen of the Emberbrook region (the world map's *Music*). The harbour
   and Gull Isle keep *Market Day*; *Whisperwood*, *The Open Road* and *Steel in the Woods* stay in the library for your own maps.
 - **Effects of the starter library**: menu and window sounds (`ui_move`, `ui_confirm`, `ui_back`,
   `ui_error`, `coin`, `page`, `quest_done`: the example's *Quest reward* common event plays

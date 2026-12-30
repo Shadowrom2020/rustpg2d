@@ -1005,6 +1005,10 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
 
 - [ ] The spells left out — `feature/remaining-spells` (a list first)
 
+  **State (2026-12-30).** On `develop`: the eight content spells and P1 to P3 (*Phantom Steed*, *Meld into Stone*,
+  *Imprisonment*, *Gentle Repose*): 301 of 339. On `feature/rules-completed`, not yet through the gate: P4 (stores) and
+  solid walls blocking a place that must be seen. Open: P5, P6, P7.
+
   **Goal.** Of the spells the manual's `19-srd-rules.md` lists as left out, every one that needs only a small piece gets
   it; the others stay out with their reason. The list sorts them by the piece they need, so one piece brings several spells.
 
@@ -1020,7 +1024,7 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
     Telepathic Bond, Sequester, Find the Path (nothing to act on); Water Breathing (no underwater places); Move Earth, Mirage
     Arcane (the ground's shape); Plane Shift, Gate, Astral Projection (no planes); Clone.
 
-- [ ] Swallowing and possession — `feature/swallow-possess` (a look first: is it easily doable?)
+- [x] Swallowing and possession — done 2026-12-30 (swallowing built, possession left out; on `develop`)
 
   **Goal.** A monster that swallows a creature (it is inside: restrained, blinded, hurt each turn, out when the monster has
   taken enough damage or dies) and one that possesses (a ghost: the body acts for it until it is driven out). The look
@@ -1033,7 +1037,8 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
   teleport gets out. The cube's and the mound's Engulf stay. *Possession* is left out (one monster, and a fighter cannot change
   side today; *Dominate* needs the same piece: an item of its own if ever wanted); the ghost only goes *Apart* into its victim.
 
-- [ ] Doors in a monster's way — `feature/monsters-and-doors` (a plan first)
+- [x] Doors in a monster's way — done 2026-12-30 (on `develop`; doors are opened by Intelligence 7 or more, broken by Strength 15 or
+  more, undead, constructs and fiends: the maintainer's answers of 2026-12-30)
 
   **Goal.** A monster that knows an enemy is behind a door attacks the door (the maintainer, 2026-12-28: "Monsters shouldn't
   target chests, but doors if they realize there's an enemy behind it"). Never chests or other things. *Knows* is what the

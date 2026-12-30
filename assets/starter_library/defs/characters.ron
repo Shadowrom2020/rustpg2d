@@ -4857,6 +4857,7 @@
                         "humanoid",
                     ],
                     immune_saved: true,
+                    vanishes: true,
                 ),
             ],
             initiative: Some(1),
@@ -13241,6 +13242,34 @@
             ],
             actions: [
                 (
+                    name: "Swallow",
+                    range_ft: 5,
+                    save: Dex,
+                    dc: 18,
+                    condition: Some(Restrained),
+                    after: (
+                        also: [
+                            Blinded,
+                        ],
+                    ),
+                    bonus: true,
+                    max_size: Some(Large),
+                    only_on: [
+                        GrappledByIt,
+                    ],
+                    swallow: Some((
+                        holds: 1,
+                        damage: [
+                            (
+                                dice: "6d6",
+                                damage_type: Some(Acid),
+                            ),
+                        ],
+                        throws_up_at: 30,
+                        save_dc: 14,
+                    )),
+                ),
+                (
                     name: "Constrict",
                     range_ft: 5,
                     save: Str,
@@ -20923,6 +20952,39 @@
                     text: "The frog swallows a Small or smaller target it is grappling. While swallowed, the target isn\'t Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the frog. While swallowing the target, the frog can\'t use Bite, and if the frog dies, the swallowed target is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the Prone condition. At the end of the frog\'s next turn, the swallowed target takes 5 (2d4) Acid damage. If that damage doesn\'t kill it, the frog disgorges it, causing it to exit Prone.",
                 ),
             ],
+            actions: [
+                (
+                    name: "Swallow",
+                    range_ft: 5,
+                    save: Dex,
+                    dc: 10,
+                    condition: Some(Restrained),
+                    after: (
+                        also: [
+                            Blinded,
+                        ],
+                    ),
+                    max_size: Some(Small),
+                    only_on: [
+                        GrappledByIt,
+                    ],
+                    no_save: true,
+                    swallow: Some((
+                        holds: 1,
+                        damage: [
+                            (
+                                dice: "2d4",
+                                damage_type: Some(Acid),
+                            ),
+                        ],
+                        hurts: OwnEnd,
+                        once: true,
+                        no_attacks: [
+                            "Bite",
+                        ],
+                    )),
+                ),
+            ],
             initiative: Some(1),
         )),
     ),
@@ -21667,6 +21729,38 @@
                     kind: Action,
                     name: "Swallow",
                     text: "The toad swallows a Medium or smaller target it is grappling. While swallowed, the target isn\'t Grappled but has the Blinded and Restrained conditions, and it has Total Cover against attacks and other effects outside the toad. In addition, the target takes 10 (3d6) Acid damage at the end of each of the toad\'s turns. The toad can have only one target swallowed at a time, and it can\'t use Bite while it has a swallowed target. If the toad dies, a swallowed creature is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the Prone condition.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Swallow",
+                    range_ft: 5,
+                    save: Dex,
+                    dc: 10,
+                    condition: Some(Restrained),
+                    after: (
+                        also: [
+                            Blinded,
+                        ],
+                    ),
+                    max_size: Some(Medium),
+                    only_on: [
+                        GrappledByIt,
+                    ],
+                    no_save: true,
+                    swallow: Some((
+                        holds: 1,
+                        damage: [
+                            (
+                                dice: "3d6",
+                                damage_type: Some(Acid),
+                            ),
+                        ],
+                        hurts: OwnEnd,
+                        no_attacks: [
+                            "Bite",
+                        ],
+                    )),
                 ),
             ],
             initiative: Some(1),
@@ -25919,6 +26013,31 @@
             ],
             actions: [
                 (
+                    name: "Swallow",
+                    range_ft: 30,
+                    save: Dex,
+                    dc: 25,
+                    dice: "3d8+10",
+                    damage_type: Some(Piercing),
+                    condition: Some(Restrained),
+                    only_on: [
+                        GrappledByIt,
+                    ],
+                    effect_size: Some(Large),
+                    swallow: Some((
+                        holds: 4,
+                        damage: [
+                            (
+                                dice: "7d6",
+                                damage_type: Some(Acid),
+                            ),
+                        ],
+                        hurts: TargetStart,
+                        throws_up_at: 50,
+                        save_dc: 25,
+                    )),
+                ),
+                (
                     name: "Fling",
                     range_ft: 60,
                     save: Dex,
@@ -25941,19 +26060,6 @@
                     dice: "6d10",
                     damage_type: Some(Lightning),
                     half: true,
-                ),
-                (
-                    name: "Swallow",
-                    range_ft: 10,
-                    save: Dex,
-                    dc: 25,
-                    dice: "3d8+10",
-                    damage_type: Some(Piercing),
-                    condition: Some(Restrained),
-                    rounds: 1,
-                    only_on: [
-                        GrappledByIt,
-                    ],
                 ),
                 (
                     name: "Toxic Ink",
@@ -30669,6 +30775,36 @@
                     text: "Strength Saving Throw: DC 19, one Large or smaller creature Grappled by the worm (it can have up to three creatures swallowed at a time). Failure: The target is swallowed by the worm, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions, has Total Cover against attacks and other effects outside the worm, and takes 17 (5d6) Acid damage at the start of each of the worm\'s turns. If the worm takes 30 damage or more on a single turn from a creature inside it, the worm must succeed on a DC 21 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 5 feet of the worm and has the Prone condition. If the worm dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 20 feet of movement, exiting Prone.",
                 ),
             ],
+            actions: [
+                (
+                    name: "Swallow",
+                    range_ft: 10,
+                    save: Str,
+                    dc: 19,
+                    condition: Some(Restrained),
+                    after: (
+                        also: [
+                            Blinded,
+                        ],
+                    ),
+                    bonus: true,
+                    max_size: Some(Large),
+                    only_on: [
+                        GrappledByIt,
+                    ],
+                    swallow: Some((
+                        holds: 3,
+                        damage: [
+                            (
+                                dice: "5d6",
+                                damage_type: Some(Acid),
+                            ),
+                        ],
+                        throws_up_at: 30,
+                        save_dc: 21,
+                    )),
+                ),
+            ],
             initiative: Some(3),
         )),
     ),
@@ -31308,6 +31444,40 @@
                     kind: BonusAction,
                     name: "Swallow",
                     text: "Strength Saving Throw: DC 19, one Large or smaller creature Grappled by the remorhaz (it can have up to two creatures swallowed at a time). Failure: The target is swallowed by the remorhaz, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions, it has Total Cover against attacks and other effects outside the remorhaz, and it takes 10 (3d6) Acid damage plus 10 (3d6) Fire damage at the start of each of the remorhaz\'s turns. If the remorhaz takes 30 damage or more on a single turn from a creature inside it, the remorhaz must succeed on a DC 15 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 5 feet of the remorhaz and has the Prone condition. If the remorhaz dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse by using 15 feet of movement, exiting Prone.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Swallow",
+                    range_ft: 10,
+                    save: Str,
+                    dc: 19,
+                    condition: Some(Restrained),
+                    after: (
+                        also: [
+                            Blinded,
+                        ],
+                    ),
+                    bonus: true,
+                    max_size: Some(Large),
+                    only_on: [
+                        GrappledByIt,
+                    ],
+                    swallow: Some((
+                        holds: 2,
+                        damage: [
+                            (
+                                dice: "3d6",
+                                damage_type: Some(Acid),
+                            ),
+                            (
+                                dice: "3d6",
+                                damage_type: Some(Fire),
+                            ),
+                        ],
+                        throws_up_at: 30,
+                        save_dc: 15,
+                    )),
                 ),
             ],
             initiative: Some(5),
@@ -35154,6 +35324,34 @@
                 ),
             ],
             actions: [
+                (
+                    name: "Swallow",
+                    range_ft: 15,
+                    save: Str,
+                    dc: 27,
+                    condition: Some(Restrained),
+                    after: (
+                        also: [
+                            Blinded,
+                        ],
+                    ),
+                    bonus: true,
+                    max_size: Some(Large),
+                    only_on: [
+                        GrappledByIt,
+                    ],
+                    swallow: Some((
+                        holds: 6,
+                        damage: [
+                            (
+                                dice: "16d6",
+                                damage_type: Some(Acid),
+                            ),
+                        ],
+                        throws_up_at: 60,
+                        save_dc: 20,
+                    )),
+                ),
                 (
                     name: "Thunderous Bellow",
                     area: Some((

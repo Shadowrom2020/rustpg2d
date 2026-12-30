@@ -1,7 +1,8 @@
 //! Enemy behaviour for `Behavior::Chase` characters outside fights: they notice the player and
 //! companions (within their sight range in a clear line, or within half of it through walls and
 //! trees; sneaking and darkness shorten it) and a fight starts (`turns/`). Characters going for a
-//! character of a hostile faction close in on it; they remember a foe for a few seconds after
+//! character of a hostile faction close in on it, round what stands between or through a door
+//! they open (`turns/ai_doors.rs`); they remember a foe for a few seconds after
 //! losing sight (walking to where they saw it last), give up beyond their leash and walk home,
 //! spread out instead of stacking, alert others of their kind (`alert` tiles), and the badly
 //! hurt run to an ally, catch their breath and come back. The state lives in [`Ai`] on each
@@ -49,6 +50,8 @@ pub(super) struct Ai {
     /// Sent to someone (`Action::RushTo`): whom it runs to and the
     /// seconds left; over once it sees a foe, gets there or the time is up.
     pub rush: Option<(Who, f32)>,
+    /// Seconds before it looks again for a way to one it knows of behind a wall or a door ([`Game::go_round`]).
+    no_way: f32,
     /// The way home (`walk_home`), shared with patrols and schedules.
     pub(super) walker: super::patrol::Walker,
 }
@@ -61,6 +64,20 @@ impl Ai {
         self.returning || self.fleeing
     }
 }
+
+/// What [`Game::go_round`] came to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Round {
+    /// It walks the way.
+    Walks,
+    /// There is none for it.
+    NoWay,
+    /// The last stretch, or people in the way: straight on.
+    Straight,
+}
+
+/// Seconds a hunter without a way stands before it looks for one again.
+const LOOK_AGAIN: f32 = 0.5;
 
 /// The `Chase` settings of a behaviour.
 struct Chase {
@@ -231,6 +248,42 @@ impl Game {
                 j != i && o.active && self.kin(i, j) && o.companion.is_none() && !o.ai.harmless() && chase_of(&o.behavior).is_some() && self.hp_of(o) > 0 && o.body.pos.distance(pos) <= RALLY_RANGE * ts && o.body.pos.distance(threat) > 3.0 * ts
             })
             .min_by(|&a, &b| ents[a].body.pos.distance(pos).total_cmp(&ents[b].body.pos.distance(pos)))
+    }
+
+    /// Whether a hunter with its feet at `from` and its eye at `eye` sees `mid` over the feet `to` and may run straight there: no thin wall
+    /// between either (one in the hunter's own tile hides nothing from [`Game::line_clear`]).
+    fn runs_straight(&self, (from, eye): (Vec2, Vec2), (to, mid): (Vec2, Vec2)) -> bool {
+        let up = vec2(0.0, crate::grid::FEET_INSET);
+        let tiles: Vec<_> = std::iter::once(self.tile_of(from)).chain(crate::grid::line_tiles(from - up, to - up, self.ts())).collect();
+        // (Nor a shut door in the hunter's own tile.)
+        let door = || self.loaded.occupancy.has(tiles[0].0, tiles[0].1, super::occupancy::OCC_PROP) && self.shut_doors().iter().any(|(_, on)| on.contains(&tiles[0]));
+        self.line_clear(eye, mid) && !door() && !tiles.windows(2).any(|w| self.loaded.occupancy.step_cut(w[0], w[1]))
+    }
+
+    /// Character `i` goes for `goal`, which something hides from it (a wall, a shut door, a tree): along the way round, or through a door
+    /// it opens.
+    fn go_round(&mut self, i: usize, goal: Vec2, dt: f32) -> Round {
+        let ai = &mut self.loaded.entities[i].ai;
+        if ai.no_way > 0.0 {
+            ai.no_way -= dt;
+            return Round::NoWay;
+        }
+        let mut walker = std::mem::take(&mut ai.walker);
+        let tile = self.tile_of(goal);
+        if walker.path.last().is_some_and(|t| *t != tile) {
+            walker.path.clear();
+        }
+        let walked = self.walk_to_tile(self.loaded.entities[i].who(), tile, &mut walker, None, dt);
+        let ai = &mut self.loaded.entities[i].ai;
+        ai.walker = walker;
+        match walked {
+            Walk::Walking => Round::Walks,
+            Walk::Unreachable => {
+                ai.no_way = LOOK_AGAIN;
+                Round::NoWay
+            }
+            Walk::Arrived | Walk::GaveUp => Round::Straight,
+        }
     }
 
     /// Moves a `Chase` character; returns false when it isn't hunting (it wanders / patrols).
@@ -408,6 +461,16 @@ impl Game {
                 e.body.moving = false;
                 return false;
             }
+            // (No way to somewhere near that it doesn't see, behind a door it can't open: it stays.)
+            let hidden = pos.distance(goal) <= sight * ts * 0.5 && !self.runs_straight((pos, eye), (goal, goal - vec2(0.0, self.player().hitbox.y / 2.0)));
+            match if hidden { self.go_round(i, goal, dt) } else { Round::Straight } {
+                Round::Walks => return true,
+                Round::NoWay => {
+                    Self::hold(&mut self.loaded.entities[i].body, goal - pos);
+                    return true;
+                }
+                Round::Straight => {}
+            }
             // Around trees and walls (A*, planned again when the goal moves to another tile); the
             // last stretch, and a goal it can't reach, straight.
             let tile = self.tile_of(goal);
@@ -430,10 +493,13 @@ impl Game {
         let dir = to.try_normalize().unwrap_or(vec2(0.0, 1.0));
         // Shooters: hold position within range; with a kept distance, back off when too close.
         if let Some(range) = ranged {
-            // No clear shot (a wall or a tall prop between): step sideways to find one.
+            // No clear shot (a wall or a tall prop between): step sideways to find one, or go round.
             if dist <= range && !self.line_clear(eye, target_mid) {
                 let side = vec2(-dir.y, dir.x);
                 let (left, right) = (self.line_clear(eye + side * 1.5 * ts, target_mid), self.line_clear(eye - side * 1.5 * ts, target_mid));
+                if !left && !right && self.go_round(i, target, dt) == Round::Walks {
+                    return true;
+                }
                 let clear = |s: f32| if s > 0.0 { left } else { right };
                 let e = &mut self.loaded.entities[i];
                 if e.ai.orbit == 0.0 {
@@ -461,6 +527,17 @@ impl Game {
             } else if dist < range * 0.6 {
                 Self::hold(&mut self.loaded.entities[i].body, dir);
                 return true;
+            }
+        }
+        // Behind a wall, a shut door, a tree: round it, or through the door; without a way it stays where it is.
+        if !self.runs_straight((pos, eye), (target, target_mid)) {
+            match self.go_round(i, target, dt) {
+                Round::Walks => return true,
+                Round::NoWay => {
+                    Self::hold(&mut self.loaded.entities[i].body, dir);
+                    return true;
+                }
+                Round::Straight => {}
             }
         }
         // Next to its foe: it stands (the fight starts when the player is near).

@@ -36,6 +36,10 @@ pub(in crate::runtime) struct MonsterFx {
     /// Who brought it to 0 hit points: a death that comes later (a failed death save, fire on a troll that lies there)
     /// counts as that one's kill (`factions.rs`).
     pub felled_by: Option<Who>,
+    /// Whom it swallowed on this turn of its own (`swallow.rs`).
+    pub gulped: Vec<Who>,
+    /// The damage it took this turn from those inside it, by whom.
+    pub from_inside: Vec<(Who, i32)>,
 }
 
 impl Game {
@@ -126,6 +130,10 @@ impl Game {
         if a.leaps && self.fight.as_ref().is_some_and(|c| c.turn.moved + 5 > c.turn.speed) {
             return false;
         }
+        // (No room inside for another.)
+        if a.swallow.as_ref().is_some_and(|s| !self.has_room(who, s)) {
+            return false;
+        }
         let used = m.used.get(&a.name).copied().unwrap_or(0);
         if a.per_day > 0 {
             return used < a.per_day;
@@ -134,7 +142,7 @@ impl Game {
         if a.concentration && self.concentration_of(who).is_some_and(|c| c.starts_with(&format!("{}{}@", conditions::ACTION, a.name))) {
             return false;
         }
-        if a.recharge == 0 && a.dice.is_empty() && !a.at_will && !a.immune_saved {
+        if a.recharge == 0 && a.dice.is_empty() && !a.at_will && !a.immune_saved && a.swallow.is_none() {
             return used == 0;
         }
         true
@@ -356,6 +364,9 @@ impl Game {
             }
         }
         self.count_use(who, a);
+        if a.vanishes {
+            self.settle_vanished();
+        }
     }
 
     /// `who` regains as many hit points as its action's target took (`taken`) damage of `types` (a vampire's Bite).

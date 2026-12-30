@@ -20,13 +20,14 @@ impl Game {
     pub(super) fn ai_foes(&self, who: Who, side: Side) -> Vec<Who> {
         let Some(c) = &self.fight else { return Vec::new() };
         // (Out of the world, or in a shape that can't attack: nobody to fight; nor one that is out of it.)
-        if self.apart(who) || self.harmless(who) {
+        if conditions::buffs(self.who_conditions(who)).any(|b| *b == conditions::Buff::Apart) || self.harmless(who) {
             return Vec::new();
         }
         // (A hidden hero is found by blindsight or tremorsense in range.)
         let mut foes: Vec<Who> = c.order.iter().filter(|f| f.side != side && !f.out && !(f.hidden && side == Side::Enemy && !self.perceives(who, f.who))).map(|f| f.who).collect();
         // (One Calm Emotions keeps out of the fight is left alone while there are others.)
-        foes.retain(|w| !self.apart(*w));
+        // (Inside a creature: that one alone.)
+        foes.retain(|w| !self.parted(who, *w));
         if foes.iter().any(|w| !self.indifferent(*w)) {
             foes.retain(|w| !self.indifferent(*w));
         }
@@ -35,7 +36,7 @@ impl Game {
 
     /// Whether `who` runs (morale): frightened, or hurt below its *flee below* share.
     fn ai_flees(&self, who: Who) -> bool {
-        let Some(i) = self.who_index(who) else { return false };
+        let Some(i) = self.who_index(who).filter(|_| !self.swallowed(who)) else { return false };
         let e = &self.loaded.entities[i];
         if conditions::rules(self.effects_of(e)).frightened {
             return true;
@@ -50,7 +51,7 @@ impl Game {
     /// One who runs (`nerve.rs`): Disengage with a foe beside it, else Dash; to the nearest way out, and there it is gone. False:
     /// no way out, or cornered with nowhere nearer to it (it fights then).
     fn ai_runs_off(&mut self, who: Who, side: Side) -> bool {
-        if !conditions::can_act(self.who_conditions(who)) {
+        if !conditions::can_act(self.who_conditions(who)) || self.swallowed(who) {
             return false;
         }
         let gone = |g: &mut Self| {
@@ -257,7 +258,7 @@ impl Game {
         // off to shoot from a distance instead of at disadvantage.
         let shooter = !specs.is_empty() && specs.iter().all(|s| s.ranged);
         let pressed = foes.iter().any(|f| self.who_dist(me.who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
-        if shooter && pressed && !turn.disengaged && !turn.ai_walked {
+        if shooter && pressed && !turn.disengaged && !turn.ai_walked && !self.swallowed(me.who) {
             // (Cunning Action, Patient Defense.)
             if self.ai_bonus_basic(me.who, "disengage") {
                 return;
@@ -344,12 +345,12 @@ impl Game {
             return;
         }
         // A shut door between it and every foe: opened, or broken down (`ai_doors.rs`).
-        if !retreating && prey.is_empty() && self.ai_door_step(me.who, me.side, &foes) {
+        if !retreating && prey.is_empty() && self.ai_door_step(me.who, &foes) {
             return;
         }
         let turn = self.fight.as_ref().map_or(turn, |c| c.turn.clone());
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.
-        if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged || turn.attacks_on() || !prey.is_empty()) && (!specs.is_empty() || act_r > 0 || !prey.is_empty()) {
+        if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged || turn.unlocked || turn.attacks_on() || !prey.is_empty()) && (!specs.is_empty() || act_r > 0 || !prey.is_empty()) {
             let reach = self.reachable(me.who);
             // (Toward those its attacks harm: with holy water in hand to the undead among them.)
             let harmed = |f: &Who| specs.is_empty() || specs.iter().any(|s| self.harmed_by(*f, s));

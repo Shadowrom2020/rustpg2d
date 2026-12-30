@@ -178,8 +178,8 @@ round ([Time of day](#time-of-day)).
   within its range as dim light and dim light as bright. A creature in a heavily obscured spot, or an
   invisible one, can't be seen: attacks at it have disadvantage, its own attacks advantage. Blindsight,
   tremorsense and truesight (from a stat block's senses) see within their range regardless
-  (truesight and blindsight invisible creatures too). Foes the hero can't see are drawn faded with a
-  "?" over them. *Hide* works only out of plain sight: obscured, or behind three-quarters cover from
+  (truesight and blindsight invisible creatures too). Foes the one whose turn it is can't see are drawn faded with a
+  "?" over them ([whose eyes](#whose-eyes-the-screen-shows)). *Hide* works only out of plain sight: obscured, or behind three-quarters cover from
   every foe; and a dim view of a hider lowers the seeker's passive Perception by 5 for surprise.
 - **Difficult terrain** comes from the painted ground's materials and from props marked *Difficult
   terrain*, as decorations or placed (undergrowth; the library's herb and feverleaf bushes).
@@ -247,7 +247,7 @@ round ([Time of day](#time-of-day)).
 - **The party:** the player plays the hero's and every party member's turns (since 0.44 always: the
   orders *AI fights* / *I command* are gone). On a member's turn the camera glides to it and follows it,
   its row under the hero's frame is lit, the line above the action bar starts with its name and its box
-  in the turn order is marked; foes are seen as it sees them (one in the dark beyond its darkvision is
+  in the turn order is marked; the screen shows what it sees ([below](#whose-eyes-the-screen-shows): one in the dark beyond its darkvision is
   faded with a "?"); its items are used from its own bag (C / I or a click on its row opens its window in a fight:
   double-click or Enter uses one, a potion as its Bonus Action, a scroll aimed as its spell, anything else
   its Utilize action; first aid with Help uses a healer's kit it carries). After the fight the camera is
@@ -371,6 +371,17 @@ round ([Time of day](#time-of-day)).
   `death_saves=` ([Testing](17-testing.md)).
 - A defeated **player** falls (the hero's *die* clip, at most 2.5 seconds), then gets a menu: *Continue from last save* (the newest, autosave included),
   *Start over* (a new game as the same hero) or *Quit to main menu*.
+
+### Whose eyes the screen shows
+
+In a fight the picture is what the one of the party sees whose turn it is (since 0.48): with darkvision the cave is dim, without it dark; the faded foes
+with a "?" are those it can't see; inside a building the light is that of the room it stands in. The picture goes over from one to the next in a third of
+a second. While foes and companions the computer plays have their turns it stays as the one who acted last sees.
+
+A **blinded** one sees only a small circle, and the screen is dark around it on its own turn alone: with the hero blind, or swallowed by a purple worm,
+the others' turns are played as they see. Outside fights the screen shows what the one you walk sees: the hero, the member who leads or the one walked alone.
+
+`status` prints `eyes=NAME[:darkvision][:blind]`.
 
 ### Attacking someone friendly
 
@@ -627,7 +638,7 @@ swing or a right click; the hero's tool doesn't help it), plants its own seeds a
 fishes with its own rod (put into its Tool slot from its bag; the catch is its). Locks and traps take its own key and
 thieves' tools (the hero's stay with the hero: give them over in the member's window), and it rolls the checks itself
 (see *The leader* above). Its torch or lantern lights as the hero's does, and the darkness is seen with its eyes: a
-hero's darkvision doesn't brighten the scene while a member without it walks alone. It coats its own weapon with an
+hero's darkvision doesn't brighten the scene while a member without it walks alone, and a blinded hero's darkness isn't over it. It coats its own weapon with an
 injury poison of its bag. Messages name it ("Milo picks the lock.", "Milo spots a trap.", "Milo climbs out."), and
 its axe or pick is in its hand while it strikes. Sneaking is still the whole party's (*Sneak* on or off for everyone; the Stealth roll is
 the one who acts', and enemies notice the walked member by the light where it stands, as the hero); a shop it opens
@@ -833,7 +844,7 @@ The SRD's **conditions** on the hero and on characters (until 0.27 they were sta
 
 | Condition | What it does in the game |
 |---|---|
-| **Blinded** | Checks that need sight (Perception, Investigation) fail. The hero sees only a small circle around them; a character sees a tile |
+| **Blinded** | Checks that need sight (Perception, Investigation) fail. One of the party sees only a small circle around them, on the screen [on its own turn alone](#whose-eyes-the-screen-shows); a character sees a tile |
 | **Charmed** | A charmed character leaves the hero alone; a charmed hero doesn't attack |
 | **Deafened** | Checks that need hearing fail |
 | **Frightened** | Disadvantage on ability checks; a frightened character runs from the hero |
@@ -1081,6 +1092,7 @@ tab of the character window (K), laid out like an SRD character sheet:
   sixth faster).
 - **Darkvision**: a hero whose race has it sees dark places as dim ones: the night and caves are
   lifted towards a dim grey (the SRD: in darkness only shades of grey), lit places stay as they are.
+  It is that of the one you walk, in a fight of the one whose turn it is ([whose eyes](#whose-eyes-the-screen-shows)).
 
 Every check shows a line on screen ("Persuasion: 14 vs DC 13 - success"; *Show check results on
 screen* in the project turns it off) and goes into the journal's **Rolls** page: the last 50 checks,
@@ -1279,7 +1291,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     best ability (*Enhance Ability*), *Beacon of Hope* (advantage on WIS and death saves, healing at
     its most), AC at least 16 (*Barkskin*), *Shillelagh* (the melee weapon's die becomes 1d8, attacks
     and damage use the spellcasting ability, the hits are magical).
-- **Spells that work on the world** (since 0.46): *Mage Hand* and *Unseen Servant* use a door, a lever or a chest from afar, *Mending* takes rust off gear, *Arcane Lock*
+- **Spells that work on the world** (since 0.46): *Mage Hand* and *Unseen Servant* use a door, a lever or a chest from afar, *Mending* takes rust off gear or makes a damaged or broken thing beside the caster whole (a broken door is shut again), *Arcane Lock*
   locks what has a lock, the utility cantrips light and put out fires. Divinations answer from what is on the map; *Clairvoyance*, *Arcane Eye* and *Scrying* show a place far off;
   *Rope Trick*, *Tiny Hut* and *Magnificent Mansion* are a rest anywhere. Outside a fight such a spell asks for a place: click it, right-click leaves it. What each of
   the 54 does and leaves out: [the SRD rules](19-srd-rules.md#the-54-spells-of-046).
@@ -2332,6 +2344,9 @@ Special abilities*):
   - Foes the computer plays, and your companions, go round a harmful aura when they can fight as well from elsewhere; none gives up a blow for it.
 - **A darkmantle** fills 15 feet around it with magical darkness once a day, while it concentrates; a **tarrasque**'s *World-Shaking Movement*, one of its
   legendary actions, breaks the concentration of everyone within 60 feet and throws the Medium and smaller ones prone.
+- **Swallowing** (since 0.48): some creatures swallow whole whom they hold in their grip, see [Swallowed](#swallowed).
+- **A ghost's *Possession*** (since 0.48): while the possessed one is Incapacitated by it the ghost is gone, and nothing reaches it. It is back when
+  that ends or its victim drops to 0 hit points. The victim is not played by the ghost.
 - **Pack Tactics**: advantage on attacks when an ally of the attacker's that can act stands next to
   the target (wolves).
 - **Senses** (the stat block's *Senses* text): within its range, **blindsight** and
@@ -2343,14 +2358,43 @@ Special abilities*):
   are seen) and *True Seeing* (truesight 120 ft, 1 hour) in the starter library give them as
   boons, magic items with a *Sense* effect while worn (`Sense(sense: Truesight, feet: 120)`), and
   darkvision from the race or Goggles of Night as before.
-- Of the starter library's monsters, 115 have actions of their own besides attacks (75 with one that recharges), 31 legendary
+- Of the starter library's monsters, 119 have actions of their own besides attacks (75 with one that recharges), 31 legendary
   actions, 34 Legendary Resistance, 7 Regeneration and 17 Pack Tactics; 83 have blindsight, 6
-  tremorsense and 13 truesight. Still text only: innate abilities like swallowing, multi-headed
+  tremorsense and 13 truesight. Still text only: multi-headed
   traits, damage transfer, lair actions; shapes come in the next part. 8 have the *Parry* reaction.
 - In the example, the bridge troll in the Wilds regenerates, and the wolves hunt with Pack Tactics.
 
 `status` prints `auras=` (`creature:Name:TILES` for each burst waiting and each aura there now, `-` without) and `monster_fx=` (`name:spent(ACTION)…:legendaryN:resistN:regen[:down][:stopped]`, the
 fighters with special abilities).
+
+### Swallowed
+
+Since 0.48 a creature can swallow another whole: in the starter library the giant frog (Small and smaller), the giant toad (Medium and smaller), the
+behir, the purple worm, the remorhaz, the tarrasque and the kraken (Large and smaller). It swallows only whom it already holds in its grip, so whoever
+gets out of the grapple first is safe.
+
+**Inside**, the swallowed one is carried along and not seen on the map. The grapple is over; it is Restrained, and Blinded too in all but the kraken.
+Its row beside the hero's panel says *swallowed*, the hero's own panel *Swallowed by …*, the turn order below the name *swallowed*, and the log who
+swallowed whom. The acid (a remorhaz's fire too) hurts it every round: how much and when depends on the creature.
+
+- **What it can do**: on its turn it attacks the creature it is in, or casts at it; click anywhere on that creature. It reaches nobody else, can't walk, and can
+  use what works on itself (a potion, a healing spell). It can't summon anything or lay an area that stays outside.
+- **What reaches it**: nothing from outside, neither a foe's blow nor a friend's healing, and no area. Two inside the same creature don't reach each other either.
+- **At 0 hit points** it rolls its death saves inside, and the acid goes on (each time a failed save).
+
+**Ways out**, each of them leaving it Prone on a free tile beside the creature:
+
+- The creature dies, whoever kills it, or flees the fight. Coming out costs no movement.
+- It is thrown up: when *one* swallowed creature deals enough damage in a single turn (behir, purple worm and remorhaz 30, kraken 50, tarrasque 60), the
+  creature makes a Constitution save as that turn ends, and on a failure throws up everyone it has inside.
+- The giant frog gives up its catch by itself at the end of its next turn, after its acid.
+- A teleport of its own (*Misty Step*, *Dimension Door*) takes it out, to where the spell leads.
+- The fight ends.
+
+A giant frog or toad with its mouth full doesn't bite. A behir, a frog or a toad has room for one, a remorhaz for two, a purple worm for three, a kraken for four,
+a tarrasque for six.
+
+For creators: *Swallows whole* of a [save action](06-characters.md). `status` marks the swallowed one in `combat=` with `<NAME`.
 
 ### Reactions
 
@@ -2506,7 +2550,7 @@ A curse (SRD 5.2.1, *Curses* in the Rules Glossary) is a lasting effect that onl
   concentration) and those of a creature's touch; *Greater Restoration* ends one condition, a level of exhaustion and every curse at once.
 - For creators: a spell's or an action's *Curse* boon with **With it** on is what the same spell or action does besides (since 0.46): its
   conditions, banes and extra damage end with the curse. **No short rest** and **No rest** take the benefits of rests.
-- Text only: lycanthropy, an aboleth's mucus, demonic possession.
+- Text only: lycanthropy, an aboleth's mucus, demonic possession (what a ghost's *Possession* does is under [Monster abilities](#monster-abilities)).
 
 `status` prints `curses=` (the names of the hero's curses, `-` without).
 
@@ -2581,28 +2625,57 @@ door in its wall, and E in front of it (or a right-click on it) goes out, once i
 up to it no longer leaves. Outside, walking into a house's doorway still goes in, and one arrives
 inside in front of the door.
 
-Villagers walking their daily routes (and patrols, companions) open closed doors on their way
-and close them again a moment after passing; a locked door only for those who carry its key in
+Villagers walking their daily routes (and patrols, companions, hunters) open closed doors on their way
+and close them again a moment after passing, when they know how ([below](#who-opens-doors)); a locked door only for those who carry its key in
 their inventory (a placed character's items), and it is locked again behind them. The *Set locked*
 action and `set_locked(target, locked)` lock a door (closing it) or unlock it (it stays closed);
 `is_locked(target)` asks. `status` prints `doors=` (name:open|closed[:locked]@x,y).
+
+### Who opens doors
+
+Since 0.48 a creature's Intelligence says whether it knows how a door works, and nothing else does: with **7 or more** it opens doors, below that it
+doesn't. A werewolf does (in its wolf's shape too), a goblin, a bandit and an orc; a wolf, a bear, a rat, a zombie, a skeleton, an ogre and a gnoll don't.
+People without a stat block count as commoners and do. It holds in fights and outside them, on the hunt, on a patrol or a daily routine, and for
+the party as well: a wolf that travels with you waits behind a shut door until somebody opens it, and says "It doesn't know how doors work." when you
+walk it alone or play its turn and try. (Left more than 14 tiles behind it catches up as every companion does.) The hero always knows, but in a beast's shape
+whose mind it has taken too (*Polymorph*; a druid's *Wild Shape* keeps its own). Outside fights nobody attacks a door.
+
+A hunter that knows of its prey behind a wall or a shut door (it notices whoever is within half its sight) goes the way round or through the door when it
+opens doors; without a way it stays where it is.
 
 ### Doors in a monster's way
 
 Since 0.48 a shut door no longer keeps every monster out. In a fight an enemy that knows of someone of the party, and has no way to them or only
 one more than six steps longer than through a door, goes for the first shut door on the way (up to 48 steps long):
 
-- **With wits** (Intelligence 5 or more, not Tiny, no beast, ooze, plant or swarm: a goblin, a bandit, an ogre) it opens a door that isn't
-  locked, or whose key it carries, as part of its move and walks on ("Goblin opens the door"); a locked one it attacks.
-- **Strong** (Strength 15 or more), or an undead or a construct (not Tiny, no swarm): it attacks the door, locked or not: a bear, a zombie.
+- **With wits** (Intelligence 7 or more, [see above](#who-opens-doors)) it opens a door that isn't locked as part of its move and walks on ("Goblin
+  opens the door"). A locked one whose key it carries it unlocks and opens as its action, and walks on; another locked one it attacks.
+- **Strong** (Strength 15 or more), or an undead or a construct (not Tiny, no swarm): it attacks the door, locked or not: a bear, an ogre, a zombie.
 - **All others** (a wolf, a rat) do nothing about a door. Neither does one whose hardest blow stays below the door's damage threshold.
 
 The door is an [object](#objects) with its armor class, hit points and threshold; one without them can't be broken, so a
 locked one of those is safe. A monster never goes for a chest or another thing, nor for a door that leads out of the map; one that can shoot or cast at
 somebody from where it can walk does that; and one that hides from it draws it to no door. The fight begins and goes on through such a door:
-a monster that notices the party next door comes. A door opened in a fight stays open. A **broken** door
-stays open for good, also in a save: E on it says "The door is broken." A huge monster breaks a door it is too big to go through.
-The party can't open or shut a door in a fight yet; it can break one (*Attack*, then the door).
+a monster that notices the party next door comes. A door opened in a fight stays open. A monster opens
+one door a turn; the next one waits for its next turn. A huge monster breaks a door it is too big to go through.
+
+A **broken** door stays open, also in a save: the pointer doesn't mark it, and E on it says "The door is broken." The spell *Mending*, cast beside it, makes
+it whole and shut again; its lock stays open (its key can lock it). An event or a script that shuts or locks it (*Set prop state*, *Set locked*)
+makes it a whole door again too.
+
+### Doors in a fight
+
+Since 0.48 whoever you play in a fight opens and shuts doors (the game's rule: one thing used on a turn is free). E, a click or a right-click on a shut
+door opens it, a right-click on an open one shuts it; you walk next to it first when it is farther away, and may walk on afterwards. The first
+time in a turn it costs nothing; it shares that with drawing or stowing a weapon, and a second door or weapon in the turn takes the action.
+
+- A **locked** door is unlocked and opened in one go by a fighter who carries its key: that takes the action. Without the key it stays shut in a
+  fight ("It's locked."): pick it or force it outside fights, or break it (*Attack*, then the door).
+- A companion that doesn't know how doors work (a wolf) uses none.
+- A door someone stands in can't be shut ("Something is in the way.").
+- A door that leads out of the map can't be used in a fight.
+- A door shut before foes who neither open nor break it (wolves) ends the fight at the next round: "Your foes can't reach you."
+- A companion the computer plays opens a door that keeps it from every foe by the same rules (one a turn, a locked one with its key), and breaks none.
 
 **Doorways and curtains** (since 0.41): two doors without a leaf to work. A *doorway* is a door prop
 whose first state is its `open` one: an opening in a wall that bounds a room as a door does, with

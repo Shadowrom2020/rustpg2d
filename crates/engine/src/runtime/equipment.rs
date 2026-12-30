@@ -261,7 +261,7 @@ impl Game {
     }
 
     /// Changing gear in a fight, on one's own turn (the SRD's object interaction): drawing or stowing a weapon is free
-    /// once a turn, the next takes the action; a shield takes the action; armor, clothing and helmets take minutes. Free
+    /// once a turn (a door opened or shut counts too), the next takes the action; a shield takes the action; armor, clothing and helmets take minutes. Free
     /// outside fights and for events and scripts.
     pub(super) fn fight_object_use(&mut self, who: Who, slot: EquipSlot, item: &str) -> Result<(), &'static str> {
         if self.events.runner.busy() {
@@ -276,14 +276,13 @@ impl Game {
         }
         let shield = self.project.db.item(item).and_then(|d| d.armor.as_ref()).is_some_and(|a| a.category == Some(crate::defs::ArmorCategory::Shield));
         let c = self.fight.as_mut().ok_or("No fight")?;
-        if shield || c.turn.interacted {
-            if c.turn.action {
-                return Err("Action used");
-            }
-            c.turn.action = true;
-        } else {
-            c.turn.interacted = true;
+        if !shield {
+            return c.turn.uses_object();
         }
+        if c.turn.action {
+            return Err("Action used");
+        }
+        c.turn.action = true;
         Ok(())
     }
 

@@ -502,6 +502,14 @@ impl Game {
     /// caster's own following area spares it).
     fn area_touches(&self, k: usize, who: Who) -> bool {
         let a = &self.areas[k];
+        // (Out of the world, inside a creature: no area reaches it; one that goes with a caster in there reaches that creature alone.)
+        if who != a.caster && (if a.effect.follows { self.parted(a.caster, who) } else { self.swallowed(who) }) {
+            return false;
+        }
+        // (Nor does its own from in there.)
+        if who == a.caster && self.swallowed(who) {
+            return false;
+        }
         // (The djinni is unaffected by its whirlwind.)
         if who == a.caster && a.action.is_some() {
             return false;

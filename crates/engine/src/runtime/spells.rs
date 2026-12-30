@@ -1417,6 +1417,7 @@ impl Game {
             B::Indifferent => crate::lang::tr_ui("Indifferent about its foes").into_owned(),
             B::CheckLoss { dice } => format!("-{dice} {}", crate::lang::tr_ui("to ability checks")),
             B::Apart => crate::lang::tr_ui("Out of the world: nothing reaches it, nor it anything").into_owned(),
+            B::Swallowed { .. } => crate::lang::tr_ui("Swallowed: only the creature it is inside reaches it, and it only that one").into_owned(),
             B::Blinks => crate::lang::tr_ui("Out of the world between its turns on 4 or more of a d6").into_owned(),
             B::Harmless => crate::lang::tr_ui("No attacks, no spells").into_owned(),
             B::SkillAdvantage { skill } => format!("{} {}", crate::lang::tr_ui("Advantage on checks"), crate::lang::tr_ui(crate::srd::abilities::skill(skill).map_or(skill, |s| s.1))),

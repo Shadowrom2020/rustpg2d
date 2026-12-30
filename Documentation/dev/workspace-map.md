@@ -541,7 +541,7 @@ crates/engine/src/      library: everything shared by game and editor
                         off, drawn; status auras=); burning.rs beside objects.rs = props with object statistics in fights and on fire: attacks and spells at them, ignite_object, burn_objects
                         (once a round, a rest's hours too), douse_at, put_out_object; status burning=; turns/asked.rs = the who_* functions
                         a fight asks of a Who (0.45, A16: until then in mod.rs; who is who is runtime/who.rs); actions.rs = TurnAct + the SRD's actions;
-                        ai.rs; ai_doors.rs = a shut door in an enemy's way (at_doors: who opens, who breaks one; door_on_way, ai_door_step); ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions
+                        ai.rs; ai_doors.rs = a shut door in an enemy's way (at_doors: who opens, who breaks one; door_on_way, ai_door_step; who_opens_doors = by Intelligence, also outside fights and in the party); doors.rs = the player's doors in a fight (use_door_or_walk); eyes.rs = whose eyes the screen shows (eyes, as_seen, blind_dark; status eyes=); ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions
                         (the bar's Class entry, uses in WorldState.spent / Companion.spent, rests), riders, reactions,
                         ClassFx (rage…), ai_class_step; casting.rs = spells (Aim::Cast(spell, slot)); status combat= / death_saves= / resources= / class_fx=,
                         autoplay `turn …` = Game::turn_command, `turn class ACT`, `turn cast SPELL [NAME|X Y] [slot N]`, `turn aim`, `turn log`), equipment, locks (keys, picking: `pick_lock`, `shows_locked`, `lock_jammed`), lockmenu
@@ -599,6 +599,8 @@ crates/engine/src/      library: everything shared by game and editor
                         turns/monster_actions.rs (StatBlock actions / legendary / regeneration / pack_tactics in
                         fights: save actions as synthetic spells with Game.action_dc, recharge, legendary actions
                         after turns, Legendary Resistance in who_check, troll regeneration; status monster_fx=),
+                        turns/swallow.rs (who is inside whom: StatAction.swallow, Buff::Swallowed; parted = nothing passes
+                        between the two, settle_inside, comes_out, inside_hurts, throws_up; settle_vanished = a ghost gone while it possesses),
                         turns/multi.rs (what a Multiattack holds: StatBlock.multiattack_of / MultiPart, Turn.multi / begun /
                         used, attack_fits, action_worth = the AI's judgement of what replaces attacks),
                         turns/vision.rs senses (sense_of / perceives: stat block senses text, Buff::Sense and

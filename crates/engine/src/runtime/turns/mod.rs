@@ -16,9 +16,11 @@ mod auras;
 mod begin;
 pub(in crate::runtime) mod casting;
 mod command;
+mod doors;
 mod downed;
 mod dying;
 mod ending;
+mod eyes;
 mod features;
 mod mastery;
 mod monster_actions;
@@ -26,6 +28,7 @@ mod multi;
 mod orders;
 mod reactions;
 mod said;
+mod swallow;
 pub(in crate::runtime) mod menu;
 mod throwing;
 mod ui;
@@ -36,6 +39,7 @@ pub(super) use actions::TurnAct;
 pub(super) use attack::*;
 pub(super) use begin::*;
 pub(super) use casting::CastAt;
+pub(super) use doors::NO_WITS;
 pub(super) use said::{Said, Taken};
 pub(super) use walking::*;
 
@@ -69,6 +73,8 @@ pub(in crate::runtime) struct Turns {
     pub(in crate::runtime) dying: Vec<dying::Dying>,
     /// A member is walked alone because the hero is dying: the whole party walks again when they are up.
     pub(in crate::runtime) handed_on: bool,
+    /// Whose eyes the screen shows ([`Game::eyes`]).
+    pub(in crate::runtime) eyes: eyes::Eyes,
 }
 
 /// How far (tiles) from where it starts a fight draws everyone in.
@@ -172,9 +178,11 @@ pub(super) struct Turn {
     pub ai_walked: bool,
     /// The AI teleported already this turn (`Game::ai_hop_step`).
     pub hopped: bool,
-    /// The free object interaction is used (drawing or stowing a weapon): the next takes the
-    /// action.
+    /// The free object interaction is used (drawing or stowing a weapon, opening or shutting a door): the next takes the
+    /// action ([`Turn::uses_object`]).
     pub interacted: bool,
+    /// Its action went into unlocking a door: the AI walks on all the same.
+    pub unlocked: bool,
     /// A spell slot was spent on this turn (SRD 5.2.1: one spell with a spell slot a turn).
     pub slot_spent: bool,
     /// The spells whose creature dropped to 0 hit points on this turn (their effects' source): they go over to a new one on a later
@@ -218,6 +226,8 @@ pub(super) struct Combat {
     pub then_attack: Option<Who>,
     /// Items to pick up once the walk next to them ends (a right-click on a pile out of reach).
     pub then_pick_up: Option<TilePos>,
+    /// The door (its uid) to open or shut once the walk next to it ends (a click on one out of reach).
+    pub then_door: Option<u32>,
     /// The current fighter's reachable tiles (the overlay, clicks), and what they were for.
     pub reach: Reach,
     /// The choice window over the action bar (Cast, Class, Attack: strike or throw).
@@ -365,6 +375,13 @@ impl Game {
         // (A monster's recharge, legendary points, regeneration.)
         self.monster_turn_start(f.who);
         self.damage_on_own_turn(f.who);
+        // (Those inside a creature where it is now, and what its inside does to them.)
+        self.settle_inside();
+        self.settle_vanished();
+        self.inside_hurts(f.who, false);
+        if self.fight.is_none() {
+            return;
+        }
         // (Concentration's time: a round of the caster's.)
         if let Some((_, t)) = self.concentration_mut(f.who) {
             *t -= conditions::ROUND;
@@ -558,7 +575,12 @@ impl Game {
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out).map(|f| f.who) {
             self.areas_turn_end(ended);
             self.auras_turn_end(ended);
+            if self.fight.as_ref().and_then(|c| c.fighter(ended)).is_some_and(|f| !f.out && !f.down) {
+                self.inside_hurts(ended, true);
+            }
         }
+        // (Hurt enough from inside in this turn: a purple worm's save.)
+        self.throws_up();
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
             self.class_turn_end(ended);
@@ -654,7 +676,10 @@ impl Game {
             }
             return;
         }
-        if self.update_walk(dt) {
+        let walks = self.update_walk(dt);
+        // (Whoever is inside a creature goes where it goes.)
+        self.settle_inside();
+        if walks {
             return;
         }
         if self.fight.as_ref().is_some_and(|c| c.turn.told) {
@@ -677,6 +702,13 @@ impl Game {
             let here = self.who_tile(me);
             if here.0.abs_diff(t.0) <= 1 && here.1.abs_diff(t.1) <= 1 {
                 self.pick_up_at(me, t);
+            }
+        }
+        // A click on a door out of reach: opened or shut once next to it.
+        if let Some(uid) = self.fight.as_mut().and_then(|c| c.then_door.take()) {
+            let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return };
+            if let Some(Err(why)) = self.uid_index(uid).map(|i| self.use_door_in_fight(me, i)) {
+                self.ui.toast(crate::lang::tr_ui(why).into_owned());
             }
         }
         // A figure falling in its `die` clip: the fight's end and the next AI move wait for it, at

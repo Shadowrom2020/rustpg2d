@@ -384,7 +384,20 @@ impl Game {
                 draw_text(format!("x{n}"), ax + 24.0, r.y + 22.0, 16.0, if n == 0 { Color::new(1.0, 0.35, 0.35, 1.0) } else { skin::normal() });
             }
             super::text::draw_plain(&hp, r.right() - hp_w - 6.0, r.y + 14.0, 14.0, hp_col);
+            self.draw_swallowed(e.who(), r.right() + if self.companion_ammo(i).is_some() { 62.0 } else { 4.0 }, r);
         }
+    }
+
+    /// Beside the party row `r`, at `x`, of one inside a creature, which isn't seen on the map: that it is swallowed (`swallow.rs`).
+    fn draw_swallowed(&self, who: super::who::Who, x: f32, r: Rect) {
+        if !self.swallowed(who) {
+            return;
+        }
+        let word = crate::lang::tr_ui("swallowed");
+        let w = super::text::measure_plain(&word, 16.0).width + 12.0;
+        self.hud_part(Rect::new(x, r.y, w, r.h));
+        draw_rectangle(x, r.y, w, r.h, Color::new(0.05, 0.05, 0.1, 0.78));
+        super::text::draw_plain(&word, x + 6.0, r.y + 22.0, 16.0, skin::text(skin::Text::Negative, Color::new(1.0, 0.45, 0.35, 1.0)));
     }
 
     /// The hero's party row (`walking.rs`): portrait, name and HP bar as a member's; highlighted while the hero walks
@@ -415,6 +428,7 @@ impl Game {
         let col = if share > 0.5 { Color::new(0.3, 0.8, 0.35, 1.0) } else if share > 0.25 { Color::new(0.9, 0.7, 0.2, 1.0) } else { Color::new(0.9, 0.2, 0.2, 1.0) };
         draw_rectangle(tx, by, bw * share, 7.0, col);
         super::text::draw_plain(&hp_text, r.right() - hp_w - 6.0, r.y + 14.0, 14.0, skin::dim());
+        self.draw_swallowed(super::who::Who::HERO, r.right() + 4.0, r);
     }
 
     /// The bar's layout: a title, one button per candidate (name and HP), the hint; at the

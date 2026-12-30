@@ -70,7 +70,7 @@ impl Game {
     }
 
     /// The light inside now (`render::interior`): the windows' patches and the rooms' fills by the
-    /// hour and the rain, and the fill of the hero's room.
+    /// hour and the rain, and the fill of the room of the one whose eyes the screen shows.
     pub(super) fn indoor_light(&self) -> IndoorLight {
         let windows = self.windows();
         let (hour, rain) = (self.world.clock.hour, self.rain());
@@ -78,7 +78,7 @@ impl Game {
         IndoorLight {
             fills: interior::fills(&windows, rooms, hour, rain),
             patches: interior::patches(&windows, rooms, hour, rain),
-            fill: interior::fill_of(&windows, rooms.at(self.walked_body().pos), hour, rain),
+            fill: interior::fill_of(&windows, rooms.at(self.eyes_pos()), hour, rain),
         }
     }
 

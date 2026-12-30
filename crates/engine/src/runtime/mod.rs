@@ -812,6 +812,7 @@ impl Game {
             self.update_routes(dt, wdt, stands);
         }
         self.update_camera(dt);
+        self.update_eyes(dt);
         if !stands {
             self.update_timers(wdt + caught_up);
         }

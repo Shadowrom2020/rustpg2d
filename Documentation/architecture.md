@@ -504,7 +504,9 @@ than a tile cut the edge between two tiles for routes; a fight, which goes by wh
 A fight (`runtime/turns/`) is `Game::fight`, never saved: saving is refused meanwhile. `start_combat` gathers who is near,
 sets them on tiles and rolls the initiative; `Fighter` holds what each keeps for the fight, `Turn` what is left of the current
 turn. The hero's side is played through `turns/ui.rs`, everyone else by `turns/ai.rs`, one step at a time
-(a shut door between an enemy and the party: `turns/ai_doors.rs`, whose `door_on_way` also says whether a fight begins and goes on). The dice are in
+(a shut door between an enemy and the party: `turns/ai_doors.rs`, whose `door_on_way` also says whether a fight begins and goes on; the doors the player opens and shuts: `turns/doors.rs`; who opens doors at all, in fights and outside: `Game::who_opens_doors`).
+Whose eyes the screen shows (the darkness with or without darkvision, a blinded one's circle, foes nobody sees) is `Game::eyes` in `turns/eyes.rs`, for
+everything that draws; the rules ask `Game::sees` with the one they mean. The dice are in
 `srd/combat.rs`, without a game.
 
 **All damage in a fight goes through `combat_damage_parts`**, whatever it comes from (a script, a spell, a burn); outside a
@@ -512,6 +514,11 @@ fight `strike_entity` and `hurt_player_by` deal it. There lie resistances, tempo
 fall and roll death saves; others die. A hero or a member who falls outside a fight (`falls_outside_fight`,
 `runtime/turns/dying.rs`) starts none: `Turns::dying` keeps their death saves, `update_dying` rolls them a round apart by the
 same `death_save`, and a fight that starts meanwhile takes them over.
+
+**Whoever is inside a creature** (`runtime/turns/swallow.rs`): `StatAction::swallow` lays `Buff::Swallowed { mark }` beside the action's conditions, all of
+one source, so they end together. `conditions::apart` is true for it as for *Apart*; who asks about two of them asks `Game::parted(from, to)`, which lets the
+swallowed one act on its swallower and nothing else through, and `who_dist` answers 0 or a distance beyond every range. `settle_inside` carries them along each frame
+and lets out whoever's creature is dead, gone or in another shape, so no way of dying needs to know of it. The figure isn't collected for drawing.
 
 **What is around a creature** (`runtime/turns/auras.rs`): `StatBlock::auras` says when (`AuraWhen`) and does what a `StatAction` says, made by the same
 code as an action's area (`action_area_acts`). Nothing of it is kept but whom an aura has touched this turn (`Combat::aura_hit`): which auras are
@@ -1141,7 +1148,7 @@ What is known not to work, or was never tried, on 2026-12-26. Plans are in ROADM
 rebuilt figure kit, the buildings, and commoners who fight or flee.
 
 **Rules and play**
-- Not built, each needing a system of its own: a ghost's possession, a kraken's swallowing, an aboleth's command over the charmed, webs and
+- Not built, each needing a system of its own: playing the body a ghost possesses (the ghost itself is gone meanwhile), an aboleth's command over the charmed, webs and
   ropes that can be cut, whirlwinds and gelatinous cubes that carry their victims.
 - Three deaths cost no standing with a faction, since nobody is blamed for them: by a trap, by a fall down a drop, and by a script's
   damage. The last is meant so (the manual says it). A push into a chasm does count.

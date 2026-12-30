@@ -66,6 +66,7 @@ impl Game {
         for w in whos {
             self.end_rage(w);
         }
+        self.nobody_inside();
         let c = self.fight.take()?;
         // The round the fight ended in counts whole on the clock (one begun and not over).
         if c.begun {
@@ -158,6 +159,7 @@ impl Game {
             if let Some(c) = &mut self.fight {
                 c.over = true;
             }
+            self.nobody_inside();
             self.fight = None;
             self.world.hero.hp = Some(0);
             self.player_defeated();

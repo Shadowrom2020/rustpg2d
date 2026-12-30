@@ -567,8 +567,8 @@ fn shrine_blessing() {
 |---|---|
 | `teleport(map, spawn)` | Moves the player to a spawn point on a map (also the current one). *(queued, blocks)* |
 | `set_active(target, active)` | Shows or hides an entity. Hidden entities don't collide or react. Saved. *(queued)* |
-| `set_state(target, state)` | Switches a prop to one of its states (its look, solid or not). Saved. *(queued)* |
-| `set_locked(target, locked)` | Locks or unlocks a prop without a key (unlocking applies its *on unlock* effect; an unlocked **door** stays closed until someone opens it). Locking closes it. *(queued)* |
+| `set_state(target, state)` | Switches a prop to one of its states (its look, solid or not). Saved. A broken one (a door broken open) put into another state is whole again (since 0.48). *(queued)* |
+| `set_locked(target, locked)` | Locks or unlocks a prop without a key (unlocking applies its *on unlock* effect; an unlocked **door** stays closed until someone opens it). Locking closes it; a broken one is whole again then (since 0.48). *(queued)* |
 | `is_locked(target)` | Whether a prop on this map (`SELF`, a name) is locked; `false` for props without a lock. |
 | `move_by(target, dx, dy)` | Walks a character by whole tiles. *(queued, blocks until it arrives)* |
 | `face(target, direction)` | Turns a character: `"up"`, `"down"`, `"left"`, `"right"`. *(queued)* |

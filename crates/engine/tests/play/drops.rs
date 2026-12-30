@@ -92,14 +92,14 @@ fn the_old_mines_shaft_has_a_way_back() {
     let root = tmp.join("proj");
     example_copy(&root);
     // By a click, too weak for the jump: round the shaft.
-    let mut game = game_on(&root, "mine", (22, 6), 8);
-    click(&mut game, 18, 6);
-    assert!(until(&mut game, 400, |g| tile(g) == (18, 6)), "back by a click: {}", game.status());
+    let mut game = game_on(&root, "mine", (44, 7), 8);
+    click(&mut game, 40, 7);
+    assert!(until(&mut game, 400, |g| tile(g) == (40, 7)), "back by a click: {}", game.status());
     assert_eq!(field(&game, "fall"), "-", "{}", game.status());
     // By the keys, straight at it from the far wall: over it (Left and Up together walk along the row).
-    let mut game = game_on(&root, "mine", (23, 6), 12);
+    let mut game = game_on(&root, "mine", (45, 7), 12);
     inject(&[KeyCode::Left, KeyCode::Up], &[]);
-    let over = until(&mut game, 100, |g| tile(g).0 <= 18);
+    let over = until(&mut game, 100, |g| tile(g).0 <= 40);
     inject(&[], &[]);
     frames(&mut game, 10);
     assert!(over, "jumped by the keys: {}", game.status());

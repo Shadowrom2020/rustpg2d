@@ -1149,3 +1149,162 @@ fn contact_patron(caster, x, y) {
     set_var("magic_left", 5);
     magic_asks();
 }
+
+// Animal Messenger: a beast near by takes the words to a companion who waits elsewhere.
+fn cast_animal_messenger(caster, x, y, slot) {
+    let beasts = magic_picked(near(player_x(), player_y(), 6.75), "beast").filter(|t| !t.hostile);
+    if beasts.len() == 0 {
+        say("", "No beast is near enough to carry your words.");
+        return;
+    }
+    set_text("magic_name", beasts[0].title);
+    say("", "{magic_name} listens, takes your words and is off.");
+    cast_sending(caster, x, y, slot);
+}
+
+// Dream, a message: whoever waits for you hears it in a dream, and comes.
+fn cast_dream_message(caster, x, y, slot) {
+    cast_sending(caster, x, y, slot);
+}
+
+// Dream, a nightmare: a foe of this map sleeps badly unless its Wisdom holds.
+fn cast_dream_nightmare(caster, x, y, slot) {
+    let foes = magic_sought("foe");
+    if foes.len() == 0 {
+        say("", "There is nobody here whose sleep you would trouble.");
+        return;
+    }
+    let names = foes.map(|t| t.title);
+    names.push("Nobody");
+    choice("Whose dream do you enter?", names, "magic_pick");
+    then_call("magic_nightmare");
+}
+
+// Legend Lore: what the old tales say of a task or of something near.
+fn cast_legend_lore(caster, x, y, slot) {
+    let names = magic_lore_names();
+    if names.len() == 0 {
+        say("", "No tale worth telling has reached you about anything here.");
+        return;
+    }
+    names.push("Nothing");
+    choice("Of what do you want to hear the lore?", names, "magic_pick");
+    then_call("magic_lore_told");
+}
+
+// Message: a whisper to somebody within 120 feet.
+fn cast_message(caster, x, y, slot) {
+    if in_combat() { magic_message(x, y); } else { aim("magic_message"); }
+}
+
+// Project Image: a double of yourself goes where you point, sees and talks.
+fn cast_project_image(caster, x, y, slot) {
+    if in_combat() { magic_image_to(x, y); } else { aim("magic_image_to"); }
+}
+
+// (The double stays as long as its caster concentrates on it: each click sends it on, until it meets somebody to talk to.)
+fn magic_image_to(x, y) {
+    if concentrating() != "project-image" { return; }
+    reveal_map(x, y, 7);
+    camera_to(x, y, #{ seconds: 0.6 });
+    wait(1.5);
+    camera_reset(0.6);
+    let there = magic_picked(near(x, y, 1.2), "creature");
+    if there.len() > 0 {
+        magic_speak_to(there[0]);
+    } else if !in_combat() {
+        aim("magic_image_to");
+    }
+}
+
+fn magic_lore_names() {
+    let names = [];
+    for q in quest_log() {
+        if names.len() < 4 { names.push(text(q.title)); }
+    }
+    for t in magic_lore_things() {
+        names.push(t.title);
+    }
+    names
+}
+
+fn magic_lore_things() {
+    let things = [];
+    for t in magic_sought("treasure") {
+        if things.len() < 2 { things.push(t); }
+    }
+    for t in magic_sought("creature") {
+        if things.len() < 6 { things.push(t); }
+    }
+    things
+}
+
+fn magic_lore_told() {
+    let tasks = quest_log();
+    let count = if tasks.len() < 4 { tasks.len() } else { 4 };
+    let pick = get_var("magic_pick");
+    if pick < 0 { return; }
+    if pick < count {
+        set_text("magic_name", text(tasks[pick].title));
+        set_text("magic_goal", text(tasks[pick].goal));
+        say("", "The old tales speak of \"{magic_name}\". What it asks of you now: {magic_goal}");
+        return;
+    }
+    let things = magic_lore_things();
+    let k = pick - count;
+    if k >= things.len() { return; }
+    let t = things[k];
+    magic_names(t);
+    if t.kind != "character" {
+        say("", "The old tales speak of {magic_name}: {magic_place}. Something waits inside it.");
+    } else if t.hostile {
+        say("", "The old tales speak of {magic_name}: {magic_place}. It means you harm.");
+    } else {
+        say("", "The old tales speak of {magic_name}: {magic_place}. It means you no harm.");
+    }
+    reveal_map(t.x, t.y, 2);
+}
+
+// (The library's merchants: their shop opens to who talks to them, so a voice from afar only gets an answer.)
+fn magic_merchant(id) {
+    id in ["merchant_f", "baker", "herbalist", "miller", "fisher", "blacksmith", "farmer_f", "merchant", "dwarf", "elf_herbalist", "outfitter"]
+}
+
+fn magic_message(x, y) {
+    if !magic_reaches(x, y, 24) { return; }
+    let there = magic_picked(near(x, y, 1.2), "creature");
+    if there.len() == 0 {
+        say("", "There is nobody there to hear you.");
+        return;
+    }
+    magic_speak_to(there[0]);
+}
+
+fn magic_nightmare() {
+    let foes = magic_sought("foe");
+    let pick = get_var("magic_pick");
+    if pick < 0 || pick >= foes.len() { return; }
+    let t = foes[pick];
+    let wis = npc_stat(t.target, "wis");
+    let bonus = if wis > 0 { ((wis - 10.0) / 2.0).floor().to_int() } else { 0 };
+    set_text("magic_name", t.title);
+    if roll("1d20") + bonus >= spell_dc() {
+        say("", "{magic_name} shakes off the dream.");
+        return;
+    }
+    say("", "{magic_name} is caught in a nightmare.");
+    damage_area(t.x, t.y, 0.5, roll("3d6"), "psychic");
+}
+
+// (What Message and Project Image do with somebody: talked to as if you stood there.)
+fn magic_speak_to(t) {
+    if t.hostile {
+        say(t.title, "(No answer comes. It will not listen to you.)");
+        return;
+    }
+    if magic_merchant(t.id) {
+        say(t.title, "I hear you. Come to my counter, and we will talk.");
+        return;
+    }
+    use_thing(t.target);
+}

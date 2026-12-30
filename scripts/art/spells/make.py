@@ -84,6 +84,14 @@ GLYPHS = {
     "shapechange": ("transmutation", 9, "beat", "..r.....r..|..rr...rr..|...rrrrr...|..rryryrr..|r.rrrrrrr.r|rr.rrrrr.rr|rrr.r#r.rrr|rrrrr#rrrrr|.rrr.r.rrr.|..r..r..r..|....rrr...."),
     "true-polymorph": ("transmutation", 9, "spin", "..###......|.#k#k#...o.|.#####..ooo|..###.....o|..........o|o.......oo.|o....ggg...|o...ggggg..|ooo.gkgkg..|.o..ggggg..|....g.g.g.."),
     "wish": ("conjuration", 9, "burst", ".....y.....|.....y.....|....yyy....|....y#y....|yyyyy#yyyyy|.yy#####yy.|..yyy#yyy..|...yy#yy...|..yyy.yyy..|..yy...yy..|.yy.....yy."),
+    "message": ("transmutation", 0, "wave", "...........|.#######...|#.......#..|#.k.k.k.#..|#.......#..|.###.###...|...##....o.|...#...o..o|........o.o|.......o..o|.........o."),
+    "animal-messenger": ("enchantment", 2, "rise", "......##...|.....#k##..|.....####y.|....####...|.#######...|nnn#####...|.nnn###....|..nnn##....|....#.#....|....y.y....|..........."),
+    "hallucinatory-terrain": ("illusion", 4, "wave", "#.#.#.#.#.#|...........|#....#....#|....#k#....|#..#kkk#..#|..#kkkkk#..|#gG#kkk#gG#|.ggGGkGGgg.|#ggGGgGGgg#|..n..n..n..|#.#.#.#.#.#"),
+    "creation": ("illusion", 5, "burst", "y....o....y|....ooo....|..ooooooo..|o#########o|.#kkkkkkk#.|.#knnnnnk#.|.#knnnnnk#.|.#knnnnnk#.|.#kkkkkkk#.|.#########.|y.........y"),
+    "dream": ("illusion", 5, "beat", "...###...y.|..###...yyy|.###.....y.|.##........|###...y....|###........|###........|.###.....#.|.####...##.|..#######..|....####..."),
+    "legend-lore": ("divination", 5, "fall", ".....y.....|..y.....y..|...........|.###...###.|####.#.####|#kk##n##kk#|####.n.####|#kk##n##kk#|####.n.####|#kk##n##kk#|nnnnnnnnnnn"),
+    "reincarnate": ("necromancy", 5, "spin", "....ooo....|..o.....o..|.o...gg..o.|.o..gggg.o.|o..gGgg...o|o..ggG....o|o...G.....o|.o..G....o.|.o.nnn...o.|..o.....o..|....ooo...."),
+    "project-image": ("illusion", 7, "wave", ".##.....oo.|####...o..o|.##.....oo.|.##.....oo.|####...o..o|####...o..o|####...o..o|.##.....oo.|.##.....oo.|.##.....oo.|###....o.o."),
 }
 
 

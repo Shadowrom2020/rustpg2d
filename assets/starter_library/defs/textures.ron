@@ -2792,4 +2792,52 @@
         frame_w: 64,
         frame_h: 64,
     ),
+    (
+        id: "fx_message",
+        image: "textures/fx/fx_message.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_animal-messenger",
+        image: "textures/fx/fx_animal-messenger.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_hallucinatory-terrain",
+        image: "textures/fx/fx_hallucinatory-terrain.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_creation",
+        image: "textures/fx/fx_creation.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_dream",
+        image: "textures/fx/fx_dream.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_legend-lore",
+        image: "textures/fx/fx_legend-lore.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_reincarnate",
+        image: "textures/fx/fx_reincarnate.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_project-image",
+        image: "textures/fx/fx_project-image.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
 ]

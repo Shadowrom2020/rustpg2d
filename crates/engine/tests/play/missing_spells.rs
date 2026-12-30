@@ -715,7 +715,192 @@ fn a_monster_casts_modify_memory_on_the_hero() {
     assert!(log(g).contains("(Bite)"), "{}", log(g));
 }
 
-/// Every spell of 0.46 with every mode and every answer its dialogs offer: no function of a script stops with an error, and none
+#[test]
+fn a_message_and_a_double_talk_from_afar() {
+    if !start("a_message_and_a_double_talk_from_afar") {
+        return;
+    }
+    let tmp = Scratch::new("ms_message");
+    let mut game = meadow(&tmp, "wizard", &["message", "project-image"], |m| {
+        put(m, EntityKind::Character, FRIEND, "Friend", 20, 6);
+        let greeted = Action::SetVar { name: "greeted".into(), op: VarOp::Add, value: 1 };
+        m.entities.last_mut().unwrap().triggers = vec![Trigger { actions: vec![greeted], ..Trigger::new(TriggerOn::Interact) }];
+        put(m, EntityKind::Character, "baker", "Baker", 9, 8);
+    });
+    let g = &mut game;
+    let greeted = |g: &mut Game| ask(g, r#"get_var("greeted")"#);
+    cast(g, "message");
+    at(g, 20.0, 6.0);
+    frames(g, 10);
+    assert_eq!(greeted(g), "1", "talked to from fourteen tiles off: {}", g.status());
+    heard(g);
+    cast(g, "message");
+    at(g, 8.0, 3.0);
+    assert_eq!(heard(g), ["There is nobody there to hear you."]);
+    // A merchant answers, its counter stays shut.
+    cast(g, "message");
+    at(g, 9.0, 8.0);
+    assert_eq!(heard(g), ["I hear you. Come to my counter, and we will talk."]);
+    frames(g, 10);
+    assert_eq!(field(g, "shop"), "None", "{}", g.status());
+    // Project Image goes where it is pointed, and on until it meets somebody.
+    cast(g, "project-image");
+    at(g, 14.0, 4.0);
+    assert!(until(g, 400, |g| field(g, "busy") == "false"));
+    frames(g, 20);
+    assert_eq!(greeted(g), "1");
+    assert_eq!(ask(g, "concentrating()"), "project-image");
+    at(g, 20.0, 6.0);
+    assert!(until(g, 400, |g| field(g, "busy") == "false"));
+    frames(g, 30);
+    assert_eq!(greeted(g), "2", "the double speaks to who stands there: {}", g.status());
+}
+
+/// The one who waits at the meadow's first spawn point.
+fn waiting_friend(g: &mut Game) {
+    run(g, r#"wait_at("Friend", "spellmeadow")"#, 10);
+    assert_eq!(ask(g, "waiting_members().len()"), "1", "{}", g.status());
+}
+
+#[test]
+fn a_beast_and_a_dream_fetch_who_waits() {
+    if !start("a_beast_and_a_dream_fetch_who_waits") {
+        return;
+    }
+    let tmp = Scratch::new("ms_messenger");
+    let mut game = meadow(&tmp, "bard", &["animal-messenger", "dream"], |m| {
+        put(m, EntityKind::Character, FRIEND, "Friend", 4, 9);
+        put(m, EntityKind::Character, FOE, "Foe", 27, 2);
+        put(m, EntityKind::Character, "cow", "Cow", 27, 10);
+    });
+    let g = &mut game;
+    cast(g, "animal-messenger");
+    frames(g, 5);
+    assert_eq!(heard(g), ["No beast is near enough to carry your words."]);
+    waiting_friend(g);
+    run(g, r#"place("Cow", 8, 6)"#, 10);
+    cast(g, "animal-messenger");
+    frames(g, 5);
+    let said = heard(g).join(" ");
+    assert!(said.contains("takes your words"), "{said}");
+    answer(g, 0);
+    let said = heard(g).join(" ");
+    assert!(said.contains("I am coming"), "{said}");
+    frames(g, 10);
+    assert_eq!(ask(g, "party_size()"), "2", "{}", g.status());
+    // Dream: a message.
+    run(g, r#"leave_party("Friend")"#, 10);
+    waiting_friend(g);
+    cast(g, "dream");
+    frames(g, 3);
+    assert!(g.bar_pick_row(0), "{}", field(g, "bar"));
+    frames(g, 5);
+    answer(g, 0);
+    heard(g);
+    frames(g, 10);
+    assert_eq!(ask(g, "party_size()"), "2", "{}", g.status());
+    // Dream: a nightmare. (The foe's Wisdom is 1: its save never reaches the DC of 19.)
+    let hp = |g: &mut Game| ask(g, r#"hp_of("Foe")"#).parse::<i32>().unwrap();
+    let before = hp(g);
+    cast(g, "dream");
+    frames(g, 3);
+    assert!(g.bar_pick_row(1), "{}", field(g, "bar"));
+    frames(g, 5);
+    answer(g, 0);
+    let said = heard(g).join(" ");
+    assert!(said.contains("caught in a nightmare"), "{said}");
+    frames(g, 30);
+    let lost = before - hp(g);
+    assert!((3..=18).contains(&lost), "3d6: {lost} {}", g.status());
+}
+
+#[test]
+fn the_old_tales_tell_of_what_is_near() {
+    if !start("the_old_tales_tell_of_what_is_near") {
+        return;
+    }
+    let tmp = Scratch::new("ms_lore");
+    let mut game = meadow(&tmp, "wizard", &["legend-lore"], |m| {
+        put(m, EntityKind::Prop, "chest", "Chest", 12, 6);
+    });
+    let g = &mut game;
+    assert!(!g.cast_spell("legend-lore"), "no incense, no tales");
+    run(g, r#"give_item("incense", 30)"#, 5);
+    cast(g, "legend-lore");
+    answer(g, 0);
+    let said = heard(g).join(" ");
+    assert!(said.contains("old tales speak of") && said.contains("to the east"), "{said}");
+    assert_eq!(ask(g, r#"item_count("incense")"#), "5");
+}
+
+#[test]
+fn a_barrier_is_made_and_the_ground_seems_another() {
+    if !start("a_barrier_is_made_and_the_ground_seems_another") {
+        return;
+    }
+    let tmp = Scratch::new("ms_creation");
+    let mut game = meadow(&tmp, "wizard", &["creation", "hallucinatory-terrain"], |_| {});
+    let g = &mut game;
+    for mode in 0..2 {
+        // (The second one elsewhere: a wall cast again on the tiles of the earlier one finds them taken.)
+        if mode == 1 {
+            run(g, r#"place("player", 14, 6)"#, 20);
+        }
+        cast(g, "creation");
+        frames(g, 3);
+        assert!(g.bar_pick_row(mode), "{}", field(g, "bar"));
+        frames(g, 5);
+        let areas = field(g, "areas");
+        assert!(areas.contains("creation:2:") && areas.contains("+2"), "mode {mode}: {areas}");
+    }
+    for mode in 0..3 {
+        cast(g, "hallucinatory-terrain");
+        frames(g, 3);
+        assert!(g.bar_pick_row(mode), "{}", field(g, "bar"));
+        frames(g, 5);
+        let areas = field(g, "areas");
+        assert!(areas.contains("hallucinatory-terrain:36:") && areas.contains("+36"), "mode {mode}: {areas}");
+    }
+}
+
+#[test]
+fn a_dead_companion_is_born_again() {
+    if !start("a_dead_companion_is_born_again") {
+        return;
+    }
+    let tmp = Scratch::new("ms_reincarnate");
+    let mut game = meadow(&tmp, "druid", &["reincarnate"], |m| {
+        put(m, EntityKind::Character, FRIEND, "Friend", 7, 6);
+    });
+    let g = &mut game;
+    run(g, r#"join_party("Friend")"#, 20);
+    run(g, r#"give_item("diamond", 10); heal_character("Friend", -99999)"#, 60);
+    assert!(field(g, "dead").starts_with("Friend:"), "{}", g.status());
+    cast(g, "reincarnate");
+    frames(g, 10);
+    assert_eq!((field(g, "dead"), ask(g, r#"item_count("diamond")"#)), ("-".to_string(), "0".to_string()), "{}", g.status());
+    assert_eq!(ask(g, "party_size()"), "2");
+}
+
+#[test]
+fn a_message_and_a_double_work_in_a_fight_too() {
+    if !start("a_message_and_a_double_work_in_a_fight_too") {
+        return;
+    }
+    let tmp = Scratch::new("ms_fightmessage");
+    let mut game = room(&tmp, "wizard", 20, &["message", "project-image"], 200);
+    let g = &mut game;
+    my_turn(g);
+    assert_eq!(g.turn_command("cast message 6 8"), "ok", "{}", g.turn_command("log 5"));
+    frames(g, 10);
+    assert_eq!(heard(g), ["There is nobody there to hear you."]);
+    next_turn(g);
+    assert_eq!(g.turn_command("cast project-image 6 8"), "ok", "{}", g.turn_command("log 5"));
+    assert!(until(g, 400, |g| field(g, "busy") == "false"));
+    assert!(!field(g, "said").contains("script"), "{}", field(g, "said"));
+}
+
+/// Every spell of 0.46 and the eight of 0.48 with every mode and every answer its dialogs offer: no function of a script stops with an error, and none
 /// that asks for a place is left asking.
 #[test]
 fn every_mode_and_every_answer_runs_without_an_error() {
@@ -728,7 +913,8 @@ fn every_mode_and_every_answer_runs_without_an_error() {
         "locate-animals-or-plants", "locate-object", "phantasmal-force", "rope-trick", "zone-of-truth", "blink", "clairvoyance", "gaseous-form", "major-image",
         "plant-growth", "sending", "speak-with-dead", "speak-with-plants", "tiny-hut", "arcane-eye", "divination", "fabricate", "locate-creature",
         "resilient-sphere", "commune", "commune-with-nature", "contact-other-plane", "geas", "mislead", "modify-memory", "scrying", "seeming", "wind-walk",
-        "etherealness", "magnificent-mansion", "control-weather", "glibness", "maze", "shapechange", "true-polymorph", "wish",
+        "etherealness", "magnificent-mansion", "control-weather", "glibness", "maze", "shapechange", "true-polymorph", "wish", "message", "animal-messenger",
+        "hallucinatory-terrain", "creation", "dream", "legend-lore", "reincarnate", "project-image",
     ];
     let tmp = Scratch::new("ms_all");
     let mut game = meadow(&tmp, "wizard", ALL, |m| {
@@ -739,7 +925,7 @@ fn every_mode_and_every_answer_runs_without_an_error() {
         put(m, EntityKind::Character, "cow", "Cow", 4, 4);
     });
     let g = &mut game;
-    run(g, r#"give_item("incense", 99); give_item("diamond-dust", 99); give_item("waterskin", 3)"#, 5);
+    run(g, r#"give_item("incense", 400); give_item("diamond", 100); give_item("diamond-dust", 99); give_item("waterskin", 3)"#, 5);
     let mut cast_now = 0;
     for id in ALL {
         let modes = g.project.db.spell(id).unwrap_or_else(|| panic!("no spell {id}")).modes().len().max(1);

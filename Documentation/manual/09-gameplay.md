@@ -1482,18 +1482,19 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   components are the component pouch's or the focus's): *Revivify* 3 diamonds, *Raise Dead* 5,
   *Resurrection* 10, *Greater Restoration* and *Stoneskin* 4 diamond dust, *Continual Flame* ruby
   dust, *Warding Bond* 2 platinum rings, *Find Familiar* charcoal, incense and herbs, *True Seeing*
-  an eye ointment, *Identify* a pearl (library items; the example's dwarf merchant sells diamonds).
+  an eye ointment, *Magic Circle* silver salt, *Protection from Evil and Good* a flask of holy water, *Divination* and *Legend Lore*
+  incense, *Forcecage* ruby dust, *Heroes' Feast* and *Reincarnate* diamonds, *True Resurrection* a flawless diamond, *Teleportation
+  Circle* ink, *Arcane Lock* diamond dust (library items; the example's dwarf merchant sells diamonds).
   Scrolls and monsters' spells need none.
 - **Exploring** (boons, and a *Find traps* part): *Feather Fall* (no falling damage, not prone),
   *Jump* (long jumps three times as far), *Spider Climb* (climbable walls without a check), *Fly*
   (60 ft flying speed: over drops while exploring, over drops and water in fights), *Comprehend
   Languages* and *Tongues* (`knows_language` is true for every language), *Pass without Trace*
   (+10 to Stealth checks for up to six), *Detect Magic* (what it senses within 30 ft glows: magic items lying there, carried or in a
-  container; the boon can also sense poisons and poisonous creatures, or creature types, for a
-  creator's own spells: the library has no *Detect Poison and Disease* and no *Detect Evil and
-  Good* yet; `status` prints `detect=`), *Find
-  Traps* (the armed traps within its range are found and shown). Identify, Levitate, Water
-  Breathing / Walk and Locate Object stay the story's.
+  container), *Detect Poison and Disease* and *Detect Evil and Good* (the same glow for poisons and
+  poisonous creatures, or for creature types; `status` prints `detect=`), *Find
+  Traps* (the armed traps within its range are found and shown). The library has no *Identify*
+  (there are no unidentified items) and no *Water Breathing* or *Water Walk*.
 - **Lasting areas** (a spell part *Lasting area*): the spell's area stays on the map for its
   duration, in fights by rounds and while exploring (every six seconds), drawn as a tint (fog grey,
   darkness black, walls stone). What it does, by its switches:

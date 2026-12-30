@@ -1006,8 +1006,16 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
 - [ ] The spells left out — `feature/remaining-spells` (a list first)
 
   **State (2026-12-30).** On `develop`: the eight content spells and P1 to P3 (*Phantom Steed*, *Meld into Stone*,
-  *Imprisonment*, *Gentle Repose*): 301 of 339. On `feature/rules-completed`, not yet through the gate: P4 (stores) and
-  solid walls blocking a place that must be seen. Open: P5, P6, P7.
+  *Imprisonment*, *Gentle Repose*): 301 of 339. On `feature/rules-completed` (HEAD after the merges of 2026-12-30), built and merged there but NOT yet
+  through the gate, the playthrough and the editor walk, so not on `develop`: P4 (the party's stores with *Secret Chest*, *Demiplane*,
+  *Instant Summons*: 304 of 339) and solid walls hiding a place that must be seen. Next: that check run (gate 223, port 7905), then
+  `develop`; then P5, P6, P7.
+
+  **Open with the maintainer (asked 2026-12-30).** Sight through windows (a prop field); spells at a creature behind a wall; *Wall
+  of Force* is invisible but hides places as *Wall of Stone* does; teleports landing on solid scenery; the stores' sizes (12 and 64
+  slots), *Instant Summons* paid in diamonds, the German names *Geheime Truhe*, *Halbebene*, *Augenblickliche Herbeirufung*. Small
+  finds not mended: choice options pushed as plain strings in `library.rhai` stay English (wrap them in `text(...)`),
+  `item_count(item, "#uid")` gives -1 for party members.
 
   **Goal.** Of the spells the manual's `19-srd-rules.md` lists as left out, every one that needs only a small piece gets
   it; the others stay out with their reason. The list sorts them by the piece they need, so one piece brings several spells.

@@ -144,8 +144,10 @@ What you'll find in it:
 - **Whisperwood**, a forest with giant rats, goblin archers, a bandit camp, a shrine at its heart and
   Mother Sorrel, an old herb woman who picks toadstools by the track to the Wilds (a track leaves the
   forest path east of the bridge; a sign at its fork says *Old mine, north. The Wilds, east.*);
-  an **old mine** in the foot of a mountain on the forest's north edge, with ore veins, a pitch-dark treasure room and a dwarf trader, and below it **The
-  Deep Caves**, lit only by glowing mushrooms, with an underground lake and a giant wolf spider's lair;
+  an **old mine** in the foot of a mountain on the forest's north edge, with broad caves to fight in (an entrance
+  hall with a dwarf trader, a gallery with rails, a cavern of rats, a long crack in the floor to jump at any of many
+  places, with a plank bridge for those who cannot), ore veins, a cave troll's lair with a shaft down to a dark chamber, and below it **The Deep Caves**, lit
+  only by glowing mushrooms, with an underground lake and a giant wolf spider's lair;
   and **The Wilds**, reached by the track's east end in the forest's north-east corner, which comes out on the Wilds' western edge,
   a generated 1024 × 1024 map with fifty groups of enemies (giant rats, goblin archers, wolf packs, bat
   swarms), an orc camp with its chief, an ogre guarding a bridge and an elven herbalist who

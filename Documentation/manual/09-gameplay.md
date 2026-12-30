@@ -2174,9 +2174,10 @@ Trap zones (the Zones tool's *Trap*) and trapped props (a prop's *Trap*) are the
 - Found, disarmed and sprung traps are kept in save games. *Trap sprung* and *Trap disarmed*
   triggers react to them; `trap_state("name")` and `disarm_trap("name")` in scripts, *Disarm trap*
   as an action.
-- In the example the mine has three: a hidden pit in the corridor to the rats' nest (Investigation
-  15), a pressure plate that fires poisoned darts from the walls (Perception 15; it springs three
-  times in all) and an old chest with a poisoned needle (Perception 15, disarmed with DEX 15). All three
+- In the example the mine has three: a hidden pit in the gallery north of the entrance hall
+  (Investigation 15), a pressure plate in the east gallery before Grumbold's lair that fires poisoned darts from the walls
+  (Perception 15; it springs three times in all) and an old chest with a poisoned needle in the chamber under the shaft
+  (Perception 15, disarmed with DEX 15). All three
   scale with the hero's level.
 - **The world's other hazards** (SRD 5.2.1, *Environmental effects*): falling as above, burning
   ([below](#burning)) and

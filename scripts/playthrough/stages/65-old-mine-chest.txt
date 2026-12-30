@@ -5,11 +5,11 @@
 @from 10-journal
 @timeout 200
 seed 9; wait 1; press f9; wait 4; console teleport("mine", "entrance"); waitmap mine; wait 3; console defeat_enemies(); wait 2; console teleport("mine", "shaft_bottom"); wait 3; console disarm_trap("old_chest"); select edda; wait 1; status
-rclick 23 12; wait 2; status; shot {shots}/edda-chest.png; lootslot potion; wait 1; status; press t; wait 1; press escape; wait 1; status
+rclick 43 25; wait 2; status; shot {shots}/edda-chest.png; lootslot potion; wait 1; status; press t; wait 1; press escape; wait 1; status
 seed 9; wait 1; press f9; wait 4; console teleport("mine", "shaft_bottom"); waitmap mine; wait 3; console defeat_enemies(); wait 2; console hurt 5; wait 1
-rclick 23 12; wait 2; status; shot {shots}/hero-down.png; wait 30; status
-console heal(20); wait 2; console place("player", 23, 6); wait 2; status; click 18 6; wait 6; status; shot {shots}/back.png
-console place("player", 23, 6); wait 2; keydown left; keydown up; wait 1; keyup left; keyup up; wait 2; status; shot {shots}/jumped.png
+rclick 43 25; wait 2; status; shot {shots}/hero-down.png; wait 30; status
+console heal(20); wait 2; console place("player", 45, 7); wait 2; status; click 40 7; wait 6; status; shot {shots}/back.png
+console place("player", 45, 7); wait 2; keydown left; keydown up; wait 1; keyup left; keyup up; wait 2; status; shot {shots}/jumped.png
 quit
 @expect * loot=edda:[coinx8,potionx1]
 @expect 3 loot=edda:[coinx8]
@@ -18,9 +18,9 @@ quit
 @expect 5 walking=edda
 @expect 5 loot=-
 @expect 6 death_saves=[]
-@expect 7 tile=(23,6)
-@expect 8 tile=(18,6)
+@expect 7 tile=(45,7)
+@expect 8 tile=(40,7)
 @expect 8 fall=-
-@reject 9 tile=(23,6)
+@reject 9 tile=(45,7)
 @expect 9 fall=-
 @reject * combat=1:

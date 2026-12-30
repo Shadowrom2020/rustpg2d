@@ -87,6 +87,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   with it upright too).
 
 ### Changed
+- **The example's old mine was drawn anew:** broad caves for a party of four (52 x 32 tiles in place of 28 x 20), with the crack now twelve
+  tiles long, so those who can jump it have room to land beside each other, a plank bridge over it for those who cannot (followers walk, they do
+  not jump), and a tunnel from the entrance hall to the chamber under the shaft. **Breaking:** a save made inside the old mine puts the party at its old coordinates.
 - A model's check in the workshop is kept until its definition or one of its files changes, instead of being made again.
 - The model check asks only figures for hands and for walk, idle, attack and hurt: a chest or a tree is no longer told that it lacks them.
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.

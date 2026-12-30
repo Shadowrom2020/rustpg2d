@@ -318,14 +318,15 @@ parties of four whose every turn the AI took: such a party does worse than the S
 so the groups stay below their budget where a fuller one lost fights. In Whisperwood the rat den is Low (three giant
 rats), the goblin camp Moderate (three goblin archers beside the poisoner who stands there) and the wolf hollow under
 the mountain in the north-east the area's High fight (a dire wolf and three wolves: 350 XP, High for four of level 1).
-In the mine Grumbold's hall is its hardest fight (Grumbold, the cultist beside him and three giant rats: Moderate
-by XP, lost now and then), the nest in the south-west corner (a giant wolf spider and three rats) and the bats at the
-underground lake (two giant wolf spiders and six bats) are Low, and the spider lair in the depths is Low too (two
-giant wolf spiders beside the lair's own): giant wolf spiders bite far harder than their 50 XP say, and the mine is
-dark. In the Wilds the random groups are Low (a worg and up to four goblins, two dire wolves and up to four wolves,
-up to six giant rats), and the orc camp is the High fight (two orcs and two orc women beside the chief and his
-patrol: 700 XP, Moderate by XP, lost about every other time by a party the AI plays). The dire wolf and the worg came
-from the asset library.
+In the mine the rats' cavern (three giant rats), the nest in the south-west corner (a giant wolf spider and three
+rats) and the bats at the underground lake (two giant wolf spiders and six bats) are Low. So is the cave troll
+Grumbold in his lair beyond the cavern, though he is the mine's biggest fight by experience (200 XP; the cultist near
+him, 25 XP, counts as a group of its own and may be met with him). The spider lair in the depths is Low too (two giant
+wolf spiders beside the lair's own). Giant wolf spiders bite far harder than their 50 XP say, and the mine is dark.
+The mine's ratings are by experience only: its map was drawn anew since the measured fights. In the Wilds the random
+groups are Low (a worg and up to four goblins, two dire wolves and up to four wolves, up to six giant rats), and the
+orc camp is the High fight (two orcs and two orc women beside the chief and his patrol: 700 XP, Moderate by XP, lost
+about every other time by a party the AI plays). The dire wolf and the worg came from the asset library.
 
 ## Loot
 

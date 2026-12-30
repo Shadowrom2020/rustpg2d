@@ -825,7 +825,7 @@ More parts, each for one sentence of a spell's text (since 0.45):
 | **Willing** | One of the caster's side lets it happen and makes no save (*Calm Emotions*). |
 | **Seen** | Nothing happens to a target that can't see it (*Hypnotic Pattern*). |
 | **Near first** | The other targets are within so many feet of the first, not of the caster (*Chain Lightning*: 30). |
-| **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). |
+| **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). With *Teleport*, since 0.48: only to a place the caster sees (*Misty Step*). |
 | **Not on the caster** | The caster is no target and their own area doesn't take them (*Entangle*, *Warding Bond*). |
 | **Lasts longer from a higher slot** | So many rounds from a slot level on, and the slot level from which the spell needs no concentration (*Hex*, *Dominate Person*, *Bestow Curse*). |
 | **Reach** | Its range by the caster's level (a cantrip) or the slot's (*Spare the Dying*: 30 ft at level 5, 60 at 11, 120 at 17). |

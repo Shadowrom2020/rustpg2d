@@ -240,6 +240,77 @@ fn a_giant_toad_keeps_its_catch_and_a_worm_carries_it_along() {
     assert!(x <= 8 && y <= 6, "at the hero's side, where the worm is: {x},{y} {}", log(g));
 }
 
+/// `RUSTPG_SWALLOW_SHOT=DIR` keeps the screen under `name`.
+fn shot(g: &mut Game, name: &str) {
+    if let Some(dir) = std::env::var_os("RUSTPG_SWALLOW_SHOT") {
+        crate::common::see_every_frame();
+        frames(g, 40);
+        crate::common::picture().export_png(&std::path::Path::new(&dir).join(name).to_string_lossy());
+    }
+}
+
+/// The tile Gob stands on.
+fn gob(g: &Game) -> (i32, i32) {
+    crate::spell_pieces::foe_tile(g, "Gob")
+}
+
+#[test]
+fn a_toad_with_its_mouth_full_goes_on_fighting() {
+    if !start("a_toad_with_its_mouth_full_goes_on_fighting") {
+        return;
+    }
+    // With its Bite alone: it goes for the next foe, stays beside it, and neither bites nor swallows.
+    let tmp = Scratch::new("swallow_full");
+    let mut game = room(&tmp, "giant-toad", FAR, NEAR, Size::Medium, &[], |_| {});
+    let g = &mut game;
+    eaten(g, "dagny");
+    let (mut from, mut nearest) = (gob(g), 99);
+    let far = |t: (i32, i32)| (t.0 - 2).abs().max((t.1 - 2).abs());
+    assert!(far(from) > 3, "away from the hero: {from:?}");
+    for k in 0..3 {
+        g.turn_command("end");
+        frames(g, 2);
+        // (Through the hero's eyes: hers see nothing in there.)
+        turn_of(g, "player");
+        shot(g, &format!("toad-full-{k}.png"));
+        turn_of(g, "dagny");
+        let at = gob(g);
+        if k == 0 {
+            assert!(far(at) < far(from), "it comes for the hero on its next turn: {from:?} -> {at:?} {}", log(g));
+        }
+        assert_eq!(tile_of(g, "dagny"), at, "with her in it");
+        (from, nearest) = (at, nearest.min(far(at)));
+    }
+    let l = log(g);
+    let at = l.rfind("Goblin Archer swallows Dagny").unwrap();
+    assert!(nearest <= 2 && !l[at..].contains("Goblin Archer > "), "beside the hero, no Bite: {nearest} {l}");
+    assert!(inside(g, "dagny") && !inside(g, "player") && l.matches("Goblin Archer swallows").count() == 1, "{} {l}", combat(g));
+    // Afraid, it runs with her in it.
+    let was = far(gob(g));
+    g.console_command(r#"apply_condition("Gob", "frightened", 600)"#);
+    g.turn_command("end");
+    frames(g, 2);
+    turn_of(g, "dagny");
+    assert!(far(gob(g)) > was + 3 && inside(g, "dagny"), "{was} -> {:?} {}", gob(g), log(g));
+    // With another attack: it uses that one, on the hero beside it.
+    let tmp = Scratch::new("swallow_kick");
+    let mut game = room(&tmp, "giant-toad", (13, 9), NEAR, Size::Medium, &[], |s| {
+        let kick = rustpg_engine::srd::StatAttack { name: "Kick".into(), on_hit: Vec::new(), ..s.attacks[0].clone() };
+        s.attacks.push(kick);
+    });
+    let g = &mut game;
+    eaten(g, "dagny");
+    let kicks = |g: &mut Game| log(g).matches("Goblin Archer > Alex (Kick)").count();
+    let before = kicks(g);
+    g.turn_command("end");
+    frames(g, 2);
+    turn_of(g, "dagny");
+    let l = log(g);
+    let at = l.rfind("Goblin Archer swallows Dagny").unwrap();
+    assert!(kicks(g) > before && !l[at..].contains("(Bite)"), "{l}");
+    assert!(inside(g, "dagny") && !inside(g, "player"), "{}", combat(g));
+}
+
 #[test]
 fn one_inside_fights_the_worm_alone_and_is_thrown_up_when_it_hurts_enough() {
     if !start("one_inside_fights_the_worm_alone_and_is_thrown_up_when_it_hurts_enough") {
@@ -383,6 +454,12 @@ fn a_teleport_gets_out_and_so_does_the_end_of_the_fight() {
     assert!(g.world.hero.hp.unwrap() > was, "{}", log(g));
     g.turn_command("end");
     eaten(g, "player");
+    // Blinded in there: Misty Step goes only to "an unoccupied space you can see".
+    let spent = g.world.hero.slots_spent;
+    assert_eq!(g.turn_command("cast misty-step 9 6"), "You can't see them", "{}", log(g));
+    assert!(inside(g, "player") && g.world.hero.slots_spent == spent, "nothing is paid: {}", combat(g));
+    g.console_command(r#"remove_condition("player", "blinded")"#);
+    frames(g, 2);
     assert_eq!(g.turn_command("cast misty-step 9 6"), "ok", "{}", log(g));
     assert_eq!((inside(g, "player"), hero_tile(g)), (false, (9, 6)), "{}", log(g));
     g.turn_command("end");

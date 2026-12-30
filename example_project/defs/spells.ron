@@ -505,6 +505,7 @@
         ],
         parts: [
             Teleport,
+            InSight,
         ],
         story_only: false,
         visual: (

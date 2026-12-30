@@ -1085,6 +1085,9 @@ impl Game {
         if self.in_antimagic(who) {
             return Err("Antimagic: no magic works here");
         }
+        if self.hops_unseen(who, &d) {
+            return Err("You can't see them");
+        }
         if self.harmless(who) {
             return Err("Not in this shape");
         }

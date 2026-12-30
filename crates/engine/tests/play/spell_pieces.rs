@@ -479,7 +479,7 @@ fn slow_rats(p: &mut Project) {
 }
 
 /// A foe's tile from the status's `foes=["NAME:HP/MAX@X,Y", …]`.
-fn foe_tile(game: &Game, name: &str) -> (i32, i32) {
+pub(crate) fn foe_tile(game: &Game, name: &str) -> (i32, i32) {
     let foes = bracketed(game, "foes");
     let at = foes.trim_matches(&['[', ']'][..]).split(", ").map(|f| f.trim_matches('"')).find(|f| f.starts_with(&format!("{name}:"))).and_then(|f| f.split('@').nth(1)).unwrap_or_else(|| panic!("no foe {name}: {foes}"));
     let mut xy = at.split(',').map(|n| n.parse::<i32>().unwrap_or(-1));

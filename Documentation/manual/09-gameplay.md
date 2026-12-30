@@ -1269,6 +1269,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   that only strikes those in its area, a *Fireball*: it takes its slot and burns nobody (since 0.45). The computer's casters never waste one so.
   **Whom you can see** (since 0.45): a spell on "a creature you can see" (*Hold Person*, *Magic Missile*, *Healing Word*) can't be cast at one who is
   invisible to the caster or behind darkness or fog ("You can't see them"), and an area of such a spell leaves them out. *Entangle* doesn't hold its caster.
+  *Misty Step* goes to "an unoccupied space you can see" (since 0.48): not while its caster is blinded, nor into darkness or fog; *Dimension Door* asks for no sight.
 - **What spells do** (their *parts*): a spell attack (the damage on a hit, a critical hit doubles the
   dice) or a saving throw against the DC (damage halved or none on a success, conditions only on a
   failure; Evasion counts), damage, healing, temporary hit points, conditions (paralyzed, prone,
@@ -2388,10 +2389,11 @@ swallowed whom. The acid (a remorhaz's fire too) hurts it every round: how much 
 - It is thrown up: when *one* swallowed creature deals enough damage in a single turn (behir, purple worm and remorhaz 30, kraken 50, tarrasque 60), the
   creature makes a Constitution save as that turn ends, and on a failure throws up everyone it has inside.
 - The giant frog gives up its catch by itself at the end of its next turn, after its acid.
-- A teleport of its own (*Misty Step*, *Dimension Door*) takes it out, to where the spell leads.
+- A teleport of its own takes it out, to where the spell leads: *Dimension Door*, or *Misty Step* for one that isn't Blinded in there (it goes only where its caster can see).
 - The fight ends.
 
-A giant frog or toad with its mouth full doesn't bite. A behir, a frog or a toad has room for one, a remorhaz for two, a purple worm for three, a kraken for four,
+A giant frog or toad with its mouth full doesn't bite, but goes on otherwise: it moves toward its other foes, or away when it is afraid, and uses any other attack
+it has. A behir, a frog or a toad has room for one, a remorhaz for two, a purple worm for three, a kraken for four,
 a tarrasque for six.
 
 For creators: *Swallows whole* of a [save action](06-characters.md). `status` marks the swallowed one in `combat=` with `<NAME`.

@@ -2604,4 +2604,28 @@
         frame_w: 64,
         frame_h: 64,
     ),
+    (
+        id: "fx_phantom-steed",
+        image: "textures/fx/fx_phantom-steed.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_meld-into-stone",
+        image: "textures/fx/fx_meld-into-stone.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_gentle-repose",
+        image: "textures/fx/fx_gentle-repose.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_imprisonment",
+        image: "textures/fx/fx_imprisonment.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
 ]

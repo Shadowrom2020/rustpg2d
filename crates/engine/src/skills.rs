@@ -776,7 +776,15 @@ pub enum SpellPart {
     /// Whom the spell holds out of the world (`Buff::Apart`) doesn't come back when the caster concentrated on it for its whole
     /// duration, a creature of these types: it is gone for good, defeated without a body (Banishment: a fiend is back on its own
     /// plane). A party member always comes back.
-    NoReturn { types: Vec<String> },
+    NoReturn {
+        /// With *At once* none means every creature.
+        types: Vec<String>,
+        /// Gone at once and for good, as soon as the target fails the spell's saving throw (without one in the spell: always), whether
+        /// or not anything holds it out of the world (Imprisonment). It counts as defeated, but leaves no body and nothing it carried.
+        /// The hero and party members are not taken.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        at_once: bool,
+    },
     /// Objects of cloth or wood that aren't worn or carried start burning: those in its area, the one its bolt hits (it may be aimed at
     /// an object), the one its ball of fire rolls against (Fireball, Fire Bolt, Flaming Sphere).
     Ignites {

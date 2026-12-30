@@ -75255,6 +75255,22 @@
                 ],
             },
         ),
+        "spell:gentle-repose": (
+            defs: [
+                8122986954568297326,
+            ],
+            files: {
+                "icons/spells/gentle-repose.png": [
+                    14639526091246685928,
+                ],
+            },
+            lang: {
+                "de": [
+                    645146928632154101,
+                    12906316697902248201,
+                ],
+            },
+        ),
         "spell:giant-insect": (
             defs: [
                 5413189183196032528,
@@ -75780,6 +75796,21 @@
                 ],
             },
         ),
+        "spell:imprisonment": (
+            defs: [
+                1364223661866058040,
+            ],
+            files: {
+                "icons/spells/imprisonment.png": [
+                    9374002849020768811,
+                ],
+            },
+            lang: {
+                "de": [
+                    609593160339602586,
+                ],
+            },
+        ),
         "spell:incendiary-cloud": (
             defs: [
                 7777517487296715986,
@@ -76265,6 +76296,21 @@
                 ],
             },
         ),
+        "spell:meld-into-stone": (
+            defs: [
+                8574929159779076856,
+            ],
+            files: {
+                "icons/spells/meld-into-stone.png": [
+                    6878287850263523239,
+                ],
+            },
+            lang: {
+                "de": [
+                    6233135017510423485,
+                ],
+            },
+        ),
         "spell:mending": (
             defs: [
                 4667712842779797126,
@@ -76500,6 +76546,21 @@
                 "de": [
                     2845470949384889246,
                     11649391428565066287,
+                ],
+            },
+        ),
+        "spell:phantom-steed": (
+            defs: [
+                1789841082040780248,
+            ],
+            files: {
+                "icons/spells/phantom-steed.png": [
+                    4919887461095758779,
+                ],
+            },
+            lang: {
+                "de": [
+                    1587768308324618207,
                 ],
             },
         ),
@@ -80596,6 +80657,16 @@
                 ],
             },
         ),
+        "texture:fx_gentle-repose": (
+            defs: [
+                8781094163271799052,
+            ],
+            files: {
+                "textures/fx/fx_gentle-repose.png": [
+                    12841316133887852669,
+                ],
+            },
+        ),
         "texture:fx_giant-insect": (
             defs: [
                 13601728973869314080,
@@ -80887,6 +80958,16 @@
                 ],
             },
         ),
+        "texture:fx_imprisonment": (
+            defs: [
+                696255029992877012,
+            ],
+            files: {
+                "textures/fx/fx_imprisonment.png": [
+                    15230421103895342762,
+                ],
+            },
+        ),
         "texture:fx_incendiary-cloud": (
             defs: [
                 4980063559217356600,
@@ -81169,6 +81250,16 @@
                 ],
             },
         ),
+        "texture:fx_meld-into-stone": (
+            defs: [
+                13611354245869126110,
+            ],
+            files: {
+                "textures/fx/fx_meld-into-stone.png": [
+                    269082572844759155,
+                ],
+            },
+        ),
         "texture:fx_mending": (
             defs: [
                 213945547902327948,
@@ -81306,6 +81397,16 @@
             files: {
                 "textures/fx/fx_phantasmal-killer.png": [
                     8843617424835616592,
+                ],
+            },
+        ),
+        "texture:fx_phantom-steed": (
+            defs: [
+                10554237827516890418,
+            ],
+            files: {
+                "textures/fx/fx_phantom-steed.png": [
+                    7823007463544781102,
                 ],
             },
         ),
@@ -83382,6 +83483,9 @@
         "cast_food_and_water": [
             15081148527403851576,
         ],
+        "cast_gentle_repose": [
+            9503628570604130481,
+        ],
         "cast_goodberry": [
             201336297274862433,
         ],
@@ -83509,6 +83613,9 @@
         "magic_beckon_fire": [
             4626629482496073829,
         ],
+        "magic_bodies": [
+            6445137493115654269,
+        ],
         "magic_clairvoyance": [
             9360239249393808362,
         ],
@@ -83569,6 +83676,9 @@
         "magic_is_prop": [
             16892763645754795589,
         ],
+        "magic_keeps": [
+            3314877209989126180,
+        ],
         "magic_locate": [
             4584494407984557068,
         ],
@@ -83620,6 +83730,12 @@
         ],
         "magic_reaches": [
             8646615415274568528,
+        ],
+        "magic_repose": [
+            10800638130166752080,
+        ],
+        "magic_said_name": [
+            1683601443010250398,
         ],
         "magic_says_odds": [
             5868261106746560047,

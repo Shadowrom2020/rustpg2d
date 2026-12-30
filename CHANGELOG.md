@@ -7,8 +7,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ### Added
 - **Eight spells** in the starter library, as content: *Message*, *Animal Messenger*, *Hallucinatory Terrain*, *Creation*, *Dream*, *Legend
-  Lore*, *Reincarnate* and *Project Image*, in thin versions ([what each does](Documentation/manual/19-srd-rules.md#the-8-spells-of-048)):
-  297 of the SRD's 339. The sorcerer's Draconic Spells now include *Legend Lore*.
+  Lore*, *Reincarnate* and *Project Image*, in thin versions ([what each does](Documentation/manual/19-srd-rules.md#the-12-spells-of-048)). The sorcerer's Draconic Spells now include *Legend Lore*.
+- **Four more spells** in the starter library: *Phantom Steed*, *Meld into Stone*, *Gentle Repose* and *Imprisonment*
+  ([what each does](Documentation/manual/19-srd-rules.md#the-12-spells-of-048)): 301 of the SRD's 339.
+  - The spell part *No return* has *At once*: whoever fails the save is gone for good there and then.
+  - The script function `keep_body(name, days)`: a dead party member's body keeps, and the time doesn't count for the magic that brings it back.
 - **What events did, in the Play tab:** the *Debug* panel lists the events of the running game with what each action changed (a flag from off to
   on, a variable, a quest's step, an item), marks the flags, variables and quests changed in the last seconds with the event that did it, and
   shows an event action by action, back and forward; a click goes to where the event is written. Five switches draw over the game: zones and
@@ -103,6 +106,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ### Fixed
+- **Speed from a spell counts outside fights:** *Longstrider* and *Haste* did nothing for the hero and the members walking along while
+  exploring; what a spell adds or takes counts now, for the whole party. A fight counts it once, as before.
+- **A wall cast again where the caster's earlier one stands** left no wall at all when the spell needs no concentration; the new one stands now.
 - **A long reach went through walls and shut doors:** a melee attack over two tiles or more (a glaive, a giant's arm), an opportunity attack and a readied
   one with it, now stop at what stops a shot; over a table or a fence they reach as before.
 - **Someone pressed against a shut door or a thin wall when a fight began stood on both sides of it** and could walk on through it: they now begin on

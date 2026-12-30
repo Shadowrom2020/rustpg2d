@@ -6,6 +6,9 @@ use super::*;
 /// Seconds the player walks into a friendly character before it steps aside ([`Game::push_past`]).
 const STEP_ASIDE_AFTER: f32 = 0.4;
 
+/// The longest step (pixels) taken in one piece ([`Game::try_move`]): shorter than anything that stops a step is wide.
+const LONGEST_STEP: f32 = 12.0;
+
 /// Who moves, and whether the player walks it: that one (the hero, a member leading the walk or walked alone, `walking.rs`)
 /// climbs ladders, walks over a drop's edge (and jumps or falls) and flies over chasms; who walks by itself keeps off them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -354,8 +357,22 @@ impl Game {
             .find(|p| !self.rect_blocked(e.body.rect_at(*p), Mover::itself(e.who()), true))
     }
 
-    /// Moves along each axis separately so actors slide along walls.
+    /// Moves along each axis separately so actors slide along walls; a long step (a hastened runner on a slow machine) in pieces,
+    /// so that it doesn't end behind a wall.
     pub(super) fn try_move(&self, body: &Body, delta: Vec2, mover: Mover, check_player: bool) -> Vec2 {
+        let n = (delta.length() / LONGEST_STEP).ceil().clamp(1.0, 64.0);
+        if n <= 1.0 {
+            return self.try_step(body, delta, mover, check_player);
+        }
+        let mut b = body.clone();
+        for _ in 0..n as u32 {
+            b.pos = self.try_step(&b, delta / n, mover, check_player);
+        }
+        b.pos
+    }
+
+    /// One piece of [`Game::try_move`].
+    fn try_step(&self, body: &Body, delta: Vec2, mover: Mover, check_player: bool) -> Vec2 {
         // Characters it already overlaps don't block it (several leaving one door at once
         // start on the same spot: they can walk apart).
         let now = body.rect();

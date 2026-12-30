@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.46";
+pub const API_VERSION: &str = "0.48";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -622,6 +622,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.44"] "revive"(name: Text) -> Bool "Brings a dead party member back with 1 hit point, without its body (a temple's service): where its body lies on this map, else beside the hero; it joins the party again if there is room. False when nobody of that name is dead (queued, saved)";
     [since "0.44"] "revive"(name: Text, hp: Num) -> Bool "revive() with this many hit points (0 = all)";
     [since "0.44"] "has_body"(name: Text) -> Bool "Whether a dead party member's body is at hand: carried by the hero or a party member, or lying on this map";
+    [since "0.48"] "keep_body"(name: Text, days: Num) -> Bool "The body of a dead party member keeps for so many days from now (Gentle Repose: 10): they don't count for the time limits of the magic that brings back the dead (Revivify's minute stands still too), and the body doesn't decay, not even when the party leaves its map. For a body that keeps already the longer of the two counts. False when nobody of that name is dead";
     "stop_schedule"(target: Target) "The character stops following its daily schedule and stays where it is (queued, saved)";
     "follow_schedule"(target: Target) "The character follows its daily schedule again (queued)";
     "start_quest"(quest: Quest) "Starts a quest (queued)";

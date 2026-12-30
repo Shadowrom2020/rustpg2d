@@ -12,7 +12,8 @@
 //! Resurrection) offers the dead to choose from. A limit of a minute or less (Revivify) counts a minute of play
 //! (`WorldState.clock.play_clock`). A member brought back joins again if the party has room (else it stays or heads home as
 //! a member who is dismissed), with its level, experience and choices, its things as they are: what the body held is
-//! its own again, what was taken stays with whoever has it. Scripts: `is_dead`, `dead_members`, `revive`, `has_body`.
+//! its own again, what was taken stays with whoever has it. Scripts: `is_dead`, `dead_members`, `revive`, `has_body`,
+//! `keep_body` (Gentle Repose: the days a body keeps count for no limit, and it doesn't decay meanwhile, `WorldState::keep_body`).
 
 use gfx::prelude::*;
 
@@ -160,7 +161,7 @@ impl Game {
             self.loaded.entities.retain(|e| !(e.uid == uid && e.lying.corpse.is_some()));
             let now = self.world.total_hours();
             if let Some(d) = self.world.party.dead.iter_mut().find(|d| d.key() == c.member) {
-                d.lain = (now - c.at).max(0.0);
+                d.lain = (now - c.at + d.keeps_for(now)).max(0.0);
                 d.worn = worn_still(&c.worn, &held);
                 d.things = held;
                 d.rt = None;
@@ -183,7 +184,7 @@ impl Game {
         let mut stacks = std::mem::take(&mut d.things);
         let worn = std::mem::take(&mut d.worn);
         stacks.push(ItemStack::new(&body_item(key), 1));
-        let c = Corpse { uid, of: d.member.uid, def: d.def.clone(), name: d.member.name.clone(), x: pos.x, y: pos.y, facing, at: now - d.lain, worn, member: key.to_string() };
+        let c = Corpse { uid, of: d.member.uid, def: d.def.clone(), name: d.member.name.clone(), x: pos.x, y: pos.y, facing, at: now - d.lain + d.keeps_for(now), worn, member: key.to_string() };
         self.put_corpse(c, &stacks, None, None);
         self.sync_body_defs();
         Some(uid)
@@ -320,11 +321,13 @@ impl Game {
     }
 
     /// Whether dead member `d` died within a revival spell's limit of `hours`: one of a minute or less (Revivify's) counts
-    /// a minute of play (`WorldState.clock.play_clock`), a longer one game hours.
+    /// a minute of play (`WorldState.clock.play_clock`), a longer one game hours; the time its body keeps (`keep_body`) counts for neither.
     fn within_limit(&self, d: &DeadMember, hours: f32) -> bool {
         let minutes = hours as f64 * 60.0;
         if minutes <= 1.05 {
-            self.world.clock.play_clock - d.play_at <= minutes.min(1.0) * 60.0
+            // (While its body keeps the minute stands still.)
+            let dead = if d.keeps_for(self.world.total_hours()) > 0.0 { d.kept_play } else { self.world.clock.play_clock - d.play_at };
+            dead <= minutes.min(1.0) * 60.0
         } else {
             self.world.total_hours() - d.at <= hours as f64
         }

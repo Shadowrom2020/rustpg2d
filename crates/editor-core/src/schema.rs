@@ -680,6 +680,7 @@ const LABELS: &[(&str, &str)] = &[
     ("SpellPart.Again.when_down", "Once its target is down"),
     ("SpellPart.Again.same_turn", "In the turn it fell already"),
     ("SpellPart.NoReturn.types", "Creature types that stay away"),
+    ("SpellPart.NoReturn.at_once", "At once"),
     ("SpellPart.Ignites.damage", "Hurts every object in its area"),
     ("Weapon.burst_save", "Bursts, saving throw"),
     ("Weapon.harms", "Harms only creature types"),

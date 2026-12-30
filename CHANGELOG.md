@@ -127,10 +127,20 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ### Fixed
 - **A giant toad or frog with its mouth full** stood still until its catch was out: now only its Bite is shut. It goes for its other foes as ever,
-  uses any other attack it has, and swallows nobody else meanwhile.
+  uses any other attack it has, and swallows nobody else meanwhile. Without another attack it makes an Unarmed Strike (SRD 5.2.1: any creature can), as
+  a creature whose weapons are all thrown does.
 - **Misty Step** (and what casts it, a goliath's *Cloud's Jaunt*) was possible while blinded; its text asks for a space the caster can see. It is refused now
   when the caster is blinded or the place lies in darkness or fog to them ("You can't see them"), in a fight and outside, and nothing is paid. *Dimension Door*
   needs no sight, as before. For creators: the spell part *Only at whom the caster sees* counts for a *Teleport*'s place too.
+- **"A point you can see":** fifteen more spells asked for no sight and could be cast blinded: *Arcane Hand*, *Black Tentacles*, *Call Lightning*,
+  *Conjure Animals*, *Conjure Fey*, *Earthquake*, *Faithful Hound*, *Floating Disk*, *Giant Insect*, *Guardian of Faith*, *Magic Circle*, *Major Image*,
+  *Mass Cure Wounds*, *Meteor Swarm* and *Summon Dragon*. They are refused now as *Misty Step* is, in a fight and outside, and nothing is paid; the
+  computer's casters don't pick them then. For creators: the new spell part *Only at a place the caster sees*. An opaque wall of magic (*Wall of Fire*) hides
+  the place behind it, for *Misty Step* too.
+- **A party member raised on the map it died on, its body taken up before,** could not be hurt until the game was saved and loaded: its old figure still
+  stood there unseen and took the damage. It is that figure again now.
+- **Gnoll warriors break doors down:** too dull to open one, they left it alone. Fiends without wits attack a door in their way as undead and constructs do
+  (in the starter library the lemure and the dretch too).
 - *Message* and *Project Image* no longer open the innkeeper's shop from afar: she answers as the other merchants do. In the example, Hask of the Drowned Anchor sells no ale to a voice from afar.
 - **The old mine:** the hidden pit lies one tile nearer the west wall, so the way north up the middle and the lane beside it are free.
 - **Speed from a spell counts outside fights:** *Longstrider* and *Haste* did nothing for the hero and the members walking along while

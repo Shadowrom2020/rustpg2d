@@ -171,8 +171,8 @@ impl Game {
                         v
                     })
                     .collect();
-                // Its weapons thrown and nothing else left: an unarmed strike (1 + STR).
-                if specs.is_empty() && !gone.is_empty() {
+                // Its weapons thrown, its mouth full, and nothing else left: an unarmed strike (1 + STR).
+                if specs.is_empty() && !(gone.is_empty() && full.is_empty()) {
                     let m = b.abilities.modifier(Ability::Str);
                     specs.push(AttackSpec { crit_on, ..Self::bare_hands(m, crate::srd::abilities::proficiency_bonus(b.proficiency_level())) });
                 } else if classed {

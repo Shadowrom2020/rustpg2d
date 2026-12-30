@@ -28,7 +28,7 @@ enum AtDoor {
 const WITS: i32 = 7;
 
 /// What a creature with stat block `b` does at a door: opened by one with wits ([`WITS`]), broken down by a strong one (Strength 15 or
-/// more), an undead and a construct; nothing by a Tiny one, a swarm and all the others without wits.
+/// more), an undead, a construct and a fiend (a gnoll: Strength 14); nothing by a Tiny one, a swarm and all the others without wits.
 fn at_doors(b: &StatBlock) -> AtDoor {
     let kind = b.creature_type.to_ascii_lowercase();
     let is = |k: &str| kind.starts_with(k);
@@ -36,7 +36,7 @@ fn at_doors(b: &StatBlock) -> AtDoor {
         AtDoor::Opens
     } else if b.size == Size::Tiny || kind.contains("swarm") {
         AtDoor::Leaves
-    } else if b.abilities.score(Ability::Str) >= 15 || is("undead") || is("construct") {
+    } else if b.abilities.score(Ability::Str) >= 15 || is("undead") || is("construct") || is("fiend") {
         AtDoor::Breaks
     } else {
         AtDoor::Leaves
@@ -250,7 +250,8 @@ mod tests {
         for (what, kind, size, str_, int, does) in [
             ("a goblin", "fey (goblinoid)", Size::Small, 8, 10, Opens),
             ("an ogre", "giant", Size::Large, 19, 5, Breaks),
-            ("a gnoll", "fiend", Size::Medium, 14, 6, Leaves),
+            ("a gnoll", "fiend", Size::Medium, 14, 6, Breaks),
+            ("a dretch", "fiend (demon)", Size::Small, 12, 5, Breaks),
             ("one with just wit enough", "giant", Size::Large, 18, 7, Opens),
             ("a werewolf", "monstrosity (lycanthrope)", Size::Medium, 16, 10, Opens),
             ("a wolf", "beast", Size::Medium, 14, 3, Leaves),

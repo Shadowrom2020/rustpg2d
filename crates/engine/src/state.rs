@@ -646,8 +646,8 @@ pub struct DeadMember {
     pub things: Vec<ItemStack>,
     #[serde(skip_serializing_if = "Equipment::is_empty")]
     pub worn: Equipment,
-    /// The map it died on and its runtime uid there, while its corpse is the one it left there (brought back on that
-    /// map it is that entity again, in a fight it fell in too); not saved.
+    /// The map it died on and its runtime uid there: its figure stays on that map, inactive, also when the body is taken up (brought back
+    /// on that map it is that entity again, in a fight it fell in too); not saved.
     #[serde(skip)]
     pub rt: Option<(String, u32)>,
 }

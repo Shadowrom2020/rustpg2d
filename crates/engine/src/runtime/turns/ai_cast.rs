@@ -136,7 +136,7 @@ impl Game {
             }
         }
         helps.sort_by_key(|h| (!h.4, h.1));
-        let wants = |g: &Game, h: &(String, u32, crate::skills::SpellDef, i32, bool), w: Who| g.may_be_taken(me, &h.2, w) && if h.4 { g.gains_from(&h.2, h.1, w) && !g.cant_regain_hp(w) } else { g.dying(w) };
+        let wants = |g: &Game, h: &(String, u32, crate::skills::SpellDef, i32, bool), w: Who| g.may_aim_at(me, &h.2, w) && if h.4 { g.gains_from(&h.2, h.1, w) && !g.cant_regain_hp(w) } else { g.dying(w) };
         // Where it could go first (a walk a turn), and how far that is from somebody.
         let reach = if turn.ai_walked { Default::default() } else { self.reachable(me) };
         let (here, n) = (self.who_tile(me), self.space_n(me));
@@ -233,7 +233,7 @@ impl Game {
             let mine = format!("{id}@");
             let has = |g: &Self, w: Who| g.who_conditions(w).iter().any(|a| a.source.starts_with(&mine));
             let range = if d.self_only() { 0 } else { self.spell_reach(me, &d).max(1) };
-            let takes = |g: &Self, w: Who| (w == me || g.who_dist(me, w) <= range) && !has(g, w) && g.may_be_taken(me, &d, w) && g.cover(me, w) != crate::srd::combat::Cover::Total;
+            let takes = |g: &Self, w: Who| (w == me || g.who_dist(me, w) <= range) && !has(g, w) && g.may_aim_at(me, &d, w) && g.cover(me, w) != crate::srd::combat::Cover::Total;
             let (mut on, mut mode) = (None, 0);
             if gives(&|b| matches!(b, Buff::AttackDie { minus: false, .. })) {
                 let well = |g: &Self| allies.iter().all(|w| g.who_hp(*w).0 > 0 && !low(g, *w));
@@ -309,7 +309,7 @@ impl Game {
                 // (A higher maximum counts once: not for one who has it already.)
                 let once = d.parts.iter().any(|p| matches!(p, SpellPart::RaiseMaxHp { .. }));
                 let has = |w: Who| once && self.who_conditions(w).iter().any(|a| a.source.starts_with(&format!("{id}@")));
-                let hurt = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w) && !has(*w) && self.may_be_taken(me, &d, *w)).filter(|(w, _, down)| {
+                let hurt = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w) && !has(*w) && self.may_aim_at(me, &d, *w)).filter(|(w, _, down)| {
                     let (hp, max) = self.who_hp(*w);
                     *down || (max > 0 && hp * 3 < max)
                 });
@@ -319,7 +319,7 @@ impl Game {
                 continue;
             }
             if d.parts.contains(&SpellPart::Stabilize) {
-                if let Some((w, _, _)) = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w) && self.dying(*w) && self.may_be_taken(me, &d, *w)).min_by_key(|(w, _, _)| self.who_dist(me, *w)) {
+                if let Some((w, _, _)) = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w) && self.dying(*w) && self.may_aim_at(me, &d, *w)).min_by_key(|(w, _, _)| self.who_dist(me, *w)) {
                     cands.push((Cand { kind: CastKind::Stabilize, ..base.clone() }, CastAt::On(*w)));
                 }
                 continue;
@@ -363,8 +363,10 @@ impl Game {
                 cands.extend(best);
                 continue;
             }
+            // (Used again, Arcane Hand: where it goes needn't be seen.)
+            let unseen = |w: Who| !(again && d.parts.contains(&SpellPart::PlaceInSight { cast_only: true })) && self.place_unseen(me, &d, CastAt::On(w));
             // (A spell for some creature types alone: Animal Friendship's beasts.)
-            let targets: Vec<Who> = foes.into_iter().filter(|w| in_range(self, *w) && d.allows_type(&self.who_kind(*w))).collect();
+            let targets: Vec<Who> = foes.into_iter().filter(|w| in_range(self, *w) && d.allows_type(&self.who_kind(*w)) && !unseen(*w)).collect();
             // (Command: a foe's whole turn, the strongest one's that wasn't told anything yet.)
             let told = |b: &crate::srd::conditions::Buff| matches!(b, crate::srd::conditions::Buff::Commanded { .. });
             if d.parts.iter().any(|p| matches!(p, SpellPart::Buff { buff, .. } if told(buff))) {

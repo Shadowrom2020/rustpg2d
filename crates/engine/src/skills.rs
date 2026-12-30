@@ -793,6 +793,14 @@ pub enum SpellPart {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         damage: bool,
     },
+    /// Only at a place its caster can see ("a point you can see within range", "an unoccupied space that you can see"): not while the
+    /// caster is blinded, nor into darkness or fog (Call Lightning, Guardian of Faith). It asks nothing of whom its area takes there, seen
+    /// or not: that is *Only at whom the caster sees*.
+    PlaceInSight {
+        /// Only when it is cast: used again on a later turn (*Again*) the place may be unseen (Arcane Hand).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        cast_only: bool,
+    },
 }
 
 /// When a creature that comes into a lasting area is acted on by it, once a turn ([`Lasting::enters`]).
@@ -1229,6 +1237,11 @@ impl SpellDef {
         self.parts.contains(&SpellPart::Teleport) && self.parts.contains(&SpellPart::InSight)
     }
 
+    /// Whether its caster must see the place it is aimed at (`SpellPart::PlaceInSight`; a teleport: [`Self::hops_in_sight`]).
+    pub fn place_in_sight(&self) -> bool {
+        self.hops_in_sight() || self.parts.iter().any(|p| matches!(p, SpellPart::PlaceInSight { .. }))
+    }
+
     /// Whether its square in a fight may be anywhere on the map: a `Travel` part and a range of Self or Sight.
     pub fn hops_anywhere(&self) -> bool {
         matches!(self.range, SpellRange::Caster | SpellRange::Sight) && self.parts.iter().any(|p| matches!(p, SpellPart::Travel { mark: false, .. }))
@@ -1404,7 +1417,7 @@ impl SpellDef {
     /// it is for all others (`not`).
     pub fn only_for(&self) -> Option<(&[String], bool)> {
         // (How it is aimed and how long it lasts doesn't count: Magic Circle's.)
-        match self.parts.iter().find(|p| !matches!(p, SpellPart::InSight | SpellPart::NotCaster | SpellPart::Lasts { .. })) {
+        match self.parts.iter().find(|p| !matches!(p, SpellPart::InSight | SpellPart::PlaceInSight { .. } | SpellPart::NotCaster | SpellPart::Lasts { .. })) {
             Some(SpellPart::Only { types, not, .. }) if !types.is_empty() => Some((types.as_slice(), *not)),
             _ => None,
         }

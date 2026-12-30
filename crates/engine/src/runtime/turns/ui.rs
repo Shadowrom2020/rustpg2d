@@ -32,6 +32,11 @@ pub(in crate::runtime) struct TurnOrderLayout {
     pub bottom: f32,
 }
 
+/// A fighter's ring just inside `r`, its square on the ground.
+fn draw_ring(r: Rect, col: Color) {
+    draw_rectangle_lines(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0, 2.0, col);
+}
+
 impl Game {
     /// The player's input on a turn they play: the cursor (arrows, mouse), the action bar (1-8,
     /// Tab / Shift+Tab and Attack, clicks), Confirm on the cursor, End turn.
@@ -354,8 +359,29 @@ impl Game {
         }
     }
 
-    /// Overlays on the map (in the world camera): everyone's ring, whose turn it is, what a breath covered.
-    pub(in crate::runtime) fn draw_fight_world(&self) {
+    /// The square a fighter's ring goes round (in the world camera): a big creature's whole space.
+    fn ring_rect(&self, who: Who) -> Rect {
+        let ts = self.ts();
+        let (a, n) = (self.space_anchor(who), self.space_n(who));
+        let r = self.on_deck(Rect::new(a.0 as f32 * ts, a.1 as f32 * ts, ts * n as f32, ts * n as f32));
+        // (At the bottom of a chasm: round its feet down there.)
+        let down = crate::decks::lift(-self.chasm_sink(who));
+        Rect::new(r.x + down.x, r.y + down.y, r.w, r.h)
+    }
+
+    /// The gold ring of the fighter whose turn it is (in the world camera). Drawn after the light map where there is one, as
+    /// [`Self::draw_move_marks`]: where the figure stands is seen in the dark too. The others' rings are dimmed with the world.
+    pub(in crate::runtime) fn draw_turn_ring(&self) {
+        let Some(c) = &self.fight else { return };
+        let me = c.current();
+        if !me.out {
+            draw_ring(self.ring_rect(me.who), Color::new(1.0, 0.85, 0.3, 0.9));
+        }
+    }
+
+    /// Overlays on the map (in the world camera): everyone's ring, what a breath covered. `dimmed`: the light map comes over
+    /// them, and the ring of whose turn it is after it (`draw_turn_ring`).
+    pub(in crate::runtime) fn draw_fight_world(&self, dimmed: bool) {
         let Some(c) = &self.fight else { return };
         let ts = self.ts();
         let me = c.current();
@@ -363,20 +389,12 @@ impl Game {
         let tile_rect = |t: TilePos| self.on_deck(Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts));
         // Everyone's ring: party blue, foes red, the current one gold.
         for f in c.order.iter().filter(|f| !f.out) {
-            // (A big creature's ring round its whole square.)
-            let (a, n) = (self.space_anchor(f.who), self.space_n(f.who));
-            let r = self.on_deck(Rect::new(a.0 as f32 * ts, a.1 as f32 * ts, ts * n as f32, ts * n as f32));
-            // (At the bottom of a chasm: round its feet down there.)
-            let down = crate::decks::lift(-self.chasm_sink(f.who));
-            let r = Rect::new(r.x + down.x, r.y + down.y, r.w, r.h);
-            let col = if f.who == me.who {
-                Color::new(1.0, 0.85, 0.3, 0.9)
-            } else if f.side == Side::Party {
-                Color::new(0.35, 0.6, 1.0, 0.6)
-            } else {
-                Color::new(1.0, 0.3, 0.25, 0.6)
-            };
-            draw_rectangle_lines(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0, 2.0, col);
+            let r = self.ring_rect(f.who);
+            if f.who != me.who {
+                draw_ring(r, if f.side == Side::Party { Color::new(0.35, 0.6, 1.0, 0.6) } else { Color::new(1.0, 0.3, 0.25, 0.6) });
+            } else if !dimmed {
+                self.draw_turn_ring();
+            }
             // (A foe the hero can't see: a question mark over its space.)
             if let Some(uid) = f.who.npc() {
                 if self.unseen_foe(uid) {

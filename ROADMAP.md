@@ -1149,7 +1149,7 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
   nothing has to be linked by hand), a column in the translation table showing which lines have a voice, a line played
   from the conversation editor; the example ships a handful of lines as a sample only if the maintainer provides them.
 
-  **The first sample (the maintainer, 2026-12-30).** `~/Downloads/Elder_first_greeting.mp3` (their own AI-made voice, 3 s, mono,
+  **The first sample (the maintainer, 2026-12-30).** `assets/voice_samples/Elder_first_greeting.mp3` (copied from their Downloads; their own AI-made voice, 3 s, mono,
   24 kHz): the elder's first greeting in the strange lights quest, "Ah, a traveller! Welcome to Emberbrook." The line in the
   game ends ", {speaker}." (the hero's name), which a recorded voice cannot say: the plan must say how a line with a placeholder
   is voiced (the voice says the line without it, the text shows it). Converted to Ogg when the item is built (the engine plays

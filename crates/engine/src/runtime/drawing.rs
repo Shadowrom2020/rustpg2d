@@ -536,7 +536,8 @@ impl Game {
         // (A defeated character's body too, while it is drawn: `bodies.rs`.)
         for (i, e) in self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active || e.lying.fall.is_some() || self.held_figure(e)) {
             let p = e.body.pos;
-            if !near.contains(p) {
+            // (Nor who is inside a creature: `swallow.rs`.)
+            if !near.contains(p) || crate::srd::conditions::swallowed_by(self.effects_of(e)).is_some() {
                 continue;
             }
             if e.flat {
@@ -546,7 +547,7 @@ impl Game {
             // (The pointer asks the same: what is drawn in front is what it finds.)
             items.push((Drawn::Entity(i), p, self.entity_print(i)));
         }
-        if !self.photo.hide_player || !self.photo_on() {
+        if (!self.photo.hide_player || !self.photo_on()) && crate::srd::conditions::swallowed_by(&self.world.hero.effects).is_none() {
             let p = self.player().pos;
             items.push((Drawn::Player, p, footprint(vec2(p.x, self.player_sort_y()), None)));
         }

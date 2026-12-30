@@ -17,7 +17,7 @@ impl Game {
                 let (hp, max) = self.who_hp(f.who);
                 let mark = if f.out { "x" } else if f.down { "!" } else { "" };
                 let side = if f.side == Side::Party { "+" } else { "-" };
-                // (~ surprised, ^attack / ^SPELL readied, >NAME grappling.)
+                // (~ surprised, ^attack / ^SPELL readied, >NAME grappling, <NAME inside.)
                 let mut more = String::new();
                 if f.surprised && c.round == 1 {
                     more.push('~');
@@ -30,6 +30,10 @@ impl Game {
                 }
                 if let Some(g) = f.grappling {
                     more.push_str(&format!(">{}", self.who_key(g)));
+                }
+                // (Inside a creature: `<NAME`.)
+                if let Some(b) = self.swallower(f.who) {
+                    more.push_str(&format!("<{}", self.who_key(b)));
                 }
                 let n = self.space_n(f.who);
                 if n > 1 {

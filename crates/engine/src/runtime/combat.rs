@@ -1161,7 +1161,9 @@ impl Game {
             self.upright(self.player().pos, || self.draw_swing());
         }
         let shown = |e: &super::RtEntity| self.shown_hp(e.who()).0;
-        for e in self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && shown(e) > 0 && e.fighter.bar > 0.0 && !super::companions::down_in(&self.world, e)) {
+        // (Nothing of one inside a creature: `swallow.rs`.)
+        let inside = |e: &super::RtEntity| crate::srd::conditions::swallowed_by(self.effects_of(e)).is_some();
+        for e in self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && shown(e) > 0 && e.fighter.bar > 0.0 && !super::companions::down_in(&self.world, e) && !inside(e)) {
             self.upright(e.body.pos, || {
                 // Health bars of characters hurt in the last few seconds (fading out), the lost
                 // part draining in white.
@@ -1175,11 +1177,11 @@ impl Game {
             });
         }
         // Flames on whoever burns (`Buff::Burning`).
-        for e in self.loaded.entities.iter().filter(|e| e.active && crate::srd::conditions::burning(self.effects_of(e))) {
+        for e in self.loaded.entities.iter().filter(|e| e.active && crate::srd::conditions::burning(self.effects_of(e)) && !inside(e)) {
             let lying = crate::srd::conditions::rules(self.effects_of(e)).lying;
             self.upright(e.body.pos, || self.draw_flames(e.body.pos, self.who_look_scale(e.who()), flames_on(lying), e.uid));
         }
-        if crate::srd::conditions::burning(&self.world.hero.effects) {
+        if crate::srd::conditions::burning(&self.world.hero.effects) && !self.swallowed(Who::HERO) {
             let lying = crate::srd::conditions::rules(&self.world.hero.effects).lying;
             self.upright(self.player().pos, || self.draw_flames(self.player().pos, self.who_look_scale(Who::HERO), flames_on(lying), 0));
         }
@@ -1188,7 +1190,7 @@ impl Game {
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             let sick = e.companion.is_some() && !self.member_sick_with(e.uid).is_empty();
             let effects = self.effects_of(e);
-            if effects.is_empty() && !sick {
+            if (effects.is_empty() && !sick) || inside(e) {
                 continue;
             }
             let lying = crate::srd::conditions::rules(effects).lying;
@@ -1371,8 +1373,14 @@ impl Game {
         self.hud.bottom.set(frame.bottom());
         self.hud.right.set(frame.right());
         self.hud_part(frame);
-        // "Sneaking" under the panel (companions' rows go below it).
-        if self.sneaking() {
+        // "Sneaking" under the panel (companions' rows go below it); inside a creature, which one (`swallow.rs`).
+        if let Some(by) = self.swallower(Who::HERO) {
+            let line = crate::lang::tr_ui("Swallowed by {}").replacen("{}", &self.who_name(by), 1);
+            let (x, y) = (frame.x + 4.0, frame.bottom() + 6.0);
+            super::skin::toast_box(Rect::new(x - 4.0, y, super::text::measure_plain(&line, 18.0).width + 12.0, 24.0), 1.0);
+            self.hud_text(x + 2.0, y + 18.0, super::text::draw_plain(&line, x + 2.0, y + 18.0, 18.0, super::skin::text(super::skin::Text::Negative, Color::new(1.0, 0.45, 0.35, 1.0))));
+            self.hud.bottom.set(y + 24.0);
+        } else if self.sneaking() {
             self.draw_sneak_hint(frame.x + 4.0, frame.bottom() + 18.0);
             self.hud.bottom.set(frame.bottom() + 24.0);
         }

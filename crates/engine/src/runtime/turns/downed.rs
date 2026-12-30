@@ -77,9 +77,12 @@ impl Game {
             }
             c.log(format!("{name} {}", crate::lang::tr_ui("dies")));
         }
+        // (Whom it swallowed is out; dead inside another, it lies beside that one.)
+        self.opens_up(who);
         match who {
             Who::HERO => {
                 self.world.hero.hp = Some(0);
+                self.nobody_inside();
                 self.fight = None;
                 self.player_defeated();
             }
@@ -126,6 +129,7 @@ impl Game {
             }
             c.log(format!("{name} {}", crate::lang::tr_ui("is knocked out")));
         }
+        self.opens_up(who);
         if let Some(i) = self.who_index(who) {
             self.knock_out_entity(i);
         }

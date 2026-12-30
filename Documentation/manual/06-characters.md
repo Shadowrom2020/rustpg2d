@@ -863,6 +863,12 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   breath, a troll's regeneration, a wolf's Pack Tactics ([Gameplay › Monster abilities](09-gameplay.md#monster-abilities)).
   A save action can also have **Darkness that goes with it** (a darkmantle: magical darkness fills its area while it concentrates), and it
   **Ends concentration** (a tarrasque's *World-Shaking Movement*).
+  With **Swallows whole** (since 0.48) whom it takes is inside the creature until it dies or throws it up; the action's condition and *Also gives* last as
+  long. It says for how many the creature **Has room for**, the **Damage inside** (damage types of one hit) and **When it comes**, **Out after it came once** (a giant
+  frog), at how much damage in a turn from inside it **Throws up** and its save's DC against that, and the **Attacks not made while full**.
+  Usually together with *Only on a target that is* *Grappled by it* and *Up to size*; what being inside means for the player is in
+  [Gameplay › Swallowed](09-gameplay.md#swallowed). With **Gone while it holds one** (since 0.48) the creature itself is out of the world as long as its
+  condition holds somebody (a ghost's *Possession*).
 - **Bursts and auras** (since 0.46): what happens around the creature by itself. Each says **When it acts**, any of: *When it dies* (a mephit's
   *Death Burst*), *As its own turn ends* (a salamander's heat: on everyone in the area), *As another's turn starts there* (a ghast's *Stench*),
   *As another's turn ends there*, *On whoever comes in, once a turn* (or whom it comes over); one of the last three acts on that creature only, and

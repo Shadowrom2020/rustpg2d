@@ -2325,6 +2325,9 @@ Special abilities*):
   - Foes the computer plays, and your companions, go round a harmful aura when they can fight as well from elsewhere; none gives up a blow for it.
 - **A darkmantle** fills 15 feet around it with magical darkness once a day, while it concentrates; a **tarrasque**'s *World-Shaking Movement*, one of its
   legendary actions, breaks the concentration of everyone within 60 feet and throws the Medium and smaller ones prone.
+- **Swallowing** (since 0.48): some creatures swallow whole whom they hold in their grip, see [Swallowed](#swallowed).
+- **A ghost's *Possession*** (since 0.48): while the possessed one is Incapacitated by it the ghost is gone, and nothing reaches it. It is back when
+  that ends or its victim drops to 0 hit points. The victim is not played by the ghost.
 - **Pack Tactics**: advantage on attacks when an ally of the attacker's that can act stands next to
   the target (wolves).
 - **Senses** (the stat block's *Senses* text): within its range, **blindsight** and
@@ -2336,14 +2339,43 @@ Special abilities*):
   are seen) and *True Seeing* (truesight 120 ft, 1 hour) in the starter library give them as
   boons, magic items with a *Sense* effect while worn (`Sense(sense: Truesight, feet: 120)`), and
   darkvision from the race or Goggles of Night as before.
-- Of the starter library's monsters, 115 have actions of their own besides attacks (75 with one that recharges), 31 legendary
+- Of the starter library's monsters, 119 have actions of their own besides attacks (75 with one that recharges), 31 legendary
   actions, 34 Legendary Resistance, 7 Regeneration and 17 Pack Tactics; 83 have blindsight, 6
-  tremorsense and 13 truesight. Still text only: innate abilities like swallowing, multi-headed
+  tremorsense and 13 truesight. Still text only: multi-headed
   traits, damage transfer, lair actions; shapes come in the next part. 8 have the *Parry* reaction.
 - In the example, the bridge troll in the Wilds regenerates, and the wolves hunt with Pack Tactics.
 
 `status` prints `auras=` (`creature:Name:TILES` for each burst waiting and each aura there now, `-` without) and `monster_fx=` (`name:spent(ACTION)…:legendaryN:resistN:regen[:down][:stopped]`, the
 fighters with special abilities).
+
+### Swallowed
+
+Since 0.48 a creature can swallow another whole: in the starter library the giant frog (Small and smaller), the giant toad (Medium and smaller), the
+behir, the purple worm, the remorhaz, the tarrasque and the kraken (Large and smaller). It swallows only whom it already holds in its grip, so whoever
+gets out of the grapple first is safe.
+
+**Inside**, the swallowed one is carried along and not seen on the map. The grapple is over; it is Restrained, and Blinded too in all but the kraken.
+Its row beside the hero's panel says *swallowed*, the hero's own panel *Swallowed by …*, the turn order below the name *swallowed*, and the log who
+swallowed whom. The acid (a remorhaz's fire too) hurts it every round: how much and when depends on the creature.
+
+- **What it can do**: on its turn it attacks the creature it is in, or casts at it; click anywhere on that creature. It reaches nobody else, can't walk, and can
+  use what works on itself (a potion, a healing spell). It can't summon anything or lay an area that stays outside.
+- **What reaches it**: nothing from outside, neither a foe's blow nor a friend's healing, and no area. Two inside the same creature don't reach each other either.
+- **At 0 hit points** it rolls its death saves inside, and the acid goes on (each time a failed save).
+
+**Ways out**, each of them leaving it Prone on a free tile beside the creature:
+
+- The creature dies, whoever kills it, or flees the fight. Coming out costs no movement.
+- It is thrown up: when *one* swallowed creature deals enough damage in a single turn (behir, purple worm and remorhaz 30, kraken 50, tarrasque 60), the
+  creature makes a Constitution save as that turn ends, and on a failure throws up everyone it has inside.
+- The giant frog gives up its catch by itself at the end of its next turn, after its acid.
+- A teleport of its own (*Misty Step*, *Dimension Door*) takes it out, to where the spell leads.
+- The fight ends.
+
+A giant frog or toad with its mouth full doesn't bite. A behir, a frog or a toad has room for one, a remorhaz for two, a purple worm for three, a kraken for four,
+a tarrasque for six.
+
+For creators: *Swallows whole* of a [save action](06-characters.md). `status` marks the swallowed one in `combat=` with `<NAME`.
 
 ### Reactions
 
@@ -2499,7 +2531,7 @@ A curse (SRD 5.2.1, *Curses* in the Rules Glossary) is a lasting effect that onl
   concentration) and those of a creature's touch; *Greater Restoration* ends one condition, a level of exhaustion and every curse at once.
 - For creators: a spell's or an action's *Curse* boon with **With it** on is what the same spell or action does besides (since 0.46): its
   conditions, banes and extra damage end with the curse. **No short rest** and **No rest** take the benefits of rests.
-- Text only: lycanthropy, an aboleth's mucus, demonic possession.
+- Text only: lycanthropy, an aboleth's mucus, demonic possession (what a ghost's *Possession* does is under [Monster abilities](#monster-abilities)).
 
 `status` prints `curses=` (the names of the hero's curses, `-` without).
 

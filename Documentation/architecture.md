@@ -512,6 +512,11 @@ fall and roll death saves; others die. A hero or a member who falls outside a fi
 `runtime/turns/dying.rs`) starts none: `Turns::dying` keeps their death saves, `update_dying` rolls them a round apart by the
 same `death_save`, and a fight that starts meanwhile takes them over.
 
+**Whoever is inside a creature** (`runtime/turns/swallow.rs`): `StatAction::swallow` lays `Buff::Swallowed { mark }` beside the action's conditions, all of
+one source, so they end together. `conditions::apart` is true for it as for *Apart*; who asks about two of them asks `Game::parted(from, to)`, which lets the
+swallowed one act on its swallower and nothing else through, and `who_dist` answers 0 or a distance beyond every range. `settle_inside` carries them along each frame
+and lets out whoever's creature is dead, gone or in another shape, so no way of dying needs to know of it. The figure isn't collected for drawing.
+
 **What is around a creature** (`runtime/turns/auras.rs`): `StatBlock::auras` says when (`AuraWhen`) and does what a `StatAction` says, made by the same
 code as an action's area (`action_area_acts`). Nothing of it is kept but whom an aura has touched this turn (`Combat::aura_hit`): which auras are
 there, and which tiles they cover, is asked anew each time, so one ends with its creature by itself. `bursts` is called where something dies
@@ -1140,7 +1145,7 @@ What is known not to work, or was never tried, on 2026-12-26. Plans are in ROADM
 rebuilt figure kit, the buildings, and commoners who fight or flee.
 
 **Rules and play**
-- Not built, each needing a system of its own: a ghost's possession, a kraken's swallowing, an aboleth's command over the charmed, webs and
+- Not built, each needing a system of its own: playing the body a ghost possesses (the ghost itself is gone meanwhile), an aboleth's command over the charmed, webs and
   ropes that can be cut, whirlwinds and gelatinous cubes that carry their victims.
 - Three deaths cost no standing with a faction, since nobody is blamed for them: by a trap, by a fall down a drop, and by a script's
   damage. The last is meant so (the manual says it). A push into a chasm does count.

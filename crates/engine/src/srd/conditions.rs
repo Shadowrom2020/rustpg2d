@@ -803,6 +803,12 @@ pub enum Buff {
     /// On fire (SRD 5.2.1, *Burning*): 1d4 fire damage at the start of each of its turns until it puts the fire out, an action that
     /// leaves it prone, or stands in water. One fire at a time, however often it is set alight; what is immune to fire doesn't burn.
     Burning,
+    /// Swallowed whole by the creature `mark` names (a giant toad's Swallow): it is carried along inside, nothing passes between it
+    /// and anybody else but the one that swallowed it, which it can attack. Given by a stat block's action with *Swallows*.
+    Swallowed {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mark: String,
+    },
 }
 
 /// The source of the fire on a burning creature (`Buff::Burning`).
@@ -1055,6 +1061,7 @@ impl Buff {
             Buff::MoreMaxHp { hp } => format!("{}+{hp}", f("MAX")),
             Buff::Confused | Buff::Maddened => f("CNF"),
             Buff::Apart | Buff::Blinks => f("AWY"),
+            Buff::Swallowed { .. } => f("SWL"),
             Buff::Harmless => f("-ATK"),
             Buff::SkillAdvantage { skill } => cut_apart(fixed, cut, BadgeWord::Skill, skill).unwrap_or_else(|| f("CHK")),
             Buff::CheckFloor { .. } => f("CHK"),
@@ -1127,9 +1134,15 @@ pub fn check_floor(list: &[ActiveCondition], ability: crate::srd::Ability) -> i3
     buffs(list).map(|b| if let Buff::CheckFloor { ability: a, at_least } = b { if *a == ability { *at_least } else { 0 } } else { 0 }).max().unwrap_or(0)
 }
 
-/// Whether somebody with `list` is out of the world for the others (`Buff::Apart`).
+/// Whether somebody with `list` is out of the world for the others: `Buff::Apart`, or inside a creature (`Buff::Swallowed`), but for
+/// that one ([`swallowed_by`]).
 pub fn apart(list: &[ActiveCondition]) -> bool {
-    buffs(list).any(|b| matches!(b, Buff::Apart))
+    buffs(list).any(|b| matches!(b, Buff::Apart | Buff::Swallowed { .. }))
+}
+
+/// Whose inside somebody with `list` is in (`player` or a uid; `Buff::Swallowed`).
+pub fn swallowed_by(list: &[ActiveCondition]) -> Option<&str> {
+    buffs(list).find_map(|b| if let Buff::Swallowed { mark } = b { Some(mark.as_str()) } else { None })
 }
 
 /// The pounds its boons let somebody carry more (`Buff::Carries`).

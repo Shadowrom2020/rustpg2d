@@ -148,6 +148,7 @@ mod spell_pieces;
 mod spell_times;
 mod spells;
 mod starter_clothes;
+mod swallowing;
 mod tab_keys;
 mod testroom;
 mod things_used;

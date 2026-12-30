@@ -440,7 +440,8 @@ impl Game {
         }
         let (hp, max) = self.who_hp(me);
         let pressed = foes.iter().any(|f| self.who_dist(me, *f) <= 1 && crate::srd::conditions::can_act(self.who_conditions(*f)));
-        let flee = pressed && max > 0 && hp * 2 < max;
+        // (Inside a creature: out of it, whatever its hit points.)
+        let flee = (pressed && max > 0 && hp * 2 < max) || self.swallowed(me);
         let specs = self.attack_specs(me);
         let reaches = foes.iter().any(|f| specs.iter().any(|s| self.can_attack(me, *f, s).is_ok()));
         let melee = specs.iter().any(|s| !s.ranged);

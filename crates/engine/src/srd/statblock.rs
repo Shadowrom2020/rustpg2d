@@ -400,6 +400,67 @@ pub struct StatAction {
     /// Whom it takes loses concentration, of any size (a tarrasque's World-Shaking Movement).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub breaks_concentration: bool,
+    /// Whom it takes is swallowed whole: the grapple ends, the condition and those that come with it last while it is inside, and the
+    /// creature carries it along (a giant toad's, a purple worm's Swallow). None = it swallows nobody.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub swallow: Option<Swallow>,
+    /// While its condition holds somebody the creature itself is gone: nothing reaches it, nor it anything, and it is back when the
+    /// condition ends or its victim drops to 0 hit points (a ghost's Possession).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub vanishes: bool,
+}
+
+/// What being inside a creature that swallows is like, and how one gets out of it before the creature dies.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Swallow {
+    /// How many creatures it can have inside at a time (a purple worm: 3).
+    pub holds: u32,
+    /// The damage everyone inside takes, all of it together one hit (a remorhaz: 3d6 acid and 3d6 fire).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub damage: Vec<super::conditions::Ongoing>,
+    /// When that damage comes.
+    #[serde(skip_serializing_if = "SwallowHurts::is_default")]
+    pub hurts: SwallowHurts,
+    /// Whoever is inside comes out after that damage has come once, on the creature's next turn (a giant frog).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub once: bool,
+    /// So much damage or more in a single turn from one creature inside makes the creature save at the end of that turn, or throw up
+    /// everyone it has inside (a purple worm: 30). 0 = it keeps them, however much it hurts.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub throws_up_at: u32,
+    /// The DC of that Constitution saving throw (a purple worm: 21).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub save_dc: i32,
+    /// The attacks it can't make while it has somebody inside (a giant toad: Bite).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub no_attacks: Vec<String>,
+}
+
+impl Default for Swallow {
+    fn default() -> Self {
+        Swallow { holds: 1, damage: Vec::new(), hurts: SwallowHurts::default(), once: false, throws_up_at: 0, save_dc: 0, no_attacks: Vec::new() }
+    }
+}
+
+/// When a creature's inside hurts whom it swallowed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum SwallowHurts {
+    /// At the start of each of the creature's turns (a purple worm).
+    #[default]
+    OwnStart,
+    /// At the end of each of the creature's turns (a giant toad).
+    OwnEnd,
+    /// At the start of each turn of whoever is inside (a kraken).
+    TargetStart,
+}
+
+impl SwallowHurts {
+    pub fn is_default(&self) -> bool {
+        *self == SwallowHurts::default()
+    }
 }
 
 /// What a save action asks of its target before it can be used on it.
@@ -429,7 +490,7 @@ pub enum TargetState {
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0, push_size: None, push_on_save: false, kill_hp: 0, kill_falls: false, spell_level: 0, on_itself: false, rusts: false, when_hit: false, in_water: false, leaps: false, whirl_ft: 0, darkness: false, breaks_concentration: false }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0, push_size: None, push_on_save: false, kill_hp: 0, kill_falls: false, spell_level: 0, on_itself: false, rusts: false, when_hit: false, in_water: false, leaps: false, whirl_ft: 0, darkness: false, breaks_concentration: false, swallow: None, vanishes: false }
     }
 }
 

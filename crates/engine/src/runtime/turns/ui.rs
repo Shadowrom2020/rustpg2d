@@ -375,7 +375,8 @@ impl Game {
         let Some(c) = &self.fight else { return };
         let me = c.current();
         if !me.out {
-            draw_ring(self.ring_rect(me.who), Color::new(1.0, 0.85, 0.3, 0.9));
+            // (Inside a creature: that one's.)
+            draw_ring(self.ring_rect(self.swallower(me.who).unwrap_or(me.who)), Color::new(1.0, 0.85, 0.3, 0.9));
         }
     }
 
@@ -389,6 +390,9 @@ impl Game {
         let tile_rect = |t: TilePos| self.on_deck(Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts));
         // Everyone's ring: party blue, foes red, the current one gold.
         for f in c.order.iter().filter(|f| !f.out) {
+            if f.who != me.who && self.swallowed(f.who) {
+                continue;
+            }
             let r = self.ring_rect(f.who);
             if f.who != me.who {
                 draw_ring(r, if f.side == Side::Party { Color::new(0.35, 0.6, 1.0, 0.6) } else { Color::new(1.0, 0.3, 0.25, 0.6) });
@@ -483,7 +487,7 @@ impl Game {
         c.order
             .iter()
             .filter(|f| f.side != me.side && !f.out && !f.down && self.may_react(f))
-            .filter(|f| self.can_strike_leaving(f.who))
+            .filter(|f| self.can_strike_leaving(f.who) && !self.apart(f.who))
             .filter_map(|f| Some((f.who, self.melee_spec(f.who)?.reach.max(1))))
             .filter(|(f, r)| self.who_dist(*f, who) <= *r)
             .map(|(f, r)| (self.space_anchor(f), self.space_n(f), r))
@@ -554,7 +558,10 @@ impl Game {
                 Some((w, n)) if w == f.who => format!("{mark}  +{n} {}", crate::lang::tr_ui("turns")),
                 _ => mark,
             };
-            draw_plain(&mark, r.x + 4.0, r.y + 36.0, 12.0, skin::dim());
+            // (Inside a creature, which isn't seen on the map: said here.)
+            let inside = self.swallowed(f.who);
+            let mark = if inside && f.down { format!("{}, {mark}", crate::lang::tr_ui("swallowed")) } else if inside { crate::lang::tr_ui("swallowed").into_owned() } else { mark };
+            draw_plain(&mark, r.x + 4.0, r.y + 36.0, text::fit_size(&mark, 12.0, w - 8.0, 9.0), if inside { skin::text(skin::Text::Negative, Color::new(1.0, 0.45, 0.35, 1.0)) } else { skin::dim() });
         }
         // The fight log (bottom left, over the map).
         let lines: Vec<&String> = c.log.iter().rev().take(LOG_LINES).collect();

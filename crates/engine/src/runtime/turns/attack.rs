@@ -112,7 +112,10 @@ impl Game {
                 v
             }
             _ => {
-                let Some(b) = self.who_block(who) else { return Vec::new() };
+                let Some(mut b) = self.who_block(who) else { return Vec::new() };
+                // (Its mouth is full: a giant toad's Bite.)
+                let full = self.mouth_full(who, &b);
+                b.attacks.retain(|a| !full.contains(&a.name));
                 let effect = self.who_index(who).and_then(|i| self.touch_effect(i));
                 // (A party member in its Wild Shape: the beast's attacks alone, nothing of the weapon in its hand.)
                 let shaped = self.member_shape(who).is_some();
@@ -425,8 +428,8 @@ impl Game {
         if self.harmless(who) {
             return Err("Not in this shape");
         }
-        if self.apart(who) || self.apart(target) {
-            return Err("Out of reach: not in this world");
+        if self.parted(who, target) {
+            return Err(if self.walled_in(who, target) { "Out of reach: inside a creature" } else { "Out of reach: not in this world" });
         }
         let dist = self.who_dist(who, target);
         if spec.ranged {
@@ -494,6 +497,10 @@ impl Game {
 
     /// [`Self::cover_from`] by what stands on the way alone.
     fn cover_on_way(&self, a: TilePos, who: Who, target: Who) -> Cover {
+        // (Inside the target there is nothing in the way.)
+        if self.swallower(who) == Some(target) {
+            return Cover::None;
+        }
         let ts = self.ts();
         // (The target's whole space: a big creature's square.)
         let (t, n) = (self.space_anchor(target), self.space_n(target));
@@ -1081,7 +1088,8 @@ impl Game {
     fn damage_on(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind, shared: &mut Option<(Who, i32)>) -> super::Taken {
         let said = self.resolving.said.take();
         // (Out of the world, Etherealness: nobody else's doing reaches it.)
-        if self.apart(target) && by.is_some_and(|b| b != target) {
+        // (Of one inside a creature that one's inside, which hurts it.)
+        if self.apart(target) && by.is_some_and(|b| self.parted(b, target) && self.swallower(target) != Some(b)) {
             self.log_taken(said, 0, 0);
             return Default::default();
         }
@@ -1141,6 +1149,9 @@ impl Game {
         if n != whole {
             // (A script or a cloaker's share changed the sum: each part by as much.)
             each.iter_mut().for_each(|x| x.0 = (x.0 as i64 * n as i64 / whole.max(1) as i64) as i32);
+        }
+        if let Some(by) = by {
+            self.hurt_from_inside(target, by, taken);
         }
         let lying = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.down);
         self.log_taken(said, taken, self.temp_hp_of(target).clamp(0, taken.max(0)));

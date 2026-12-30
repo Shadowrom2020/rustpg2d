@@ -37,7 +37,8 @@ impl Game {
 
     /// The distance in tiles between two fighters' spaces (1 = next to each other).
     pub(in crate::runtime) fn who_dist(&self, a: Who, b: Who) -> i32 {
-        rules::space_dist(self.space_anchor(a), self.space_n(a), self.space_anchor(b), self.space_n(b))
+        // (One of them inside a creature: `swallow.rs`.)
+        self.inside_dist(a, b).unwrap_or_else(|| rules::space_dist(self.space_anchor(a), self.space_n(a), self.space_anchor(b), self.space_n(b)))
     }
 
     /// The distance in tiles from `who`'s space to tile `t`.
@@ -138,6 +139,10 @@ impl Game {
 
     /// Speed in feet, after conditions (0 when it can't move).
     pub(in crate::runtime) fn who_speed(&self, who: Who) -> u32 {
+        // (Inside a creature there is nowhere to go.)
+        if self.swallowed(who) {
+            return 0;
+        }
         let base = self.who_base_speed(who);
         let r = conditions::rules(self.who_conditions(who));
         // Dragging a grappled creature: half speed, unless it is two sizes smaller or more.

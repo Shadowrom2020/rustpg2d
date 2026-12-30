@@ -135,11 +135,11 @@ impl Game {
     }
 
     /// Whether save action `a` of `who`'s, which catches `caught`, is worth what it takes: always one of the Multiattack's own
-    /// parts, one with limited uses, one that takes a foe out of the fight; instead of attacks only for as much damage as
+    /// parts, one with limited uses, one that swallows or takes a foe out of the fight; instead of attacks only for as much damage as
     /// theirs, for a condition (in one attack's place), or when `who` can attack nobody this turn.
     pub(super) fn action_worth(&self, who: Who, a: &StatAction, caught: &[Who], hits: bool) -> bool {
         let Some(t) = self.fight.as_ref().map(|c| &c.turn) else { return false };
-        if a.bonus || t.multi.is_empty() || !hits {
+        if a.bonus || a.swallow.is_some() || t.multi.is_empty() || !hits {
             return true;
         }
         let what = MultiUse::Action(&a.name);

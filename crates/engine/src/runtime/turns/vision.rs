@@ -139,6 +139,10 @@ impl Game {
     /// (truesight and blindsight an invisible one too); otherwise the least obscured tile of its
     /// space decides, and an invisible one isn't seen.
     pub(in crate::runtime) fn sees(&self, viewer: Who, target: Who) -> Sight {
+        // (Inside a creature: seen by nobody else, and it sees that one alone, when it isn't blinded; that one feels whom it has inside.)
+        if self.walled_in(viewer, target) && self.swallower(target) != Some(viewer) {
+            return Sight::Unseen("inside");
+        }
         let feet = self.who_dist(viewer, target) as u32 * 5;
         let within = |s: Sense| {
             let r = self.sense_of(viewer, s);

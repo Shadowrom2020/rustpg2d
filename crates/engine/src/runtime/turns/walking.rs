@@ -49,7 +49,7 @@ fn run_along(run: &[TilePos], d: (i32, i32)) -> i32 {
 
 /// How a creature jumps gaps ([`Game::leaper`]): the score its long jump goes by, how many times as far (*Jump*), the feet it
 /// moves in a turn.
-struct Leaper {
+pub(super) struct Leaper {
     score: i32,
     times: f32,
     speed: u32,
@@ -129,7 +129,7 @@ impl Game {
     }
 
     /// How `who` jumps gaps on its long way; None = it doesn't (a flier, a creature bigger than one tile), or this map has none.
-    fn leaper(&self, who: Who, fly: bool) -> Option<Leaper> {
+    pub(super) fn leaper(&self, who: Who, fly: bool) -> Option<Leaper> {
         let gaps = !self.loaded.chasms.is_empty() || self.loaded.map.zones.iter().any(|z| matches!(z.kind, crate::map::ZoneKind::Drop { .. }));
         // (What holds it now, a net, a grapple, passes: its speed without that.)
         (gaps && !fly && self.space_n(who) == 1).then(|| Leaper { score: self.who_jump_score(who), times: self.who_jump_times(who), speed: self.who_speed(who).max(self.who_base_speed(who)) })
@@ -154,7 +154,7 @@ impl Game {
 
     /// The jumps of `who` that land on `land`, within one turn's movement: the tile each begins on (the edge from standing, else
     /// the start of its run-up) and its steps.
-    fn leaps_onto(&self, who: Who, l: &Leaper, land: TilePos) -> Vec<(TilePos, i32)> {
+    pub(super) fn leaps_onto(&self, who: Who, l: &Leaper, land: TilePos) -> Vec<(TilePos, i32)> {
         let mut out = Vec::new();
         for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             if !self.is_drop((land.0 - d.0, land.1 - d.1)) {
@@ -427,7 +427,7 @@ impl Game {
         for spec in specs.iter().filter(|s| s.charge_ft() > 0 && !s.ranged) {
             for foe in foes.iter().copied().filter(|f| self.charge_fits(*f, spec) && !self.fight.as_ref().and_then(|c| c.fighter(*f)).is_some_and(|x| x.down)) {
                 let (at, sn) = (self.space_anchor(foe), self.space_n(foe));
-                for goal in reach.keys().filter(|t| rules::space_dist(rules::space_anchor(**t, n), n, at, sn) <= spec.reach.max(1)) {
+                for goal in reach.keys().filter(|t| rules::space_dist(rules::space_anchor(**t, n), n, at, sn) <= spec.reach.max(1) && !self.spaces_walled_off((rules::space_anchor(**t, n), n), (at, sn))) {
                     let Some(way) = self.straight_way(who, reach, *goal).filter(|w| best.as_ref().is_none_or(|b| w.len() < b.len())) else { continue };
                     let run: Vec<TilePos> = std::iter::once(here).chain(way.iter().copied()).collect();
                     if straight_run(&run, n, at, sn) >= spec.charge_ft() {
@@ -506,7 +506,7 @@ impl Game {
                 let r = self.melee_spec(foe).map_or(1, |s| s.reach.max(1));
                 let mn = self.space_n(who);
                 let near = |t: TilePos| rules::space_dist(rules::space_anchor(t, mn), mn, fa, fnn) <= r;
-                if near(from) && !near(next) && self.can_strike_leaving(foe) && !self.chasm_apart(foe, who) {
+                if near(from) && !near(next) && self.can_strike_leaving(foe) && !self.chasm_apart(foe, who) && !self.spaces_walled_off((fa, fnn), (rules::space_anchor(from, mn), mn)) {
                     if let Some(spec) = self.melee_spec(foe) {
                         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(foe)) {
                             f.reacted = true;
@@ -571,7 +571,8 @@ impl Game {
             }
             let r = self.melee_spec(foe).map_or(1, |s| s.reach.max(1));
             let mn = self.space_n(who);
-            if rules::space_dist(rules::space_anchor(next, mn), mn, self.space_anchor(foe), self.space_n(foe)) <= r && !self.chasm_apart(foe, who) {
+            let (fa, fnn) = (self.space_anchor(foe), self.space_n(foe));
+            if rules::space_dist(rules::space_anchor(next, mn), mn, fa, fnn) <= r && !self.chasm_apart(foe, who) && !self.spaces_walled_off((fa, fnn), (rules::space_anchor(next, mn), mn)) {
                 if let Some(spec) = self.melee_spec(foe) {
                     if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(foe)) {
                         f.reacted = true;

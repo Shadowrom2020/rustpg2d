@@ -9,6 +9,7 @@
 mod actions;
 mod ai;
 mod ai_cast;
+mod ai_doors;
 mod asked;
 mod attack;
 mod auras;

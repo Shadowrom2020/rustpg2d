@@ -44,10 +44,10 @@ impl Game {
         self.project.db.lock_of(inst).cloned()
     }
 
-    /// The lock of entity `i` if it is open and can be locked again.
+    /// The lock of entity `i` if it is open and can be locked again (not when it was broken open).
     pub(super) fn relockable(&self, i: usize) -> Option<LockSpec> {
         let e = &self.loaded.entities[i];
-        if !e.prop.unlocked || !e.active {
+        if !e.prop.unlocked || !e.active || self.object_broken(i) {
             return None;
         }
         let inst = self.loaded.map.entity(e.uid)?;

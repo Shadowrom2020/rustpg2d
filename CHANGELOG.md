@@ -6,6 +6,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **Eight spells** in the starter library, as content: *Message*, *Animal Messenger*, *Hallucinatory Terrain*, *Creation*, *Dream*, *Legend
+  Lore*, *Reincarnate* and *Project Image*, in thin versions ([what each does](Documentation/manual/19-srd-rules.md#the-8-spells-of-048)):
+  297 of the SRD's 339. The sorcerer's Draconic Spells now include *Legend Lore*.
 - **What events did, in the Play tab:** the *Debug* panel lists the events of the running game with what each action changed (a flag from off to
   on, a variable, a quest's step, an item), marks the flags, variables and quests changed in the last seconds with the event that did it, and
   shows an event action by action, back and forward; a click goes to where the event is written. Five switches draw over the game: zones and
@@ -86,6 +89,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   (`models/*_made.glb`, library content). Every model drawn from a body's file has them (an outlaw, a farmer or an orc chief handed a spear stands
   with it upright too).
 
+- **Doors in a monster's way:** in a fight an enemy that knows of someone behind a shut door goes for it. One with wits (Intelligence 5 or more, no beast)
+  opens a door that isn't locked, or whose key it carries, and attacks a locked one; a strong one (Strength 15 or more), an undead and a construct attack it;
+  a wolf or a rat does nothing about it, as before. A short way round is walked instead, a chest or another thing is never attacked, nor a door
+  that leads out of the map. A fight begins and goes on through such a door, where it ended before ("Your foes can't reach you.").
+
 ### Changed
 - **The example's old mine was drawn anew:** broad caves for a party of four (52 x 32 tiles in place of 28 x 20), with the crack now twelve
   tiles long, so those who can jump it have room to land beside each other, a plank bridge over it for those who cannot (followers walk, they do
@@ -95,6 +103,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ### Fixed
+- **A long reach went through walls and shut doors:** a melee attack over two tiles or more (a glaive, a giant's arm), an opportunity attack and a readied
+  one with it, now stop at what stops a shot; over a table or a fence they reach as before.
+- **Someone pressed against a shut door or a thin wall when a fight began stood on both sides of it** and could walk on through it: they now begin on
+  the tile beside it on their own side.
+- **A door broken open could be shut again** (and then never broken any more): it stays open, E says "The door is broken."
 - **Jumping pits and chasms in a fight:** the far side was within reach only from a spot already in line with the jump, on even ground, with the
   shortest walk to the edge being the run-up itself; from anywhere else (the crack in the old mine, with its rubble) the move said *Too far*. Now a move past the gap
   walks the run-up as part of the way, also a step back for it and over difficult ground, as long as the movement lasts. The tiles reached by a jump are green, the

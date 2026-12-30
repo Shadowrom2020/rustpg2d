@@ -992,10 +992,33 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
   *Alarm*, *Magic Mouth*, *Glyph of Warding* first (they show whether the design holds), then *Symbol*, *Programmed Illusion*,
   *Contingency*, *Private Sanctum*, *Forbiddance*, *Hallow*, *Guards and Wards*, *Antipathy/Sympathy*.
 
+  **Plan (agreed 2026-12-30).** A ward is a saved thing of a map (`MapsState`): it lies on tiles or on a placed thing, goes off
+  when someone enters or uses it (anyone, not the party, the party, chosen types), and then gives a blow (a trap's), casts a
+  stored spell at the DC it was laid with, calls a script function or holds a lasting area; it ends by the game's clock or by
+  *Dispel Magic* only. Laid from a spell's *Script* part (no new casting window) and by an action / script function for creators.
+  Pieces in order: the ward saved and drawn; tripping (exploring, fights, pushes, using a thing); *Lay ward* / *End ward* and the
+  script functions (*Alarm*, *Magic Mouth* work here); the blow and the stored spell; finding, *Detect Magic*, dispelling one
+  (*Glyph of Warding*: stop and judge the design); areas that outlive a map change, keep-out outside fights, no teleporting in
+  (*Private Sanctum*, *Forbiddance*, *Hallow*, *Antipathy/Sympathy*); *Contingency* as an effect on the caster (below half, or at 0).
+  **Decided:** a stored spell costs its own slot; foes do not notice or walk round the party's wards; *Guards and Wards* is left
+  out; a tripped glyph starts a fight when it harms a hostile creature that can reach the party. The party never trips its own.
+
 - [ ] The spells left out — `feature/remaining-spells` (a list first)
 
   **Goal.** Of the spells the manual's `19-srd-rules.md` lists as left out, every one that needs only a small piece gets
   it; the others stay out with their reason. The list sorts them by the piece they need, so one piece brings several spells.
+
+  **The list (agreed 2026-12-30).** 50 are missing: 11 are the waiting wards, *Magic Jar* is possession (left out). Of the other 38:
+  - *Content only (8, first):* Message, Animal Messenger, Dream, Legend Lore, Creation, Project Image, Hallucinatory Terrain,
+    Reincarnate (the species stays: text only). Thin versions are welcome, the simplification said in the manual.
+  - *By piece (15):* P1 speed boons count while exploring (Phantom Steed, Meld into Stone; mends Longstrider); P2 gone at once
+    (Imprisonment); P3 a body keeps (Gentle Repose); P4 a store opened anywhere, saved (Secret Chest, Demiplane, Instant Summons);
+    P5 creatures made or won by script (Planar Ally, Planar Binding, Awaken, Simulacrum: on this map only, as *Animate Dead*;
+    coming along to other maps is an item of its own, not this one); P6 an area that opens a wall or parts water (Passwall, Stone
+    Shape, Control Water: any wall, never the map's edge, a map setting forbids it); P7 walking on water (Water Walk).
+  - *Stay out (15):* Identify, Arcanist's Magic Aura (unidentified items); Illusory Script, Purify Food and Drink, Nondetection,
+    Telepathic Bond, Sequester, Find the Path (nothing to act on); Water Breathing (no underwater places); Move Earth, Mirage
+    Arcane (the ground's shape); Plane Shift, Gate, Astral Projection (no planes); Clone.
 
 - [ ] Swallowing and possession — `feature/swallow-possess` (a look first: is it easily doable?)
 
@@ -1004,12 +1027,25 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
   says what each needs on top of what is there (*Apart* for someone out of the world, charm and control for a body that
   acts for another) and whether it is small; built only if it is.
 
+  **The look (agreed 2026-12-30).** *Swallowing* is built (medium): giant frog, giant toad, behir, purple worm, remorhaz,
+  tarrasque, kraken. The swallowed one is apart from all but the swallower, moves with it, is not drawn, may attack or cast on
+  the swallower only (blinded, restrained), and is thrown up after enough damage from inside or when the swallower dies; a
+  teleport gets out. The cube's and the mound's Engulf stay. *Possession* is left out (one monster, and a fighter cannot change
+  side today; *Dominate* needs the same piece: an item of its own if ever wanted); the ghost only goes *Apart* into its victim.
+
 - [ ] Doors in a monster's way — `feature/monsters-and-doors` (a plan first)
 
   **Goal.** A monster that knows an enemy is behind a door attacks the door (the maintainer, 2026-12-28: "Monsters shouldn't
   target chests, but doors if they realize there's an enemy behind it"). Never chests or other things. *Knows* is what the
   engine already has for a monster noticing someone (seen before the door shut, heard in a fight); which monsters do it
   (not beasts without the wits or the strength) is the plan's question.
+
+  **Plan (agreed 2026-12-30).** A monster that knows a foe and has no way to it (or one more than 6 steps longer than through
+  the door) goes to the first shut door on the way: with wits (Intelligence 5+, not Tiny, no beast, ooze, plant or swarm) it
+  opens an unlocked one and attacks a locked one; strong (Strength 15+) or undead or construct it attacks; the rest do nothing.
+  Never a chest, another thing or a way out of the map. A fight may start and go on through such a door; a broken door stays
+  open. With it: a melee reach no longer strikes through a shut door or a wall. After it, a small item: the party opens and
+  shuts doors in a fight.
 
 ## 0.49.0 — Places with depth
 
@@ -1112,6 +1148,12 @@ Each item starts with a list: what is missing, what one piece each needs, and wh
   **Design (to be settled in the plan).** Files found by the line (a folder per language, named by the line's key, so
   nothing has to be linked by hand), a column in the translation table showing which lines have a voice, a line played
   from the conversation editor; the example ships a handful of lines as a sample only if the maintainer provides them.
+
+  **The first sample (the maintainer, 2026-12-30).** `assets/voice_samples/Elder_first_greeting.mp3` (copied from their Downloads; their own AI-made voice, 3 s, mono,
+  24 kHz): the elder's first greeting in the strange lights quest, "Ah, a traveller! Welcome to Emberbrook." The line in the
+  game ends ", {speaker}." (the hero's name), which a recorded voice cannot say: the plan must say how a line with a placeholder
+  is voiced (the voice says the line without it, the text shows it). Converted to Ogg when the item is built (the engine plays
+  `.wav` and `.ogg`); the file is the maintainer's and is only read.
 
 - [ ] A wider bestiary — `feature/wider-bestiary` (a plan first; the maintainer, 2026-12-28)
 

@@ -76,6 +76,11 @@ impl Game {
     /// The current fighter attacks the object on tile `t` (Attack chosen, the cursor on it): with the first of its attacks that reaches
     /// it, or the weapon thrown when Attack › Throw was chosen or it has nothing else (a flask).
     pub(super) fn strike_object_at(&mut self, t: TilePos) -> Result<(), &'static str> {
+        self.strike_object_with(t, false)
+    }
+
+    /// [`Self::strike_object_at`]; `harming`: only with an attack that can do it any harm (the AI's choice).
+    pub(super) fn strike_object_with(&mut self, t: TilePos, harming: bool) -> Result<(), &'static str> {
         let c = self.fight.as_ref().ok_or("No fight")?;
         let (who, throw) = (c.current().who, c.attack_mode == Some(true));
         let i = self.object_at(t).ok_or("No one there")?;
@@ -85,12 +90,13 @@ impl Game {
         }
         let (dist, clear) = (self.object_dist(who, i), self.clear_to_object(self.who_tile(who), i));
         let mut specs = if throw { self.attack_specs(who) } else { self.plain_specs(who) };
-        specs.retain(|s| (!throw || s.thrown) && !s.net && self.attack_fits(who, s));
+        let object = self.object_of(i).filter(|_| harming);
+        specs.retain(|s| (!throw || s.thrown) && !s.net && self.attack_fits(who, s) && object.as_ref().is_none_or(|o| s.can_harm_object(o)));
         let near = |s: &&AttackSpec| if s.ranged { dist <= s.long.max(s.range) } else { dist <= s.reach.max(1) };
         if !specs.iter().any(|s| near(&s)) {
             return Err("Out of reach");
         }
-        let spec = specs.iter().filter(near).filter(|s| !s.ranged || clear).min_by_key(|s| s.ranged == (dist <= 1)).cloned().ok_or("No line of sight")?;
+        let spec = specs.iter().filter(near).filter(|s| clear || (!s.ranged && dist <= 1)).min_by_key(|s| s.ranged == (dist <= 1)).cloned().ok_or("No line of sight")?;
         if !self.pay_ammo(who, &spec) {
             return Err("Out of ammunition");
         }
@@ -180,7 +186,7 @@ impl Game {
     }
 
     /// `who` turns to object `i`.
-    fn faces_object(&mut self, who: Who, i: usize) {
+    pub(super) fn faces_object(&mut self, who: Who, i: usize) {
         let d = self.loaded.entities[i].body.pos - self.who_pos(who);
         if let Some(f) = crate::entity::Facing::from_vec(d.x, d.y) {
             match self.who_index(who) {

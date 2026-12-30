@@ -99,6 +99,7 @@ mod mirrored_door;
 mod missing_spells;
 mod monster_spells;
 mod monster_tricks;
+mod monsters_and_doors;
 mod multiattack;
 mod multiclass;
 mod on_top;

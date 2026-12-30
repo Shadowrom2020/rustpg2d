@@ -343,6 +343,11 @@ impl Game {
         if !retreating && prey.is_empty() && self.ai_wall_step(me.who, &foes) {
             return;
         }
+        // A shut door between it and every foe: opened, or broken down (`ai_doors.rs`).
+        if !retreating && prey.is_empty() && self.ai_door_step(me.who, me.side, &foes) {
+            return;
+        }
+        let turn = self.fight.as_ref().map_or(turn, |c| c.turn.clone());
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.
         if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged || turn.attacks_on() || !prey.is_empty()) && (!specs.is_empty() || act_r > 0 || !prey.is_empty()) {
             let reach = self.reachable(me.who);
@@ -393,7 +398,13 @@ impl Game {
                     }
                 } else {
                     let r = if !prey.is_empty() { prey_r } else if specs.is_empty() { act_r } else { specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max().unwrap_or(1) };
-                    if near <= r {
+                    // (Within a long reach only past no wall and no shut door; a save action's range asks for none of it.)
+                    let meets = |w: &Who| {
+                        let (at, sn) = (self.space_anchor(*w), self.space_n(*w));
+                        let me = (crate::srd::combat::space_anchor(*t, mn), mn);
+                        crate::srd::combat::space_dist(me.0, mn, at, sn) <= r && !self.spaces_walled_off(me, (at, sn))
+                    };
+                    if near <= r && (near <= 1 || (specs.is_empty() && prey.is_empty()) || foes.iter().any(meets)) {
                         *cost as i32
                     } else {
                         1000 + way(t) * 10 + *cost as i32 / 5
@@ -462,9 +473,10 @@ impl Game {
         if self.fight.as_ref().is_none_or(|c| c.turn.ai_walked) {
             return false;
         }
-        let tiles: Vec<TilePos> = foes.iter().filter(|f| focus || !self.fight.as_ref().and_then(|c| c.fighter(**f)).is_some_and(|x| x.down)).flat_map(|f| self.who_space(*f)).collect();
+        let spaces: Vec<(TilePos, i32)> = foes.iter().filter(|f| focus || !self.fight.as_ref().and_then(|c| c.fighter(**f)).is_some_and(|x| x.down)).map(|f| (self.space_anchor(*f), self.space_n(*f))).collect();
         let mn = self.space_n(who);
-        self.reachable(who).keys().any(|t| tiles.iter().any(|f| crate::srd::combat::space_dist(crate::srd::combat::space_anchor(*t, mn), mn, *f, 1) <= reach))
+        let meets = |a: TilePos, f: &(TilePos, i32)| crate::srd::combat::space_dist(a, mn, f.0, f.1) <= reach && !self.spaces_walled_off((a, mn), *f);
+        self.reachable(who).keys().any(|t| spaces.iter().any(|f| meets(crate::srd::combat::space_anchor(*t, mn), f)))
     }
 
     /// Speed (feet) for Dash: the creature's speed.

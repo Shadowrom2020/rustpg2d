@@ -95,6 +95,12 @@ impl Game {
             return true;
         }
         if self.door_open(i) {
+            // Broken: nothing shuts it any more.
+            if self.object_broken(i) {
+                self.ui.toast(crate::lang::tr_ui("The door is broken.").into_owned());
+                self.fire(GameEvent::Interact, Source::Entity(uid));
+                return true;
+            }
             // With its key closing it locks it.
             if self.try_relock(i, None) {
                 return true;
@@ -139,7 +145,7 @@ impl Game {
 
     /// Whether character `i` may walk through closed door `d`: it isn't locked, or the character
     /// carries its key.
-    fn npc_may_open(&self, i: usize, d: usize) -> bool {
+    pub(super) fn npc_may_open(&self, i: usize, d: usize) -> bool {
         match self.active_lock(d) {
             None => true,
             Some(l) => !l.key.is_empty() && self.bag_of(&self.loaded.entities[i]).iter().any(|s| s.item == l.key),
@@ -167,15 +173,33 @@ impl Game {
             return;
         }
         let Some((d, _)) = self.npc_doors_for(i).into_iter().find(|(_, tiles)| tiles.contains(&tile)) else { return };
-        let relock = self.active_lock(d).is_some();
-        if relock {
+        let uid = self.loaded.entities[d].uid;
+        let relock = self.open_shut_door(d);
+        self.npc_doors.push(NpcDoor { uid, relock, clear: 0.0 });
+    }
+
+    /// A character opens door `d`, with its key when it is locked (true: it was).
+    pub(super) fn open_shut_door(&mut self, d: usize) -> bool {
+        let locked = self.active_lock(d).is_some();
+        if locked {
             self.loaded.entities[d].prop.unlocked = true;
         }
         self.set_prop_state(d, OPEN);
-        let (uid, at) = (self.loaded.entities[d].uid, self.loaded.entities[d].body.pos);
+        let at = self.loaded.entities[d].body.pos;
         let sfx = self.project.config.sfx.portal.clone();
         self.sound_from(&sfx, at);
-        self.npc_doors.push(NpcDoor { uid, relock, clear: 0.0 });
+        locked
+    }
+
+    /// The doors on this map that are shut and in the way (no curtain), locked or not, but those that lead out of the map, and the
+    /// tiles each covers.
+    pub(super) fn shut_doors(&self) -> Vec<(usize, Vec<TilePos>)> {
+        let ts = self.ts();
+        (0..self.loaded.entities.len())
+            .filter(|&d| self.loaded.entities[d].active && self.loaded.entities[d].solid && self.is_door(d) && !self.door_open(d) && self.door_way_out(d).is_none())
+            .map(|d| (d, Occupancy::covered(self.loaded.entities[d].body.rect(), ts).collect::<Vec<_>>()))
+            .filter(|(_, tiles)| !tiles.is_empty())
+            .collect()
     }
 
     /// The closed doors on this map a click's route takes the hero through (they open as the hero
@@ -234,6 +258,10 @@ impl Game {
     }
 
     fn close_npc_door(&mut self, i: usize, relock: bool) {
+        // (Broken meanwhile: it stays open.)
+        if self.object_broken(i) {
+            return;
+        }
         if relock {
             self.apply_lock(i);
         } else {

@@ -6,11 +6,11 @@ def stage(t):
     proj = t.example()
     # (Late in the morning: the village's intro is played on a new game's first hours only.)
     late = ["testsetup hour 10", "wait 0.3"]
-    talk = ["play village 34 23 setup", "wait 2", "key up", "wait 0.3"] + ["key e", "wait 1.5"] * 6
+    talk = ["play village 34 23 setup", "wait 6", "key up", "wait 0.3"] + ["key e", "wait 1.5"] * 6
 
     s = t.editor(proj, "quest")
     s.check("without a game", "playdebug", has="no game is running")
-    s.do(*late, "play village 34 23 setup", "wait 2")
+    s.do(*late, "play village 34 23 setup", "wait 6")
     s.check("off at first, nothing drawn", "playdebug", has="[playdebug] off overlays=- ")
     s.check("the panel and the overlays by their buttons", ["clickon Debug", "wait 0.6", "clickon Zones and events", "wait 0.3", "clickon Hitboxes", "wait 0.3", "clickon Use spots", "wait 0.6", "playdebug"], has="on overlays=zones,hitboxes,spots ")
     s.shot("1-zones-hitboxes-spots")
@@ -36,9 +36,9 @@ def stage(t):
     g.run()
 
     z = t.editor(proj, "zone")
-    z.do(*late, "play wilds 3 508 setup", "wait 2", "playdebug on", "playdebug zones on", "playdebug hitboxes on", "keyhold down 1", "wait 1.3", "keyhold up 2", "wait 2.6")
+    z.do(*late, "play wilds 3 508 setup", "wait 6", "playdebug on", "playdebug zones on", "playdebug hitboxes on", "keyhold down 1", "wait 1.3", "keyhold up 2", "wait 2.6")
     z.check("walking into a zone: its flag and its event", "playdebug", match=r"by event \d+: flag signpost_found_wilds: off -> on[\s\S]*event \d+: [^\n]*wilds, zone \S+  [^\n]*\[flag signpost_found_wilds: off -> on\]")
     z.shot("3-a-zones-event")
     z.check("its place is a link to the zone on its map", ["clickon wilds, zone signpost_near_wilds", "wait 1", "status"], match=r"focus=\S*map:wilds")
-    z.check("started again: a new record, the overlays off", ["play again", "wait 2", "playdebug"], has="off overlays=- ", hasnt="signpost_found_wilds")
+    z.check("started again: a new record, the overlays off", ["play again", "wait 6", "playdebug"], has="off overlays=- ", hasnt="signpost_found_wilds")
     z.run()

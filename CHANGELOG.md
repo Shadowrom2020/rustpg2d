@@ -108,6 +108,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   A creature squeezed into a narrow opening, or with a part of its space on difficult ground, now also pays for it.
 - **The marks of a move in the dark:** the reachable tiles, the jumps' landings, the way, a spell's area and the cursor in a fight, and outside fights the way of a click and the
   pointer's tile, were dimmed with the world and hardly seen in an unlit place. They are drawn over the darkness now, in their own colours; the world stays as dark as it was.
+- **Whose turn it is in the dark:** the gold ring of the fighter whose turn it is keeps its colour in an unlit place too, so one sees where one's own figure stands. The other
+  fighters' rings and all figures stay as dark as the place they are in.
 - **A teleport into a zone counts as entering it:** a *Teleport* to a spawn point of the same map (an event, `teleport()`, a portal), a
   fall's landing, a fall into a chasm and the climb out of it now run the *Enter* events of the zones there and the *Leave* events of those left, as walking does, and
   a quest step that asks to reach the zone is done; a trap there springs. A portal, a drop or a way out one is put down in doesn't lead on. Events that

@@ -293,7 +293,7 @@ the map (a tile is 5 feet, 1.5 m). Take your time: while you fight, the world's 
 each round moves it on by six seconds (people elsewhere in the village, timers, the time of day).
 Outside fights too the world waits while a window is open: no clock and no countdown runs while you look into the bag or the map.
 
-**Your turn** (and each companion's, unless you handed it to the AI):
+**Your turn** (and each companion's, unless you handed it to the AI; a gold ring on the ground, seen in the dark too, marks whose turn it is):
 
 - **Move** up to your speed (30 ft = 9 m = 6 tiles; the blue tiles show where you reach, the green ones where a jump takes you; they show in the dark too): move the
   **cursor** with the arrows (or point with the mouse) and press E / Enter (or click). The line

@@ -570,6 +570,7 @@
 /icons/spells/aid.png
 /icons/spells/alter-self.png
 /icons/spells/animal-friendship.png
+/icons/spells/animal-messenger.png
 /icons/spells/animal-shapes.png
 /icons/spells/animate-dead.png
 /icons/spells/animate-objects.png
@@ -627,6 +628,7 @@
 /icons/spells/create-food-and-water.png
 /icons/spells/create-or-destroy-water.png
 /icons/spells/create-undead.png
+/icons/spells/creation.png
 /icons/spells/cure-wounds.png
 /icons/spells/dancing-lights.png
 /icons/spells/darkness.png
@@ -652,6 +654,7 @@
 /icons/spells/dominate-monster.png
 /icons/spells/dominate-person.png
 /icons/spells/dragons-breath.png
+/icons/spells/dream.png
 /icons/spells/druidcraft.png
 /icons/spells/earthquake.png
 /icons/spells/eldritch-blast.png
@@ -702,6 +705,7 @@
 /icons/spells/guidance.png
 /icons/spells/guiding-bolt.png
 /icons/spells/gust-of-wind.png
+/icons/spells/hallucinatory-terrain.png
 /icons/spells/harm.png
 /icons/spells/haste.png
 /icons/spells/heal.png
@@ -726,6 +730,7 @@
 /icons/spells/irresistible-dance.png
 /icons/spells/jump.png
 /icons/spells/knock.png
+/icons/spells/legend-lore.png
 /icons/spells/lesser-restoration.png
 /icons/spells/levitate.png
 /icons/spells/light.png
@@ -747,6 +752,7 @@
 /icons/spells/mass-suggestion.png
 /icons/spells/maze.png
 /icons/spells/mending.png
+/icons/spells/message.png
 /icons/spells/meteor-swarm.png
 /icons/spells/mind-blank.png
 /icons/spells/mind-spike.png
@@ -770,6 +776,7 @@
 /icons/spells/prismatic-spray.png
 /icons/spells/prismatic-wall.png
 /icons/spells/produce-flame.png
+/icons/spells/project-image.png
 /icons/spells/protection-from-energy.png
 /icons/spells/protection-from-evil-and-good.png
 /icons/spells/protection-from-poison.png
@@ -778,6 +785,7 @@
 /icons/spells/ray-of-frost.png
 /icons/spells/ray-of-sickness.png
 /icons/spells/regenerate.png
+/icons/spells/reincarnate.png
 /icons/spells/remove-curse.png
 /icons/spells/resilient-sphere.png
 /icons/spells/resistance.png
@@ -2966,6 +2974,7 @@
 /textures/fx/fx_aid.png
 /textures/fx/fx_alter-self.png
 /textures/fx/fx_animal-friendship.png
+/textures/fx/fx_animal-messenger.png
 /textures/fx/fx_animal-shapes.png
 /textures/fx/fx_animate-dead.png
 /textures/fx/fx_animate-objects.png
@@ -3023,6 +3032,7 @@
 /textures/fx/fx_create-food-and-water.png
 /textures/fx/fx_create-or-destroy-water.png
 /textures/fx/fx_create-undead.png
+/textures/fx/fx_creation.png
 /textures/fx/fx_cure-wounds.png
 /textures/fx/fx_dancing-lights.png
 /textures/fx/fx_darkness.png
@@ -3048,6 +3058,7 @@
 /textures/fx/fx_dominate-monster.png
 /textures/fx/fx_dominate-person.png
 /textures/fx/fx_dragons-breath.png
+/textures/fx/fx_dream.png
 /textures/fx/fx_druidcraft.png
 /textures/fx/fx_earthquake.png
 /textures/fx/fx_eldritch-blast.png
@@ -3097,6 +3108,7 @@
 /textures/fx/fx_guidance.png
 /textures/fx/fx_guiding-bolt.png
 /textures/fx/fx_gust-of-wind.png
+/textures/fx/fx_hallucinatory-terrain.png
 /textures/fx/fx_harm.png
 /textures/fx/fx_haste.png
 /textures/fx/fx_heal.png
@@ -3121,6 +3133,7 @@
 /textures/fx/fx_irresistible-dance.png
 /textures/fx/fx_jump.png
 /textures/fx/fx_knock.png
+/textures/fx/fx_legend-lore.png
 /textures/fx/fx_lesser-restoration.png
 /textures/fx/fx_levitate.png
 /textures/fx/fx_light.png
@@ -3142,6 +3155,7 @@
 /textures/fx/fx_mass-suggestion.png
 /textures/fx/fx_maze.png
 /textures/fx/fx_mending.png
+/textures/fx/fx_message.png
 /textures/fx/fx_meteor-swarm.png
 /textures/fx/fx_mind-blank.png
 /textures/fx/fx_mind-spike.png
@@ -3165,6 +3179,7 @@
 /textures/fx/fx_prismatic-spray.png
 /textures/fx/fx_prismatic-wall.png
 /textures/fx/fx_produce-flame.png
+/textures/fx/fx_project-image.png
 /textures/fx/fx_protection-from-energy.png
 /textures/fx/fx_protection-from-evil-and-good.png
 /textures/fx/fx_protection-from-poison.png
@@ -3173,6 +3188,7 @@
 /textures/fx/fx_ray-of-frost.png
 /textures/fx/fx_ray-of-sickness.png
 /textures/fx/fx_regenerate.png
+/textures/fx/fx_reincarnate.png
 /textures/fx/fx_resilient-sphere.png
 /textures/fx/fx_resistance.png
 /textures/fx/fx_resurrection.png

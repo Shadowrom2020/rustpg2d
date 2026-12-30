@@ -1110,6 +1110,14 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("shapechange", "Shapechange", 9, "transmutation", "Action", true, false, &["druid", "wizard"], &[]),
     ("true-polymorph", "True Polymorph", 9, "transmutation", "Action", true, false, &["bard", "warlock", "wizard"], &[]),
     ("wish", "Wish", 9, "conjuration", "Action", false, false, &["sorcerer", "wizard"], &["1d10", "2d4"]),
+    ("message", "Message", 0, "transmutation", "Action", false, false, &["bard", "druid", "sorcerer", "wizard"], &[]),
+    ("animal-messenger", "Animal Messenger", 2, "enchantment", "Action", false, true, &["bard", "druid", "ranger"], &[]),
+    ("hallucinatory-terrain", "Hallucinatory Terrain", 4, "illusion", "Minutes(10)", false, false, &["bard", "druid", "warlock", "wizard"], &[]),
+    ("creation", "Creation", 5, "illusion", "Minutes(1)", false, false, &["sorcerer", "wizard"], &[]),
+    ("dream", "Dream", 5, "illusion", "Minutes(1)", false, false, &["bard", "warlock", "wizard"], &["3d6"]),
+    ("legend-lore", "Legend Lore", 5, "divination", "Minutes(10)", false, false, &["bard", "cleric", "wizard"], &[]),
+    ("reincarnate", "Reincarnate", 5, "necromancy", "Minutes(60)", false, false, &["druid"], &[]),
+    ("project-image", "Project Image", 7, "illusion", "Action", true, false, &["bard", "wizard"], &[]),
 ];
 
 /// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,
@@ -1863,7 +1871,7 @@ fn a_spells_save_and_slots_are_as_its_text_says() {
     assert_eq!(
         has(&|p| matches!(p, Lasting { effect } if effect.opaque)),
         // (An illusion's picture: nobody sees through it.)
-        [says(&["vertical opaque wall", "The wall is opaque", "blocks line of sight"], &[]), vec!["minor-illusion", "silent-image", "major-image"]].concat()
+        [says(&["vertical opaque wall", "The wall is opaque", "blocks line of sight"], &[]), vec!["minor-illusion", "silent-image", "major-image", "hallucinatory-terrain"]].concat()
     );
     assert_eq!(has(&|p| matches!(p, AreaGrows { .. })), says(&["radius increases by"], &[]));
     assert_eq!(has(&|p| matches!(p, RaiseMaxHp { .. })), says(&["Hit Point maximum and current Hit Points increase", "Hit Point maximum also increases"], &[]));

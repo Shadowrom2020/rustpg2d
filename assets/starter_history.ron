@@ -6739,6 +6739,7 @@
                 3954772579103463832,
                 4166944413113884497,
                 5732351769805752631,
+                9573618633902852757,
                 9590399573846931995,
                 11799044711433213142,
                 12203792542413869038,
@@ -73060,6 +73061,21 @@
                 ],
             },
         ),
+        "spell:animal-messenger": (
+            defs: [
+                17342299531445105766,
+            ],
+            files: {
+                "icons/spells/animal-messenger.png": [
+                    14745725961818991468,
+                ],
+            },
+            lang: {
+                "de": [
+                    17667939807206386572,
+                ],
+            },
+        ),
         "spell:animal-shapes": (
             defs: [
                 4626966198314693282,
@@ -74078,6 +74094,21 @@
                 ],
             },
         ),
+        "spell:creation": (
+            defs: [
+                4920325942959654397,
+            ],
+            files: {
+                "icons/spells/creation.png": [
+                    5900437876732861256,
+                ],
+            },
+            lang: {
+                "de": [
+                    17589475624310358250,
+                ],
+            },
+        ),
         "spell:cure-wounds": (
             defs: [
                 13042114767584923253,
@@ -74515,6 +74546,21 @@
             lang: {
                 "de": [
                     9966521841834862789,
+                ],
+            },
+        ),
+        "spell:dream": (
+            defs: [
+                291797148829936906,
+            ],
+            files: {
+                "icons/spells/dream.png": [
+                    7697244391549101156,
+                ],
+            },
+            lang: {
+                "de": [
+                    6306421203575994409,
                 ],
             },
         ),
@@ -75401,6 +75447,21 @@
                 ],
             },
         ),
+        "spell:hallucinatory-terrain": (
+            defs: [
+                2449720646871759506,
+            ],
+            files: {
+                "icons/spells/hallucinatory-terrain.png": [
+                    848357077648483422,
+                ],
+            },
+            lang: {
+                "de": [
+                    4820313731947917542,
+                ],
+            },
+        ),
         "spell:harm": (
             defs: [
                 1082914980006617,
@@ -75848,6 +75909,21 @@
                 ],
             },
         ),
+        "spell:legend-lore": (
+            defs: [
+                5257101038403205375,
+            ],
+            files: {
+                "icons/spells/legend-lore.png": [
+                    14212428762535458965,
+                ],
+            },
+            lang: {
+                "de": [
+                    5368493979025666049,
+                ],
+            },
+        ),
         "spell:lesser-restoration": (
             defs: [
                 4016618373737335965,
@@ -76201,6 +76277,21 @@
             lang: {
                 "de": [
                     14893856340891771363,
+                ],
+            },
+        ),
+        "spell:message": (
+            defs: [
+                10709109651476207043,
+            ],
+            files: {
+                "icons/spells/message.png": [
+                    2558026216575783260,
+                ],
+            },
+            lang: {
+                "de": [
+                    12870688079304710658,
                 ],
             },
         ),
@@ -76605,6 +76696,21 @@
                 ],
             },
         ),
+        "spell:project-image": (
+            defs: [
+                15417642946904159089,
+            ],
+            files: {
+                "icons/spells/project-image.png": [
+                    455814528422286838,
+                ],
+            },
+            lang: {
+                "de": [
+                    3770284014834866888,
+                ],
+            },
+        ),
         "spell:protection-from-energy": (
             defs: [
                 1108250956721418656,
@@ -76747,6 +76853,21 @@
                 "de": [
                     8469057964798200526,
                     14949972811569986501,
+                ],
+            },
+        ),
+        "spell:reincarnate": (
+            defs: [
+                13962297269269846208,
+            ],
+            files: {
+                "icons/spells/reincarnate.png": [
+                    2143901704443808828,
+                ],
+            },
+            lang: {
+                "de": [
+                    16522987917610588244,
                 ],
             },
         ),
@@ -79222,6 +79343,16 @@
                 ],
             },
         ),
+        "texture:fx_animal-messenger": (
+            defs: [
+                8363368214769300132,
+            ],
+            files: {
+                "textures/fx/fx_animal-messenger.png": [
+                    17702902912476595386,
+                ],
+            },
+        ),
         "texture:fx_animal-shapes": (
             defs: [
                 2801476012125671486,
@@ -79802,6 +79933,16 @@
                 ],
             },
         ),
+        "texture:fx_creation": (
+            defs: [
+                13416524493773725336,
+            ],
+            files: {
+                "textures/fx/fx_creation.png": [
+                    7927703794236963955,
+                ],
+            },
+        ),
         "texture:fx_cure-wounds": (
             defs: [
                 231149406166058252,
@@ -80051,6 +80192,16 @@
             files: {
                 "textures/fx/fx_dragons-breath.png": [
                     5332113160840168043,
+                ],
+            },
+        ),
+        "texture:fx_dream": (
+            defs: [
+                17460323230051915670,
+            ],
+            files: {
+                "textures/fx/fx_dream.png": [
+                    1830471237035571899,
                 ],
             },
         ),
@@ -80555,6 +80706,16 @@
                 ],
             },
         ),
+        "texture:fx_hallucinatory-terrain": (
+            defs: [
+                2306256819572680562,
+            ],
+            files: {
+                "textures/fx/fx_hallucinatory-terrain.png": [
+                    9382434370670023513,
+                ],
+            },
+        ),
         "texture:fx_harm": (
             defs: [
                 14419408335134055580,
@@ -80797,6 +80958,16 @@
                 ],
             },
         ),
+        "texture:fx_legend-lore": (
+            defs: [
+                5944682702107166316,
+            ],
+            files: {
+                "textures/fx/fx_legend-lore.png": [
+                    7159982313985077839,
+                ],
+            },
+        ),
         "texture:fx_lesser-restoration": (
             defs: [
                 7094554695546640680,
@@ -81005,6 +81176,16 @@
             files: {
                 "textures/fx/fx_mending.png": [
                     4073187552587142627,
+                ],
+            },
+        ),
+        "texture:fx_message": (
+            defs: [
+                16093674733912111290,
+            ],
+            files: {
+                "textures/fx/fx_message.png": [
+                    4039042521249606260,
                 ],
             },
         ),
@@ -81238,6 +81419,16 @@
                 ],
             },
         ),
+        "texture:fx_project-image": (
+            defs: [
+                7396862014596599158,
+            ],
+            files: {
+                "textures/fx/fx_project-image.png": [
+                    13238964372290892459,
+                ],
+            },
+        ),
         "texture:fx_protection-from-energy": (
             defs: [
                 7739987335713570740,
@@ -81315,6 +81506,16 @@
             files: {
                 "textures/fx/fx_regenerate.png": [
                     9613858948429152002,
+                ],
+            },
+        ),
+        "texture:fx_reincarnate": (
+            defs: [
+                3527976642334279028,
+            ],
+            files: {
+                "textures/fx/fx_reincarnate.png": [
+                    15233682924503315976,
                 ],
             },
         ),
@@ -83127,6 +83328,9 @@
             5062235277063124103,
             16761300520662004183,
         ],
+        "cast_animal_messenger": [
+            2923752270000868041,
+        ],
         "cast_arcane_eye": [
             3887794110075995981,
         ],
@@ -83163,6 +83367,12 @@
         "cast_divination": [
             11803138693561508591,
         ],
+        "cast_dream_message": [
+            2157079479531491783,
+        ],
+        "cast_dream_nightmare": [
+            9883964302706643337,
+        ],
         "cast_fabricate": [
             15377753596145126138,
         ],
@@ -83178,6 +83388,9 @@
         "cast_invisible_hand": [
             5597187315161909082,
         ],
+        "cast_legend_lore": [
+            6258413559252555894,
+        ],
         "cast_locate_creature": [
             6336467747007041940,
         ],
@@ -83192,6 +83405,12 @@
         ],
         "cast_mansion": [
             7687759295638447882,
+        ],
+        "cast_message": [
+            18145793419348215480,
+        ],
+        "cast_project_image": [
+            3220359001161429881,
         ],
         "cast_rain": [
             14396980561564528121,
@@ -83338,6 +83557,9 @@
         "magic_handles": [
             2336163301662879004,
         ],
+        "magic_image_to": [
+            1691775638026707193,
+        ],
         "magic_invisible_hand": [
             13065207780260166793,
         ],
@@ -83359,8 +83581,26 @@
         "magic_lock_tried": [
             14904758561352111727,
         ],
+        "magic_lore_names": [
+            15507129244175243200,
+        ],
+        "magic_lore_things": [
+            8764068721544785999,
+        ],
+        "magic_lore_told": [
+            697987416161927274,
+        ],
+        "magic_merchant": [
+            16738170366030656606,
+        ],
+        "magic_message": [
+            2688072217175137016,
+        ],
         "magic_names": [
             10682653854488888913,
+        ],
+        "magic_nightmare": [
+            17642682551195720160,
         ],
         "magic_no_answer": [
             732916733096893292,
@@ -83404,6 +83644,9 @@
         ],
         "magic_sought": [
             8995457361741655411,
+        ],
+        "magic_speak_to": [
+            7689048458645580492,
         ],
         "magic_speechless": [
             14488183784785706842,

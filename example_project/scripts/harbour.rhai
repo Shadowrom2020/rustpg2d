@@ -118,7 +118,7 @@ fn captain_work_answer() {
 // rogue's class feature: the hero's, or that of the party member who talks to him).
 fn hask_talk() {
     // (A voice from afar, the Message spell's: he pours nothing through the air.)
-    if near(player_x(), player_y(), 3.5).filter(|c| c.title == "Hask").len() == 0 {
+    if near(player_x(), player_y(), 3.5).filter(|c| c.id == "tavern_keeper").len() == 0 {
         say("Hask", "I hear you. Can't pour a mug through the air, though. Come to the bar.");
         return;
     }

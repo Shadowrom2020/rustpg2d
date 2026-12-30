@@ -299,7 +299,7 @@ impl Game {
 
     /// In a fight: whether `who` can use an item now, on its own turn with its Bonus Action (`bonus`: a potion, a poison
     /// applied) or its action free (Fast Hands: either); outside one always.
-    fn fight_use_free(&self, who: Who, bonus: bool) -> Result<(), &'static str> {
+    pub(super) fn fight_use_free(&self, who: Who, bonus: bool) -> Result<(), &'static str> {
         let Some(c) = &self.fight else { return Ok(()) };
         if c.current().who != who || c.current().ai {
             return Err("Not your turn");

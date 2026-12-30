@@ -1,6 +1,6 @@
 //! Doors in a monster's way (and in that of a party member the computer plays, who only opens them): an enemy that knows of a foe it has no way to, or only a much longer one, goes for the first shut door on the
-//! shortest way. One with the wits for it opens a door that isn't locked and strikes a locked one, a strong one strikes it
-//! ([`at_doors`]); the others leave doors alone. Only doors (`PropDef::door`), never a chest or another thing, and never a door that
+//! shortest way. One with the wits for it (its Intelligence alone says so) opens a door that isn't locked, or that it has the key of (its
+//! action), and strikes another locked one; a strong one strikes it ([`at_doors`]); the others leave doors alone. Only doors (`PropDef::door`), never a chest or another thing, and never a door that
 //! leads out of the map. What a door withstands is its object statistics (`burning.rs`, `objects.rs`).
 
 use super::walking::{diagonal_ok, distance_field};
@@ -24,15 +24,18 @@ enum AtDoor {
     Leaves,
 }
 
-/// What a creature with stat block `b` does at a door: opened by one with wits (Intelligence 5 or more, no beast, ooze or plant), broken
-/// down by a strong one (Strength 15 or more), an undead and a construct; nothing by a Tiny one, a swarm and all the others.
+/// The Intelligence from which on a creature knows how a door is opened, whatever it is: a werewolf does, a wolf doesn't.
+const WITS: i32 = 7;
+
+/// What a creature with stat block `b` does at a door: opened by one with wits ([`WITS`]), broken down by a strong one (Strength 15 or
+/// more), an undead and a construct; nothing by a Tiny one, a swarm and all the others without wits.
 fn at_doors(b: &StatBlock) -> AtDoor {
     let kind = b.creature_type.to_ascii_lowercase();
     let is = |k: &str| kind.starts_with(k);
-    if b.size == Size::Tiny || kind.contains("swarm") {
-        AtDoor::Leaves
-    } else if b.abilities.score(Ability::Int) >= 5 && !["beast", "ooze", "plant"].iter().any(|k| is(k)) {
+    if b.abilities.score(Ability::Int) >= WITS {
         AtDoor::Opens
+    } else if b.size == Size::Tiny || kind.contains("swarm") {
+        AtDoor::Leaves
     } else if b.abilities.score(Ability::Str) >= 15 || is("undead") || is("construct") {
         AtDoor::Breaks
     } else {
@@ -40,8 +43,8 @@ fn at_doors(b: &StatBlock) -> AtDoor {
     }
 }
 
-/// Whether a creature with stat block `b` opens doors, in a fight and outside one.
-pub(in crate::runtime) fn opens_doors(b: &StatBlock) -> bool {
+/// Whether a creature with stat block `b` opens doors, in a fight and outside one, a foe or one of the party.
+fn opens_doors(b: &StatBlock) -> bool {
     at_doors(b) == AtDoor::Opens
 }
 
@@ -61,16 +64,30 @@ pub(super) struct WayDoor {
     tiles: Vec<TilePos>,
     /// Whether the creature opens it (else it strikes it).
     opens: bool,
+    /// It is locked: opening it with the key takes the action.
+    locked: bool,
 }
 
 impl Game {
+    /// Whether `who` knows how a door is opened ([`opens_doors`]): the hero does (but in the shape of a beast whose mind it has too).
+    pub(in crate::runtime) fn who_opens_doors(&self, who: Who) -> bool {
+        self.who_block(who).is_none_or(|b| opens_doors(&b))
+    }
+
+    /// Whether `who` opens door `d` as it is: it isn't locked, or `who` carries its key.
+    pub(in crate::runtime) fn door_opens_for(&self, who: Who, d: usize) -> bool {
+        match self.who_index(who) {
+            Some(i) => self.npc_may_open(i, d),
+            None => self.active_lock(d).is_none_or(|l| !l.key.is_empty() && self.carried_count(who, &l.key) > 0),
+        }
+    }
+
     /// The shut doors of this map `who` would open or break to get at its foes.
     fn doors_it_passes(&self, who: Who) -> Vec<WayDoor> {
         // (The hero, played by the computer, has no block but in a beast's shape.)
         let does = self.who_block(who).map_or(AtDoor::Opens, |b| at_doors(&b));
-        // The party opens what isn't locked and breaks nothing by itself.
+        // (The party breaks nothing by itself.)
         let party = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == Side::Party);
-        let me = self.who_index(who);
         if does == AtDoor::Leaves || self.harmless(who) {
             return Vec::new();
         }
@@ -80,9 +97,9 @@ impl Game {
         }
         let specs = self.plain_specs(who);
         let passes = |(door, tiles): (usize, Vec<TilePos>)| {
-            let opens = does == AtDoor::Opens && if party { self.active_lock(door).is_none() } else { me.is_some_and(|me| self.npc_may_open(me, door)) };
+            let opens = does == AtDoor::Opens && self.door_opens_for(who, door);
             let breaks = || !party && self.object_of(door).is_some_and(|o| specs.iter().any(|s| s.can_harm_object(&o)));
-            (opens || breaks()).then_some(WayDoor { door, tiles, opens })
+            (opens || breaks()).then(|| WayDoor { locked: self.active_lock(door).is_some(), door, tiles, opens })
         };
         shut.into_iter().filter_map(passes).collect()
     }
@@ -120,8 +137,8 @@ impl Game {
         None
     }
 
-    /// A fighter's step at the shut door that keeps it from its foes `foes`: up to it, then it opens it (free: it may walk on; one a
-    /// turn), or, an enemy, strikes it with what is left of its action. Not while it can shoot at one from where it can go. True when it
+    /// A fighter's step at the shut door that keeps it from its foes `foes`: up to it, then it opens it (free, one a turn; a locked one
+    /// with its key by its action) and may walk on, or, an enemy, strikes it with what is left of its action. Not while it can shoot at one from where it can go. True when it
     /// did something.
     pub(super) fn ai_door_step(&mut self, me: Who, foes: &[Who]) -> bool {
         let Some(c) = &self.fight else { return false };
@@ -142,7 +159,7 @@ impl Game {
             }
         }
         let near = way.tiles.iter().map(|t| self.dist_to(me, *t)).min().unwrap_or(i32::MAX);
-        if way.opens && near <= 1 && !turn.interacted {
+        if way.opens && near <= 1 && !(if way.locked { turn.action } else { turn.interacted }) {
             self.opens_in_fight(me, way.door);
             return true;
         }
@@ -194,12 +211,21 @@ impl Game {
         true
     }
 
-    /// `me` opens door `d` in a fight (with its key when it is locked) and may walk on. It stays open: nobody shuts it behind them.
+    /// `me` opens door `d` in a fight (a locked one with its key: its action) and may walk on. It stays open: nobody shuts it behind them.
     fn opens_in_fight(&mut self, me: Who, d: usize) {
         self.faces_object(me, d);
-        self.open_shut_door(d);
+        let locked = self.active_lock(d).is_some();
+        if locked && self.in_party(me) {
+            // (With its own key, as when the player does it: used up when the lock says so.)
+            self.locks.hands = Some(me);
+            self.unlock_and_open(d);
+            self.locks.hands = None;
+        } else {
+            self.open_shut_door(d);
+        }
         if let Some(c) = &mut self.fight {
-            c.turn.interacted = true;
+            *(if locked { &mut c.turn.action } else { &mut c.turn.interacted }) = true;
+            c.turn.unlocked = locked;
             c.turn.ai_walked = false;
         }
         self.door_moved(me, true);
@@ -223,17 +249,21 @@ mod tests {
         use AtDoor::*;
         for (what, kind, size, str_, int, does) in [
             ("a goblin", "fey (goblinoid)", Size::Small, 8, 10, Opens),
-            ("an ogre", "giant", Size::Large, 19, 5, Opens),
-            ("one with less wit than an ogre", "giant", Size::Huge, 19, 4, Breaks),
+            ("an ogre", "giant", Size::Large, 19, 5, Breaks),
+            ("a gnoll", "fiend", Size::Medium, 14, 6, Leaves),
+            ("one with just wit enough", "giant", Size::Large, 18, 7, Opens),
+            ("a werewolf", "monstrosity (lycanthrope)", Size::Medium, 16, 10, Opens),
             ("a wolf", "beast", Size::Medium, 14, 3, Leaves),
             ("a bear", "beast", Size::Large, 19, 2, Breaks),
-            ("a clever beast", "Beast (dinosaur)", Size::Medium, 10, 8, Leaves),
+            ("a clever beast", "Beast (dinosaur)", Size::Medium, 10, 8, Opens),
             ("a zombie", "undead", Size::Medium, 13, 3, Breaks),
-            ("a skeleton", "undead", Size::Medium, 10, 6, Opens),
+            ("a skeleton", "undead", Size::Medium, 10, 6, Breaks),
             ("a small construct", "construct", Size::Small, 6, 1, Breaks),
             ("an ooze", "ooze", Size::Large, 14, 6, Leaves),
-            ("a strong plant", "plant", Size::Huge, 23, 12, Breaks),
-            ("an imp's cousin", "fiend (devil)", Size::Tiny, 20, 11, Leaves),
+            ("a treant", "plant", Size::Huge, 23, 12, Opens),
+            ("a strong plant", "plant", Size::Large, 18, 5, Breaks),
+            ("an imp", "fiend (devil)", Size::Tiny, 6, 11, Opens),
+            ("a strong Tiny one", "fiend", Size::Tiny, 20, 6, Leaves),
             ("rats", "swarm of tiny beasts", Size::Medium, 18, 6, Leaves),
             ("crawling claws", "swarm of tiny undead", Size::Medium, 14, 5, Leaves),
         ] {
@@ -241,7 +271,7 @@ mod tests {
         }
     }
 
-    /// Whoever in the example has a daily routine or walks rounds, and is no beast, opens the doors on the way (without a stat block: a
+    /// Whoever in the example has a daily routine or walks rounds, and has the wits, opens the doors on the way (without a stat block: a
     /// commoner's).
     #[test]
     fn the_examples_people_open_the_doors_on_their_daily_ways() {
@@ -255,13 +285,13 @@ mod tests {
                 let block = e.stats.clone().or_else(|| project.db.character(&e.def).and_then(|c| c.stats.clone())).unwrap_or_else(crate::srd::commoner);
                 n += 1;
                 if !opens_doors(&block) {
-                    shut_in.push((name.clone(), e.def.clone(), block.creature_type.clone()));
+                    shut_in.push((name.clone(), e.def.clone(), block.creature_type.clone(), block.abilities.score(Ability::Int)));
                 }
             }
         }
         assert!(n > 20, "{n} people with a routine");
         assert!(shut_in.iter().all(|x| x.2.to_ascii_lowercase().starts_with("beast")), "{shut_in:?}");
-        eprintln!("{n} with a routine; beasts that open no door: {shut_in:?}");
+        eprintln!("{n} with a routine; who opens no door: {shut_in:?}");
     }
 
     #[test]

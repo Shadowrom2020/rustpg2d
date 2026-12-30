@@ -10,7 +10,6 @@ mod actions;
 mod ai;
 mod ai_cast;
 mod ai_doors;
-pub(in crate::runtime) use ai_doors::opens_doors;
 mod asked;
 mod attack;
 mod auras;
@@ -21,6 +20,7 @@ mod doors;
 mod downed;
 mod dying;
 mod ending;
+mod eyes;
 mod features;
 mod mastery;
 mod monster_actions;
@@ -39,6 +39,7 @@ pub(super) use actions::TurnAct;
 pub(super) use attack::*;
 pub(super) use begin::*;
 pub(super) use casting::CastAt;
+pub(super) use doors::NO_WITS;
 pub(super) use said::{Said, Taken};
 pub(super) use walking::*;
 
@@ -72,6 +73,8 @@ pub(in crate::runtime) struct Turns {
     pub(in crate::runtime) dying: Vec<dying::Dying>,
     /// A member is walked alone because the hero is dying: the whole party walks again when they are up.
     pub(in crate::runtime) handed_on: bool,
+    /// Whose eyes the screen shows ([`Game::eyes`]).
+    pub(in crate::runtime) eyes: eyes::Eyes,
 }
 
 /// How far (tiles) from where it starts a fight draws everyone in.
@@ -178,6 +181,8 @@ pub(super) struct Turn {
     /// The free object interaction is used (drawing or stowing a weapon, opening or shutting a door): the next takes the
     /// action ([`Turn::uses_object`]).
     pub interacted: bool,
+    /// Its action went into unlocking a door: the AI walks on all the same.
+    pub unlocked: bool,
     /// A spell slot was spent on this turn (SRD 5.2.1: one spell with a spell slot a turn).
     pub slot_spent: bool,
     /// The spells whose creature dropped to 0 hit points on this turn (their effects' source): they go over to a new one on a later

@@ -182,15 +182,13 @@ impl Game {
     }
 
     /// Whether character `uid` is a foe of the hero's side in the fight that the party can't see now (it is drawn
-    /// faded, with a question mark, and isn't outlined): seen through the eyes of the party member whose turn the
-    /// player plays, else the hero's ([`Game::acting`]).
+    /// faded, with a question mark, and isn't outlined): seen through the eyes the screen shows ([`Game::eyes`]).
     pub(in crate::runtime) fn unseen_foe(&self, uid: u32) -> bool {
         let who = Who::of(uid);
-        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side != super::Side::Party && !f.out) && !self.can_see(self.acting(), who)
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side != super::Side::Party && !f.out) && !self.can_see(self.eyes(), who)
     }
 
-    /// `sight=` for status: each foe in the fight as the hero sees it (as the party member whose turn the player plays
-    /// sees it, on its turn).
+    /// `sight=` for status: each foe in the fight as the one of the party sees it whose eyes the screen shows ([`Game::eyes`]).
     pub(in crate::runtime) fn sight_status(&self) -> String {
         let Some(c) = &self.fight else { return "-".into() };
         let v: Vec<String> = c
@@ -198,7 +196,7 @@ impl Game {
             .iter()
             .filter(|f| f.side != super::Side::Party && !f.out)
             .map(|f| {
-                let s = match self.sees(self.acting(), f.who) {
+                let s = match self.sees(self.eyes(), f.who) {
                     Sight::Clear => "clear".to_string(),
                     Sight::Dim(r) => format!("dim:{r}"),
                     Sight::Unseen(r) => format!("unseen:{r}"),

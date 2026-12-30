@@ -1,6 +1,7 @@
 //! Doors used in a fight: whoever stands beside one opens or shuts it as part of its move, once a turn for nothing (the one object a
-//! turn that drawing or stowing a weapon counts for too: [`super::Turn::uses_object`]); another costs the action. A locked one stays
-//! shut (its lock is picked or forced outside fights, or it is broken down: `burning.rs`), a curtain and a door that leads out of the
+//! turn that drawing or stowing a weapon counts for too: [`super::Turn::uses_object`]); another costs the action. A locked one is
+//! unlocked and opened by one who carries its key, as its action, and stays shut for the others (its lock is picked or forced outside
+//! fights, or it is broken down: `burning.rs`). One without the wits for doors uses none ([`Game::who_opens_doors`]). A curtain and a door that leads out of the
 //! map are none to use here. What the computer does at one is `ai_doors.rs`.
 
 use gfx::prelude::*;
@@ -9,6 +10,9 @@ use super::{Game, TilePos, Turn, Who};
 use crate::entity::EntityKind;
 use crate::events::GameEvent;
 use crate::runtime::Source;
+
+/// Why a wolf opens no door, said when the player tries it with one.
+pub(in crate::runtime) const NO_WITS: &str = "It doesn't know how doors work.";
 
 impl Turn {
     /// A thing is used on this turn: the first for nothing, the next takes the action.
@@ -60,7 +64,7 @@ impl Game {
         if self.who_space(me).iter().any(|s| self.beside_door(*s, &tiles)) {
             return self.use_door_in_fight(me, i);
         }
-        self.door_would_move(i)?;
+        self.door_would_move(me, i)?;
         let n = self.space_n(me);
         let beside = |t: &TilePos| {
             let a = super::rules::space_anchor(*t, n);
@@ -76,12 +80,17 @@ impl Game {
         Ok(())
     }
 
-    /// Whether door `i` can be opened, or shut, now: it isn't locked, and nobody stands in it.
-    fn door_would_move(&self, i: usize) -> Result<(), &'static str> {
+    /// Whether `who` can open door `i`, or shut it, now: it knows how, the door isn't locked or it carries the key, and nobody stands in it.
+    fn door_would_move(&self, who: Who, i: usize) -> Result<(), &'static str> {
         let tiles = self.entity_tiles(i);
         let stands_in = || self.fight.as_ref().is_some_and(|c| c.order.iter().any(|f| !f.out && self.who_space(f.who).iter().any(|t| tiles.contains(t))));
-        if self.shows_locked(i) {
+        if !self.who_opens_doors(who) {
+            Err(NO_WITS)
+        } else if self.shows_locked(i) && !self.door_opens_for(who, i) {
             Err("It's locked.")
+        } else if self.shows_locked(i) {
+            // (Unlocking is an action: the SRD's Utilize.)
+            self.fight_use_free(who, false)
         } else if self.door_open(i) && (stands_in() || self.doorway_taken(i)) {
             Err("Something is in the way.")
         } else {
@@ -95,8 +104,12 @@ impl Game {
         if !self.who_space(who).iter().any(|s| self.beside_door(*s, &tiles)) {
             return Err("Out of reach");
         }
-        self.door_would_move(i)?;
-        self.fight.as_mut().ok_or("No fight")?.turn.uses_object()?;
+        self.door_would_move(who, i)?;
+        if self.shows_locked(i) {
+            self.fight_use(who, false)?;
+        } else {
+            self.fight.as_mut().ok_or("No fight")?.turn.uses_object()?;
+        }
         self.faces_object(who, i);
         // (A trap on it springs, or is disarmed first, as outside fights.)
         if self.prop_trap_on_use(i) {
@@ -104,10 +117,7 @@ impl Game {
         }
         let opens = !self.door_open(i);
         if opens {
-            // (A lock without a key simply opens.)
-            if self.try_unlock(i, None) && !self.door_open(i) {
-                self.open_shut_door(i);
-            }
+            self.unlock_and_open(i);
         } else {
             self.shut_door(i);
             let sfx = self.project.config.sfx.portal.clone();
@@ -117,6 +127,13 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         self.fire(GameEvent::Interact, Source::Entity(uid));
         Ok(())
+    }
+
+    /// The one who acts opens the shut door `i`: its lock first, with the key it carries (a lock without a key simply opens).
+    pub(super) fn unlock_and_open(&mut self, i: usize) {
+        if self.try_unlock(i, None) && !self.door_open(i) {
+            self.open_shut_door(i);
+        }
     }
 
     /// `who` opened or shut a door in a fight: the ways are others now, and the log says it.

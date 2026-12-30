@@ -1,6 +1,6 @@
 //! Doors (`PropDef::door`): E opens and closes them; a lock keeps a door shut until its key or a
 //! lockpick opens it, and closing a door with its key locks it again. Characters with the
-//! wits for it (`turns/ai_doors.rs`: people, a goblin, no wolf) open unlocked doors on their way (and locked ones they carry the key
+//! wits for it (`turns/ai_doors.rs`: people, a goblin, a werewolf, no wolf) open unlocked doors on their way (and locked ones they carry the key
 //! of) as they reach them and close them behind them.
 //!
 //! Two kinds of door have no leaf to work (0.41, *Interiors*): a doorway, whose first state is its
@@ -72,12 +72,6 @@ impl Game {
         self.set_prop_state(i, &shut);
     }
 
-    /// Whether character `i` opens doors on its way: one with the wits for it (`ai_doors.rs`), as in a fight; a wolf or a rat doesn't.
-    /// People without a stat block do.
-    fn opens_doors(&self, i: usize) -> bool {
-        self.who_block(self.loaded.entities[i].who()).is_none_or(|b| super::turns::opens_doors(&b))
-    }
-
     /// Whether the player or a character stands in door `i` (it can't be closed then).
     pub(super) fn doorway_taken(&self, i: usize) -> bool {
         let r = self.loaded.entities[i].body.rect();
@@ -117,6 +111,11 @@ impl Game {
             self.fire(GameEvent::Interact, Source::Entity(uid));
             self.audio.play(&self.project.config.sfx.portal);
             self.transition(&map, super::Arrival::Spawn(spawn));
+            return true;
+        }
+        // (A wolf of the party, walked alone.)
+        if !self.who_opens_doors(self.actor()) {
+            self.ui.toast(crate::lang::tr_ui(super::turns::NO_WITS).into_owned());
             return true;
         }
         if self.door_open(i) {
@@ -184,7 +183,7 @@ impl Game {
             .map(|d| (d, Occupancy::covered(self.loaded.entities[d].body.rect(), ts).collect()))
             .collect();
         // (A curtain is no door to open: whoever walks into it pushes it aside.)
-        if doors.is_empty() || self.opens_doors(i) { doors } else { doors.into_iter().filter(|(d, _)| self.walked_through(*d)).collect() }
+        if doors.is_empty() || self.who_opens_doors(self.loaded.entities[i].who()) { doors } else { doors.into_iter().filter(|(d, _)| self.walked_through(*d)).collect() }
     }
 
     /// Tiles of closed doors character `i` may walk through (route planning goes through them).
@@ -228,11 +227,14 @@ impl Game {
             .collect()
     }
 
-    /// The closed doors on this map a click's route takes the hero through (they open as the hero
+    /// The closed doors on this map a click's route takes the one the keys walk through (none, when it doesn't know how doors work) (they open as the hero
     /// reaches them: [`Self::hero_open_door`]), and the tiles each covers: those not locked and not
     /// a way out of the map (that one is used, not walked through).
     pub(super) fn hero_doors(&self) -> Vec<(usize, Vec<TilePos>)> {
         let ts = self.ts();
+        if !self.who_opens_doors(self.actor()) {
+            return Vec::new();
+        }
         (0..self.loaded.entities.len())
             .filter(|&d| self.loaded.entities[d].active && self.is_door(d) && !self.door_open(d) && self.active_lock(d).is_none() && self.door_way_out(d).is_none())
             .map(|d| (d, Occupancy::covered(self.loaded.entities[d].body.rect(), ts).collect()))

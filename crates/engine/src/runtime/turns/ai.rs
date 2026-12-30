@@ -350,7 +350,7 @@ impl Game {
         }
         let turn = self.fight.as_ref().map_or(turn, |c| c.turn.clone());
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.
-        if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged || turn.attacks_on() || !prey.is_empty()) && (!specs.is_empty() || act_r > 0 || !prey.is_empty()) {
+        if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged || turn.unlocked || turn.attacks_on() || !prey.is_empty()) && (!specs.is_empty() || act_r > 0 || !prey.is_empty()) {
             let reach = self.reachable(me.who);
             // (Toward those its attacks harm: with holy water in hand to the undead among them.)
             let harmed = |f: &Who| specs.is_empty() || specs.iter().any(|s| self.harmed_by(*f, s));

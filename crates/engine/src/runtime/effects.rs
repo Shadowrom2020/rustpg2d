@@ -240,17 +240,16 @@ impl Game {
         }
     }
 
-    /// A blinded hero sees only a small circle around them (screen space, over the world): a
-    /// mesh from clear in the middle to black, then black to beyond the screen's corners.
+    /// A blinded one of the party sees only a small circle around them, while the screen shows its eyes (`turns/eyes.rs`; screen
+    /// space, over the world): a mesh from clear in the middle to black, then black to beyond the screen's corners.
     pub(super) fn draw_blinded(&self) {
-        if self.world.hero.effects.is_empty() || !conditions::has(&self.world.hero.effects, Condition::Blinded) || self.on_title() {
-            return;
-        }
-        let c = self.above(self.player().pos, self.player().hitbox.y);
+        let Some((who, much)) = self.blind_dark().filter(|_| !self.on_title()) else { return };
+        let body = self.body(who).unwrap_or(self.player());
+        let c = self.above(body.pos, body.hitbox.y);
         let scale = self.view_scale();
         let (r0, r1) = (45.0 * scale, 150.0 * scale);
         let far = (screen_width() + screen_height()) * 2.0;
-        let dark = 0.97;
+        let dark = 0.97 * much;
         let rings = [(r0, 0.0), (r1, dark), (far, dark)];
         let n = 64;
         let mut vertices = Vec::new();

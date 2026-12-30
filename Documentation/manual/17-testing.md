@@ -307,7 +307,8 @@ charges=ITEM:LEFT/MAX,…|-
 ammo=-|ITEM:COUNT[>ITEM:LEFT(slot|bag)|>none]
 knocked_out=NAME@MAP,…|-
 out_cold=NAME:HOURSh,…|-
-sight=NAME:clear|dim:REASON|unseen:REASON,…|-`
+sight=NAME:clear|dim:REASON|unseen:REASON,…|-
+eyes=NAME[:darkvision][:blind]`
 (3D models: `live` = the poses of figures in the world, their bones skinned on the graphics card each frame; `pictures` = still pictures of poses kept for windows, portraits and the editor, drawn at most 24 a frame and let go of, the oldest first, above 96 MB)
 (`numbers=`: the last six damage numbers, `!` = critical, `-` = the player or a companion hurt; the text a `damage_number` hook gave when it changed it.
 A fight's attack is decided on its roll, but what is seen of it comes when the attacker's blow lands, 0.1 to 0.25 s later (a shot's after its
@@ -338,7 +339,8 @@ row chosen (`player`, a party member's name, `done`: Up / Down move it, Enter sp
 `charges=`: the hero's magic items with charges, the charges left on the fullest stack of the most;
 `ammo=`: the stack in the Ammunition slot (`-` = empty), then with a ranged weapon in hand what its next shot takes and how many are left there (`slot` or `bag`), `>none` when it has none (the hero's; a party member's bow takes its own, since 0.44: `turn attack NAME strike` then says `Out of ammunition`);
 `loot=`: the loot window open (a chest's, a body's): who looks into it and what it holds (`edda:[coinx8,potionx1]`, the hero `player`), else `-`;
-`sight=`: each foe in the fight as the hero sees it (since 0.44 on a party member's turn as that member sees it), with why when not clearly (`dark`, `dim`, `fog`, `foliage`, `invisible`, `blind`, `inside` one that is inside a creature, or anybody else seen from there, since 0.48);
+`sight=`: each foe in the fight as the one of the party sees it whose eyes the screen shows (`eyes=`), with why when not clearly (`dark`, `dim`, `fog`, `foliage`, `invisible`, `blind`, `inside` one that is inside a creature, or anybody else seen from there, since 0.48);
+`eyes=`: whose eyes the screen shows (since 0.48: `player` or a member's name; in a fight the one of the party whose turn it is, on the others' turns the one who acted last), `:darkvision` when they see the dark as dim, `:blind` while the screen is dark around a blinded one;
 `knocked_out=`: the characters fights knocked out instead of killing them (the name, else the definition id, and the map);
 `out_cold=`: the knocked-out characters still lying on this map and the world's hours until they come to (`Bandit:0.6h`; since 0.42);
 `levelup=`: the level-ups waiting for their choices (`player:4`, a party member by name: `finn:3`), `(open)` while the window shows the first;

@@ -165,6 +165,7 @@ mod undying_and_rest;
 mod vehicles;
 mod wards_and_marks;
 mod water_field;
+mod whose_eyes;
 mod wild_shape;
 mod words_and_leaps;
 mod world_paths;

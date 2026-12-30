@@ -195,7 +195,7 @@ your Constitution modifier (6 + CON in most games).
 **Conditions** show as badges under your hit points (`PSN 9` = poisoned for 9 more seconds,
 `PRN` prone, `EXH2` exhaustion level 2, `CTG` a magical contagion, `CUR` a curse) and on the sheet; characters carry theirs over their heads.
 Poison and fear give disadvantage on your checks, prone makes you crawl, stunned and paralyzed hold
-you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
+you still, blindness narrows what you see (in a fight on the blinded one's own turn); a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
 dice (each heals d10 + CON) and an hour passes, also for spells and conditions that last. Your companions rest with you: the window has a row for you and one
@@ -331,7 +331,8 @@ Outside fights too the world waits while a window is open: no clock and no count
   the ground (loot, a thrown spear): right-click them, or E with the cursor on them, to pick them up
   (free; you walk up first when they lie farther away), or walk over them.
   **Doors**: E, a click or a right-click on a shut door opens it, a right-click on an open one shuts it (you walk up first; one a turn is
-  free, a weapon drawn counts too, the next takes your action). A locked one stays shut in a fight, one someone stands in stays open.
+  free, a weapon drawn counts too, the next takes your action). A locked one opens with its key in your bag, for your action; without it, it stays shut in a
+  fight. One someone stands in stays open. Goblins and werewolves open doors, wolves and other wild animals don't, nor does one that travels with you.
   One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
   (both weapons must be light; its damage has no ability modifier unless you know the fighting
   style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class
@@ -359,7 +360,8 @@ Reaction window names it), its bow shoots its own arrows, its race's actions (a 
 in its Class window, and a druid member takes a beast's shape with its own Wild Shape. Summoned creatures fight on their own, and so do
 enemies: casters cast, archers step back, goblins hide, and a bandit may shove you down for its friends.
 
-**Seeing:** enemies you can't see (in darkness without darkvision, deep in fog, invisible) are
+**Seeing:** the screen shows what the one whose turn it is sees: an elf's or a dwarf's darkvision brightens the cave on their turn, and a blinded one's
+turn is dark, the others' aren't. Enemies you can't see (in darkness without darkvision, deep in fog, invisible) are
 drawn faded with a "?" over them: your attacks at them have disadvantage, theirs at you advantage.
 *Hide* needs a bush, dim light, darkness or good cover.
 

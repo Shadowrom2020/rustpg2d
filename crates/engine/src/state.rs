@@ -630,6 +630,12 @@ pub struct DeadMember {
     /// When it died: game hours ([`WorldState::total_hours`]) and seconds of play (`WorldState.clock.play_clock`).
     pub at: f64,
     pub play_at: f64,
+    /// Its body keeps until this game hour (`keep_body`: Gentle Repose; 0 = never kept): it doesn't decay, and `at` lies that much later.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub kept_until: f64,
+    /// Seconds of play it had been dead for when it began to keep: they stand still while it does (Revivify's minute).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub kept_play: f64,
     /// Pounds the body weighs (its definition's own weight, else by its size).
     pub weight: f32,
     /// Game hours its body has lain on the ground so far (a corpse's time runs only while it lies).
@@ -650,6 +656,11 @@ impl DeadMember {
     /// Its key: where it is placed (`map:uid`).
     pub fn key(&self) -> String {
         WorldState::member_key(&self.member.map, self.member.uid)
+    }
+
+    /// Game hours its body still keeps at hour `now`.
+    pub fn keeps_for(&self, now: f64) -> f64 {
+        (self.kept_until - now).max(0.0)
     }
 }
 
@@ -793,6 +804,26 @@ impl WorldState {
     pub fn dead_named(&self, name: &str) -> Option<&DeadMember> {
         let name = name.trim();
         self.party.dead.iter().find(|d| !name.is_empty() && d.member.name.eq_ignore_ascii_case(name))
+    }
+
+    /// The body of the dead party member of that name keeps for `days` from now (Gentle Repose; for one that keeps already the longer
+    /// of the two counts): the time doesn't count for the limits of the magic that brings back the dead, nor for the body's decay. Whether there is
+    /// one of that name.
+    pub fn keep_body(&mut self, name: &str, days: f64) -> bool {
+        let Some(key) = self.dead_named(name).map(DeadMember::key) else { return false };
+        let (now, play) = (self.total_hours(), self.clock.play_clock);
+        let Some(d) = self.party.dead.iter_mut().find(|d| d.key() == key) else { return false };
+        let left = d.keeps_for(now);
+        let more = (days * 24.0 - left).max(0.0);
+        if left <= 0.0 {
+            d.kept_play = (play - d.play_at).max(0.0);
+        }
+        d.at += more;
+        d.kept_until = now + left + more;
+        for c in self.maps.corpses.values_mut().flatten().filter(|c| c.member == key) {
+            c.at += more;
+        }
+        true
     }
 
     /// The spells the character placed as `uid` on `map` has learned.

@@ -100,13 +100,20 @@ impl Game {
             CastAt::On(w) => self.who_dist(who, w),
             CastAt::Tile(t) => dist(t),
         };
+        if matches!(at, CastAt::On(w) if self.walled_in(who, w)) {
+            return Err("Out of reach: inside a creature");
+        }
         if !d.self_only() && point_dist > reach.max(1) {
             return Err(if reach <= 1 { "Touch it: stand next to it" } else { "Out of range" });
+        }
+        // (Misty Step: "an unoccupied space you can see".)
+        if d.hops_in_sight() && !self.sees_place(who, point) {
+            return Err("You can't see them");
         }
         // (A wall that acts on those in its line when it appears, Tsunami: the line across the aimed tile.)
         if let Some(feet) = d.wall_acts() {
             let line = self.wall_line(who, point, (feet / 5).max(2) as i32);
-            let hit: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != who).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| line.contains(p)) && d.allows_type(&self.who_kind(*w))).collect();
+            let hit: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != who).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| line.contains(p)) && d.allows_type(&self.who_kind(*w)) && !self.parted(who, *w)).collect();
             return Ok((hit, point));
         }
         if let Some(area) = d.area {
@@ -151,6 +158,9 @@ impl Game {
         if target == who && d.parts.contains(&SpellPart::NotCaster) {
             return Err("Not on yourself");
         }
+        if self.walled_in(who, target) {
+            return Err("Out of reach: inside a creature");
+        }
         if !self.may_be_taken(who, d, target) {
             return Err("You can't see them");
         }
@@ -186,7 +196,7 @@ impl Game {
             return !d.parts.contains(&SpellPart::NotCaster);
         }
         // (Out of the world, Etherealness: nothing passes between it and another.)
-        if self.apart(w) || self.apart(who) {
+        if self.parted(who, w) {
             return false;
         }
         !d.parts.contains(&SpellPart::InSight) || self.can_see(who, w)
@@ -245,6 +255,11 @@ impl Game {
         }
         if self.harmless(who) {
             return Err("Not in this shape");
+        }
+        // (Inside a creature: nothing is laid or called up outside it.)
+        let outside = |p: &SpellPart| matches!(p, SpellPart::Summon { .. }) || matches!(p, SpellPart::Lasting { effect } if !effect.follows);
+        if self.swallowed(who) && (d.wall_acts().is_some() || d.parts.iter().any(outside)) {
+            return Err("Out of reach: inside a creature");
         }
         let c = self.fight.as_ref().ok_or("No fight")?;
         let asked_slot = slot;
@@ -1044,6 +1059,17 @@ impl Game {
                             }
                         }
                     }
+                    // (Imprisonment: gone for good, no minute of concentration first.)
+                    SpellPart::NoReturn { types, at_once: true } => {
+                        if !save_text.is_empty() && damage.is_none() {
+                            self.fight_log(format!("{tname}: {save_text}"));
+                            save_text.clear();
+                        }
+                        if (tested && !landed) || !(types.is_empty() || crate::skills::type_matches(&self.who_kind(t), types)) {
+                            continue;
+                        }
+                        self.gone_for_good(t, "doesn't come back");
+                    }
                     _ => {}
                 }
             }
@@ -1079,8 +1105,17 @@ impl Game {
                 }
                 self.rust_eats(t);
             }
+            // (A creature swallows whom it took, `swallow.rs`: the action's conditions come with it.)
+            if let Some(a) = self.resolving.action.clone().filter(|a| alive && a.swallow.is_some()) {
+                if !save_text.is_empty() && damage.is_none() {
+                    self.fight_log(format!("{tname}: {save_text}"));
+                }
+                if hit && self.effect_fits(t) {
+                    self.swallow(caster, t, &a);
+                }
+            }
             // (A stat block's save action: its condition and what comes with it.)
-            if let Some(a) = self.resolving.action.clone().filter(|a| alive && (a.condition.is_some() || a.after.buff.is_some() || !a.after.buffs.is_empty())) {
+            if let Some(a) = self.resolving.action.clone().filter(|a| alive && a.swallow.is_none() && (a.condition.is_some() || a.after.buff.is_some() || !a.after.buffs.is_empty())) {
                 let text = if save_text.is_empty() || damage.is_some() { String::new() } else { save_text.clone() };
                 let laid = hit && self.effect_fits(t) && self.lay_effect(caster, t, &super::features::Laid { condition: a.condition, rounds: a.rounds, until: a.until, escape_dc: a.escape_dc, after: &a.after, save: Some(a.save), dc: a.dc, source: &format!("{}{}", conditions::ACTION, a.name), missed_by });
                 if laid {
@@ -1212,7 +1247,7 @@ impl Game {
                     let at = targets.first().map(|t| self.who_tile(*t)).or(point).unwrap_or_else(|| self.who_tile(caster));
                     let n = (*feet / 5).max(1) as i32;
                     let caught: Vec<Who> = match &self.fight {
-                        Some(c) => c.order.iter().filter(|f| !f.out).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| p.0.abs_diff(at.0).max(p.1.abs_diff(at.1)) as i32 <= n)).collect(),
+                        Some(c) => c.order.iter().filter(|f| !f.out).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| p.0.abs_diff(at.0).max(p.1.abs_diff(at.1)) as i32 <= n) && !self.parted(caster, *w)).collect(),
                         None => targets.clone(),
                     };
                     let full = dice_of(self, by_level).map_or(0, |x| roll(&x));
@@ -1721,7 +1756,7 @@ impl Game {
         let again = slot == 0 && d.as_ref().is_some_and(|d| d.level > 0);
         let selfish = d.as_ref().is_some_and(|d| d.self_only() || (!again && !d.aims_at_tile() && d.again().is_some_and(|a| !a.1)));
         let friendly = d.as_ref().is_some_and(|d| d.heals() || (!d.offensive() && d.parts.iter().any(|p| matches!(p, SpellPart::Buff { .. } | SpellPart::TempHp { .. }))));
-        let near = c.order.iter().filter(|f| !f.out && (friendly || f.who != me.who) && ((f.side == me.side) == friendly)).map(|f| self.who_tile(f.who)).min_by_key(|t| t.0.abs_diff(here.0).max(t.1.abs_diff(here.1)));
+        let near = c.order.iter().filter(|f| !f.out && (friendly || f.who != me.who) && ((f.side == me.side) == friendly) && !self.parted(me.who, f.who)).map(|f| self.who_tile(f.who)).min_by_key(|t| t.0.abs_diff(here.0).max(t.1.abs_diff(here.1)));
         let Some(c) = self.fight.as_mut() else { return };
         c.aim = super::Aim::Cast(id.to_string(), slot);
         c.cursor = if selfish { here } else { near.unwrap_or(here) };
@@ -1959,8 +1994,6 @@ impl Game {
         }
     }
 
-    /// Teleport (Misty Step): `caster` to `point` when it is free and walkable; without a point
-    /// (outside fights) to the farthest free tile within the range straight ahead.
     /// Time Stop (`SpellPart::ExtraTurns`): `caster` takes `dice` turns in a row after this one (in a fight).
     fn extra_turns(&mut self, caster: Who, dice: &str) {
         let n = crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as u32;
@@ -1993,7 +2026,7 @@ impl Game {
     }
 
     /// The tiles a teleport of `who` with spell `d` may end on in a fight now (the picker's overlay): free ones
-    /// within its reach; empty for one that goes anywhere on the map.
+    /// within its reach, those the caster sees where the spell asks for it; empty for one that goes anywhere on the map.
     pub(super) fn hop_tiles(&self, who: Who, d: &SpellDef) -> Vec<TilePos> {
         let reach = self.spell_reach(who, d).max(1);
         if !d.hops() || reach >= HOP_ANYWHERE {
@@ -2003,7 +2036,7 @@ impl Game {
         let mut out = Vec::new();
         for y in here.1 - reach..=here.1 + reach {
             for x in here.0 - reach..=here.0 + reach {
-                if self.dist_to(who, (x, y)) <= reach && self.hop_free((x, y)) {
+                if self.dist_to(who, (x, y)) <= reach && self.hop_free((x, y)) && (!d.hops_in_sight() || self.sees_place(who, (x, y))) {
                     out.push((x, y));
                 }
             }
@@ -2011,18 +2044,26 @@ impl Game {
         out
     }
 
+    /// The free tiles straight ahead of `caster` within the range of teleport `d`, the farthest first (cast outside fights).
+    fn hops_ahead(&self, caster: Who, d: &SpellDef) -> Vec<TilePos> {
+        let from = self.who_tile(caster);
+        let (dx, dy) = self.body(caster).unwrap_or(self.player()).facing.dir();
+        (1..=d.range.tiles().max(1)).rev().map(|k| (from.0 + dx.round() as i32 * k, from.1 + dy.round() as i32 * k)).filter(|t| self.hop_free(*t)).collect()
+    }
+
+    /// Whether teleport `d`, cast by `who` outside a fight, has places to go but none its caster sees (Misty Step when blinded).
+    pub(in crate::runtime) fn hops_unseen(&self, who: Who, d: &SpellDef) -> bool {
+        let ahead = if d.hops_in_sight() { self.hops_ahead(who, d) } else { Vec::new() };
+        !ahead.is_empty() && !ahead.iter().any(|t| self.sees_place(who, *t))
+    }
+
+    /// Teleport (Misty Step): `caster` to `point` when it is free and walkable; without a point
+    /// (outside fights) to the farthest free tile within the range straight ahead that it may go to.
     fn teleport(&mut self, caster: Who, d: &SpellDef, point: Option<TilePos>) {
         let ts = self.ts();
-        let range = d.range.tiles().max(1);
-        let from = self.who_tile(caster);
-        let free = |g: &Game, t: TilePos| g.hop_free(t);
         let to = match point {
-            Some(p) => Some(p).filter(|p| free(self, *p)),
-            None => {
-                let facing = self.body(caster).unwrap_or(self.player()).facing;
-                let (dx, dy) = facing.dir();
-                (1..=range).rev().map(|k| (from.0 + dx.round() as i32 * k, from.1 + dy.round() as i32 * k)).find(|t| free(self, *t))
-            }
+            Some(p) => Some(p).filter(|p| self.hop_free(*p)),
+            None => self.hops_ahead(caster, d).into_iter().find(|t| !d.hops_in_sight() || self.sees_place(caster, *t)),
         };
         let name = self.who_name(caster);
         let Some(t) = to else {
@@ -2054,6 +2095,7 @@ impl Game {
         if self.fight.is_some() {
             self.fight_log(format!("{name} {} {},{}", crate::lang::tr_ui("teleports to"), t.0, t.1));
         }
+        self.teleported_out(caster);
         let now = self.who_space(caster);
         self.areas_on_way(caster, &[was, now], false);
     }

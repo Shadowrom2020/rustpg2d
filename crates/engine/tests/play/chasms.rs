@@ -42,7 +42,7 @@ fn last(game: &Game) -> String {
 }
 
 /// The hero's tile from `tile=(X,Y)`.
-fn hero_tile(game: &Game) -> (i32, i32) {
+pub(crate) fn hero_tile(game: &Game) -> (i32, i32) {
     let t = field(game, "tile");
     let v: Vec<i32> = t.trim_matches(|c| c == '(' || c == ')').split(',').map(|n| n.parse().unwrap()).collect();
     (v[0], v[1])

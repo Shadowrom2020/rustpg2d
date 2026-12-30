@@ -1074,7 +1074,7 @@ impl Game {
 
     /// What is outlined in the world now, and how: the thing the pointer marks (a foe in red, a
     /// locked door or chest in the locked colour, anything else to use as usable), or in a fight on
-    /// the hero's turn whoever the turn's cursor is on (a foe it can see, a companion). The index is
+    /// the hero's turn whoever the turn's cursor is on (a foe it can see, a companion) or the door it is on. The index is
     /// an entity's (`None`: the hero). While a lock menu is open, its thing, as locked.
     pub(super) fn outline_target(&self) -> Option<(Option<usize>, super::skin::Outline)> {
         use super::skin::Outline;
@@ -1086,7 +1086,11 @@ impl Game {
         }
         if let Some(c) = self.fight.as_ref().filter(|_| self.players_turn() && !self.modal()) {
             let me = c.current();
-            let who = self.who_at(c.cursor).filter(|w| *w != me.who)?;
+            let Some(who) = self.who_at(c.cursor).filter(|w| *w != me.who) else {
+                // (A door a click opens or shuts.)
+                let door = self.fight_door_at(c.cursor).filter(|_| c.aim == super::turns::Aim::Move && self.who_at(c.cursor).is_none())?;
+                return Some((Some(door), if self.shows_locked(door) { Outline::Locked } else { Outline::Usable }));
+            };
             let foe = c.fighter(who).is_some_and(|f| f.side != me.side);
             if let Some(uid) = who.npc() {
                 if foe && self.unseen_foe(uid) {

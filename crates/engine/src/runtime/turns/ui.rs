@@ -87,13 +87,21 @@ impl Game {
         // The pointer over the HUD (the order, the log, the bar, the hero's panel, a minimap):
         // the cursor stays where it is and the clicks don't reach the world; the keys still work.
         let pointer = !self.hud_has_pointer();
-        // A right-click on items lying around picks them up (walking next to them first); else it
-        // cancels the aimed action.
+        // A right-click on items lying around picks them up (walking next to them first), one on a door opens or shuts it; else
+        // it cancels the aimed action.
         if pointer && input::mouse_pressed(MouseButton::Right) {
             let world = self.mouse_world_at(mouse);
             let t = ((world.x / ts).floor() as i32, (world.y / ts).floor() as i32);
             if !self.piles_at(t).is_empty() {
                 self.pick_up_or_walk(t);
+                return;
+            }
+            // On a door, nothing aimed: opened or shut.
+            let walks = self.fight.as_ref().is_some_and(|c| c.aim == Aim::Move);
+            if let Some(d) = self.fight_door_under(world).filter(|_| walks) {
+                if let Err(why) = self.use_door_or_walk(d) {
+                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                }
                 return;
             }
         }
@@ -115,6 +123,10 @@ impl Game {
         let world = self.mouse_world_at(mouse);
         // (A figure under the cursor: its tile, not the ground behind its body.)
         let over = self.entity_under(world).map(|i| crate::grid::feet_tile(self.loaded.entities[i].body.pos, ts));
+        // (The leaf of a shut door: the door's tile, not the floor behind it.)
+        let walks = self.fight.as_ref().is_some_and(|c| c.aim == Aim::Move);
+        let shut = self.fight_door_under(world).filter(|d| walks && !self.door_open(*d)).and_then(|d| self.entity_tiles(d).first().copied());
+        let over = shut.or(over);
         let Some(c) = self.fight.as_mut() else { return };
         if pointer && !moved && (mouse != c.mouse_last || input::mouse_pressed(MouseButton::Left)) && mouse != Vec2::ZERO {
             c.cursor = over.unwrap_or(((world.x / ts).floor() as i32, (world.y / ts).floor() as i32));
@@ -265,6 +277,10 @@ impl Game {
             self.pick_up_or_walk(cursor);
             return Ok(());
         }
+        // A shut door: opened (walked up to first).
+        if let Some(d) = self.fight_door_at(cursor).filter(|d| !self.door_open(*d)) {
+            return self.use_door_or_walk(d);
+        }
         let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return Err("No fight") };
         // (At the bottom of a chasm a move is the climb out, offered again.)
         if self.in_chasm(me.who) {
@@ -375,7 +391,8 @@ impl Game {
         let Some(c) = &self.fight else { return };
         let me = c.current();
         if !me.out {
-            draw_ring(self.ring_rect(me.who), Color::new(1.0, 0.85, 0.3, 0.9));
+            // (Inside a creature: that one's.)
+            draw_ring(self.ring_rect(self.swallower(me.who).unwrap_or(me.who)), Color::new(1.0, 0.85, 0.3, 0.9));
         }
     }
 
@@ -389,6 +406,9 @@ impl Game {
         let tile_rect = |t: TilePos| self.on_deck(Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts));
         // Everyone's ring: party blue, foes red, the current one gold.
         for f in c.order.iter().filter(|f| !f.out) {
+            if f.who != me.who && self.swallowed(f.who) {
+                continue;
+            }
             let r = self.ring_rect(f.who);
             if f.who != me.who {
                 draw_ring(r, if f.side == Side::Party { Color::new(0.35, 0.6, 1.0, 0.6) } else { Color::new(1.0, 0.3, 0.25, 0.6) });
@@ -483,7 +503,7 @@ impl Game {
         c.order
             .iter()
             .filter(|f| f.side != me.side && !f.out && !f.down && self.may_react(f))
-            .filter(|f| self.can_strike_leaving(f.who))
+            .filter(|f| self.can_strike_leaving(f.who) && !self.apart(f.who))
             .filter_map(|f| Some((f.who, self.melee_spec(f.who)?.reach.max(1))))
             .filter(|(f, r)| self.who_dist(*f, who) <= *r && !self.spaces_walled_off((self.space_anchor(*f), self.space_n(*f)), (self.space_anchor(who), self.space_n(who))))
             .map(|(f, r)| (self.space_anchor(f), self.space_n(f), r))
@@ -554,7 +574,10 @@ impl Game {
                 Some((w, n)) if w == f.who => format!("{mark}  +{n} {}", crate::lang::tr_ui("turns")),
                 _ => mark,
             };
-            draw_plain(&mark, r.x + 4.0, r.y + 36.0, 12.0, skin::dim());
+            // (Inside a creature, which isn't seen on the map: said here.)
+            let inside = self.swallowed(f.who);
+            let mark = if inside && f.down { format!("{}, {mark}", crate::lang::tr_ui("swallowed")) } else if inside { crate::lang::tr_ui("swallowed").into_owned() } else { mark };
+            draw_plain(&mark, r.x + 4.0, r.y + 36.0, text::fit_size(&mark, 12.0, w - 8.0, 9.0), if inside { skin::text(skin::Text::Negative, Color::new(1.0, 0.45, 0.35, 1.0)) } else { skin::dim() });
         }
         // The fight log (bottom left, over the map).
         let lines: Vec<&String> = c.log.iter().rev().take(LOG_LINES).collect();

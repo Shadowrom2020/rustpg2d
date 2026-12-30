@@ -244,6 +244,10 @@ impl Game {
             w.stuck = 0.0;
             w.replanned = false;
         } else if new_pos.distance(pos) < 0.01 {
+            // (By the door of its own tile, fallen shut before it was through: opened again.)
+            if let Some(i) = self.who_index(who) {
+                self.npc_open_door(i, here);
+            }
             // Blocked (by the player, another character, a corner): wait, re-plan once, give up.
             w.stuck += dt;
             if w.stuck > SKIP_AFTER {

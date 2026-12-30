@@ -17,7 +17,7 @@ impl Game {
                 let (hp, max) = self.who_hp(f.who);
                 let mark = if f.out { "x" } else if f.down { "!" } else { "" };
                 let side = if f.side == Side::Party { "+" } else { "-" };
-                // (~ surprised, ^attack / ^SPELL readied, >NAME grappling.)
+                // (~ surprised, ^attack / ^SPELL readied, >NAME grappling, <NAME inside.)
                 let mut more = String::new();
                 if f.surprised && c.round == 1 {
                     more.push('~');
@@ -30,6 +30,10 @@ impl Game {
                 }
                 if let Some(g) = f.grappling {
                     more.push_str(&format!(">{}", self.who_key(g)));
+                }
+                // (Inside a creature: `<NAME`.)
+                if let Some(b) = self.swallower(f.who) {
+                    more.push_str(&format!("<{}", self.who_key(b)));
                 }
                 let n = self.space_n(f.who);
                 if n > 1 {
@@ -85,7 +89,7 @@ impl Game {
 
     /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `reach X Y`, `attack NAME`,
     /// `action dash|disengage|dodge|hide|ready|search`, `help|grapple NAME`, `offhand NAME [throw|strike]`,
-    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME | X Y] [mode N]`, `use ITEM`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off` (`ai player on`: the hero's turns too),
+    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME | X Y] [mode N]`, `use ITEM`, `door X Y`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off` (`ai player on`: the hero's turns too),
     /// `fast [on|off]`, `start`). Returns what happened (or why not).
     pub fn turn_command(&mut self, line: &str) -> String {
         let _in = self.put_in_place();
@@ -251,6 +255,11 @@ impl Game {
                     None => format!("no action {id}"),
                 }
             }
+            // `door X Y`: the door there opened or shut (walked up to first), as a right-click does it.
+            "door" => match self.fight_door_at((arg(1).parse().unwrap_or(-1), arg(2).parse().unwrap_or(-1))) {
+                Some(d) => done(self.use_door_or_walk(d)),
+                None => "No door there".into(),
+            },
             // `release`: the current fighter lets go of the creature it grapples.
             "release" => {
                 let Some(who) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };

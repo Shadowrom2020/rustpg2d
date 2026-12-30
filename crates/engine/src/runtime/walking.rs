@@ -84,7 +84,7 @@ impl Game {
     }
 
     /// The darkvision (feet) of the one the keys walk: a member walked alone or leading sees the dark with its own, and the
-    /// scene's darkness and the checks by sight follow it; else (in fights too) the hero's.
+    /// checks by sight follow it; else (in fights too) the hero's. (What the screen shows: `turns/eyes.rs`.)
     pub(super) fn actor_darkvision(&self) -> u32 {
         match self.walked() {
             Some(i) => self.darkvision_of(self.loaded.entities[i].who()),

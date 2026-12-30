@@ -143,7 +143,7 @@ impl Game {
         let cursor = feet_tile(self.player().pos, self.ts());
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
-        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.turns.fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.turns.opening.take(), unnoticed, mastery: Default::default(), stopped: None, long_cast: None, covered: Default::default(), aura_hit: Vec::new(), away: Vec::new() }
+        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.turns.fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, then_door: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.turns.opening.take(), unnoticed, mastery: Default::default(), stopped: None, long_cast: None, covered: Default::default(), aura_hit: Vec::new(), away: Vec::new() }
     }
 
     /// Everyone's initiative (SRD 5.2.1, *Initiative*: a Dexterity check, a stat block's own Initiative modifier, the higher
@@ -262,7 +262,8 @@ impl Game {
     /// action with a range, or can walk to a party member, over the gaps it can jump (a chasm too wide for it: no) and through a
     /// shut door it would open or break (`ai_doors.rs`).
     pub(in crate::runtime) fn can_get_at_party(&self, who: Who) -> bool {
-        if self.who_flies(who) {
+        // (Somebody inside it, or it inside somebody: `swallow.rs`.)
+        if self.who_flies(who) || self.swallowed(who) || !self.inside_of(who).is_empty() {
             return true;
         }
         if self.who_block(who).is_some_and(|b| b.attacks.iter().any(|a| a.range_ft > 0) || b.actions.iter().any(|a| a.range_ft > 0)) {

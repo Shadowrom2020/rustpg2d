@@ -6,9 +6,21 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **Swallowed whole:** the giant frog, giant toad, behir, purple worm, remorhaz, tarrasque and kraken of the starter library swallow whom they hold in
+  their grip ([Gameplay › Swallowed](Documentation/manual/09-gameplay.md#swallowed)). Whoever is inside is carried along, hurt by the acid, reached by
+  nobody and reaches only the creature; it gets out when the creature dies or, hurt enough from inside, throws it up, by a teleport, or as the fight ends.
+  The party's rows, the turn order and the log say so. A frog or toad with its mouth full doesn't bite. For creators: *Swallows whole* of a save action.
+  A ghost is gone while its *Possession* holds somebody (*Gone while it holds one*).
 - **Eight spells** in the starter library, as content: *Message*, *Animal Messenger*, *Hallucinatory Terrain*, *Creation*, *Dream*, *Legend
-  Lore*, *Reincarnate* and *Project Image*, in thin versions ([what each does](Documentation/manual/19-srd-rules.md#the-8-spells-of-048)):
-  297 of the SRD's 339. The sorcerer's Draconic Spells now include *Legend Lore*.
+  Lore*, *Reincarnate* and *Project Image*, in thin versions ([what each does](Documentation/manual/19-srd-rules.md#the-12-spells-of-048)). The sorcerer's Draconic Spells now include *Legend Lore*.
+- **Four more spells** in the starter library: *Phantom Steed*, *Meld into Stone*, *Gentle Repose* and *Imprisonment*
+  ([what each does](Documentation/manual/19-srd-rules.md#the-12-spells-of-048)): 301 of the SRD's 339.
+  - The spell part *No return* has *At once*: whoever fails the save is gone for good there and then.
+  - The script function `keep_body(name, days)`: a dead party member's body keeps, and the time doesn't count for the magic that brings it back.
+- **Music of a world map:** a world map names its *Music* (*Sound* in its form): it fades in when the travel screen opens and plays through the
+  journey. Leaving the screen without travelling brings back what played before; where the party arrives, the map's own music takes over.
+  - A new piece in the starter library, *Beyond the Ancient Ridge* (`music_beyond_the_ancient_ridge`, 2:57, AI generated, CC0 1.0): the
+    example plays it on the Emberbrook region's travel screen and names it in its credits.
 - **What events did, in the Play tab:** the *Debug* panel lists the events of the running game with what each action changed (a flag from off to
   on, a variable, a quest's step, an item), marks the flags, variables and quests changed in the last seconds with the event that did it, and
   shows an event action by action, back and forward; a click goes to where the event is written. Five switches draw over the game: zones and
@@ -89,12 +101,23 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   (`models/*_made.glb`, library content). Every model drawn from a body's file has them (an outlaw, a farmer or an orc chief handed a spear stands
   with it upright too).
 
-- **Doors in a monster's way:** in a fight an enemy that knows of someone behind a shut door goes for it. One with wits (Intelligence 5 or more, no beast)
-  opens a door that isn't locked, or whose key it carries, and attacks a locked one; a strong one (Strength 15 or more), an undead and a construct attack it;
-  a wolf or a rat does nothing about it, as before. A short way round is walked instead, a chest or another thing is never attacked, nor a door
-  that leads out of the map. A fight begins and goes on through such a door, where it ended before ("Your foes can't reach you.").
+- **Who opens doors goes by Intelligence:** a creature with Intelligence 7 or more opens them, any other doesn't, in a fight, on the hunt, on a patrol and in
+  the party ([Gameplay › Who opens doors](Documentation/manual/09-gameplay.md#who-opens-doors)): a goblin and a werewolf do, a wolf, a rat, a skeleton or an ogre
+  doesn't, and a wolf that travels with you waits behind a shut door. Until now everyone on the hunt or on a route opened them.
+- **Doors in a monster's way:** in a fight an enemy that knows of someone behind a shut door goes for it. One that opens doors opens it, a locked one with
+  its key as its action, and attacks another locked one; a strong one (Strength 15 or more), an undead and a construct attack it; a wolf or a rat does nothing
+  about it, as before. A short way round is walked instead, a chest or another thing is never attacked, nor a door that leads out of the map. A fight begins and
+  goes on through such a door, where it ended before ("Your foes can't reach you."). It opens one door a turn.
+- **The party opens and shuts doors in a fight:** E, a click or a right-click on a shut door opens it, a right-click on an open one shuts it, walking up to it
+  first. One a turn is free, shared with drawing a weapon, the next takes the action. A locked one is unlocked and opened with its key, for the action; without the
+  key it stays shut. Nobody shuts a door on someone standing in it. A companion the computer plays opens a door that keeps it from its foes. For scripts: `turn door X Y`.
+- ***Mending* mends broken things:** a broken door beside the caster is whole, shut and usable again (its lock stays open).
 
 ### Changed
+- **In a fight the screen shows what the one whose turn it is sees** ([Gameplay › Whose eyes](Documentation/manual/09-gameplay.md#whose-eyes-the-screen-shows)): the
+  dark is lifted on the turn of one with darkvision and not on the others', and a blinded one's darkness is there on its own turn alone (a blinded or swallowed hero
+  darkened every turn). On the foes' turns it stays as the one who acted last sees. For scripts: `eyes=` in `status`.
+- A broken door is no longer marked as something to use; a script or event that shuts or locks one makes it a whole door again.
 - **The example's old mine was drawn anew:** broad caves for a party of four (52 x 32 tiles in place of 28 x 20), with the crack now twelve
   tiles long, so those who can jump it have room to land beside each other, a plank bridge over it for those who cannot (followers walk, they do
   not jump), and a tunnel from the entrance hall to the chamber under the shaft. **Breaking:** a save made inside the old mine puts the party at its old coordinates.
@@ -103,10 +126,22 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - Pictures of a model on a coloured ground (`model_sheet`, the figure sheets) have smooth edges: a thin upright shaft no longer has gaps in it.
 
 ### Fixed
+- **A giant toad or frog with its mouth full** stood still until its catch was out: now only its Bite is shut. It goes for its other foes as ever,
+  uses any other attack it has, and swallows nobody else meanwhile.
+- **Misty Step** (and what casts it, a goliath's *Cloud's Jaunt*) was possible while blinded; its text asks for a space the caster can see. It is refused now
+  when the caster is blinded or the place lies in darkness or fog to them ("You can't see them"), in a fight and outside, and nothing is paid. *Dimension Door*
+  needs no sight, as before. For creators: the spell part *Only at whom the caster sees* counts for a *Teleport*'s place too.
+- *Message* and *Project Image* no longer open the innkeeper's shop from afar: she answers as the other merchants do. In the example, Hask of the Drowned Anchor sells no ale to a voice from afar.
+- **The old mine:** the hidden pit lies one tile nearer the west wall, so the way north up the middle and the lane beside it are free.
+- **Speed from a spell counts outside fights:** *Longstrider* and *Haste* did nothing for the hero and the members walking along while
+  exploring; what a spell adds or takes counts now, for the whole party. A fight counts it once, as before.
+- **A wall cast again where the caster's earlier one stands** left no wall at all when the spell needs no concentration; the new one stands now.
 - **A long reach went through walls and shut doors:** a melee attack over two tiles or more (a glaive, a giant's arm), an opportunity attack and a readied
   one with it, now stop at what stops a shot; over a table or a fence they reach as before.
 - **Someone pressed against a shut door or a thin wall when a fight began stood on both sides of it** and could walk on through it: they now begin on
   the tile beside it on their own side.
+- **A hunter pressed against the wall or the door its prey was behind** when it noticed it from near: it goes round or, when it opens doors, through the door;
+  without a way it stays where it is.
 - **A door broken open could be shut again** (and then never broken any more): it stays open, E says "The door is broken."
 - **Jumping pits and chasms in a fight:** the far side was within reach only from a spot already in line with the jump, on even ground, with the
   shortest walk to the edge being the run-up itself; from anywhere else (the crack in the old mine, with its rubble) the move said *Too far*. Now a move past the gap

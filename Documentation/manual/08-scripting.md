@@ -567,8 +567,8 @@ fn shrine_blessing() {
 |---|---|
 | `teleport(map, spawn)` | Moves the player to a spawn point on a map (also the current one). *(queued, blocks)* |
 | `set_active(target, active)` | Shows or hides an entity. Hidden entities don't collide or react. Saved. *(queued)* |
-| `set_state(target, state)` | Switches a prop to one of its states (its look, solid or not). Saved. *(queued)* |
-| `set_locked(target, locked)` | Locks or unlocks a prop without a key (unlocking applies its *on unlock* effect; an unlocked **door** stays closed until someone opens it). Locking closes it. *(queued)* |
+| `set_state(target, state)` | Switches a prop to one of its states (its look, solid or not). Saved. A broken one (a door broken open) put into another state is whole again (since 0.48). *(queued)* |
+| `set_locked(target, locked)` | Locks or unlocks a prop without a key (unlocking applies its *on unlock* effect; an unlocked **door** stays closed until someone opens it). Locking closes it; a broken one is whole again then (since 0.48). *(queued)* |
 | `is_locked(target)` | Whether a prop on this map (`SELF`, a name) is locked; `false` for props without a lock. |
 | `move_by(target, dx, dy)` | Walks a character by whole tiles. *(queued, blocks until it arrives)* |
 | `face(target, direction)` | Turns a character: `"up"`, `"down"`, `"left"`, `"right"`. *(queued)* |
@@ -617,6 +617,7 @@ fn shrine_blessing() {
 | `dead_members()` | The names of the party members who died, the first to die first: `for n in dead_members() { ... }`. *(since 0.44)* |
 | `revive(name)` / `revive(name, hp)` | Brings a dead party member back without its body, as a temple's priests do: with 1 hit point, or `hp` (0 = all). It stands where its body lies on this map, else beside the hero, with what the body still held (its body is gone then); it joins the party again if there is room, else it stays on its own map or heads home. Returns false when nobody of that name is dead. *(queued, saved; since 0.44)* |
 | `has_body(name)` | Whether a dead party member's body is at hand: carried by the hero or a party member, or lying on this map (a spell such as Raise Dead needs it). *(since 0.44)* |
+| `keep_body(name, days)` | A dead party member's body keeps for `days` from now (0.5 is half a day), wherever it is: it doesn't decay, and that time doesn't count for the time limits of the magic that brings back the dead (*Gentle Repose*). For one that keeps already the longer of the two counts. Returns false when nobody of that name is dead, or `days` is 0 or less. *(immediately, saved; since 0.48)* |
 | `order(target, order)` | Tells a companion (or `"all"`) what to do, like the player's orders menu (B): `"attack"` (fight enemies near the player, the default), `"defend"` (only what hunts the player or the companion), `"passive"` (no fighting, back away from enemies), `"stay"` (wait where it is, fighting what comes close) or `"follow"`. Saved. *(queued)* |
 | `order_of(name)` | How a companion fights: `"attack"`, `"defend"` or `"passive"` (`""` if no companion has that name). |
 | `is_staying(name)` | Whether a companion was told to stay where it is. |

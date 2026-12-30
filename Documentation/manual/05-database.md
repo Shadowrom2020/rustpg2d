@@ -825,14 +825,14 @@ More parts, each for one sentence of a spell's text (since 0.45):
 | **Willing** | One of the caster's side lets it happen and makes no save (*Calm Emotions*). |
 | **Seen** | Nothing happens to a target that can't see it (*Hypnotic Pattern*). |
 | **Near first** | The other targets are within so many feet of the first, not of the caster (*Chain Lightning*: 30). |
-| **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). |
+| **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). With *Teleport*, since 0.48: only to a place the caster sees (*Misty Step*). |
 | **Not on the caster** | The caster is no target and their own area doesn't take them (*Entangle*, *Warding Bond*). |
 | **Lasts longer from a higher slot** | So many rounds from a slot level on, and the slot level from which the spell needs no concentration (*Hex*, *Dominate Person*, *Bestow Curse*). |
 | **Reach** | Its range by the caster's level (a cantrip) or the slot's (*Spare the Dying*: 30 ft at level 5, 60 at 11, 120 at 17). |
 | **Later** | More damage at the end of the target's next turn, once and without another save (*Acid Arrow*, *Vitriolic Sphere*). |
 | **Leaps** | On two equal damage dice it leaps to another foe within so many feet (*Chromatic Orb*). |
 | **Breached** | The parts after it act where a broken section of the spell's wall stood (*Wall of Ice*); a **Lasting** wall has *Hit points a ten-foot section*, their armor class, and what they are immune and vulnerable to. |
-| **No return** | Whom the spell holds *Apart*, out of the world, stays away for good when it is of these creature types and the caster concentrated for the whole duration (*Banishment*). |
+| **No return** | Whom the spell holds *Apart*, out of the world, stays away for good when it is of these creature types and the caster concentrated for the whole duration (*Banishment*). With **At once** nobody waits for that: whoever fails the spell's saving throw is gone for good there and then, without a body and with everything it carried, and counts as defeated (*Imprisonment*; without creature types every creature). The hero, party members and those who can't die stay. |
 | **Ignites** | Objects of cloth or wood start burning: those in its area, the one its bolt is aimed at, the one its ball of fire is rolled against (*Fireball*, *Fire Bolt*, *Flaming Sphere*; since 0.46). *Hurts every object in its area*: they take the spell's damage too (*Meteor Swarm*). |
 
 More fields: an **Attack**'s *Half damage on a miss*; **Again**'s *One thing at a time* (*Arcane Hand*) and *Once its target is down* (*Hex*: only then, on a later turn, on a new creature; *In the turn it fell already*: *Hunter's Mark*); a **Push**'s *Feet more per point of the modifier*; a

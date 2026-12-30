@@ -567,6 +567,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Picture** `picture` | Picture | a file of the project | The picture of the world (a PNG of the project, e.g. textures/world.png), stretched over the world's size. Empty: plain parchment. |
 | **Width** `width` | Picture | a number in pt, at least 1 | The world's width in points (a place's point is measured in these from the top-left corner). With a picture, give the picture's size in pixels to measure points in its pixels. Default: 1024.0. |
 | **Height** `height` | Picture | a number in pt, at least 1 | The world's height in points. Default: 768.0. |
+| **Music** `music` | Sound | the id of a sound | The music of the journey (a sound's id): it plays while the travel screen of this world map is open and the party travels. Where the party arrives, the map's own music takes over. Empty: what played before goes on. |
 | **Places** `places` | Places | a list of Place | The places on it. |
 | **Routes** `routes` | Routes | a list of Route | The routes between the places. |
 | **Terrains** `terrains` | Terrains and their battle maps | a list of Terrain | The kinds of land its routes cross: the battle map encounters on each are fought on and its encounter table (one with no terrain named: every other terrain's). |

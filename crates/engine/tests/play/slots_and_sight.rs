@@ -65,6 +65,32 @@ fn nobody_is_taken_whom_the_caster_cannot_see() {
 }
 
 #[test]
+fn misty_step_goes_only_where_the_caster_sees() {
+    if !start("misty_step_goes_only_where_the_caster_sees") {
+        return;
+    }
+    let tmp = Scratch::new("misty_blind");
+    let mut game = casting(&tmp, &["misty-step", "dimension-door"], 1, "humanoid");
+    let g = &mut game;
+    let tile = |g: &Game| field(g, "tile");
+    // "To an unoccupied space you can see": a blinded caster sees none, and pays nothing.
+    g.console_command(r#"apply_condition("player", "blinded", 600)"#);
+    frames(g, 2);
+    let (slots, was) = (g.world.hero.slots_spent, tile(g));
+    assert_eq!(g.turn_command("cast misty-step 3 9"), "You can't see them", "{}", log(g));
+    assert_eq!((g.world.hero.slots_spent, tile(g)), (slots, was), "{}", log(g));
+    // Dimension Door asks for no sight.
+    cast(g, "dimension-door 3 9");
+    assert_eq!(tile(g), "(3,9)", "{}", log(g));
+    // Seeing again.
+    next_turn(g);
+    g.console_command(r#"remove_condition("player", "blinded")"#);
+    frames(g, 2);
+    cast(g, "misty-step 3 6");
+    assert_eq!(tile(g), "(3,6)", "{}", log(g));
+}
+
+#[test]
 fn whoever_is_pushed_into_an_area_enters_it() {
     if !start("whoever_is_pushed_into_an_area_enters_it") {
         return;

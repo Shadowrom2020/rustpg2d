@@ -1265,9 +1265,10 @@ fn magic_lore_told() {
     reveal_map(t.x, t.y, 2);
 }
 
-// (The library's merchants: their shop opens to who talks to them, so a voice from afar only gets an answer.)
+// (The library's merchants: their shop opens to who talks to them, or through a choice of the talk as an innkeeper's does,
+// so a voice from afar only gets an answer.)
 fn magic_merchant(id) {
-    id in ["merchant_f", "baker", "herbalist", "miller", "fisher", "blacksmith", "farmer_f", "merchant", "dwarf", "elf_herbalist", "outfitter"]
+    id in ["merchant_f", "baker", "herbalist", "miller", "fisher", "blacksmith", "farmer_f", "merchant", "dwarf", "elf_herbalist", "outfitter", "innkeeper"]
 }
 
 fn magic_message(x, y) {
@@ -1307,4 +1308,44 @@ fn magic_speak_to(t) {
         return;
     }
     use_thing(t.target);
+}
+
+// Gentle Repose: the body of a dead companion keeps for ten days.
+fn cast_gentle_repose(caster, x, y, slot) {
+    let bodies = magic_bodies();
+    if bodies.len() == 0 {
+        say("", "No body of a companion of yours is at hand.");
+        return;
+    }
+    if bodies.len() == 1 {
+        magic_keeps(bodies[0]);
+        return;
+    }
+    let names = bodies.map(|n| magic_said_name(n));
+    names.push("Nobody");
+    choice("Whose body shall keep?", names, "magic_pick");
+    then_call("magic_repose");
+}
+
+// (The dead companions whose body is carried or lies on this map, by the names scripts use.)
+fn magic_bodies() {
+    dead_members().filter(|n| has_body(n))
+}
+
+fn magic_keeps(name) {
+    keep_body(name, 10);
+    set_text("magic_name", magic_said_name(name));
+    say("", "{magic_name} lies there as if asleep. The body will keep for ten days.");
+}
+
+fn magic_repose() {
+    let bodies = magic_bodies();
+    let pick = get_var("magic_pick");
+    if pick < 0 || pick >= bodies.len() { return; }
+    magic_keeps(bodies[pick]);
+}
+
+fn magic_said_name(name) {
+    if name.len() == 0 { return name; }
+    name.sub_string(0, 1).to_upper() + name.sub_string(1)
 }

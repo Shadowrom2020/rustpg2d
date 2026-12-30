@@ -92,6 +92,10 @@ GLYPHS = {
     "legend-lore": ("divination", 5, "fall", ".....y.....|..y.....y..|...........|.###...###.|####.#.####|#kk##n##kk#|####.n.####|#kk##n##kk#|####.n.####|#kk##n##kk#|nnnnnnnnnnn"),
     "reincarnate": ("necromancy", 5, "spin", "....ooo....|..o.....o..|.o...gg..o.|.o..gggg.o.|o..gGgg...o|o..ggG....o|o...G.....o|.o..G....o.|.o.nnn...o.|..o.....o..|....ooo...."),
     "project-image": ("illusion", 7, "wave", ".##.....oo.|####...o..o|.##.....oo.|.##.....oo.|####...o..o|####...o..o|####...o..o|.##.....oo.|.##.....oo.|.##.....oo.|###....o.o."),
+    "phantom-steed": ("illusion", 3, "wave", "....#.#....|...#####...|..##k####..|.#########.|#######.##.|###.####.#o|....#####.o|...######o.|..#######..|.#########.|.ooooooooo."),
+    "meld-into-stone": ("transmutation", 3, "fall", "...kkkkk...|..kkkkkkk..|.kkk###kkk.|.kkk###kkk.|kkkkk#kkkkk|kkk#####kkk|kk#k###k#kk|kkkk###kkkk|kkkk#k#kkkk|kkkk#k#kkkk|kkkkkkkkkkk"),
+    "imprisonment": ("abjuration", 9, "spin", "###########|.#..#.#..#.|.#..#.#..#.|.#.rrrrr.#.|.#.r#r#r.#.|.#.rrrrr.#.|.#..#.#..#.|.#..#y#..#.|.#..#.#..#.|.#..#.#..#.|###########"),
+    "gentle-repose": ("necromancy", 2, "rise", "....oo.....|...oo......|...oo...y..|...ooo.o...|....ooo....|...........|.##........|####nnnnnn.|#########n#|###########|.k.......k."),
 }
 
 

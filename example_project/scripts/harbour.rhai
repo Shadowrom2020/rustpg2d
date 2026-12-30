@@ -117,6 +117,11 @@ fn captain_work_answer() {
 // Hask behind the Drowned Anchor's bar: an ale, a rumour, or nothing; and a word in Thieves' Cant for whoever knows it (a
 // rogue's class feature: the hero's, or that of the party member who talks to him).
 fn hask_talk() {
+    // (A voice from afar, the Message spell's: he pours nothing through the air.)
+    if near(player_x(), player_y(), 3.5).filter(|c| c.id == "tavern_keeper").len() == 0 {
+        say("Hask", "I hear you. Can't pour a mug through the air, though. Come to the bar.");
+        return;
+    }
     set_text("ale_price", format_money(3));
     if has_feature("thieves-cant") {
         choice("What'll it be?", ["A mug of ale ({ale_price})", "Heard anything?", "Nothing", "Tap the bar twice, then once (Thieves' Cant)"], "hask_ask");

@@ -177,11 +177,23 @@ impl Game {
         crate::srd::Defenses { resistances, immunities, vulnerabilities: own.vulnerabilities.clone() }
     }
 
-    /// Movement speed factor from the race, the conditions, exhaustion's feet and what the hero carries.
+    /// Movement speed factor outside fights from the race, the spells on the hero (Longstrider: [`Game::boon_pace`]), the conditions,
+    /// exhaustion's feet and what the hero carries. A fight goes by [`Game::hero_speed_ft`], and counts the spells itself.
     pub(super) fn speed_factor(&self) -> f32 {
         let base = self.player_race().map_or(1.0, |r| r.speed_factor()).clamp(0.3, 2.0);
         let r = crate::srd::conditions::rules(&self.world.hero.effects);
-        base * r.speed * exhaustion_factor(self.hero_speed_ft(), r.speed_less_ft) * self.load_factor()
+        let boons = self.boon_pace(Who::HERO, (base * 30.0).round() as u32);
+        base * boons * r.speed * exhaustion_factor(self.hero_speed_ft(), r.speed_less_ft) * self.load_factor()
+    }
+
+    /// How many times as fast `who`, of `feet` speed, walks outside fights by the spells on it (`Buff::Speed`, `SpeedTimes`, `Haste`:
+    /// [`Game::buff_speed`]): 1 without any, 0 when one holds it still. Hanging in the air (Levitate) holds nobody outside a fight.
+    pub(super) fn boon_pace(&self, who: Who, feet: u32) -> f32 {
+        use crate::srd::conditions::Buff;
+        if feet == 0 || self.aloft(who) || !crate::srd::conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::Speed { .. } | Buff::SpeedTimes { .. } | Buff::Haste)) {
+            return 1.0;
+        }
+        self.buff_speed(who, feet) as f32 / feet as f32
     }
 
     /// Runs a change of `who`'s gear (the hero's, a member's) and sizes its bag for the backpack it then wears: growing
@@ -249,7 +261,7 @@ impl Game {
     }
 
     /// Changing gear in a fight, on one's own turn (the SRD's object interaction): drawing or stowing a weapon is free
-    /// once a turn, the next takes the action; a shield takes the action; armor, clothing and helmets take minutes. Free
+    /// once a turn (a door opened or shut counts too), the next takes the action; a shield takes the action; armor, clothing and helmets take minutes. Free
     /// outside fights and for events and scripts.
     pub(super) fn fight_object_use(&mut self, who: Who, slot: EquipSlot, item: &str) -> Result<(), &'static str> {
         if self.events.runner.busy() {
@@ -264,14 +276,13 @@ impl Game {
         }
         let shield = self.project.db.item(item).and_then(|d| d.armor.as_ref()).is_some_and(|a| a.category == Some(crate::defs::ArmorCategory::Shield));
         let c = self.fight.as_mut().ok_or("No fight")?;
-        if shield || c.turn.interacted {
-            if c.turn.action {
-                return Err("Action used");
-            }
-            c.turn.action = true;
-        } else {
-            c.turn.interacted = true;
+        if !shield {
+            return c.turn.uses_object();
         }
+        if c.turn.action {
+            return Err("Action used");
+        }
+        c.turn.action = true;
         Ok(())
     }
 

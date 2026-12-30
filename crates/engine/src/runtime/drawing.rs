@@ -536,7 +536,8 @@ impl Game {
         // (A defeated character's body too, while it is drawn: `bodies.rs`.)
         for (i, e) in self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active || e.lying.fall.is_some() || self.held_figure(e)) {
             let p = e.body.pos;
-            if !near.contains(p) {
+            // (Nor who is inside a creature: `swallow.rs`.)
+            if !near.contains(p) || crate::srd::conditions::swallowed_by(self.effects_of(e)).is_some() {
                 continue;
             }
             if e.flat {
@@ -546,7 +547,7 @@ impl Game {
             // (The pointer asks the same: what is drawn in front is what it finds.)
             items.push((Drawn::Entity(i), p, self.entity_print(i)));
         }
-        if !self.photo.hide_player || !self.photo_on() {
+        if (!self.photo.hide_player || !self.photo_on()) && crate::srd::conditions::swallowed_by(&self.world.hero.effects).is_none() {
             let p = self.player().pos;
             items.push((Drawn::Player, p, footprint(vec2(p.x, self.player_sort_y()), None)));
         }
@@ -813,10 +814,10 @@ impl Game {
 
         // Darkness (map, time of day, cut-scene dimming), then the weather's tint on top.
         let mut dark = self.scene_ambient(render::lighting::ambient(self.loaded.map.lighting, self.world.clock.hour));
-        // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming); a member walked alone
-        // with its own (`walking.rs`).
-        if self.actor_darkvision() > 0 && !self.scene_dimmed() {
-            dark = render::lighting::darkvision(dark);
+        // Darkvision sees dark places as dim ones (not during a cut-scene's dimming): that of the one whose eyes the
+        // screen shows (`turns/eyes.rs`: the one walked, in a fight the one of the party whose turn it is).
+        if !self.scene_dimmed() {
+            dark = dark.map(|c| self.as_seen(c));
         }
         let scene_light = self.weather_ambient(dark);
         // (The light map lies over what is drawn before it: the marks of a move and the ring of whose turn it is come after it then.)
@@ -831,13 +832,13 @@ impl Game {
             // the light of the hero's room.)
             if let Some(ambient) = scene_light {
                 let base = match (&inside, self.scene_dimmed()) {
-                    (Some(i), false) => if self.actor_darkvision() > 0 { render::lighting::darkvision(Some(i.fill)).unwrap_or(i.fill) } else { i.fill },
+                    (Some(i), false) => self.as_seen(i.fill),
                     _ => ambient,
                 };
                 render::scene3d::lamps(base, &lights, ts, get_time());
             }
             if let Some(i) = &inside {
-                let casters = if render::scene3d::casts() && !self.on_title() { render::interior::casters(self.player().pos, &self.standing_lamps(), &self.windows(), &i.patches, self.world.clock.hour) } else { Vec::new() };
+                let casters = if render::scene3d::casts() && !self.on_title() { render::interior::casters(self.eyes_pos(), &self.standing_lamps(), &self.windows(), &i.patches, self.world.clock.hour) } else { Vec::new() };
                 render::scene3d::indoor(i.patches.clone(), casters);
             }
             let mut sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.clock.hour, self.project.config.shadow_softness);

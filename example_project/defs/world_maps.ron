@@ -3,6 +3,7 @@
         id: "emberbrook_region",
         name: "The Emberbrook Region",
         picture: "textures/world_region.png",
+        music: "music_beyond_the_ancient_ridge",
         width: 1024.0,
         height: 768.0,
         places: [

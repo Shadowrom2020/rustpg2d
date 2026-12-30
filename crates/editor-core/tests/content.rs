@@ -1118,6 +1118,10 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("legend-lore", "Legend Lore", 5, "divination", "Minutes(10)", false, false, &["bard", "cleric", "wizard"], &[]),
     ("reincarnate", "Reincarnate", 5, "necromancy", "Minutes(60)", false, false, &["druid"], &[]),
     ("project-image", "Project Image", 7, "illusion", "Action", true, false, &["bard", "wizard"], &[]),
+    ("phantom-steed", "Phantom Steed", 3, "illusion", "Minutes(1)", false, true, &["wizard"], &[]),
+    ("meld-into-stone", "Meld into Stone", 3, "transmutation", "Action", false, true, &["cleric", "druid", "ranger"], &[]),
+    ("gentle-repose", "Gentle Repose", 2, "necromancy", "Action", false, true, &["cleric", "paladin", "wizard"], &[]),
+    ("imprisonment", "Imprisonment", 9, "abjuration", "Minutes(1)", false, false, &["warlock", "wizard"], &[]),
 ];
 
 /// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,
@@ -1815,7 +1819,7 @@ fn an_action_takes_whom_its_text_names() {
                 continue;
             }
             let failed = f.text.split("Failure:").nth(1).unwrap_or_default().split("Success").next().unwrap();
-            let size = [("Medium", Size::Medium), ("Large", Size::Large), ("Huge", Size::Huge)].iter().find(|x| failed.contains(&format!("If the target is a {} or smaller creature, it has", x.0))).map(|x| x.1);
+            let size = [("Medium", Size::Medium), ("Large", Size::Large), ("Huge", Size::Huge)].iter().find(|x| failed.contains(&format!("If the target is a {} or smaller creature, it has", x.0)) || failed.contains(&format!("If the target is {} or smaller, it is swallowed", x.0))).map(|x| x.1);
             // Its damage stands right after "Failure:" ("7 (2d6) Fire damage plus 3 (1d6) Cold damage"), or after an "otherwise" (a solar's bow);
             // what comes later in the text ("takes 9 (2d8) ... at the start of each of its turns") is no part of it.
             let first = failed.split("therwise").last().unwrap().trim_start_matches([',', ' ']).trim_start_matches("the target ").trim_start_matches("takes ");
@@ -1850,7 +1854,7 @@ fn an_action_takes_whom_its_text_names() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(found, [6, 5, 7, 4, 115, 6], "each enemy, kinds, pushes, sizes, damage, immune");
+    assert_eq!(found, [6, 5, 7, 5, 115, 6], "each enemy, kinds, pushes, sizes, damage, immune");
     assert_eq!(clauses, 4, "pushed on a save, pulled up to a size, killed");
 }
 
@@ -2033,8 +2037,12 @@ fn a_spell_leaves_out_whom_its_text_does() {
     // (Nor do these take a creature with their parts: where a disk or its caster appears, whose thoughts a script reads, a wish.)
     let elsewhere = ["knock", "floating-disk", "blink", "detect-thoughts", "wish"];
     let said: Vec<&str> = b.db.spells.iter().filter(|d| sees(&d.description) && !elsewhere.contains(&d.id.as_str())).map(|d| d.id.as_str()).collect();
-    assert_eq!(has(SpellPart::InSight), said);
-    assert_eq!(said.len(), 59);
+    // (And a teleport "to an unoccupied space you can see": Misty Step; Dimension Door asks for no sight.)
+    let steps = |d: &&rustpg_engine::skills::SpellDef| d.hops_in_sight();
+    let seen: Vec<&str> = b.db.spells.iter().filter(|d| d.parts.contains(&SpellPart::Teleport) && d.description.contains("space you can see")).map(|d| d.id.as_str()).collect();
+    assert_eq!((b.db.spells.iter().filter(steps).map(|d| d.id.as_str()).collect::<Vec<_>>(), &seen), (vec!["misty-step"], &vec!["misty-step"]));
+    assert_eq!(has(SpellPart::InSight).into_iter().filter(|id| !seen.contains(id)).collect::<Vec<_>>(), said);
+    assert_eq!(said.len(), 60);
     let others: Vec<&str> = b.db.spells.iter().filter(|d| d.description.contains("creature (other than you)") || d.description.contains("another creature that is willing")).map(|d| d.id.as_str()).collect();
     // (Enthrall: those around the caster, who is no listener of its own.)
     assert_eq!(has(SpellPart::NotCaster), [others.as_slice(), &["enthrall"]].concat());
@@ -2160,6 +2168,45 @@ const MONSTERS_REMOVED: &[(&str, &str)] = &[
 /// own hit dice and challenge (a Tough made a little stronger). The example's characters are the library's (checked by
 /// `starter_library_has_every_example_asset`). No character of either has an id the SRD 5.2.1 renamed or removed, and
 /// nothing names one: definitions, the example's maps (placed characters, encounter zones, spawners) and scripts.
+/// What it is like inside a creature that swallows is what the text of its *Swallow* says: for how many it has room, the damage and
+/// when it comes, how much makes it throw them up and its save against that, the conditions, and the Bite it can't make.
+#[test]
+fn a_swallow_is_as_its_text_says() {
+    use rustpg_engine::srd::{conditions::Condition::*, SwallowHurts};
+    let b = starter();
+    let mut found = Vec::new();
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        for f in s.features.iter().filter(|f| f.name.split(" (").next() == Some("Swallow")) {
+            let t = &f.text;
+            let a = s.actions.iter().find(|a| a.name == "Swallow").unwrap_or_else(|| panic!("{}: no Swallow", c.id));
+            let w = a.swallow.as_ref().unwrap_or_else(|| panic!("{}: swallows nobody", c.id));
+            let holds = ["one", "two", "three", "four", "five", "six"].iter().position(|n| t.contains(&format!("up to {n} creatures swallowed"))).map_or(1, |k| k as u32 + 1);
+            let when = if t.contains("at the start of each of its turns") {
+                SwallowHurts::TargetStart
+            } else if t.contains("At the end of the frog's next turn") || t.contains("at the end of each of the") {
+                SwallowHurts::OwnEnd
+            } else {
+                SwallowHurts::OwnStart
+            };
+            let takes = t.split("takes ").skip(1).find(|x| x.starts_with(|c: char| c.is_ascii_digit()) && x.contains(") Acid")).unwrap_or_else(|| panic!("{}: {t}", c.id));
+            let takes = takes.split(" damage at ").next().unwrap().split(" damage. ").next().unwrap();
+            let dice: Vec<String> = takes.split('(').skip(1).map(|x| x.split(')').next().unwrap().replace(' ', "")).collect();
+            assert_eq!(w.damage.iter().map(|d| d.dice.clone()).collect::<Vec<_>>(), dice, "{}: {t}", c.id);
+            assert!(w.damage.iter().all(|d| takes.contains(&format!("{:?}", d.damage_type.unwrap()))), "{}: {t}", c.id);
+            let up = (number_after(t, "If the behir takes ").or(number_after(t, &format!("If the {} takes ", c.id.trim_start_matches("purple-")))).unwrap_or(0), number_after(t, "must succeed on a DC ").unwrap_or(0));
+            assert_eq!((w.holds, w.hurts, (w.throws_up_at, w.save_dc as u32)), (holds, when, up), "{}: {t}", c.id);
+            assert_eq!((w.once, w.no_attacks.join(",")), (t.contains("disgorges it"), if t.contains("can't use Bite") { "Bite".into() } else { String::new() }), "{}: {t}", c.id);
+            assert_eq!((a.condition, a.after.also.clone()), (Some(Restrained), if t.contains("Blinded and Restrained") { vec![Blinded] } else { vec![] }), "{}: {t}", c.id);
+            found.push(c.id.as_str());
+        }
+        // (Whoever swallows has that text.)
+        assert!(s.actions.iter().all(|a| a.swallow.is_none()) || found.last() == Some(&c.id.as_str()), "{}", c.id);
+    }
+    found.sort();
+    assert_eq!(found, ["behir", "giant-frog", "giant-toad", "kraken", "purple-worm", "remorhaz", "tarrasque"]);
+}
+
 /// A save action's condition without a time ("until it ends") has something that ends it, and those of the SRD's texts are
 /// what the text says: the breaths with a second stage, the coils and webs to escape from.
 #[test]
@@ -2169,7 +2216,7 @@ fn a_monsters_condition_without_a_time_has_an_end() {
     let mut found: BTreeMap<String, StatAction> = BTreeMap::new();
     for c in &b.db.characters {
         for a in c.stats.iter().flat_map(|s| &s.actions) {
-            let ends = matches!(a.condition, None | Some(Prone | Petrified | Exhaustion)) || a.rounds > 0 || a.escape_dc > 0 || a.concentration || a.after.repeat || a.after.repeat_hurt || a.after.hurt_ends || a.after.lasts_while != LastsWhile::Always;
+            let ends = matches!(a.condition, None | Some(Prone | Petrified | Exhaustion)) || a.rounds > 0 || a.escape_dc > 0 || a.concentration || a.after.repeat || a.after.repeat_hurt || a.after.hurt_ends || a.after.lasts_while != LastsWhile::Always || a.swallow.is_some();
             assert!(ends, "{} {}: nothing ends {:?}", c.id, a.name, a.condition);
             found.insert(format!("{} {}", c.id, a.name), a.clone());
         }
@@ -2228,7 +2275,7 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
             if ["ne Large or", "ne Medium or", "ne Huge or", "ne Small or"].iter().any(|x| t.contains(x)) && !t.contains("grapple one") {
                 assert_eq!(a.max_size.map(|m| format!("{m:?}")).or(a.only_on.contains(&TargetState::GrappledByIt).then(|| size(&t)).flatten()), size(&t), "{} {}: {t}", c.id, a.name);
             }
-            assert_eq!(a.only_on.contains(&TargetState::GrappledByIt), (t.contains("reature Grappled by the ") || t.contains("reature Grappled by it") || t.contains("each creature Grappled by it")) && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
+            assert_eq!(a.only_on.contains(&TargetState::GrappledByIt), (t.contains("reature Grappled by the ") || t.contains("reature Grappled by it") || t.contains("each creature Grappled by it") || t.contains("target it is grappling")) && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
         }
     }
     let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));

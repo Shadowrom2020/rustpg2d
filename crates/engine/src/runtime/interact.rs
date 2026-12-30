@@ -127,6 +127,11 @@ impl Game {
                 self.walked_body_mut().pos = pos;
             }
         }
+        // (Held where it is, by a spell or by what it carries: no walking on the spot, no click's walk that never arrives.)
+        if dir != Vec2::ZERO && self.walked_speed() <= 0.0 {
+            self.mouse.order = None;
+            dir = Vec2::ZERO;
+        }
         if dir != Vec2::ZERO {
             dir = dir.normalize();
             if let Some(f) = Facing::from_vec(dir.x, dir.y) {
@@ -313,6 +318,10 @@ impl Game {
             return true;
         }
         let def = self.project.db.prop(&e.def);
+        // (A broken door: nothing to open or shut; only an event of its own, or a fire.)
+        if self.door_broken(i) {
+            return e.prop.burning.is_some() || self.listens(i, |t| matches!(t, crate::events::TriggerOn::Interact | crate::events::TriggerOn::UseItem { .. }));
+        }
         if e.prop.burning.is_some() || !self.inert_prop(i) || mouse::prop_made_usable(def, &e.name) {
             return true;
         }
@@ -428,6 +437,11 @@ impl Game {
             let d = self.loaded.entities[i].body.pos - self.walked_body().pos;
             let me = self.walked_body_mut();
             me.facing = Facing::from_vec(d.x, d.y).unwrap_or(me.facing);
+            self.interact_entity(i);
+            return;
+        }
+        // (A broken door in front isn't marked as usable, but E says what it is.)
+        if let Some(i) = self.facing_entity().filter(|&i| self.door_broken(i)) {
             self.interact_entity(i);
             return;
         }

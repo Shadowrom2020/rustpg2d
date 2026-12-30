@@ -680,6 +680,7 @@ const LABELS: &[(&str, &str)] = &[
     ("SpellPart.Again.when_down", "Once its target is down"),
     ("SpellPart.Again.same_turn", "In the turn it fell already"),
     ("SpellPart.NoReturn.types", "Creature types that stay away"),
+    ("SpellPart.NoReturn.at_once", "At once"),
     ("SpellPart.Ignites.damage", "Hurts every object in its area"),
     ("Weapon.burst_save", "Bursts, saving throw"),
     ("Weapon.harms", "Harms only creature types"),
@@ -702,6 +703,18 @@ const LABELS: &[(&str, &str)] = &[
     ("StatAction.whirl_ft", "Its area moves a turn"),
     ("StatAction.darkness", "Darkness that goes with it"),
     ("StatAction.breaks_concentration", "Ends concentration"),
+    ("StatAction.swallow", "Swallows whole"),
+    ("StatAction.vanishes", "Gone while it holds one"),
+    ("Swallow.holds", "Has room for"),
+    ("Swallow.damage", "Damage inside"),
+    ("Swallow.hurts", "When it comes"),
+    ("Swallow.once", "Out after it came once"),
+    ("Swallow.throws_up_at", "Throws up at (damage a turn)"),
+    ("Swallow.save_dc", "Its save against that (DC)"),
+    ("Swallow.no_attacks", "Attacks not made while full"),
+    ("SwallowHurts.OwnStart", "As the creature's turn starts"),
+    ("SwallowHurts.OwnEnd", "As the creature's turn ends"),
+    ("SwallowHurts.TargetStart", "As the swallowed one's turn starts"),
     ("StatBlock.auras", "Bursts and auras"),
     ("StatAura.when", "When it acts"),
     ("StatAura.does", "What it does"),
@@ -1060,7 +1073,7 @@ pub const PLACE_SECTIONS: Sections = &[("Place", "name description known"), ("Wh
 pub const ROUTE_SECTIONS: Sections = &[("Route", "from to time unit terrain"), ("Who travels it", "vehicles needs"), ("Where it arrives", "from_arrival to_arrival"), ("Encounters", "encounters"), ("Events on the way", "events"), ("Its line", "points"), ("", "id")];
 
 /// A world map's own fields in its document, beside the canvas that holds its places and routes.
-pub const WORLD_MAP_OWN_SECTIONS: Sections = &[("Basics", "id name"), ("Picture", "picture width height"), ("Terrains and their battle maps", "terrains"), ("", "places routes")];
+pub const WORLD_MAP_OWN_SECTIONS: Sections = &[("Basics", "id name"), ("Picture", "picture width height"), ("Sound", "music"), ("Terrains and their battle maps", "terrains"), ("", "places routes")];
 
 /// The Inspector's sections of a zone.
 pub const ZONE_SECTIONS: Sections = &[("Zone", "name kind"), ("Place (tiles)", "x y w h shape"), ("Events", "triggers"), ("Spawned characters", "~loot"), ("", "uid")];
@@ -1191,7 +1204,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("CutsceneDef", &[("Basics", "id name map"), ("Timeline", "tracks")]),
     ("AnimationDef", &[("Basics", "id name"), ("Parts", "cels emitters flashes sounds")]),
     ("VisualScript", &[("Basics", "id name description params returns"), ("Graph (edited in the node editor)", "~nodes ~links")]),
-    ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
+    ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Sound", "music"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
     ("VehicleDef", &[("Basics", "id name description kind"), ("Travel", "speed seats load picture"), ("Price and upkeep", "price upkeep"), ("Encounters on its journeys", "encounters table")]),
     ("GodDef", &[("Basics", "id name title pantheon description"), ("Faith", "alignment domains icon")]),
     ("FeatDef", &[("Basics", "id name category description text_only icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
@@ -1370,6 +1383,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("ParallaxLayer.texture", &[Texture]),
         ("PartyBuilding.ready_made", &[Character]),
         ("Place.map", &[Map]),
+        ("WorldMapDef.music", &[Sound]),
         ("Passage.vehicle", &[Vehicle]),
         ("ProjectConfig.battle_music", &[Sound]),
         ("ProjectConfig.map_titles#key", &[Map]),

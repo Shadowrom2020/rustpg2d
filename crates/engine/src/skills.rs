@@ -733,7 +733,8 @@ pub enum SpellPart {
     /// The other targets are within so many feet of the first one, wherever that is (Chain Lightning: 30).
     NearFirst { feet: u32 },
     /// Only at creatures its caster can see ("a creature that you can see within range"): not at an invisible one, nor by a
-    /// blinded caster or into fog. The caster itself can always be its target.
+    /// blinded caster or into fog. The caster itself can always be its target. With *Teleport* ("an unoccupied space you can see",
+    /// Misty Step): only to a place its caster can see.
     InSight,
     /// Never on its caster ("each creature other than you", "another creature"): one standing in its own area is left out
     /// (Entangle).
@@ -771,12 +772,20 @@ pub enum SpellPart {
         per_slot: u32,
     },
     /// Mends one thing of the target's (Mending): what rust ate off a piece of its metal gear, worn first, then carried; with
-    /// nothing of the kind, the damaged prop nearest to it within reach is whole again.
+    /// nothing of the kind, the damaged or broken prop nearest to it within reach is whole again, a broken door shut (its lock stays open).
     Mend,
     /// Whom the spell holds out of the world (`Buff::Apart`) doesn't come back when the caster concentrated on it for its whole
     /// duration, a creature of these types: it is gone for good, defeated without a body (Banishment: a fiend is back on its own
     /// plane). A party member always comes back.
-    NoReturn { types: Vec<String> },
+    NoReturn {
+        /// With *At once* none means every creature.
+        types: Vec<String>,
+        /// Gone at once and for good, as soon as the target fails the spell's saving throw (without one in the spell: always), whether
+        /// or not anything holds it out of the world (Imprisonment). It counts as defeated, but leaves no body and nothing it carried.
+        /// The hero and party members are not taken.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        at_once: bool,
+    },
     /// Objects of cloth or wood that aren't worn or carried start burning: those in its area, the one its bolt hits (it may be aimed at
     /// an object), the one its ball of fire rolls against (Fireball, Fire Bolt, Flaming Sphere).
     Ignites {
@@ -1212,6 +1221,12 @@ impl SpellDef {
     /// `Travel` part that doesn't only mark a place (Teleport, Transport via Plants, Word of Recall's return).
     pub fn hops(&self) -> bool {
         self.parts.iter().any(|p| matches!(p, SpellPart::Teleport | SpellPart::Travel { mark: false, .. }))
+    }
+
+    /// Whether its caster must see the square it teleports to (Misty Step: "an unoccupied space you can see"; not Dimension Door, nor
+    /// Teleport, whose text asks to see only whom it takes along).
+    pub fn hops_in_sight(&self) -> bool {
+        self.parts.contains(&SpellPart::Teleport) && self.parts.contains(&SpellPart::InSight)
     }
 
     /// Whether its square in a fight may be anywhere on the map: a `Travel` part and a range of Self or Sight.

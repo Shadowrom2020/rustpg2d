@@ -1181,6 +1181,23 @@ Later, before *Learning* (the maintainer, 2026-12-28).
   **Goal.** The timeline as a directing tool: the camera moved and zoomed along it, bars above and below, a figure's
   look and animation on a mark, a scene tried from any moment.
 
+## 0.52.0 — Better figures
+
+After *Mounts and scenes*, before *Learning* (the maintainer, 2026-12-30: with the creature studio's tools the humanoid
+figures turned out too rough still, the hands most of all).
+
+- [ ] The humanoid figures on a better base mesh — `feature/better-figures` (a look study and a plan first)
+
+  **Goal.** The characters reworked: a better base mesh with rigged fingers, so hands look right and can be posed (a
+  grip on a weapon, an open hand, a pointing one), and a more versatile morphing system for it: the body's shape and
+  features such as pointed ears as morph targets of the one mesh, in place of builds and parts made as meshes of
+  their own.
+
+  **To settle in the plan.** Where the base mesh comes from (the kit's scripts stay the source: the maintainer's word
+  of 2026-12-28); which morph targets (builds, species' features, faces); what the finger bones cost in the skinning
+  and how hand poses join the clips there are; what becomes of the present figures, their clothes and armour fitted
+  to the old mesh, and of the creature studio's tools for kit figures; how the character creator offers the shapes.
+
 ## 0.98.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

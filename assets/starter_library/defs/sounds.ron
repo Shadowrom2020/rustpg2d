@@ -357,4 +357,10 @@
         volume: 0.5,
         caption: "Elden Meadow Theme",
     ),
+    (
+        id: "music_beyond_the_ancient_ridge",
+        file: "sounds/music_beyond_the_ancient_ridge.ogg",
+        volume: 0.5,
+        caption: "Beyond the Ancient Ridge",
+    ),
 ]

@@ -171,7 +171,9 @@ impl Game {
             crate::srd::survival::Load::Light => 1.0,
             l => l.speed(30) as f32 / 30.0,
         };
-        if dist > super::formation::CATCH_UP * ts && post.is_none() && pace >= 1.0 {
+        // (The spells on it, Longstrider's ten feet; one of them may hold it where it is.)
+        let boons = self.boon_pace(self.loaded.entities[i].who(), 30);
+        if dist > super::formation::CATCH_UP * ts && post.is_none() && pace >= 1.0 && boons > 0.0 {
             self.catch_up(self.loaded.entities[i].who());
             return true;
         }
@@ -185,6 +187,7 @@ impl Game {
         if fighting {
             return true;
         }
+        let pace = pace * boons;
         if pace <= 0.0 {
             self.loaded.entities[i].body.moving = false;
             return true;

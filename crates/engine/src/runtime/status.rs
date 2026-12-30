@@ -249,6 +249,7 @@ impl Game {
         out.put("knocked_out", if self.world.maps.knocked_out.is_empty() { "-".to_string() } else { self.world.maps.knocked_out.iter().map(|k| format!("{}@{}", if k.name.is_empty() { &k.def } else { &k.name }, k.map)).collect::<Vec<_>>().join(",") });
         out.put("out_cold", self.out_cold_status());
         out.put("sight", self.sight_status());
+        out.put("eyes", self.eyes_status());
         out.put("fall", self.fall_status());
         out.put("chasm", self.chasm_status());
         out.debug("survival", self.survival_status());

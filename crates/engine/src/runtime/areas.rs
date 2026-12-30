@@ -72,6 +72,10 @@ impl Game {
     /// A spell's lasting area starts (cast at `point`, or around the caster).
     pub(super) fn start_area(&mut self, caster: Who, d: &SpellDef, slot: u32, point: Option<TilePos>, effect: &Lasting, seconds: f32) {
         let source = self.spell_source(caster, d);
+        // (Cast again: the earlier wall or object of this caster's spell is gone, before the new one's tiles are looked for: it may stand on them.)
+        while let Some(k) = self.areas.iter().position(|a| a.source == source && (!a.walls.is_empty() || !a.decor.is_empty())) {
+            self.end_area(k);
+        }
         // (Cast outside a fight: around the caster, a wall two tiles ahead of it.)
         let at = point.unwrap_or_else(|| {
             let t = self.who_tile(caster);
@@ -117,10 +121,6 @@ impl Game {
         // (A wall: its tiles stop walking and sight while it stands; a cage's walking alone.)
         let walls = self.raise_walls(&tiles, effect);
         let map = self.loaded.map.name.clone();
-        // (Cast again: the earlier wall or object of this caster's spell is gone.)
-        while let Some(k) = self.areas.iter().position(|a| a.source == source && (!a.walls.is_empty() || !a.decor.is_empty())) {
-            self.end_area(k);
-        }
         let decor = self.place_area_object(&effect.prop, &tiles);
         // (An instantaneous spell's: until the end of the caster's next turn, Ice Storm's hail; `areas_turn_over`.)
         let left = if d.duration_rounds == 0 { crate::srd::conditions::THROUGH_NEXT_TURN } else { seconds };
@@ -502,6 +502,14 @@ impl Game {
     /// caster's own following area spares it).
     fn area_touches(&self, k: usize, who: Who) -> bool {
         let a = &self.areas[k];
+        // (Out of the world, inside a creature: no area reaches it; one that goes with a caster in there reaches that creature alone.)
+        if who != a.caster && (if a.effect.follows { self.parted(a.caster, who) } else { self.swallowed(who) }) {
+            return false;
+        }
+        // (Nor does its own from in there.)
+        if who == a.caster && self.swallowed(who) {
+            return false;
+        }
         // (The djinni is unaffected by its whirlwind.)
         if who == a.caster && a.action.is_some() {
             return false;

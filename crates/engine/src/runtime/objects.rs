@@ -56,10 +56,40 @@ impl Game {
         Some((self.loaded.entities[i].prop.obj_hp.unwrap_or(max).min(max), max))
     }
 
-    /// Prop `i` is whole again (Mending).
-    pub(super) fn mend_object(&mut self, i: usize) {
+    /// Prop `i` has all its hit points again and isn't broken any more.
+    pub(super) fn whole_again(&mut self, i: usize) {
         self.loaded.entities[i].prop.get_mut().into_iter().for_each(|p| p.obj_hp = None);
         self.persist(i);
+    }
+
+    /// Whether prop `i` is in the state it breaks into.
+    pub(super) fn looks_broken(&self, i: usize) -> bool {
+        let e = &self.loaded.entities[i];
+        self.project.db.prop(&e.def).is_some_and(|d| matches!(d.object.as_ref().map(|o| &o.broken), Some(Broken::ToState { state }) if d.state_index(state) == Some(e.state)))
+    }
+
+    /// Whether Mending does something for prop `i`: it is there, damaged or broken (what vanished when it broke is gone).
+    pub(super) fn mendable(&self, i: usize) -> bool {
+        self.loaded.entities[i].active && (self.object_broken(i) || self.object_hp(i).is_some_and(|(hp, max)| hp < max))
+    }
+
+    /// Prop `i` is mended (Mending): whole again, and a broken one in the state it was placed in, a door shut (left open while someone
+    /// stands in it). Its lock stays open. False: someone stands where it would close the way.
+    pub(super) fn mend_object(&mut self, i: usize) -> bool {
+        if self.object_broken(i) {
+            let (door, taken) = (self.is_door(i), self.doorway_taken(i));
+            if door && !taken {
+                self.shut_door(i);
+            } else if !door {
+                if taken && self.closed_solid(i) {
+                    return false;
+                }
+                let start = self.initial_state(i);
+                self.set_prop_state(i, &start);
+            }
+        }
+        self.whole_again(i);
+        true
     }
 
     /// A swing at prop `i` (outside fights): the hero's melee attack against its armor class

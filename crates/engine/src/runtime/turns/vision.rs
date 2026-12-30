@@ -139,6 +139,10 @@ impl Game {
     /// (truesight and blindsight an invisible one too); otherwise the least obscured tile of its
     /// space decides, and an invisible one isn't seen.
     pub(in crate::runtime) fn sees(&self, viewer: Who, target: Who) -> Sight {
+        // (Inside a creature: seen by nobody else, and it sees that one alone, when it isn't blinded; that one feels whom it has inside.)
+        if self.walled_in(viewer, target) && self.swallower(target) != Some(viewer) {
+            return Sight::Unseen("inside");
+        }
         let feet = self.who_dist(viewer, target) as u32 * 5;
         let within = |s: Sense| {
             let r = self.sense_of(viewer, s);
@@ -177,16 +181,27 @@ impl Game {
         !matches!(self.sees(viewer, target), Sight::Unseen(_))
     }
 
-    /// Whether character `uid` is a foe of the hero's side in the fight that the party can't see now (it is drawn
-    /// faded, with a question mark, and isn't outlined): seen through the eyes of the party member whose turn the
-    /// player plays, else the hero's ([`Game::acting`]).
-    pub(in crate::runtime) fn unseen_foe(&self, uid: u32) -> bool {
-        let who = Who::of(uid);
-        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side != super::Side::Party && !f.out) && !self.can_see(self.acting(), who)
+    /// Whether `viewer` can see the place at tile `t`: not when blinded, nor in darkness or fog; blindsight and truesight in range do.
+    pub(in crate::runtime) fn sees_place(&self, viewer: Who, t: TilePos) -> bool {
+        let feet = self.dist_to(viewer, t) as u32 * 5;
+        let within = |s: Sense| {
+            let r = self.sense_of(viewer, s);
+            r > 0 && feet <= r
+        };
+        if within(Sense::Blindsight) {
+            return true;
+        }
+        !conditions::rules(self.who_conditions(viewer)).blinded && (within(Sense::Truesight) || self.tile_obscured(viewer, t).0 != Obscured::Heavy)
     }
 
-    /// `sight=` for status: each foe in the fight as the hero sees it (as the party member whose turn the player plays
-    /// sees it, on its turn).
+    /// Whether character `uid` is a foe of the hero's side in the fight that the party can't see now (it is drawn
+    /// faded, with a question mark, and isn't outlined): seen through the eyes the screen shows ([`Game::eyes`]).
+    pub(in crate::runtime) fn unseen_foe(&self, uid: u32) -> bool {
+        let who = Who::of(uid);
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side != super::Side::Party && !f.out) && !self.can_see(self.eyes(), who)
+    }
+
+    /// `sight=` for status: each foe in the fight as the one of the party sees it whose eyes the screen shows ([`Game::eyes`]).
     pub(in crate::runtime) fn sight_status(&self) -> String {
         let Some(c) = &self.fight else { return "-".into() };
         let v: Vec<String> = c
@@ -194,7 +209,7 @@ impl Game {
             .iter()
             .filter(|f| f.side != super::Side::Party && !f.out)
             .map(|f| {
-                let s = match self.sees(self.acting(), f.who) {
+                let s = match self.sees(self.eyes(), f.who) {
                     Sight::Clear => "clear".to_string(),
                     Sight::Dim(r) => format!("dim:{r}"),
                     Sight::Unseen(r) => format!("unseen:{r}"),

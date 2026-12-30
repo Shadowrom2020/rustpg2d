@@ -485,7 +485,7 @@ impl Game {
             .filter(|f| f.side != me.side && !f.out && !f.down && self.may_react(f))
             .filter(|f| self.can_strike_leaving(f.who))
             .filter_map(|f| Some((f.who, self.melee_spec(f.who)?.reach.max(1))))
-            .filter(|(f, r)| self.who_dist(*f, who) <= *r)
+            .filter(|(f, r)| self.who_dist(*f, who) <= *r && !self.spaces_walled_off((self.space_anchor(*f), self.space_n(*f)), (self.space_anchor(who), self.space_n(who))))
             .map(|(f, r)| (self.space_anchor(f), self.space_n(f), r))
             .collect()
     }

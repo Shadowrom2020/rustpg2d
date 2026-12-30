@@ -191,7 +191,8 @@ round ([Time of day](#time-of-day)).
   obstacles](03-maps.md#low-and-high-obstacles)).
 - **Opportunity attacks:** leaving a foe's reach without *Disengage* gives it a melee attack (its
   reaction), also by a single step away; a step that stays within its reach doesn't. Reach is the
-  foe's melee reach: two tiles for a glaive or a reach monster. The move overlay
+  foe's melee reach: two tiles for a glaive or a reach monster. A long reach goes over low things (a table, a fence), but
+  through no wall, no shut door and nothing else that stops a shot. The move overlay
   shows the reachable tiles that would leave a foe's reach in red, and the path in red when it
   provokes. In the dark the overlay keeps its colours, and so does the gold ring
   of the fighter whose turn it is: only the world, its figures and the other fighters' rings are dimmed.
@@ -297,8 +298,8 @@ round ([Time of day](#time-of-day)).
 - **Getting away:** at the start of a new round the fight ends when every foe is 15 tiles or more
   from the whole party ("You got away."), or when no foe can get at the party any more: none can
   walk to it, fly or shoot ("Your foes can't reach you.": across a chasm too wide for them to jump
-  in one turn's movement). A
-  monster that notices the hero across such a gap doesn't start a fight at all, and none starts
+  in one turn's movement, or behind a door none of them opens or breaks). A
+  monster that notices the hero across such a gap or behind such a door doesn't start a fight at all, and none starts
   while the hero is in the air over one: it starts when they land.
 - **The AI's spells:** a party member with a casting class handed to the AI and a monster with
   *Spellcasting* in its stat block choose a spell before attacking: **healing** first when an ally
@@ -2039,7 +2040,8 @@ chests and crates) are the SRD's objects:
   takes its broken state (a door stands open, a crate lies in pieces), and its *Defeated* triggers
   fire. Damaged ones keep their hit points in save games.
 - **In a fight** (since 0.46) *Attack*, chosen in the bar, then the object: an attack roll against its armor class with the weapon in hand, or thrown with *Attack › Throw*. A
-  click without *Attack* chosen only walks. The computer's fighters leave objects alone.
+  click without *Attack* chosen only walks. The computer's fighters leave objects alone, all but a
+  [door in a monster's way](#doors-in-a-monsters-way).
 - **Burning**: those of cloth and wood can be [set on fire](#burning).
 - **Forcing**: E on a locked one whose key the hero hasn't got and that they can't pick (no
   thieves' tools, or no pick DC) tries to force it with Strength (Athletics) against its *Force DC*:
@@ -2578,6 +2580,23 @@ and close them again a moment after passing; a locked door only for those who ca
 their inventory (a placed character's items), and it is locked again behind them. The *Set locked*
 action and `set_locked(target, locked)` lock a door (closing it) or unlock it (it stays closed);
 `is_locked(target)` asks. `status` prints `doors=` (name:open|closed[:locked]@x,y).
+
+### Doors in a monster's way
+
+Since 0.48 a shut door no longer keeps every monster out. In a fight an enemy that knows of someone of the party, and has no way to them or only
+one more than six steps longer than through a door, goes for the first shut door on the way (up to 48 steps long):
+
+- **With wits** (Intelligence 5 or more, not Tiny, no beast, ooze, plant or swarm: a goblin, a bandit, an ogre) it opens a door that isn't
+  locked, or whose key it carries, as part of its move and walks on ("Goblin opens the door"); a locked one it attacks.
+- **Strong** (Strength 15 or more), or an undead or a construct (not Tiny, no swarm): it attacks the door, locked or not: a bear, a zombie.
+- **All others** (a wolf, a rat) do nothing about a door. Neither does one whose hardest blow stays below the door's damage threshold.
+
+The door is an [object](#objects) with its armor class, hit points and threshold; one without them can't be broken, so a
+locked one of those is safe. A monster never goes for a chest or another thing, nor for a door that leads out of the map; one that can shoot or cast at
+somebody from where it can walk does that; and one that hides from it draws it to no door. The fight begins and goes on through such a door:
+a monster that notices the party next door comes. A door opened in a fight stays open. A **broken** door
+stays open for good, also in a save: E on it says "The door is broken." A huge monster breaks a door it is too big to go through.
+The party can't open or shut a door in a fight yet; it can break one (*Attack*, then the door).
 
 **Doorways and curtains** (since 0.41): two doors without a leaf to work. A *doorway* is a door prop
 whose first state is its `open` one: an opening in a wall that bounds a room as a door does, with

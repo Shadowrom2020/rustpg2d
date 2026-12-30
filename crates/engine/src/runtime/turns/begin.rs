@@ -113,13 +113,15 @@ impl Game {
         // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight. At the bottom of a
         // chasm: on its tile there.)
         let at_bottom = self.in_chasm(Who::HERO);
-        let p = feet_spot(if at_bottom { feet_tile(self.player().pos, ts) } else { self.open_tile_near(feet_tile(self.player().pos, ts)) }, ts);
+        let p = feet_spot(if at_bottom { feet_tile(self.player().pos, ts) } else { self.open_tile_near(self.own_side_tile(self.player().pos, false, &[])) }, ts);
         self.player_mut().pos = p;
+        let mut taken: Vec<TilePos> = order.iter().map(|f| self.who_tile(f.who)).collect();
         for f in order.iter() {
             if let Some(i) = self.who_index(f.who) {
                 // (A big creature: its feet at the bottom middle of its square.)
                 let n = rules::space_tiles(self.who_block(f.who).map_or(crate::srd::Size::Medium, |b| b.size));
-                let feet = feet_tile(self.loaded.entities[i].body.pos, ts);
+                let feet = self.own_side_tile(self.loaded.entities[i].body.pos, self.who_flies(f.who), &taken);
+                taken.push(feet);
                 // (Its feet over a chasm's tile while it stands at the rim: onto the ground beside it.)
                 let feet = if self.chasm_at(feet).is_some() && !self.in_chasm(f.who) && !self.who_flies(f.who) { self.open_tile_near(feet) } else { feet };
                 let pos = if n > 1 { self.space_feet(rules::space_anchor(feet, n), n) } else { feet_spot(feet, ts) };
@@ -228,10 +230,12 @@ impl Game {
             let init = initiative_roll(initiative_dice(mode), mode, self.who_initiative(who), r.d20_penalty);
             let key = self.who_key(who);
             let name = self.who_name(who);
+            let taken: Vec<TilePos> = self.fighter_tiles(who).into_iter().map(|x| x.2).collect();
+            let feet = self.own_side_tile(self.loaded.entities[i].body.pos, self.who_flies(who), &taken);
             let e = &mut self.loaded.entities[i];
             e.body.move_target = None;
             e.body.moving = false;
-            e.body.pos = feet_spot(feet_tile(e.body.pos, ts), ts);
+            e.body.pos = feet_spot(feet, ts);
             self.occupy(i);
             let f = Fighter { key, init, dex, ..new_fighter(who, Side::Enemy, true) };
             if let Some(c) = &mut self.fight {
@@ -255,7 +259,8 @@ impl Game {
     }
 
     /// Whether `who` can get at the party from where it stands: it flies, has an attack or an
-    /// action with a range, or can walk to a party member, over the gaps it can jump (a chasm too wide for it: no).
+    /// action with a range, or can walk to a party member, over the gaps it can jump (a chasm too wide for it: no) and through a
+    /// shut door it would open or break (`ai_doors.rs`).
     pub(in crate::runtime) fn can_get_at_party(&self, who: Who) -> bool {
         if self.who_flies(who) {
             return true;
@@ -266,7 +271,34 @@ impl Game {
         let mut party = vec![self.who_tile(Who::HERO)];
         party.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && self.hp_of(e) > 0).map(|e| self.tile_of(e.body.pos)));
         let field = self.way_distances(who, &party, REACH_STEPS);
-        self.who_space(who).iter().any(|t| field.contains_key(t)) || self.who_space(who).iter().any(|t| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| field.contains_key(&(t.0 + d.0, t.1 + d.1))))
+        let space = self.start_space(who);
+        space.iter().any(|t| field.contains_key(t)) || space.iter().any(|t| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| field.contains_key(&(t.0 + d.0, t.1 + d.1)))) || self.door_on_way(who, &party).is_some()
+    }
+
+    /// The tile someone whose feet are at `pos` stands on in a fight. A thin wall or a shut door along the side of a tile closes the whole
+    /// tile then, while outside fights one stands on what is left of its floor: it is the tile beside it on the same side of that wall
+    /// or door, not one of `taken`; without one, and everywhere else, the tile itself.
+    fn own_side_tile(&self, pos: Vec2, fly: bool, taken: &[TilePos]) -> TilePos {
+        let ts = self.ts();
+        let t = feet_tile(pos, ts);
+        if !self.closed_for(t, fly) {
+            return t;
+        }
+        let doors: Vec<Rect> = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].active && self.loaded.entities[i].solid && self.is_door(i)).map(|i| self.loaded.entities[i].body.rect()).filter(|r| occupancy::Occupancy::covered(*r, ts).any(|p| p == t)).collect();
+        if doors.is_empty() && !self.loaded.occupancy.thin(t.0, t.1) {
+            return t;
+        }
+        // (Nothing of a door on the straight way there.)
+        let clear = |to: Vec2| !(0..=16).map(|k| pos + (to - pos) * (k as f32 / 16.0)).any(|p| doors.iter().any(|r| r.contains(p)));
+        let beside = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)].map(|d| (t.0 + d.0, t.1 + d.1));
+        let ok = |p: &TilePos| !self.closed_for(*p, fly) && self.chasm_at(*p).is_none() && !taken.contains(p) && !self.loaded.occupancy.step_cut(t, *p) && clear(feet_spot(*p, ts));
+        beside.into_iter().filter(ok).min_by(|a, b| feet_spot(*a, ts).distance(pos).total_cmp(&feet_spot(*b, ts).distance(pos))).unwrap_or(t)
+    }
+
+    /// The tiles `who` takes in a fight from where it stands ([`Self::own_side_tile`]), also before one has begun.
+    pub(super) fn start_space(&self, who: Who) -> Vec<TilePos> {
+        let n = self.space_n(who);
+        rules::footprint(rules::space_anchor(self.own_side_tile(self.who_pos(who), self.who_flies(who), &[]), n), n)
     }
 
     /// The nearest tile to `t` a walker can stand on in a fight (not a wall, not a pit or a

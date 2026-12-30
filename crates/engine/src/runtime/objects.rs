@@ -44,6 +44,11 @@ impl Game {
         self.project.db.prop(&e.def)?.object.clone()
     }
 
+    /// Whether prop `i` was broken (struck down to 0 hit points): a door stays open.
+    pub(super) fn object_broken(&self, i: usize) -> bool {
+        self.loaded.entities[i].prop.obj_hp == Some(0)
+    }
+
     /// Prop `i`'s hit points now and whole.
     pub(super) fn object_hp(&self, i: usize) -> Option<(i32, i32)> {
         let o = self.object_of(i)?;

@@ -1290,6 +1290,8 @@
         "Action bar": "アクションバー",
         "You find nothing.": "何も見つからない。",
         "{} breaks.": "{}が壊れた。",
+        "opens the door": "はドアを開けた",
+        "The door is broken.": "ドアは壊れている。",
         "It won't budge.": "びくともしない。",
         "You force it open.": "力ずくでこじ開けた。",
         "You spot a trap.": "罠を見つけた。",

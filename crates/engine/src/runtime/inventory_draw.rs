@@ -227,10 +227,12 @@ impl Game {
     }
 
     pub(super) fn layout(&self) -> Layout {
-        match self.inv.looting_uid() {
-            Some(uid) => self.loot_layout(uid),
-            None if self.inv.whose() == Who::HERO => self.hero_layout(),
-            None => self.member_layout(),
+        if self.looting() {
+            self.loot_layout()
+        } else if self.inv.whose() == Who::HERO {
+            self.hero_layout()
+        } else {
+            self.member_layout()
         }
     }
 
@@ -274,17 +276,18 @@ impl Game {
         }
     }
 
-    /// A container's window: its slots, beside them the bag of whoever opened it.
-    fn loot_layout(&self, uid: u32) -> Layout {
+    /// A container's or a store's window: its slots, beside them the bag of whoever opened it.
+    fn loot_layout(&self) -> Layout {
         let (sw, sh) = (screen_width(), screen_height());
         let (n, cap) = (self.slots_of(Side::Second), self.slots_of(Side::Bag));
-        let cols = n.clamp(1, COLS);
+        // (More columns for a large one, so that it stays eight rows high.)
+        let cols = n.clamp(1, COLS).max(n.div_ceil(8));
         let (mut a, b) = (slot_grid_size(n, cols), slot_grid_size(cap, COLS));
         a.x = a.x.max(MIN_CONTAINER_W);
         let total = a.x + 24.0 + b.x;
         let top = ((sh - a.y.max(b.y) - super::ui::detail_h()) / 2.0).max(10.0).round();
         let x0 = ((sw - total) / 2.0).round();
-        let mut chest = bag_grid(Side::Second, crate::lang::tr_ui(&self.container_name(uid)).into_owned(), vec2(x0, top), n, cols);
+        let mut chest = bag_grid(Side::Second, self.second_title(), vec2(x0, top), n, cols);
         chest.panel.w = a.x;
         let bag = bag_grid(Side::Bag, self.bag_title_of(self.inv.whose()), vec2(x0 + a.x + 24.0, top), cap, COLS);
         let last = bag.panel;

@@ -7542,4 +7542,69 @@
         )),
         cost_cp: 2500000,
     ),
+    (
+        id: "chest-replica",
+        name: "Chest Replica",
+        description: "A tiny replica of a chest, made with the spell Secret Chest. Use it, and the chest stands before you, wherever you are; let go of it, and the chest is gone again with all it holds.",
+        icon: "icons/items/chest-replica.png",
+        consumable: false,
+        on_use: [
+            (
+                on: UseItem(
+                    item: "",
+                ),
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "use_chest_replica",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
+        weapon: None,
+        armor: None,
+        max_stack: 10,
+        value: 0,
+        model: Some((
+            file: "models/item_chest.glb",
+            grip: (0.0, 4.0, 0.0),
+            axis: (0.0, 1.0, 0.0),
+            size: 3.5,
+            front: (0.0, 0.0, 1.0),
+        )),
+        weight: 1.0,
+    ),
+    (
+        id: "summoning-sapphire",
+        name: "Summoning Sapphire",
+        description: "The name of an object is written in this sapphire, too fine to see, by the spell Instant Summons. Use it to crush it: the object lies in your hand, however far away it was, unless somebody else carries it.",
+        icon: "icons/items/summoning-sapphire.png",
+        consumable: false,
+        on_use: [
+            (
+                on: UseItem(
+                    item: "",
+                ),
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "use_summoning_sapphire",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
+        weapon: None,
+        armor: None,
+        max_stack: 10,
+        value: 0,
+        model: Some((
+            file: "models/item_gem_air.glb",
+            grip: (0.0, 4.0, 0.0),
+            axis: (0.0, 1.0, 0.0),
+            size: 3.5,
+            front: (0.0, 0.0, 1.0),
+        )),
+    ),
 ]

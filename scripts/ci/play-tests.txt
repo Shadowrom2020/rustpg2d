@@ -320,3 +320,11 @@ slots_and_sight::a_blinded_monster_picks_no_spell_whose_place_it_must_see
 # Raised where it died, its body taken up before (0.48): one figure of it, which can be hurt.
 missing_spells::whoever_is_raised_where_it_died_can_be_hurt
 monsters_and_doors::a_gnoll_breaks_a_locked_door_and_comes_through
+# The party's stores (0.48): a bag on no map, over a save and a map change, its limit, and the three spells built on it.
+stores::a_store_keeps_its_things_over_saves_and_maps_and_refuses_what_is_too_much
+stores::a_member_opens_a_store_beside_its_own_bag
+stores::a_thing_is_fetched_from_wherever_it_lies
+stores::the_secret_chest_comes_when_its_replica_is_used
+stores::the_demiplane_is_the_same_room_each_time
+stores::a_marked_thing_comes_to_the_hand
+stores::the_chest_is_called_in_a_fight_for_the_action

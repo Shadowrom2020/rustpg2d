@@ -548,6 +548,9 @@ pub const API: &[ApiFn] = api! {
     "emote"(target: Target, emotion: Text) "Shows an emotion over a character's head (\"player\" too) for 2.5 s: a tag of an Emotions sprite sheet (\"surprise\", \"joy\", \"sleepy\", ...) (queued)";
     "emote"(target: Target, emotion: Text, options: Opts) "Like emote(); options #{ seconds: 4 (below 0: until clear_emote), wait: true (the script's next actions wait until it is over) } (queued)";
     "clear_emote"(target: Target) "Takes a character's emotion away (queued)";
+    [since "0.48"] "carried_items"() -> List "The ids of the items the hero carries, worn and held first, then the bag, each once (a dead member's body is not among them); in an event a party member set off: that member's (speaker())";
+    [since "0.48"] "item_title"(item: Item) -> Text "An item's name as players read it (\"\" when there is no such item)";
+    [since "0.48"] "item_weight"(item: Item) -> Num "What one of an item weighs in pounds";
     "used_item"() -> Text "The item the player used on the trigger's owner (its 'Use item' trigger; \"\" for other events), e.g. for gifts";
     "self_name"() -> Text "The name of the placed character or prop whose trigger runs the script (\"\" if it has none)";
     [since "0.36"] "self_text"() -> Text "What the placed prop or character whose trigger runs the script says where it stands: its Text in the map's Inspector (a sign's words; \"\" if it has none). A definition's event reads it, so one sign definition says something else at every place: if self_text() != \"\" { say(self_text()); }";
@@ -592,6 +595,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.45"] "pick_pocket"(target: Target) "The one who acts tries a character's pocket: a DEX (Sleight of Hand) check against its passive Perception; unnoticed they get all its coins, else one of the first thing it carries. Its Pocket picked or Pocket: caught triggers say how it went (queued)";
     "unlock_achievement"(id: Achievement) "Unlocks an achievement for the player (queued; kept across save games)";
     "achievement_unlocked"(id: Achievement) -> Bool "Whether the player has unlocked an achievement";
+    [since "0.48"] "open_store"(name: Text, title: Line, slots: Num) "Opens a store of the party's under a title: a chest's window for a bag that lies on no map, saved with the game and opened from anywhere, beside the bag of the hero, or of the party member who set the event off. slots (1 to 64): how many stacks it holds, its limit; the store is made when there is none of that name, and one made smaller keeps the slots that hold something (after the event)";
+    [since "0.48"] "has_store"(name: Text) -> Bool "Whether the party has a store of that name (open_store() made it), empty or not";
+    [since "0.48"] "fetch_item"(item: Item) => Text "One of an item comes into the hero's bag (in an event a party member set off: that member's) from where it lies without anybody carrying it, on any map: \"store\" = it was in a store of the party's, \"chest\" = in a container that was opened, or a corpse, \"ground\" = where it was dropped; \"full\" = it lies somewhere, but the bag has no free slot; \"\" = it lies nowhere (somebody has it, a merchant too, or there is none) (immediately)";
     "open_crafting"(station: Station) "Opens the crafting window with the station's recipes (queued)";
     "open_crafting"(station: Station, title: Line) "Opens the crafting window with a title, e.g. \"Alchemy table\" (queued)";
     "can_craft"(recipe: Recipe) -> Bool "Whether the player has the ingredients (and skill) for a recipe";
@@ -814,6 +820,9 @@ mod tests {
             ("has_item", 0, IdKind::Item),
             ("item_count", 0, IdKind::Item),
             ("is_consumable", 0, IdKind::Item),
+            ("item_title", 0, IdKind::Item),
+            ("item_weight", 0, IdKind::Item),
+            ("fetch_item", 0, IdKind::Item),
             ("attuned", 0, IdKind::Item),
             ("attune", 0, IdKind::Item),
             ("end_attunement", 0, IdKind::Item),

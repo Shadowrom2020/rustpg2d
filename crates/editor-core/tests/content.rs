@@ -1122,6 +1122,9 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("meld-into-stone", "Meld into Stone", 3, "transmutation", "Action", false, true, &["cleric", "druid", "ranger"], &[]),
     ("gentle-repose", "Gentle Repose", 2, "necromancy", "Action", false, true, &["cleric", "paladin", "wizard"], &[]),
     ("imprisonment", "Imprisonment", 9, "abjuration", "Minutes(1)", false, false, &["warlock", "wizard"], &[]),
+    ("secret-chest", "Secret Chest", 4, "conjuration", "Action", false, false, &["wizard"], &[]),
+    ("demiplane", "Demiplane", 8, "conjuration", "Action", false, false, &["sorcerer", "warlock", "wizard"], &[]),
+    ("instant-summons", "Instant Summons", 6, "conjuration", "Minutes(1)", false, true, &["wizard"], &[]),
 ];
 
 /// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,

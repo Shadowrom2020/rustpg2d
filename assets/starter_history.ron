@@ -9769,6 +9769,24 @@
                 ],
             },
         ),
+        "item:chest-replica": (
+            defs: [
+                6819995157275574671,
+            ],
+            files: {
+                "icons/items/chest-replica.png": [
+                    4978075890357891505,
+                ],
+                "models/item_chest.glb": [
+                    16214313035699616612,
+                ],
+            },
+            lang: {
+                "de": [
+                    7084524429258988,
+                ],
+            },
+        ),
         "item:chime-of-opening": (
             defs: [
                 12178768480497021691,
@@ -20613,6 +20631,24 @@
             lang: {
                 "de": [
                     16026064345506540683,
+                ],
+            },
+        ),
+        "item:summoning-sapphire": (
+            defs: [
+                435596748969285948,
+            ],
+            files: {
+                "icons/items/summoning-sapphire.png": [
+                    3320979694944337300,
+                ],
+                "models/item_gem_air.glb": [
+                    14375234947188720731,
+                ],
+            },
+            lang: {
+                "de": [
+                    3389245566296830705,
                 ],
             },
         ),
@@ -74265,6 +74301,21 @@
                 ],
             },
         ),
+        "spell:demiplane": (
+            defs: [
+                4085626064469019936,
+            ],
+            files: {
+                "icons/spells/demiplane.png": [
+                    7417577088431617656,
+                ],
+            },
+            lang: {
+                "de": [
+                    3852084477275117389,
+                ],
+            },
+        ),
         "spell:detect-evil-and-good": (
             defs: [
                 2063546227314736523,
@@ -75900,6 +75951,21 @@
                 ],
             },
         ),
+        "spell:instant-summons": (
+            defs: [
+                4610953211133663411,
+            ],
+            files: {
+                "icons/spells/instant-summons.png": [
+                    12156303622951701503,
+                ],
+            },
+            lang: {
+                "de": [
+                    3195634429138443448,
+                ],
+            },
+        ),
         "spell:invisibility": (
             defs: [
                 10949001151773602417,
@@ -77170,6 +77236,21 @@
                 "de": [
                     1338256676322755378,
                     14605746847762431831,
+                ],
+            },
+        ),
+        "spell:secret-chest": (
+            defs: [
+                5702224629241935213,
+            ],
+            files: {
+                "icons/spells/secret-chest.png": [
+                    11812274487612387422,
+                ],
+            },
+            lang: {
+                "de": [
+                    3473831971202885873,
                 ],
             },
         ),
@@ -80113,6 +80194,16 @@
                 ],
             },
         ),
+        "texture:fx_demiplane": (
+            defs: [
+                17561126149517815002,
+            ],
+            files: {
+                "textures/fx/fx_demiplane.png": [
+                    13923503514450343150,
+                ],
+            },
+        ),
         "texture:fx_detect-evil-and-good": (
             defs: [
                 12186428069319388956,
@@ -81037,6 +81128,16 @@
                 ],
             },
         ),
+        "texture:fx_instant-summons": (
+            defs: [
+                13784281979644595212,
+            ],
+            files: {
+                "textures/fx/fx_instant-summons.png": [
+                    6126065796599811753,
+                ],
+            },
+        ),
         "texture:fx_invisibility": (
             defs: [
                 16493774604627202536,
@@ -81767,6 +81868,16 @@
                 "textures/fx/fx_searing-smite.png": [
                     227066606848230805,
                     5332113160840168043,
+                ],
+            },
+        ),
+        "texture:fx_secret-chest": (
+            defs: [
+                12025139743797735856,
+            ],
+            files: {
+                "textures/fx/fx_secret-chest.png": [
+                    4920340979669141168,
                 ],
             },
         ),
@@ -83504,6 +83615,9 @@
         "cast_create_water": [
             6545254876542380242,
         ],
+        "cast_demiplane": [
+            15868674163581858083,
+        ],
         "cast_divination": [
             11803138693561508591,
         ],
@@ -83527,6 +83641,9 @@
         ],
         "cast_goodberry": [
             201336297274862433,
+        ],
+        "cast_instant_summons": [
+            6184157761115930719,
         ],
         "cast_invisible_hand": [
             5597187315161909082,
@@ -83566,6 +83683,9 @@
         ],
         "cast_scrying": [
             1718298831475979256,
+        ],
+        "cast_secret_chest": [
+            11291396167909721314,
         ],
         "cast_sending": [
             10253220182523293591,
@@ -83655,6 +83775,9 @@
         "magic_bodies": [
             6445137493115654269,
         ],
+        "magic_carrier": [
+            12458963698788215906,
+        ],
         "magic_clairvoyance": [
             9360239249393808362,
         ],
@@ -83739,6 +83862,18 @@
         "magic_lore_told": [
             697987416161927274,
         ],
+        "magic_mark_asks": [
+            14080061921092733527,
+        ],
+        "magic_mark_picked": [
+            803134486756328630,
+        ],
+        "magic_markable": [
+            12112373070884927629,
+        ],
+        "magic_marks": [
+            15429089042238815216,
+        ],
         "magic_merchant": [
             11709813067918983784,
             16738170366030656606,
@@ -83806,6 +83941,12 @@
         ],
         "magic_speechless": [
             14488183784785706842,
+        ],
+        "magic_summon": [
+            7864934924662358064,
+        ],
+        "magic_summon_picked": [
+            13385472860751942700,
         ],
         "magic_talk_down": [
             10272667843052569046,
@@ -83887,6 +84028,12 @@
         "town_music": [
             3172490291425666699,
             16334931348087774342,
+        ],
+        "use_chest_replica": [
+            6303300213791227246,
+        ],
+        "use_summoning_sapphire": [
+            6248462716720465785,
         ],
     },
 )

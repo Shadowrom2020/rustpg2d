@@ -58,6 +58,7 @@
 /icons/items/chain-shirt.png
 /icons/items/chainmail.png
 /icons/items/cheese.png
+/icons/items/chest-replica.png
 /icons/items/chest.png
 /icons/items/cloak-of-invisibility.png
 /icons/items/clothes-common.png
@@ -240,6 +241,7 @@
 /icons/items/stone_house_key.png
 /icons/items/string-10-feet.png
 /icons/items/studded-leather-armor.png
+/icons/items/summoning-sapphire.png
 /icons/items/swiftness.png
 /icons/items/sword.png
 /icons/items/thieves-tools.png
@@ -636,6 +638,7 @@
 /icons/spells/daylight.png
 /icons/spells/death-ward.png
 /icons/spells/delayed-blast-fireball.png
+/icons/spells/demiplane.png
 /icons/spells/detect-evil-and-good.png
 /icons/spells/detect-magic.png
 /icons/spells/detect-poison-and-disease.png
@@ -728,6 +731,7 @@
 /icons/spells/incendiary-cloud.png
 /icons/spells/inflict-wounds.png
 /icons/spells/insect-plague.png
+/icons/spells/instant-summons.png
 /icons/spells/invisibility.png
 /icons/spells/irresistible-dance.png
 /icons/spells/jump.png
@@ -802,6 +806,7 @@
 /icons/spells/scorching-ray.png
 /icons/spells/scrying.png
 /icons/spells/searing-smite.png
+/icons/spells/secret-chest.png
 /icons/spells/see-invisibility.png
 /icons/spells/seeming.png
 /icons/spells/sending.png
@@ -2156,6 +2161,7 @@
 /models/item_flask_oil.glb
 /models/item_flour.glb
 /models/item_flower_pot.glb
+/models/item_gem_air.glb
 /models/item_glaive.glb
 /models/item_gloves_thievery.glb
 /models/item_grappling_hook.glb
@@ -3045,6 +3051,7 @@
 /textures/fx/fx_daylight.png
 /textures/fx/fx_death-ward.png
 /textures/fx/fx_delayed-blast-fireball.png
+/textures/fx/fx_demiplane.png
 /textures/fx/fx_detect-evil-and-good.png
 /textures/fx/fx_detect-magic.png
 /textures/fx/fx_detect-poison-and-disease.png
@@ -3136,6 +3143,7 @@
 /textures/fx/fx_incendiary-cloud.png
 /textures/fx/fx_inflict-wounds.png
 /textures/fx/fx_insect-plague.png
+/textures/fx/fx_instant-summons.png
 /textures/fx/fx_invisibility.png
 /textures/fx/fx_irresistible-dance.png
 /textures/fx/fx_jump.png
@@ -3209,6 +3217,7 @@
 /textures/fx/fx_scorching-ray.png
 /textures/fx/fx_scrying.png
 /textures/fx/fx_searing-smite.png
+/textures/fx/fx_secret-chest.png
 /textures/fx/fx_see-invisibility.png
 /textures/fx/fx_seeming.png
 /textures/fx/fx_sending.png

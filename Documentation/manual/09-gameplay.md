@@ -1858,6 +1858,10 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   the frame under the pointer shows on it, a click or E picks it up.
 - **Containers** (chests, barrels: *Lootable container* props) open a window next to the inventory:
   take what you want, or store things. Their contents are saved.
+- **Stores** (since 0.48) are bags that belong to the party and lie on no map: a script opens one wherever the party
+  stands (`open_store(name, title, slots)`, 1 to 64 slots, see [Scripting](08-scripting.md)), in the same window beside the
+  inventory. What lies in one is saved with the game and is the same on every map; a full one takes nothing more. The
+  library's *Secret Chest* (12 slots) and *Demiplane* (64) are made with them ([SRD rules](19-srd-rules.md)).
 
 ## Death in the party
 

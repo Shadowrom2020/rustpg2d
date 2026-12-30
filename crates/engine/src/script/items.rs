@@ -47,6 +47,47 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             _ => c.world.take_item(n, k) as i64,
         }
     }));
+    // What the one who set the event off carries, worn first (a dead member's body is no item of theirs).
+    engine.register_fn("carried_items", with!(ctx, |c| {
+        let mut out: Vec<String> = Vec::new();
+        if let Some(s) = c.sheet() {
+            for item in s.equipment.stacks().map(|s| s.item.clone()).chain(s.inventory.item_ids()) {
+                if crate::state::body_of(&item).is_none() && !out.contains(&item) {
+                    out.push(item);
+                }
+            }
+        }
+        out.into_iter().map(Dynamic::from).collect::<Array>()
+    }));
+    engine.register_fn("item_title", with!(ctx, |c, item: &str| c.item_facts.get(item).map_or(String::new(), |f| crate::lang::tr(&f.0).to_string())));
+    engine.register_fn("item_weight", with!(ctx, |c, item: &str| c.item_facts.get(item).map_or(0.0, |f| f.1 as f64)));
+    // The party's stores: on no map, opened from anywhere, saved (`PartyState::stores`).
+    engine.register_fn("open_store", with!(ctx, |c, name: &str, title: &str, slots: i64| {
+        if name.trim().is_empty() {
+            crate::say!(Script, "open_store: a store needs a name");
+            return;
+        }
+        c.world.make_store(name, slots.clamp(1, crate::state::STORE_SLOTS as i64) as usize);
+        let member = c.speaker.as_ref().and_then(|s| s.member);
+        c.world.asks.store = Some(crate::state::StoreAsk { name: name.to_string(), title: title.to_string(), member });
+    }));
+    engine.register_fn("has_store", with!(ctx, |c, name: &str| c.world.party.stores.contains_key(name)));
+    engine.register_fn("fetch_item", with!(ctx, |c, item: &str| {
+        let place = c.world.item_lies(item);
+        if place.is_empty() || crate::state::body_of(item).is_some() {
+            return String::new();
+        }
+        // (Straight into a free slot, with its used charges.)
+        if !c.sheet().is_some_and(|s| s.inventory.slots.iter().any(|s| s.is_none())) {
+            return "full".to_string();
+        }
+        if let Some(stack) = c.world.fetch_item(item) {
+            if let Some(s) = c.sheet_mut() {
+                s.inventory.add_stack(stack);
+            }
+        }
+        place.to_string()
+    }));
     engine.register_fn("used_item", with!(ctx, |c| c.used_item.clone()));
     engine.register_fn("is_consumable", with!(ctx, |c, item: &str| c.consumables.contains(item)));
     // Magic items (immediate).

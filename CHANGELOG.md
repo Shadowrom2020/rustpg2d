@@ -12,11 +12,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   The party's rows, the turn order and the log say so. A frog or toad with its mouth full doesn't bite. For creators: *Swallows whole* of a save action.
   A ghost is gone while its *Possession* holds somebody (*Gone while it holds one*).
 - **Eight spells** in the starter library, as content: *Message*, *Animal Messenger*, *Hallucinatory Terrain*, *Creation*, *Dream*, *Legend
-  Lore*, *Reincarnate* and *Project Image*, in thin versions ([what each does](Documentation/manual/19-srd-rules.md#the-12-spells-of-048)). The sorcerer's Draconic Spells now include *Legend Lore*.
+  Lore*, *Reincarnate* and *Project Image*, in thin versions ([what each does](Documentation/manual/19-srd-rules.md#the-15-spells-of-048)). The sorcerer's Draconic Spells now include *Legend Lore*.
 - **Four more spells** in the starter library: *Phantom Steed*, *Meld into Stone*, *Gentle Repose* and *Imprisonment*
-  ([what each does](Documentation/manual/19-srd-rules.md#the-12-spells-of-048)): 301 of the SRD's 339.
+  ([what each does](Documentation/manual/19-srd-rules.md#the-15-spells-of-048)).
   - The spell part *No return* has *At once*: whoever fails the save is gone for good there and then.
   - The script function `keep_body(name, days)`: a dead party member's body keeps, and the time doesn't count for the magic that brings it back.
+- **Stores of the party's:** a bag that lies on no map, opened from anywhere in a chest's window and saved with the game, with a limit of 1 to 64
+  stacks: the script functions `open_store(name, title, slots)` and `has_store(name)`. `fetch_item(item)` brings a thing from wherever it lies, and
+  `carried_items()`, `item_title(item)` and `item_weight(item)` tell what somebody carries. `status` prints `stores=`.
+- **Three more spells** in the starter library, built on them: *Secret Chest* (a chest called with its replica), *Demiplane* (a room of the party's own)
+  and *Instant Summons* (a marked thing comes to the hand when a sapphire is crushed)
+  ([what each does](Documentation/manual/19-srd-rules.md#the-15-spells-of-048)): 304 of the SRD's 339.
 - **Music of a world map:** a world map names its *Music* (*Sound* in its form): it fades in when the travel screen opens and plays through the
   journey. Leaving the screen without travelling brings back what played before; where the party arrives, the map's own music takes over.
   - A new piece in the starter library, *Beyond the Ancient Ridge* (`music_beyond_the_ancient_ridge`, 2:57, AI generated, CC0 1.0): the

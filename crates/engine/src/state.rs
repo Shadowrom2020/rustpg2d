@@ -605,6 +605,18 @@ pub struct OwnMember {
     pub god: String,
 }
 
+/// The most slots a store of the party's has (its window shows them all).
+pub const STORE_SLOTS: usize = 64;
+
+/// A script's `open_store` (`WorldState.asks.store`): which store, its window's title, and whose bag stands beside it (the
+/// member's place in the party, None = the hero).
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoreAsk {
+    pub name: String,
+    pub title: String,
+    pub member: Option<usize>,
+}
+
 /// A script's `wait_at` (`WorldState.asks.waits`): who (a name, "self" with the script's owner) and where.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WaitAsk {
@@ -824,6 +836,48 @@ impl WorldState {
             c.at += more;
         }
         true
+    }
+
+    /// The party's store `name` with `slots` slots (1 to [`STORE_SLOTS`]), made empty when there is none of that name; made
+    /// smaller, it keeps the slots that hold something.
+    pub fn make_store(&mut self, name: &str, slots: usize) {
+        let limits = self.hero.inventory.limits();
+        let store = self.party.stores.entry(name.to_string()).or_insert_with(|| Inventory::new(0));
+        store.set_limits(limits);
+        store.resize(slots.clamp(1, STORE_SLOTS));
+    }
+
+    /// Where an `item` lies without anybody carrying it: in a store of the party's ("store"), a container that was opened or a
+    /// corpse ("chest"), on the ground where it was dropped ("ground"), on any map; "" = nowhere.
+    pub fn item_lies(&self, item: &str) -> &'static str {
+        let holds = |inv: &Inventory| inv.count(item) > 0;
+        if self.party.stores.values().any(holds) {
+            "store"
+        } else if self.maps.containers.values().flat_map(|m| m.values()).any(holds) {
+            "chest"
+        } else if self.maps.dropped.values().flatten().any(|p| p.item == item && p.count > 0) {
+            "ground"
+        } else {
+            ""
+        }
+    }
+
+    /// Takes one `item` from where [`WorldState::item_lies`] says (a stack's last one with its used charges).
+    pub fn fetch_item(&mut self, item: &str) -> Option<ItemStack> {
+        let from = |inv: &mut Inventory| {
+            let i = inv.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == item && s.count > 0))?;
+            inv.take_from_slot(i, Some(1))
+        };
+        match self.item_lies(item) {
+            "store" => self.party.stores.values_mut().find_map(from),
+            "chest" => self.maps.containers.values_mut().flat_map(|m| m.values_mut()).find_map(from),
+            _ => {
+                let (map, uid, count, spent) = self.maps.dropped.iter().find_map(|(m, l)| l.iter().find(|p| p.item == item && p.count > 0).map(|p| (m.clone(), p.uid, p.count, p.spent)))?;
+                self.set_dropped_count(&map, uid, count - 1);
+                self.asks.piles = true;
+                Some(ItemStack { spent: if count == 1 { spent } else { 0 }, ..ItemStack::new(item, 1) })
+            }
+        }
     }
 
     /// The spells the character placed as `uid` on `map` has learned.

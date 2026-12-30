@@ -59,6 +59,9 @@ impl Game {
         for inv in self.world.maps.containers.values_mut().flat_map(|m| m.values_mut()) {
             inv.set_limits(limits.clone());
         }
+        for inv in self.world.party.stores.values_mut() {
+            inv.set_limits(limits.clone());
+        }
         self.dress_player();
         // (A player definition may start with a backpack on.)
         let cap = self.bag_size(who::Who::HERO);

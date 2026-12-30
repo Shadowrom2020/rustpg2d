@@ -2864,4 +2864,22 @@
         frame_w: 64,
         frame_h: 64,
     ),
+    (
+        id: "fx_secret-chest",
+        image: "textures/fx/fx_secret-chest.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_demiplane",
+        image: "textures/fx/fx_demiplane.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_instant-summons",
+        image: "textures/fx/fx_instant-summons.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
 ]

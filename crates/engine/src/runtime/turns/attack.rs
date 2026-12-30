@@ -503,10 +503,39 @@ impl Game {
         if rules::space_dist(a.0, a.1, b.0, b.1) <= 1 {
             return false;
         }
+        let space = rules::footprint(b.0, b.1);
+        !self.line_open(a, b, |_, p| space.contains(&p) || !self.blocks_shot(p.0, p.1))
+    }
+
+    /// Whether one of the lines from the middles of space `a`'s tiles to the corners of space `b` is open: `step` says it of each step
+    /// from a tile to the next.
+    fn line_open(&self, a: (TilePos, i32), b: (TilePos, i32), step: impl Fn(TilePos, TilePos) -> bool) -> bool {
         let ts = self.ts();
-        let (own, space) = (rules::footprint(a.0, a.1), rules::footprint(b.0, b.1));
-        let free = |from: &TilePos, to: Vec2| crate::grid::line_tiles(vec2((from.0 as f32 + 0.5) * ts, (from.1 as f32 + 0.5) * ts), to, ts).filter(|p| p != from && !space.contains(p)).all(|p| !self.blocks_shot(p.0, p.1));
-        !own.iter().any(|from| self.cover_corners(b.0, b.1).into_iter().any(|to| free(from, to)))
+        let corners = self.cover_corners(b.0, b.1);
+        rules::footprint(a.0, a.1).into_iter().any(|from| {
+            corners.iter().any(|to| {
+                let mut was = from;
+                crate::grid::line_tiles(vec2((from.0 as f32 + 0.5) * ts, (from.1 as f32 + 0.5) * ts), *to, ts).all(|p| step(std::mem::replace(&mut was, p), p))
+            })
+        })
+    }
+
+    /// Whether walls, shut doors or other tall things hide the place at tile `t` from `who`: the lines of [`Self::spaces_walled_off`], for
+    /// a look at the ground. A thin wall counts where it stands, on the edge of its tile: it hides that tile's floor from across it, also
+    /// from the tile beside it, and not from one who looks along it.
+    pub(in crate::runtime) fn place_walled_off(&self, who: Who, t: TilePos) -> bool {
+        let occ = &self.loaded.occupancy;
+        let tall = |p: TilePos| self.blocks_shot(p.0, p.1);
+        // (Of a thin wall's tile the floor is open, unless something else tall stands there.)
+        let stops = |p: TilePos| tall(p) && !(occ.thin(p.0, p.1) && !occ.has(p.0, p.1, crate::runtime::occupancy::OCC_PROP));
+        // (Nor is there a place to see inside a wall; whoever stands there, in a high-backed chair, is no wall.)
+        let taken = self.who_at(t).is_some();
+        !self.line_open((self.space_anchor(who), self.space_n(who)), (t, 1), |was, p| {
+            // (Exactly through the corner two walls touch at.)
+            let squeezed = was.0 != p.0 && was.1 != p.1 && stops((p.0, was.1)) && stops((was.0, p.1));
+            let across = occ.step_cut(was, p) && (tall(was) || tall(p));
+            (!stops(p) || (p == t && taken)) && !squeezed && !across
+        })
     }
 
     /// The cover `target` would have against `who` standing on tile `a`.

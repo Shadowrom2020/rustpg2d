@@ -794,7 +794,7 @@ pub enum SpellPart {
         damage: bool,
     },
     /// Only at a place its caster can see ("a point you can see within range", "an unoccupied space that you can see"): not while the
-    /// caster is blinded, nor into darkness or fog (Call Lightning, Guardian of Faith). It asks nothing of whom its area takes there, seen
+    /// caster is blinded, nor into darkness or fog, nor behind a wall or a shut door (Call Lightning, Guardian of Faith). It asks nothing of whom its area takes there, seen
     /// or not: that is *Only at whom the caster sees*.
     PlaceInSight {
         /// Only when it is cast: used again on a later turn (*Again*) the place may be unseen (Arcane Hand).

@@ -317,6 +317,11 @@ swallowing::a_full_toads_unarmed_strike_hits_by_its_strength
 slots_and_sight::a_point_that_must_be_seen_is_refused_to_the_blinded
 slots_and_sight::outside_a_fight_the_blinded_find_no_place_for_a_spell_that_asks_for_one
 slots_and_sight::a_blinded_monster_picks_no_spell_whose_place_it_must_see
+# Nor behind a wall or a shut door (0.48).
+slots_and_sight::a_wall_hides_the_place_misty_step_goes_to
+slots_and_sight::a_wall_hides_a_point_that_must_be_seen
+slots_and_sight::outside_a_fight_misty_step_stops_at_a_wall
+slots_and_sight::a_monster_picks_no_place_behind_a_wall
 # Raised where it died, its body taken up before (0.48): one figure of it, which can be hurt.
 missing_spells::whoever_is_raised_where_it_died_can_be_hurt
 monsters_and_doors::a_gnoll_breaks_a_locked_door_and_comes_through

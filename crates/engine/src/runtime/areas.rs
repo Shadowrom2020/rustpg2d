@@ -237,17 +237,22 @@ impl Game {
 
     /// Whether an area nobody sees through (`Lasting::opaque`: a Wall of Fire) stands between `viewer` and `target`.
     pub(super) fn wall_between(&self, viewer: Who, target: Who) -> bool {
+        self.wall_before(viewer, &self.who_space(target))
+    }
+
+    /// [`Self::wall_between`] for the tiles `to`.
+    pub(super) fn wall_before(&self, viewer: Who, to: &[TilePos]) -> bool {
         let here = &self.loaded.map.name;
         if !self.areas.iter().any(|a| a.effect.opaque && a.map == *here) {
             return false;
         }
         let ts = self.ts();
-        let (from, to) = (self.who_space(viewer), self.who_space(target));
+        let from = self.who_space(viewer);
         let mid = |s: &[TilePos]| {
             let n = s.len().max(1) as f32;
             vec2(s.iter().map(|t| t.0 as f32 + 0.5).sum::<f32>() / n * ts, s.iter().map(|t| t.1 as f32 + 0.5).sum::<f32>() / n * ts)
         };
-        let way: Vec<TilePos> = crate::grid::line_tiles(mid(&from), mid(&to), ts).filter(|t| !from.contains(t) && !to.contains(t)).collect();
+        let way: Vec<TilePos> = crate::grid::line_tiles(mid(&from), mid(to), ts).filter(|t| !from.contains(t) && !to.contains(t)).collect();
         self.areas.iter().any(|a| a.effect.opaque && a.map == *here && way.iter().any(|t| a.tiles.contains(t)))
     }
 

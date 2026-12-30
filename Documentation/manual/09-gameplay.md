@@ -375,7 +375,8 @@ round ([Time of day](#time-of-day)).
 ### Whose eyes the screen shows
 
 In a fight the picture is what the one of the party sees whose turn it is (since 0.48): with darkvision the cave is dim, without it dark; the faded foes
-with a "?" are those it can't see; inside a building the light is that of the room it stands in. The picture goes over from one to the next in a third of
+with a "?" are those it can't see; inside a building the light is that of the room it stands in,
+and the walls are cut away for it: those before its room and before itself are low, the inner walls of the other rooms stand whole. The picture goes over from one to the next in a third of
 a second. While foes and companions the computer plays have their turns it stays as the one who acted last sees.
 
 A **blinded** one sees only a small circle, and the screen is dark around it on its own turn alone: with the hero blind, or swallowed by a purple worm,
@@ -1270,6 +1271,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   **Whom you can see** (since 0.45): a spell on "a creature you can see" (*Hold Person*, *Magic Missile*, *Healing Word*) can't be cast at one who is
   invisible to the caster or behind darkness or fog ("You can't see them"), and an area of such a spell leaves them out. *Entangle* doesn't hold its caster.
   *Misty Step* goes to "an unoccupied space you can see" (since 0.48): not while its caster is blinded, nor into darkness or fog; *Dimension Door* asks for no sight.
+  So do the spells that name "a point" or "a space you can see": *Arcane Hand* (as it appears), *Black Tentacles*, *Call Lightning* (each bolt), *Conjure
+  Animals*, *Conjure Fey*, *Earthquake*, *Faithful Hound*, *Floating Disk*, *Giant Insect*, *Guardian of Faith*, *Magic Circle*, *Major Image*, *Mass Cure
+  Wounds*, *Meteor Swarm* and *Summon Dragon*. An area laid where the caster sees takes those in it who are unseen, too. Outside a fight no point is
+  picked: they are refused when the caster sees no place around them. A *Fireball* ("a point you choose") needs no sight.
 - **What spells do** (their *parts*): a spell attack (the damage on a hit, a critical hit doubles the
   dice) or a saving throw against the DC (damage halved or none on a success, conditions only on a
   failure; Evasion counts), damage, healing, temporary hit points, conditions (paralyzed, prone,
@@ -2393,7 +2398,7 @@ swallowed whom. The acid (a remorhaz's fire too) hurts it every round: how much 
 - The fight ends.
 
 A giant frog or toad with its mouth full doesn't bite, but goes on otherwise: it moves toward its other foes, or away when it is afraid, and uses any other attack
-it has. A behir, a frog or a toad has room for one, a remorhaz for two, a purple worm for three, a kraken for four,
+it has; without one it makes an Unarmed Strike at a foe beside it (its Strength modifier and Proficiency Bonus to hit, 1 + its Strength modifier in bludgeoning damage). A behir, a frog or a toad has room for one, a remorhaz for two, a purple worm for three, a kraken for four,
 a tarrasque for six.
 
 For creators: *Swallows whole* of a [save action](06-characters.md). `status` marks the swallowed one in `combat=` with `<NAME`.
@@ -2636,7 +2641,8 @@ action and `set_locked(target, locked)` lock a door (closing it) or unlock it (i
 ### Who opens doors
 
 Since 0.48 a creature's Intelligence says whether it knows how a door works, and nothing else does: with **7 or more** it opens doors, below that it
-doesn't. A werewolf does (in its wolf's shape too), a goblin, a bandit and an orc; a wolf, a bear, a rat, a zombie, a skeleton, an ogre and a gnoll don't.
+doesn't. A werewolf does (in its wolf's shape too), a goblin, a bandit and an orc; a wolf, a bear, a rat, a zombie, a skeleton, an ogre and a gnoll don't
+(some of them [break it down](#doors-in-a-monsters-way)).
 People without a stat block count as commoners and do. It holds in fights and outside them, on the hunt, on a patrol or a daily routine, and for
 the party as well: a wolf that travels with you waits behind a shut door until somebody opens it, and says "It doesn't know how doors work." when you
 walk it alone or play its turn and try. (Left more than 14 tiles behind it catches up as every companion does.) The hero always knows, but in a beast's shape
@@ -2652,7 +2658,8 @@ one more than six steps longer than through a door, goes for the first shut door
 
 - **With wits** (Intelligence 7 or more, [see above](#who-opens-doors)) it opens a door that isn't locked as part of its move and walks on ("Goblin
   opens the door"). A locked one whose key it carries it unlocks and opens as its action, and walks on; another locked one it attacks.
-- **Strong** (Strength 15 or more), or an undead or a construct (not Tiny, no swarm): it attacks the door, locked or not: a bear, an ogre, a zombie.
+- **Strong** (Strength 15 or more), or an undead, a construct or a fiend (not Tiny, no swarm): it attacks the door, locked or not: a bear, an ogre, a zombie,
+  a gnoll warrior.
 - **All others** (a wolf, a rat) do nothing about a door. Neither does one whose hardest blow stays below the door's damage threshold.
 
 The door is an [object](#objects) with its armor class, hit points and threshold; one without them can't be broken, so a

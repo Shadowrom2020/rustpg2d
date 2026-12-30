@@ -404,7 +404,7 @@ pub fn flats_end() {
 }
 
 /// How many lamps light the scene's surfaces from their side at most ([`lamps`]): those nearest
-/// the view's middle; the others light as the light map's circles alone.
+/// the view's middle; the others light as the light map's circles alone, as they light the ground.
 pub const LAMPS: usize = 8;
 
 /// A lamp of the frame as the scene's shader takes it: the ground point under it, its height,
@@ -417,6 +417,8 @@ pub(super) struct Lamp {
     pub(super) radius: f32,
     pub(super) color: Vec3,
     pub(super) strength: f32,
+    /// How much it lights surfaces from its side (1 wholly; less near the list's end: `finish`).
+    pub(super) side: f32,
 }
 
 /// A frame's light map: its ambient colour and lamps.
@@ -438,7 +440,7 @@ pub fn lamps(ambient: Color, lights: &[crate::light::Light], ts: f32, t: f64) {
         .map(|l| {
             let (radius, i) = l.now(ts, t);
             let [r, g, b] = l.spec.color;
-            Lamp { under: l.under, height: l.height, circle: l.pos, radius, color: vec3(r as f32, g as f32, b as f32) / 255.0, strength: i }
+            Lamp { under: l.under, height: l.height, circle: l.pos, radius, color: vec3(r as f32, g as f32, b as f32) / 255.0, strength: i, side: 1.0 }
         })
         .collect();
     LAMPS_NOW.with(|n| *n.borrow_mut() = Some((ambient, list)));

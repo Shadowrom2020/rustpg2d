@@ -100,15 +100,15 @@ impl Game {
 
     /// Which of the blocks (`blocks`: their footprints, whether each is a wall piece, its height)
     /// are near walls drawn low inside a building: wall pieces with a room behind them
-    /// (`crate::rooms::Rooms::near`), but for the inner walls that stand whole while the hero is in
-    /// another room ([`Game::stands_whole`]). None of them on other maps.
+    /// (`crate::rooms::Rooms::near`), but for the inner walls that stand whole while the one whose
+    /// eyes the screen shows is in another room ([`Game::stands_whole`]). None of them on other maps.
     pub(super) fn near_walls(&self, blocks: &[(Rect, bool, f32)]) -> Vec<bool> {
         if !self.indoors() || self.loaded.rooms.count == 0 {
             return vec![false; blocks.len()];
         }
         let rooms = &self.loaded.rooms;
-        let here = self.hero_room();
-        // (What may not be hidden: the floor of the hero's room, the feet of whoever and whatever
+        let here = self.seen_room();
+        // (What may not be hidden: the floor of the room seen into, the feet of whoever and whatever
         // can be clicked.)
         let floor: Vec<Vec2> = here.map_or_else(Vec::new, |room| {
             let ts = self.ts();
@@ -124,31 +124,32 @@ impl Game {
         near.iter().zip(&whole).map(|(near, whole)| *near && !whole).collect()
     }
 
-    /// Whether the near wall on footprint `r` raised `height` stands whole while the hero is in
-    /// room `here` (0.41): an inner wall that isn't one of the near walls of the hero's room
+    /// Whether the near wall on footprint `r` raised `height` stands whole while the screen shows
+    /// room `here` (0.41, [`Game::seen_room`]): an inner wall that isn't one of the near walls of that room
     /// ([`crate::rooms::Rooms::whole_beside`]) and whose drawn box covers neither a tile of that
     /// room (`floor`: their middles) nor the feet of anything that can be clicked (`seen`). What
-    /// covers the hero is cut down as outside ([`Game::block_cuts`]).
+    /// covers the one watched is cut down as outside ([`Game::block_cuts`]).
     fn stands_whole(&self, r: Rect, height: f32, here: u16, floor: &[Vec2], seen: &[Vec2]) -> bool {
         self.loaded.rooms.whole_beside(r, here) && !floor.iter().chain(seen).any(|p| render::iso::covers(r, height, *p))
     }
 
-    /// The room the hero is in, the last one stood in while in a doorway (a door's tile is in no
-    /// room), None on the title screen and on a map where the hero hasn't been in a room yet.
-    pub(super) fn hero_room(&self) -> Option<u16> {
+    /// The room of the one whose eyes the screen shows (`turns/eyes.rs`: the one walked, in a fight the one of the party
+    /// whose turn it is), the last one it stood in while in a doorway (a door's tile is in no room), None on the title
+    /// screen and on a map where it hasn't been seen in a room yet.
+    pub(super) fn seen_room(&self) -> Option<u16> {
         if self.on_title() {
             return None;
         }
         let mut held = self.view.held_room.borrow_mut();
         let key = (self.loaded.map.name.clone(), self.loaded.rooms.key);
         if held.0 != key {
-            *held = (key, None);
+            *held = (key, Default::default());
         }
-        // (The room of the one walked: a member walked alone sees into the room it is in, `walking.rs`.)
-        if let Some(room) = self.loaded.rooms.at(self.walked_body().pos) {
-            held.1 = Some(room);
+        let who = self.eyes();
+        if let Some(room) = self.loaded.rooms.at(self.eyes_pos()) {
+            held.1.insert(who, room);
         }
-        held.1
+        held.1.get(&who).copied()
     }
 
     /// Where the things that can be clicked stand (characters, items, props that do something;

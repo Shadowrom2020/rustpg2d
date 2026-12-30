@@ -724,6 +724,7 @@ const LABELS: &[(&str, &str)] = &[
     ("StatAura.rallies", "Gives allies heart"),
     ("StatSpell.aid", "Divine Aid"),
     ("SpellPart.InSight", "Only at whom the caster sees"),
+    ("SpellPart.PlaceInSight", "Only at a place the caster sees"),
     ("SpellPart.NotCaster", "Not on the caster"),
     ("SpellPart.Lasts", "Lasts longer from a higher slot"),
     ("SpellPart.Lasts.by_slot", "Rounds by slot level"),

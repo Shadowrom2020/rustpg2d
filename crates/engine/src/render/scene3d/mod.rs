@@ -657,7 +657,7 @@ struct Globals {
     /// The picture's pixel -> the ground point the light map shows there: origin and x step, y step.
     to_ground: [[f32; 4]; 2],
     /// Three rows a lamp ([`LAMPS`]): (under it x, y, its circle's radius, its height), (its
-    /// colour, its strength), (its circle's middle x, y, -, -).
+    /// colour, its strength), (its circle's middle x, y, how much it lights from its side, -).
     lamps: [[f32; 4]; 3 * LAMPS],
     /// The water's rows (`render::water::globals`).
     water: [[f32; 4]; 6],

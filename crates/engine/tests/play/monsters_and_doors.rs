@@ -5,7 +5,7 @@
 //! through a shut door.
 //!
 //! Who opens one goes by Intelligence alone (7 or more): a werewolf does, a wolf, a gnoll or a skeleton doesn't, in a fight, on the hunt
-//! and in the party.
+//! and in the party. A gnoll (a fiend) and a skeleton break it down instead.
 //!
 //! And the doors of everyone else: outside fights those with wits open them too and a wolf stays behind one, also with its prey right
 //! behind it; a villager's day leads
@@ -170,6 +170,26 @@ fn an_ogre_breaks_a_locked_door_and_comes_through() {
     assert!(until(g, 300, |g| field(g, "map") == "halls" && !g.fading()));
     assert_eq!(door_is(g), "open", "loaded");
     assert_eq!(shut(g), "open", "loaded, and used");
+}
+
+#[test]
+fn a_gnoll_breaks_a_locked_door_and_comes_through() {
+    if !start("a_gnoll_breaks_a_locked_door_and_comes_through") {
+        return;
+    }
+    let tmp = Scratch::new("gnoll_door");
+    let mut game = halls(&tmp, |m| {
+        wall(m, &[DOOR]);
+        door(m, true);
+        foe(m, "Gnoll", (DOOR, WALL - 2), block("gnoll-warrior"));
+    });
+    let g = &mut game;
+    begins(g);
+    let mut said = String::new();
+    assert!(rounds(g, 30, &mut said, |g| door_is(g) == "open"), "{} {said}", door_is(g));
+    said = log(g);
+    assert!(said.contains("Foe > Door") && !said.contains("opens the door"), "it struck the door: {said}");
+    assert!(rounds(g, 6, &mut said, |g| row(g, "Gnoll") > WALL || g.world.hero.hp != Some(5000)), "it comes through: {} {said}", field(g, "combat"));
 }
 
 #[test]
@@ -735,8 +755,8 @@ fn in_a_fight_a_door_is_opened_by_intelligence_alone() {
     if !start("in_a_fight_a_door_is_opened_by_intelligence_alone") {
         return;
     }
-    // (A gnoll: Intelligence 6, Strength 14: neither wits nor strength. A skeleton, Intelligence 6, breaks it: an undead.)
-    for (who, opens, breaks) in [("werewolf", true, false), ("gnoll-warrior", false, false), ("skeleton", false, true)] {
+    // (A gnoll, Intelligence 6, Strength 14: a fiend, breaks it; a skeleton, Intelligence 6, too: an undead. A wolf, as strong as the gnoll, leaves it.)
+    for (who, opens, breaks) in [("werewolf", true, false), ("gnoll-warrior", false, true), ("skeleton", false, true), ("wolf", false, false)] {
         let tmp = Scratch::new("int_door");
         let mut game = halls(&tmp, |m| {
             wall(m, &[DOOR]);

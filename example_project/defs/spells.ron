@@ -3077,6 +3077,7 @@
                     (9, 4200),
                 ],
             ),
+            PlaceInSight(),
             Mode(
                 name: "Celestials",
             ),
@@ -3866,6 +3867,7 @@
                 casting: Action,
                 at_once: true,
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -3920,6 +3922,7 @@
                 ),
             ),
             InSight,
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -4892,6 +4895,7 @@
                 ),
             ),
             Escape,
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -5139,6 +5143,7 @@
                 ],
                 damage_type: Some(Force),
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -5262,6 +5267,7 @@
                     enters: OwnMove,
                 ),
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -5946,6 +5952,7 @@
                 count: 6,
                 per_slot: 0,
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -7377,6 +7384,7 @@
             Ignites(
                 damage: true,
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -8679,6 +8687,9 @@
                 at_once: true,
                 one_at_a_time: true,
             ),
+            PlaceInSight(
+                cast_only: true,
+            ),
             Mode(
                 name: "Clenched Fist",
             ),
@@ -9077,6 +9088,7 @@
                     enters: Never,
                 ),
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -10513,6 +10525,7 @@
             "druid",
         ],
         parts: [
+            PlaceInSight(),
             Mode(
                 name: "Centipede",
             ),
@@ -10593,6 +10606,7 @@
                     half_level_attacks: true,
                 )),
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -10750,6 +10764,7 @@
                 casting: Bonus,
                 at_once: true,
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -11302,6 +11317,7 @@
                 ),
                 on_caster: true,
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (
@@ -11995,6 +12011,7 @@
                 ],
                 free_from: 4,
             ),
+            PlaceInSight(),
         ],
         story_only: false,
         visual: (

@@ -1142,8 +1142,6 @@ fn a_body_keeps_for_ten_days() {
     frames(g, 5);
     assert_eq!(field(g, "dead"), "Friend:carried>player", "{}", g.status());
     // Lying under the spell it doesn't decay, not on a map the party leaves either; Revivify's minute stands still.
-    // (Loaded first: a body carried off its map and raised there again leaves its old figure behind, which takes the blows.)
-    saved_and_loaded(g);
     run(g, r#"revive("Friend", 0)"#, 10);
     friend_dies(g);
     reposes(g);
@@ -1168,6 +1166,39 @@ fn a_body_keeps_for_ten_days() {
     assert!(field(g, "dead").starts_with("Friend:lying@"), "{}", g.status());
     days(g, 2);
     assert_eq!(field(g, "dead"), "Friend:gone", "{}", g.status());
+}
+
+#[test]
+fn whoever_is_raised_where_it_died_can_be_hurt() {
+    if !start("whoever_is_raised_where_it_died_can_be_hurt") {
+        return;
+    }
+    let tmp = Scratch::new("ms_raised");
+    let mut game = meadow(&tmp, "cleric", &["raise-dead", "cure-wounds"], |m| {
+        put(m, EntityKind::Character, FRIEND, "Friend", 7, 6);
+    });
+    let g = &mut game;
+    run(g, r#"give_item("diamond", 60); join_party("Friend")"#, 20);
+    let figures = |g: &mut Game| ask(g, r#"near(0, 0, 0).filter(|t| t.title == "Friend").len()"#);
+    // By the spell, then by a script (as a temple does), its body taken up each time; no save in between.
+    for by in ["spell", "temple"] {
+        friend_dies(g);
+        body_carried(g);
+        if by == "spell" {
+            cast(g, "raise-dead");
+        } else {
+            run(g, r#"revive("Friend", 0)"#, 5);
+        }
+        frames(g, 5);
+        assert_eq!((field(g, "dead").as_str(), ask(g, "party_size()").as_str()), ("-", "2"), "{by}: {}", g.status());
+        assert_eq!(figures(g), "1", "{by}: one figure of it");
+        run(g, r#"heal_character("Friend", 99999)"#, 5);
+        let hp = |g: &Game| crate::areas_and_counts::companion_hp(g, "Friend");
+        let whole = hp(g);
+        run(g, r#"heal_character("Friend", -3)"#, 5);
+        assert_eq!(hp(g), whole - 3, "{by}: hurt by what hurts it: {}", field(g, "companions"));
+    }
+    friend_dies(g);
 }
 
 #[test]

@@ -196,14 +196,14 @@ fn a_giant_frog_swallows_the_small_and_gives_them_up_after_its_next_turn() {
     assert!(!c.contains(">dagny"), "the grapple is over: {c}");
     assert!(figures(g) < before, "she isn't drawn: {before} figures, now {}", figures(g));
     assert_eq!(tile_of(g, "dagny"), (12, 6), "she is where it is");
-    let (hp0, bites) = (hp(g, "dagny"), log(g).matches("Goblin Archer > ").count());
+    let (hp0, bites) = (hp(g, "dagny"), log(g).matches("(Bite)").count());
     // Its next turn: no Bite, though the hero stands beside it; its acid once, and she is out, prone, on a free tile beside it.
     g.turn_command("end");
     turn_of(g, "dagny");
     g.turn_command("end");
     turn_of(g, "player");
     let l = log(g);
-    assert_eq!(l.matches("Goblin Archer > ").count(), bites, "its mouth is full: {l}");
+    assert_eq!(l.matches("(Bite)").count(), bites, "its mouth is full: {l}");
     assert!(!inside(g, "dagny") && l.contains("Dagny is out of Goblin Archer") && l.contains("Dagny: inside Goblin Archer"), "{} {l}", combat(g));
     assert!((2..=8).contains(&(hp0 - hp(g, "dagny"))), "2d4: {hp0} -> {}", hp(g, "dagny"));
     assert!(npc_effects(g).contains("dagny:prone"), "{}", npc_effects(g));
@@ -230,7 +230,7 @@ fn a_giant_toad_keeps_its_catch_and_a_worm_carries_it_along() {
     assert!(hp(g, "dagny") <= hp0 - 9, "3d6 at the end of each of its turns: {hp0} -> {}", hp(g, "dagny"));
     let l = log(g);
     let at = l.rfind("Goblin Archer swallows Dagny").unwrap();
-    assert!(!l[at..].contains("Goblin Archer > "), "no Bite with somebody inside: {l}");
+    assert!(!l[at..].contains("(Bite)"), "no Bite with somebody inside: {l}");
     // The worm comes for the hero with her in it.
     let tmp = Scratch::new("swallow_along");
     let mut game = room(&tmp, "purple-worm", FAR, NEAR, Size::Medium, &[], |_| {});
@@ -259,7 +259,7 @@ fn a_toad_with_its_mouth_full_goes_on_fighting() {
     if !start("a_toad_with_its_mouth_full_goes_on_fighting") {
         return;
     }
-    // With its Bite alone: it goes for the next foe, stays beside it, and neither bites nor swallows.
+    // With its Bite alone: it goes for the next foe, strikes it unarmed (SRD 5.2.1: anyone can), and neither bites nor swallows.
     let tmp = Scratch::new("swallow_full");
     let mut game = room(&tmp, "giant-toad", FAR, NEAR, Size::Medium, &[], |_| {});
     let g = &mut game;
@@ -283,7 +283,10 @@ fn a_toad_with_its_mouth_full_goes_on_fighting() {
     }
     let l = log(g);
     let at = l.rfind("Goblin Archer swallows Dagny").unwrap();
-    assert!(nearest <= 2 && !l[at..].contains("Goblin Archer > "), "beside the hero, no Bite: {nearest} {l}");
+    assert!(nearest <= 2 && !l[at..].contains("(Bite)"), "beside the hero, no Bite: {nearest} {l}");
+    let strikes: Vec<&str> = l[at..].split(" | ").filter(|x| x.starts_with("Goblin Archer > ")).collect();
+    assert!(!strikes.is_empty() && strikes.iter().all(|x| x.starts_with("Goblin Archer > Alex (Unarmed strike)")), "its unarmed strike at the hero alone: {l}");
+    assert!(!l[..at].contains("(Unarmed strike)"), "not while it could bite: {l}");
     assert!(inside(g, "dagny") && !inside(g, "player") && l.matches("Goblin Archer swallows").count() == 1, "{} {l}", combat(g));
     // Afraid, it runs with her in it.
     let was = far(gob(g));
@@ -307,8 +310,41 @@ fn a_toad_with_its_mouth_full_goes_on_fighting() {
     turn_of(g, "dagny");
     let l = log(g);
     let at = l.rfind("Goblin Archer swallows Dagny").unwrap();
-    assert!(kicks(g) > before && !l[at..].contains("(Bite)"), "{l}");
+    assert!(kicks(g) > before && !l[at..].contains("(Bite)") && !l.contains("(Unarmed strike)"), "{l}");
     assert!(inside(g, "dagny") && !inside(g, "player"), "{}", combat(g));
+}
+
+#[test]
+fn a_full_toads_unarmed_strike_hits_by_its_strength() {
+    if !start("a_full_toads_unarmed_strike_hits_by_its_strength") {
+        return;
+    }
+    // Strength 15 and Proficiency Bonus 2: +4 to hit, 1 + 2 bludgeoning damage.
+    let tmp = Scratch::new("swallow_strike");
+    let toad = |s: &mut StatBlock| s.abilities = library("giant-toad").abilities;
+    let mut game = room(&tmp, "giant-toad", (13, 9), NEAR, Size::Medium, &[], toad);
+    let g = &mut game;
+    eaten(g, "dagny");
+    let mut said = Vec::new();
+    for _ in 0..6 {
+        g.turn_command("end");
+        frames(g, 2);
+        turn_of(g, "dagny");
+        let l = log(g);
+        said = l.split(" | ").filter(|x| x.starts_with("Goblin Archer > Alex (Unarmed strike)")).map(str::to_string).collect();
+        if said.iter().any(|x| x.ends_with("hit, 3")) {
+            break;
+        }
+    }
+    assert!(said.iter().all(|x| x.contains("+4")) && said.iter().any(|x| x.ends_with("hit, 3")), "{said:?} {}", log(g));
+    assert!(inside(g, "dagny"), "{}", combat(g));
+    // One that can do nothing strikes nobody.
+    let before = log(g).matches("(Unarmed strike)").count();
+    g.console_command(r#"apply_condition("Gob", "incapacitated", 600)"#);
+    g.turn_command("end");
+    frames(g, 2);
+    turn_of(g, "dagny");
+    assert_eq!(log(g).matches("(Unarmed strike)").count(), before, "{}", log(g));
 }
 
 #[test]

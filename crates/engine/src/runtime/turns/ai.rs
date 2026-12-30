@@ -248,9 +248,8 @@ impl Game {
                 return;
             }
         }
-        // (One with save actions alone, a vampire's bat: it goes where it can use them. One whose mouth is full, a giant toad: to its
-        // foes as ever, for when it has room again.)
-        let act_r = if specs.is_empty() { self.ai_action_range(me.who, &foes).max(self.shut_reach(me.who)) } else { 0 };
+        // (One with save actions alone, a vampire's bat: it goes where it can use them.)
+        let act_r = if specs.is_empty() { self.ai_action_range(me.who, &foes) } else { 0 };
         if foes.is_empty() || (specs.is_empty() && act_r == 0 && prey.is_empty() && self.who_block(me.who).is_none_or(|b| b.actions.is_empty())) {
             self.next_turn();
             return;

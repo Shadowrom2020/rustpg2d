@@ -57,9 +57,9 @@ pub(super) struct FrameView {
     /// The placed props not drawn this frame because they lie on the face of a block cut down
     /// ([`Game::supports`]): the pointer doesn't find them.
     pub(super) gone_with_walls: std::cell::RefCell<Vec<usize>>,
-    /// The room the hero was last in on this map (its name and rooms' key): held while the hero
-    /// crosses a doorway ([`Game::hero_room`]).
-    pub(super) held_room: std::cell::RefCell<((String, u64), Option<u16>)>,
+    /// The rooms last stood in on this map (its name and rooms' key) by those whose eyes the screen showed: held while
+    /// one of them crosses a doorway ([`Game::seen_room`]).
+    pub(super) held_room: std::cell::RefCell<((String, u64), std::collections::HashMap<who::Who, u16>)>,
     /// The wall pieces drawn whole inside a building this frame (footprints, heights): what the
     /// pointer sees on their faces is their foot ([`Game::floor_seen`]).
     pub(super) walls_standing: std::cell::RefCell<Vec<(Rect, f32)>>,
@@ -239,7 +239,7 @@ impl Game {
     }
 
     /// Which of `items` are blocks cut down to a stub this frame: those whose drawn box covers
-    /// the hero or, in a fight, the one whose turn it is ([`render::iso::hides`]; held a little
+    /// the hero or, in a fight, the one whose eyes the screen shows and the one whose turn it is ([`render::iso::hides`]; held a little
     /// longer once cut), with their neighbours in the same straight run of wall
     /// ([`render::iso::with_runs`]); inside a building also the near walls but for the inner walls
     /// of other rooms ([`Game::near_walls`]). Worked out once a frame, so the block, what stands on it and the
@@ -247,9 +247,10 @@ impl Game {
     fn block_cuts(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<bool> {
         let mut watched = Vec::new();
         if !self.on_title() {
-            watched.push(self.player().pos);
+            // (In a fight the one whose eyes the screen shows, `turns/eyes.rs`.)
+            watched.push(if self.fight.is_some() { self.eyes_pos() } else { self.player().pos });
             // (A member walked alone: the walls before it are cut too, `walking.rs`.)
-            if let Some(i) = self.walked() {
+            if let Some(i) = self.walked().filter(|_| self.fight.is_none()) {
                 watched.push(self.loaded.entities[i].body.pos);
             }
             if let Some(who) = self.fight.as_ref().and_then(|f| f.order.get(f.current)).map(|f| f.who).filter(|w| *w != who::Who::HERO) {

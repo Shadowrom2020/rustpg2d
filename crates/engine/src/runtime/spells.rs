@@ -1085,7 +1085,7 @@ impl Game {
         if self.in_antimagic(who) {
             return Err("Antimagic: no magic works here");
         }
-        if self.hops_unseen(who, &d) {
+        if self.hops_unseen(who, &d) || self.no_place_seen(who, &d) {
             return Err("You can't see them");
         }
         if self.harmless(who) {
@@ -1579,7 +1579,7 @@ impl Game {
                     out.push(format!("{}: {}", crate::lang::tr_ui(how), whom.join(", ")));
                 }
                 // (How it is aimed and whom it takes: its description says it.)
-                P::AreaGrows { .. } | P::Willing | P::Seen | P::NearFirst { .. } | P::InSight | P::NotCaster | P::Lasts { .. } => {}
+                P::AreaGrows { .. } | P::Willing | P::Seen | P::NearFirst { .. } | P::InSight | P::PlaceInSight { .. } | P::NotCaster | P::Lasts { .. } => {}
                 P::Reach { .. } | P::Breached => {}
                 P::Later { by_level, damage_type } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {

@@ -2043,6 +2043,15 @@ fn a_spell_leaves_out_whom_its_text_does() {
     assert_eq!((b.db.spells.iter().filter(steps).map(|d| d.id.as_str()).collect::<Vec<_>>(), &seen), (vec!["misty-step"], &vec!["misty-step"]));
     assert_eq!(has(SpellPart::InSight).into_iter().filter(|id| !seen.contains(id)).collect::<Vec<_>>(), said);
     assert_eq!(said.len(), 60);
+    // The place it is aimed at: "a point you can see", "ground that you can see", "an unoccupied space that you can see". (Not Arcane Sword,
+    // moved on later turns "to a spot you can see", nor Blink's way back, nor what a teleport of the summoned asks.)
+    let places = ["point you can see", "points you can see", "within range that you can see above", "ground that you can see", "point on the ground that you can see", "space that you can see", "space you can see within range", "space of your choice that you can see within range", "spot that you can see"];
+    let seen_place: Vec<&str> = b.db.spells.iter().filter(|d| places.iter().any(|w| d.description.contains(w))).map(|d| d.id.as_str()).collect();
+    let asks: Vec<&str> = b.db.spells.iter().filter(|d| d.parts.iter().any(|p| matches!(p, SpellPart::PlaceInSight { .. }))).map(|d| d.id.as_str()).collect();
+    assert_eq!(asks, seen_place);
+    assert_eq!(asks.len(), 15);
+    // (The hand is moved on later turns without a word of sight.)
+    assert_eq!(b.db.spells.iter().filter(|d| d.parts.contains(&SpellPart::PlaceInSight { cast_only: true })).map(|d| d.id.as_str()).collect::<Vec<_>>(), ["arcane-hand"]);
     let others: Vec<&str> = b.db.spells.iter().filter(|d| d.description.contains("creature (other than you)") || d.description.contains("another creature that is willing")).map(|d| d.id.as_str()).collect();
     // (Enthrall: those around the caster, who is no listener of its own.)
     assert_eq!(has(SpellPart::NotCaster), [others.as_slice(), &["enthrall"]].concat());

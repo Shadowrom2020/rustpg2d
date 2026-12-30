@@ -181,7 +181,8 @@ impl Game {
         !matches!(self.sees(viewer, target), Sight::Unseen(_))
     }
 
-    /// Whether `viewer` can see the place at tile `t`: not when blinded, nor in darkness or fog; blindsight and truesight in range do.
+    /// Whether `viewer` can see the place at tile `t`: not when blinded, nor in darkness or fog, nor behind an
+    /// opaque wall of magic, as a creature there; blindsight and truesight in range do (truesight not through the wall).
     pub(in crate::runtime) fn sees_place(&self, viewer: Who, t: TilePos) -> bool {
         let feet = self.dist_to(viewer, t) as u32 * 5;
         let within = |s: Sense| {
@@ -190,6 +191,9 @@ impl Game {
         };
         if within(Sense::Blindsight) {
             return true;
+        }
+        if self.wall_before(viewer, &[t]) {
+            return false;
         }
         !conditions::rules(self.who_conditions(viewer)).blinded && (within(Sense::Truesight) || self.tile_obscured(viewer, t).0 != Obscured::Heavy)
     }

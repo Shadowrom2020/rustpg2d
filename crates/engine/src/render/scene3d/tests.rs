@@ -766,6 +766,36 @@ fn a_lamp_lights_the_face_turned_to_it() {
     });
 }
 
+/// A lamp past the shader's list still lights what stands near it as the ground there: on a map as dark as a mine (ambient
+/// black) a pillar no listed lamp reaches keeps its colour in the scene (the light map darkens and lights it), and is not black.
+#[test]
+fn a_model_past_the_listed_lamps_keeps_the_light_maps_light() {
+    on_gpu(|v| {
+        let assets = super::super::Assets::empty(32.0);
+        let pillar = Rect::new(240.0, 128.0, 32.0, 32.0);
+        let south = v.to_screen(vec2(pillar.center().x, pillar.bottom())) - vec2(0.0, 32.0 * iso::HEIGHT * v.upright_scale());
+        let frame = |lit: bool| {
+            if lit {
+                let spec = crate::defs::LightSpec { flicker: false, ..crate::defs::LightSpec::torch(1.0) };
+                // As many lamps as the list holds round the view's middle, one more beside the pillar.
+                let mut l: Vec<_> = (0..LAMPS).map(|k| crate::light::Light::new(v.target + vec2(k as f32, 0.0), &spec)).collect();
+                assert!(v.target.distance(pillar.center()) > 80.0, "the listed lamps don't reach the pillar: {}", v.target);
+                l.push(crate::light::Light::new(pillar.center(), &spec));
+                lamps(Color::new(0.0, 0.0, 0.0, 1.0), &l, 32.0, 0.0);
+            }
+            begin(v, &[]);
+            set_anchor(vec2(pillar.center().x, pillar.bottom()));
+            block(None, Rect::new(0.0, 0.0, 1.0, 1.0), pillar, 64.0, Color::new(0.6, 0.6, 0.6, 1.0));
+            let stats = finish(&assets, Sky::outdoor(23.0)).expect("the scene's pass");
+            (stats.lamps, pixel(&last_picture().expect("a picture"), &v, south))
+        };
+        let (_, plain) = frame(false);
+        let (n, lit) = frame(true);
+        assert_eq!(n, LAMPS);
+        assert!(plain[1] > 40 && (0..3).all(|c| (plain[c] - lit[c]).abs() <= 1), "without lamps {plain:?}, past the list {lit:?}");
+    });
+}
+
 /// The shader's lamps take as many rows as [`LAMPS`] gives them.
 #[test]
 fn the_shader_has_room_for_the_lamps() {

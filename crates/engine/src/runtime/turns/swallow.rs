@@ -67,18 +67,11 @@ impl Game {
         self.inside_of(who).len() < s.holds.max(1) as usize
     }
 
-    /// The attacks `who`, whose stat block is `b`, can't make with somebody inside it (`Swallow::no_attacks`: a giant toad's Bite).
+    /// The attacks `who`, whose stat block is `b`, can't make with somebody inside it (`Swallow::no_attacks`: a giant toad's Bite). With no
+    /// other attack it strikes unarmed ([`Game::attack_specs`]).
     pub(super) fn mouth_full(&self, who: Who, b: &crate::srd::StatBlock) -> Vec<String> {
         let s = b.actions.iter().filter_map(|a| a.swallow.as_ref()).find(|s| !s.no_attacks.is_empty());
         s.filter(|_| !self.inside_of(who).is_empty()).map_or(Vec::new(), |s| s.no_attacks.clone())
-    }
-
-    /// How near a foe (tiles) `who` goes whose every attack is shut by whom it has inside (a giant toad's Bite): as near as those reach.
-    /// 0: nothing is shut.
-    pub(super) fn shut_reach(&self, who: Who) -> i32 {
-        let Some(b) = self.who_block(who) else { return 0 };
-        let full = self.mouth_full(who, &b);
-        b.attacks.iter().filter(|a| full.contains(&a.name)).map(|a| (a.reach_ft.max(a.range_ft) / 5).max(1) as i32).max().unwrap_or(0)
     }
 
     /// `who` swallows `target` with its action `a`: the grapple is over, the conditions of the action are on it while it is inside.
